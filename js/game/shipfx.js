@@ -17,6 +17,9 @@ const U = B.sat.r * 0.9; // radio del modelo en unidades de mundo
 // Posición en el mundo de un punto del modelo (con el alabeo de la nave)
 function toWorld(G, px, py) {
   const s = G.sat;
+  const k = modelOf(G.skin).scale ?? 1;
+  px *= k;
+  py *= k;
   const c = Math.cos(s.bank);
   const n = Math.sin(s.bank);
   return [s.x + (px * c - py * n) * U, s.y + (px * n + py * c) * U];

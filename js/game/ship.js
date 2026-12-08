@@ -43,6 +43,11 @@ const AURAS = {
     g.beginPath();
     g.ellipse(0, -1.75, 0.95, 0.24, 0, 0, TAU);
     g.stroke();
+    g.strokeStyle = rgba(c.b, 0.45);
+    g.lineWidth = 0.05;
+    g.beginPath();
+    g.ellipse(0, -1.75, 0.7, 0.16, 0, 0, TAU);
+    g.stroke();
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 4; i++) {
       const a = t * 1.3 + (i * TAU) / 4;
@@ -144,6 +149,55 @@ const AURAS = {
 //  Partes móviles propias de cada modelo (encima del sprite)
 // -------------------------------------------------------------------------------------
 const LIVE = {
+  // Filamentos de corona solar que salen de la esfera
+  nova(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.26 + t * 0.4;
+      const k = (t * 0.7 + i * 0.37) % 1;
+      g.globalAlpha = 0.6 * Math.sin(k * Math.PI);
+      g.strokeStyle = i % 2 ? c.a : '#fff7ed';
+      g.lineWidth = 0.05;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * 0.58, Math.sin(a) * 0.58);
+      g.quadraticCurveTo(Math.cos(a + 0.4) * (0.8 + k * 0.3), Math.sin(a + 0.4) * (0.8 + k * 0.3), Math.cos(a + 0.7) * 0.6, Math.sin(a + 0.7) * 0.6);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+  // Calor que vibra en las toberas planas del caza
+  phantom(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    for (const s of [-1, 1]) {
+      g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 30 + s);
+      g.fillStyle = c.b;
+      g.fillRect(s > 0 ? 0.16 : -0.46, 0.97, 0.3, 0.05);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+  // Reactor del Titan que late detrás de la ventana
+  titan(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.7 + 0.3 * Math.sin(t * 5);
+    g.drawImage(glowDot(c.b), -0.32, -0.2, 0.64, 0.64);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+  // Partículas de acreción alrededor del núcleo de vacío
+  quantum(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 10; i++) {
+      const a = t * (1.6 + (i % 3) * 0.4) + i * 0.63;
+      const r = 0.66 + (i % 4) * 0.06;
+      g.globalAlpha = 0.5 + 0.5 * Math.sin(a * 2);
+      const s = 0.1;
+      g.drawImage(glowDot(i % 2 ? c.b : c.a), Math.cos(a) * r - s / 2, Math.sin(a) * r * 0.9 - s / 2, s, s);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
   // Rotores de las cuatro góndolas (disco borroso que gira) y arcos entre bobinas
   volt(g, c, t, o) {
     g.globalCompositeOperation = 'lighter';
@@ -171,8 +225,23 @@ const LIVE = {
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
-  // Esquirlas que orbitan el prisma
+  // Esquirlas que orbitan el prisma y el núcleo de luz que late con destellos de colores
   aurora(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 3);
+    g.drawImage(glowDot('#ffffff'), -0.35, -0.4, 0.7, 0.7);
+    for (const [i, col] of [c.a, c.b, '#a5b4fc'].entries()) {
+      const a = t * 0.8 + (i * TAU) / 3;
+      g.globalAlpha = 0.25 + 0.2 * Math.sin(t * 2 + i);
+      g.strokeStyle = col;
+      g.lineWidth = 0.04;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(a) * 1.9, Math.sin(a) * 1.9);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 3; i++) {
       const a = t * 1.1 + (i * TAU) / 3;
       const x = Math.cos(a) * 1.55;
@@ -192,23 +261,56 @@ const LIVE = {
   },
   // Drones acoplados en sus bahías (desaparecen mientras están desplegados)
   warden(g, c, t, o) {
+    // Radar giratorio sobre la torre de mando
+    const a0 = t * 2.2;
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = rgba(c.a, 0.3);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 0.46, a0, a0 + 0.7);
+    g.closePath();
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = '#ecfccb';
+    g.lineWidth = 0.035;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(a0 + 0.7) * 0.44, Math.sin(a0 + 0.7) * 0.44);
+    g.stroke();
     if (o.deployed) return;
+    // Drones acoplados (desaparecen mientras están desplegados)
     for (const [i, [x, y, a]] of WARDEN_BAYS.entries()) {
       g.save();
       g.translate(x * 0.86, y * 0.86 + Math.sin(t * 3 + i) * 0.02);
       g.rotate(a + Math.PI / 2);
       g.beginPath();
-      g.moveTo(0, -0.14);
-      g.lineTo(0.16, 0.12);
-      g.lineTo(-0.16, 0.12);
+      g.moveTo(0, -0.17);
+      g.lineTo(0.19, 0.13);
+      g.lineTo(0, 0.06);
+      g.lineTo(-0.19, 0.13);
       g.closePath();
       g.fillStyle = c.a;
       g.fill();
+      g.strokeStyle = '#1a2e05';
+      g.lineWidth = 0.02;
+      g.stroke();
+      g.fillStyle = c.b;
+      g.fillRect(-0.03, 0.02, 0.06, 0.06);
       g.restore();
     }
   },
-  // Manecillas del reloj y anillo de engranaje que avanza a saltos
+  // Manecillas del reloj y pulsos de energía que viajan por las líneas radiales
   chrono(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 16; i += 2) {
+      const a = (i / 16) * TAU;
+      const k = (t * 0.6 + i * 0.13) % 1;
+      const r = 1.62 + k * 0.5;
+      g.globalAlpha = 0.8 * (1 - k);
+      g.drawImage(glowDot(c.a), Math.cos(a) * r - 0.09, Math.sin(a) * r - 0.09, 0.18, 0.18);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
     const tick = Math.floor(t * 2) + Math.min(1, ((t * 2) % 1) * 6);
     for (const [len, w, sp, col] of [[0.55, 0.06, TAU / 60, c.a], [0.38, 0.09, TAU / 720, c.b]]) {
       const a = tick * sp * 30 - Math.PI / 2;
@@ -225,10 +327,19 @@ const LIVE = {
     g.arc(0, 0, 0.07, 0, TAU);
     g.fill();
   },
-  // Alas que "respiran" con un brillo que las recorre
+  // Alas que "respiran" con un brillo que las recorre, polvo estelar y gema que late
   seraph(g, c, t) {
     const k = (t * 0.5) % 1;
     g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 8; i++) {
+      const p = (t * 0.25 + i * 0.125) % 1;
+      const x = Math.sin(i * 2.4) * (0.6 + p * 1.4);
+      const y = 0.6 - p * 2.2;
+      g.globalAlpha = 0.7 * Math.sin(p * Math.PI);
+      g.drawImage(glowDot(i % 2 ? c.b : '#fffbeb'), x - 0.07, y - 0.07, 0.14, 0.14);
+    }
+    g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4);
+    g.drawImage(glowDot(c.b), -0.2, -0.32, 0.4, 0.4);
     g.globalAlpha = 0.5 * Math.sin(k * Math.PI);
     for (const s of [-1, 1]) g.drawImage(glowDot(c.a), s * (0.4 + k * 1.6) - 0.35, -0.6 - k * 0.3, 0.7, 0.7);
     g.globalAlpha = 1;
@@ -431,9 +542,15 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
 
   g.save();
   idle(g, skin.motion?.idle, t);
+  // Escala visual por modelo: todas ocupan un tamaño parecido en pantalla (la colisión no cambia)
+  const k = M.scale ?? 1;
+  if (k !== 1) g.scale(k, k);
   g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = 0.28 + boost * 0.5;
+  // Resplandor propio de cada unidad (como en la v1) que respira despacio
+  g.globalAlpha = (0.3 + boost * 0.5) * (M.glowA ?? 1) * (0.9 + 0.1 * Math.sin(t * 1.7));
   g.drawImage(glowDot(c.glow), -4.4, -4.4, 8.8, 8.8);
+  g.globalAlpha = 0.22 * (M.glowA ?? 1);
+  g.drawImage(glowDot(c.b), -2.6, -2.6, 5.2, 5.2);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
   AURAS[skin.style?.aura]?.(g, c, t);
@@ -468,8 +585,9 @@ export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,18
   tg.globalCompositeOperation = 'source-in';
   tg.fillStyle = rim;
   tg.fillRect(0, 0, tmp.width, tmp.height);
-  const W = M.ext[0];
-  const H = M.ext[1];
+  const sc = M.scale ?? 1;
+  const W = M.ext[0] * sc;
+  const H = M.ext[1] * sc;
   g.drawImage(tmp, -W, -H, W * 2, H * 2);
   tg.globalCompositeOperation = 'source-over';
   tg.clearRect(0, 0, tmp.width, tmp.height);
