@@ -6,7 +6,9 @@
 //  · minWave oleada mínima en la que puede aparecer
 //  · cap     máximo de piezas de esa categoría a la vez en pantalla
 //  · cooldown segundos sin volver a salir después de aparecer una (solo raras)
+//  · debut   se adelanta la primera vez que se desbloquea, para que se vea pronto
 //  · dentro de cada categoría, w = peso relativo del diseño (los grandes salen menos)
+//  · nunca sale el mismo diseño dos veces seguidas dentro de su categoría
 //
 // Tamaño r en unidades de mundo (1 u = lado corto de la pantalla). Puntos = absorber;
 // expulsar multiplica por BALANCE.score.expelMul.
@@ -19,13 +21,18 @@
 //  sweep  [color, hz] destello que barre la pieza (vidrio, metal pulido)
 
 export const CATEGORIES = {
-  normal: { name: 'Normal', color: '#cbd5e1', share: 0.52, minWave: 1, cap: 99, cooldown: 0 },
-  satellite: { name: 'Satélite', color: '#fb923c', share: 0.24, minWave: 1, cap: 99, cooldown: 0 },
-  military: { name: 'Militar', color: '#60a5fa', share: 0.13, minWave: 2, cap: 6, cooldown: 0 },
-  special: { name: 'Especial', color: '#22d3ee', share: 0.07, minWave: 3, cap: 3, cooldown: 4 },
-  ancient: { name: 'Ancestral', color: '#c084fc', share: 0.03, minWave: 4, cap: 2, cooldown: 14 },
-  legendary: { name: 'Legendario', color: '#fbbf24', share: 0.01, minWave: 6, cap: 1, cooldown: 45 },
+  normal: { name: 'Normal', color: '#cbd5e1', share: 0.42, minWave: 1, cap: 99, cooldown: 0 },
+  satellite: { name: 'Satélite', color: '#fb923c', share: 0.26, minWave: 1, cap: 99, cooldown: 0 },
+  military: { debut: true, name: 'Militar', color: '#60a5fa', share: 0.16, minWave: 2, cap: 6, cooldown: 0 },
+  special: { debut: true, name: 'Especial', color: '#22d3ee', share: 0.1, minWave: 2, cap: 3, cooldown: 3 },
+  ancient: { debut: true, name: 'Ancestral', color: '#c084fc', share: 0.045, minWave: 3, cap: 2, cooldown: 10 },
+  legendary: { name: 'Legendario', color: '#fbbf24', share: 0.015, minWave: 5, cap: 1, cooldown: 35 },
 };
+
+// Debut (categorías con debut: true): al desbloquearse, cada tirada tiene esta
+// probabilidad de forzarla hasta que salga una vez. El legendario no tiene debut:
+// sigue siendo pura suerte.
+export const DEBUT_CHANCE = 0.35;
 
 // Peso total que ocupa el debris recolectable frente a peligros y power-ups (entities.js)
 export const COLLECTIBLE_WEIGHT = 83;
