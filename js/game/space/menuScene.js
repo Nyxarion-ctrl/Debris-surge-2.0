@@ -16,10 +16,10 @@ const TAU = Math.PI * 2;
 const LAYOUT = {
   land: {
     glacia: { x: 0.4, y: 0.11, r: 0.045, depth: 0.7, bob: 0.01 },
-    vex: { x: 0.665, y: 0.95, r: 0.034, depth: 0.8, bob: 0.012 },
+    vex: { x: 0.545, y: 0.3, r: 0.03, depth: 0.8, bob: 0.012 },
     nyx: { x: 0.93, y: 0.1, r: 0.17, depth: 0.35, bob: 0.006 },
     ignis: { x: 0.035, y: 0.8, r: 0.13, depth: 0.5, bob: 0.008 },
-    home: { x: 0.47, y: 1.07, r: 0.3, depth: 0.15, bob: 0.003 },
+    home: { x: 0.47, y: 1.13, r: 0.27, depth: 0.15, bob: 0.003 },
   },
   port: {
     glacia: { x: 0.07, y: 0.17, r: 0.045, depth: 0.7, bob: 0.01 },
@@ -30,12 +30,37 @@ const LAYOUT = {
   },
 };
 const ORDER = ['glacia', 'vex', 'nyx', 'ignis', 'home']; // de lejos a cerca
-const MOON = { host: 'nyx', id: 'selene', orbit: 1.9, tilt: 0.3, angle: -0.38, period: 40, size: 0.2 };
+// Órbita casi horizontal: la luna se asoma a la izquierda de Nyx, por encima de la consola
+const MOON = { host: 'nyx', id: 'selene', orbit: 1.75, tilt: 0.28, angle: 0.05, period: 48, size: 0.2 };
 const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 
 // Debris que flota en el menú
 const FLOAT_TYPES = ['scrap', 'scrap', 'scrap', 'panel', 'panel', 'core', 'hulk', 'hulk', 'toxic', 'meteor', 'unstable', 'pu_field', 'pu_shield'];
 const items = [];
+// Zonas de calma: el debris se vuelve casi transparente detrás del título y la consola
+const QUIET = ['.title', '.tagline', '.console'];
+const zones = [];
+let zonesT = 0;
+
+function readZones() {
+  zones.length = 0;
+  for (const sel of QUIET) {
+    const el = document.querySelector(sel);
+    const r = el?.getBoundingClientRect();
+    if (r && r.width) zones.push(r);
+  }
+}
+
+// 0 dentro de una zona, 1 lejos; transición suave en los bordes (feather px)
+function quietAt(x, y, feather = 36) {
+  let k = 1;
+  for (const r of zones) {
+    const dx = Math.max(r.left - x, 0, x - r.right);
+    const dy = Math.max(r.top - y, 0, y - r.bottom);
+    k = Math.min(k, Math.min(1, Math.hypot(dx, dy) / feather));
+  }
+  return k;
+}
 const flyby = { on: false, t: 0, next: 6 };
 let orient = 'land';
 
@@ -45,8 +70,9 @@ function respawn(it, G, edge) {
   const m = Math.min(G.W, G.H);
   it.type = TYPES[FLOAT_TYPES[(Math.random() * FLOAT_TYPES.length) | 0]];
   it.variant = (Math.random() * 4) | 0;
-  it.depth = rand(0.35, 1.5);
-  it.size = it.type.r * m * 1.4 * it.depth;
+  it.depth = rand(0.35, 1.25);
+  it.size = Math.min(it.type.r * m * 1.4 * it.depth, m * 0.03); // el cercano no tapa la escena
+  it.fade = 1;
   // Deriva general hacia la izquierda y un poco hacia abajo, con variación
   const sp = rand(5, 16) * it.depth;
   const ang = Math.PI + rand(-0.55, 0.35);
@@ -87,14 +113,18 @@ export function buildMenuScene(G) {
   items.sort((a, b) => a.depth - b.depth);
 }
 
-function drawDebrisItem(ctx, it, G, alpha, px, py) {
+function drawDebrisItem(ctx, it, G, alpha, px, py, dt) {
   const d = G.dpr;
+  const sx = it.x + px * it.depth;
+  const sy = it.y + py * it.depth;
+  const target = 0.12 + 0.88 * quietAt(sx, sy);
+  it.fade += (target - it.fade) * Math.min(1, dt * 6);
   const img = debrisSprite(it.type, it.variant, it.size * d);
   const hs = it.size * SPRITE_PAD * d;
   const c = Math.cos(it.rot);
   const s = Math.sin(it.rot);
-  ctx.globalAlpha = alpha * it.alpha;
-  ctx.setTransform(c, s, -s, c, (it.x + px * it.depth) * d, (it.y + py * it.depth) * d);
+  ctx.globalAlpha = alpha * it.alpha * it.fade;
+  ctx.setTransform(c, s, -s, c, sx * d, sy * d);
   ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
 }
 
@@ -118,6 +148,7 @@ function updateDebris(G, dt) {
     flyby.vy = rand(-0.25, 0.25) * sp;
     flyby.vr = rand(-1.6, 1.6);
     flyby.alpha = 1;
+    flyby.fade = 1;
     flyby.on = true;
   }
   if (flyby.on) {
@@ -139,9 +170,13 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
   const px = -pointer.x * PARALLAX.x;
   const py = -pointer.y * PARALLAX.y;
   updateDebris(G, dt);
+  if ((zonesT -= dt) <= 0) {
+    readZones();
+    zonesT = 0.5;
+  }
 
   // Debris lejano (detrás de los planetas)
-  for (const it of items) if (it.depth < 0.8) drawDebrisItem(ctx, it, G, alpha, px, py);
+  for (const it of items) if (it.depth < 0.8) drawDebrisItem(ctx, it, G, alpha, px, py, dt);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
 
@@ -158,9 +193,10 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
   });
 
   // Debris cercano (delante de los planetas)
-  for (const it of items) if (it.depth >= 0.8) drawDebrisItem(ctx, it, G, alpha, px, py);
+  for (const it of items) if (it.depth >= 0.8) drawDebrisItem(ctx, it, G, alpha, px, py, dt);
   if (flyby.on) {
-    drawDebrisItem(ctx, flyby, G, alpha, px, py);
+    flyby.fade = 1; // el paso cercano es un evento: siempre visible
+    drawDebrisItem(ctx, flyby, G, alpha, px, py, 0);
     // Brillo de estela del paso cercano
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'lighter';

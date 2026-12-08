@@ -65,7 +65,7 @@ const PAL = {
 // =====================================================================================
 const TYPES = {
   terra: {
-    atm: '#67e8f9', shadow: 0.93, spec: 0.55, spin: 0.011, cloudSpin: 0.017, tilt: 0.38,
+    atm: '#67e8f9', shadow: 0.93, spec: 0.55, spin: 0.0055, cloudSpin: 0.0085, tilt: 0.38,
     lights: { color: '#ffd27a', pulse: 0 },
     gen(N, w, h) {
       const elev = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3.4, 6));
@@ -96,7 +96,7 @@ const TYPES = {
   },
 
   gas: {
-    atm: '#d8b4fe', shadow: 0.95, spec: 0.08, spin: 0.022, tilt: 0.2,
+    atm: '#d8b4fe', shadow: 0.95, spec: 0.08, spin: 0.011, tilt: 0.2,
     ring: { inner: 1.38, outer: 2.3, tilt: 0.3, angle: -0.38 },
     gen(N, w, h) {
       const surface = paint(w, h, (i, u, v) => {
@@ -140,7 +140,7 @@ const TYPES = {
   },
 
   lava: {
-    atm: '#fb923c', shadow: 0.86, spec: 0.05, spin: 0.008, tilt: 0.15,
+    atm: '#fb923c', shadow: 0.86, spec: 0.05, spin: 0.0045, tilt: 0.15,
     lights: { color: '#fb923c', pulse: 1 },
     gen(N, w, h) {
       const cracks = field(w, h, (u, v) => N.cyl(N.ridged, u, v, 5, 5));
@@ -159,7 +159,7 @@ const TYPES = {
   },
 
   ice: {
-    atm: '#bae6fd', shadow: 0.92, spec: 0.75, spin: 0.012, tilt: 0.5,
+    atm: '#bae6fd', shadow: 0.92, spec: 0.75, spin: 0.006, tilt: 0.5,
     gen(N, w, h) {
       const surface = paint(w, h, (i, u, v) => {
         const lat = Math.abs(v - 0.5) * 2;
@@ -173,7 +173,7 @@ const TYPES = {
   },
 
   toxic: {
-    atm: '#a3e635', shadow: 0.9, spec: 0.2, spin: 0.01, tilt: 0.25,
+    atm: '#a3e635', shadow: 0.9, spec: 0.2, spin: 0.0055, tilt: 0.25,
     lights: { color: '#bef264', pulse: 0.6 },
     gen(N, w, h) {
       const base = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 5));
@@ -194,7 +194,7 @@ const TYPES = {
   },
 
   moon: {
-    atm: null, shadow: 0.96, spec: 0.04, spin: 0.006, tilt: 0.1,
+    atm: null, shadow: 0.96, spec: 0.04, spin: 0.0035, tilt: 0.1,
     gen(N, w, h) {
       const surface = paint(w, h, (i, u, v) => {
         const b = N.cyl(N.fbm, u, v, 4, 6);
@@ -377,10 +377,15 @@ function buildSphere(body, S) {
   body.ringC = cfg.ring ? buildRing(cfg, S, body.seed) : null;
   for (const layer of ['surface', 'clouds', 'lights']) {
     if (!tex[layer]) continue;
-    const c = canvas(S);
-    const g = c.getContext('2d');
-    const img = g.createImageData(S, S);
-    body[layer] = { c, g, img, out: new Uint32Array(img.data.buffer), off: -1 };
+    // Doble búfer: A = posición actual, B = un texel más adelante. Se funden según la
+    // fracción de rotación, así el giro es continuo y no avanza "a saltos" de texel.
+    const frame = () => {
+      const c = canvas(S);
+      const g = c.getContext('2d');
+      const img = g.createImageData(S, S);
+      return { c, g, img, out: new Uint32Array(img.data.buffer), off: -1 };
+    };
+    body[layer] = { a: frame(), b: frame(), frac: 0, mask: layer === 'lights' };
   }
 }
 
@@ -468,38 +473,72 @@ function buildRing(cfg, S, seed) {
 }
 
 // =====================================================================================
-//  Rotación: re-pinta una capa solo si su desplazamiento cambió
+//  Rotación suave: cada capa guarda dos fotogramas (texel n y n+1) y se interpolan.
+//  Solo se re-pinta un fotograma cuando la rotación cruza un texel entero.
 // =====================================================================================
-function sample(body, layer, offset) {
-  const L2 = body[layer];
-  if (L2.off === offset) return false;
-  L2.off = offset;
+function paintFrame(body, layer, f, offset) {
   const src = body.tex[layer];
   const W = body.tex.w;
   const { idx, row, col, n } = body.lut;
-  const out = L2.out;
+  const out = f.out;
   for (let i = 0; i < n; i++) {
     let u = col[i] + offset;
     if (u >= W) u -= W;
     out[idx[i]] = src[row[i] + u];
   }
-  L2.g.putImageData(L2.img, 0, 0);
-  return true;
+  f.g.putImageData(f.img, 0, 0);
+  if (body[layer].mask) {
+    // Luces: solo en el lado nocturno (o más intensas ahí si son emisivas)
+    f.g.globalCompositeOperation = 'destination-in';
+    f.g.drawImage(body.nightC, 0, 0);
+    f.g.globalCompositeOperation = 'source-over';
+  }
+  f.off = offset;
+}
+
+function advance(body, layer, pos) {
+  const L2 = body[layer];
+  const W = body.tex.w;
+  const base = Math.floor(pos) % W;
+  const next = (base + 1) % W;
+  L2.frac = pos - Math.floor(pos);
+  if (L2.a.off === base && L2.b.off === next) return;
+  if (L2.b.off === base) {
+    // Avanzó un texel: B pasa a ser A y solo se pinta el nuevo B
+    const t = L2.a;
+    L2.a = L2.b;
+    L2.b = t;
+  } else if (L2.a.off !== base) {
+    paintFrame(body, layer, L2.a, base);
+  }
+  paintFrame(body, layer, L2.b, next);
 }
 
 function refresh(body, rt, frozen) {
   const W = body.tex.w;
-  const spin = frozen ? 0 : 1;
-  const off = ((rt * body.cfg.spin * W * spin) % W) | 0;
-  sample(body, 'surface', off);
-  if (body.clouds) sample(body, 'clouds', ((rt * body.cfg.cloudSpin * W * spin + W * 0.3) % W) | 0);
-  if (body.lights && sample(body, 'lights', off)) {
-    // Solo se ven en el lado nocturno (o brillan más ahí si son emisivas)
-    const g = body.lights.g;
-    g.globalCompositeOperation = 'destination-in';
-    g.drawImage(body.nightC, 0, 0);
-    g.globalCompositeOperation = 'source-over';
+  const t = frozen ? 0 : rt;
+  advance(body, 'surface', (t * body.cfg.spin * W) % W);
+  if (body.clouds) advance(body, 'clouds', (t * body.cfg.cloudSpin * W + W * 0.3) % W);
+  if (body.lights) advance(body, 'lights', (t * body.cfg.spin * W) % W);
+}
+
+// Dibuja una capa interpolando sus dos fotogramas.
+function drawLayer(ctx, L2, x, y, d, alpha, additive) {
+  const f = L2.frac;
+  if (additive) {
+    ctx.globalAlpha = alpha * (1 - f);
+    ctx.drawImage(L2.a.c, x, y, d, d);
+    ctx.globalAlpha = alpha * f;
+    ctx.drawImage(L2.b.c, x, y, d, d);
+  } else {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(L2.a.c, x, y, d, d);
+    if (f > 0.02) {
+      ctx.globalAlpha = alpha * f;
+      ctx.drawImage(L2.b.c, x, y, d, d);
+    }
   }
+  ctx.globalAlpha = alpha;
 }
 
 // =====================================================================================
@@ -525,15 +564,13 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   const d = r * 2;
   ctx.globalAlpha = alpha;
   if (body.ringC) drawRing(ctx, body, x, y, r, false);
-  ctx.drawImage(body.surface.c, x - r, y - r, d, d);
-  if (body.clouds) ctx.drawImage(body.clouds.c, x - r, y - r, d, d);
+  drawLayer(ctx, body.surface, x - r, y - r, d, alpha, false);
+  if (body.clouds) drawLayer(ctx, body.clouds, x - r, y - r, d, alpha, false);
   ctx.drawImage(body.shadowC, x - r, y - r, d, d);
   ctx.globalCompositeOperation = 'lighter';
   if (body.lights) {
     const p = body.cfg.lights.pulse;
-    ctx.globalAlpha = alpha * (p ? 0.72 + 0.28 * p * Math.sin(rt * 1.4 + body.seed) : 1);
-    ctx.drawImage(body.lights.c, x - r, y - r, d, d);
-    ctx.globalAlpha = alpha;
+    drawLayer(ctx, body.lights, x - r, y - r, d, alpha * (p ? 0.72 + 0.28 * p * Math.sin(rt * 0.9 + body.seed) : 1), true);
   }
   const gr = r * GLOW_PAD;
   ctx.drawImage(body.glowC, x - gr, y - gr, gr * 2, gr * 2);
