@@ -81,7 +81,7 @@ export const DESIGNS = [
   // ─── LEGENDARIO · artefactos únicos (dorado) ─────────────────────────────
   { id: 'l_heart', cat: 'legendary', r: 0.017, pts: 80, w: 1.1, anim: { spin: [0.6, 0.9], pulse: ['#f472b6', 0.8, 0.45, 1.1] } },
   { id: 'l_antimatter', cat: 'legendary', r: 0.0185, pts: 85, w: 1, anim: { spin: [0.15, 0.3], pulse: ['#a855f7', 0.7, 0.5, 1.05], lights: [[0.87, 0, '#a5b4fc', 0.8, 0, 0.25], [-0.87, 0, '#a5b4fc', 0.8, 0.5, 0.25], [0, 0.87, '#a5b4fc', 0.8, 0.25, 0.25], [0, -0.87, '#a5b4fc', 0.8, 0.75, 0.25]] } },
-  { id: 'l_star', cat: 'legendary', r: 0.02, pts: 90, w: 0.9, anim: { spin: [0.25, 0.4], pulse: ['#fbbf24', 1.1, 0.45, 1.15] } },
+  { id: 'l_magnetar', cat: 'legendary', r: 0.02, pts: 90, w: 0.9, anim: { spin: [0.2, 0.35], pulse: ['#7dd3fc', 1.4, 0.5, 1.1], flick: [0, 0, '#e0f2fe', 0.42], lights: [[0.69, 0.40, '#bae6fd', 0.9, 0.00, 0.2], [0.00, 0.80, '#bae6fd', 0.9, 0.17, 0.2], [-0.69, 0.40, '#bae6fd', 0.9, 0.33, 0.2], [-0.69, -0.40, '#bae6fd', 0.9, 0.50, 0.2], [-0.00, -0.80, '#bae6fd', 0.9, 0.67, 0.2], [0.69, -0.40, '#bae6fd', 0.9, 0.83, 0.2]] } },
 ];
 
 // Masa: más grande y más rara → más pesada (atrae más lento con el campo)
