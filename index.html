@@ -100,35 +100,62 @@
         <p class="pill mono"><i></i>Sector 7 · 2041</p>
         <h1 class="title"><span class="title__a">Debris</span><span class="title__b">Surge</span><span class="title__ver mono">2.0</span></h1>
         <p class="tagline" data-i18n="menu.tagline"></p>
-        <ul class="hero__chips">
-          <li class="tile-ico" style="--c:var(--accent)"><svg class="i"><use href="#i-target"/></svg></li>
-          <li class="tile-ico" style="--c:#c084fc"><svg class="i"><use href="#i-pulse"/></svg></li>
-          <li class="tile-ico" style="--c:var(--warn)"><svg class="i"><use href="#i-bolt"/></svg></li>
+        <ul class="legend">
+          <li style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><span data-i18n="howto.absorb"></span></li>
+          <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-pulse"/></svg></span><span data-i18n="howto.expel"></span></li>
+          <li style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><span data-i18n="howto.protect"></span></li>
         </ul>
       </div>
 
-      <!-- Consola de mando -->
+      <!-- Consola de misión -->
       <div class="panel panel--glow console">
-        <span class="label mono">Modo de misión</span>
+        <i class="corners" aria-hidden="true"></i>
+        <header class="console__head">
+          <span class="label mono">Modo de misión</span>
+          <span class="live mono"><i></i>Ready</span>
+        </header>
+
         <div class="modes" role="group">
-          <button class="mode" data-action="mode" data-mode="normal" style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><b data-i18n="mode.normal"></b></button>
-          <button class="mode" data-action="mode" data-mode="caos" style="--c:var(--danger)"><span class="tile-ico"><svg class="i"><use href="#i-flame"/></svg></span><b data-i18n="mode.caos"></b></button>
-          <button class="mode" data-action="mode" data-mode="blitz" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-bolt"/></svg></span><b data-i18n="mode.blitz"></b></button>
+          <button class="mode" data-action="mode" data-mode="normal" style="--c:var(--accent)">
+            <i class="mode__check"></i>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span>
+            <b class="mode__name" data-i18n="mode.normal"></b>
+            <span class="mode__tag mono">♥ ×3</span>
+          </button>
+          <button class="mode" data-action="mode" data-mode="caos" style="--c:var(--danger)">
+            <i class="mode__check"></i>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-flame"/></svg></span>
+            <b class="mode__name" data-i18n="mode.caos"></b>
+            <span class="mode__tag mono">⚠ ×2</span>
+          </button>
+          <button class="mode" data-action="mode" data-mode="blitz" style="--c:var(--warn)">
+            <i class="mode__check"></i>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-bolt"/></svg></span>
+            <b class="mode__name" data-i18n="mode.blitz"></b>
+            <span class="mode__tag mono">⏱ 90s</span>
+          </button>
         </div>
+
         <div class="briefing">
           <p class="briefing__desc" data-mode-desc></p>
-          <div class="briefing__best"><span class="mono" data-i18n="menu.best"></span><b class="mono" data-best>0</b></div>
+          <div class="record"><svg class="i"><use href="#i-trophy"/></svg><span class="mono" data-i18n="menu.best"></span><b class="mono" data-best>0</b></div>
         </div>
-        <button class="btn btn--primary btn--xl btn--play" data-action="play">
-          <svg class="i"><use href="#i-play"/></svg><span data-i18n="menu.play"></span><svg class="i btn__end"><use href="#i-arrow"/></svg>
-        </button>
-        <nav class="nav-grid">
-          <button class="nav-tile" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono">Skins</small></button>
-          <button class="nav-tile" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b>Logros</b><small class="mono">Trofeos</small></button>
-          <button class="nav-tile" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b>Misiones</b><small class="mono">Semanal</small></button>
-          <button class="nav-tile" data-action="open" data-target="archive" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b>Archivo</b><small class="mono">Lore</small></button>
-          <button class="nav-tile" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b>Ranking</b><small class="mono">Global</small></button>
-          <button class="nav-tile" data-action="open" data-target="howto" style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono">Guía</small></button>
+
+        <div class="launch-wrap">
+          <button class="launch" data-action="play">
+            <span class="launch__core"><svg class="i"><use href="#i-play"/></svg></span>
+            <span class="launch__text"><b data-i18n="menu.play"></b><small class="mono">Launch · O.R.B.I.T.</small></span>
+            <span class="launch__chev" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+        </div>
+
+        <nav class="dock">
+          <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="dock__n mono">01</span><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono">Skins</small></button>
+          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b>Logros</b><small class="mono">Trofeos</small></button>
+          <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="dock__n mono">03</span><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b>Misiones</b><small class="mono">Semanal</small></button>
+          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="dock__n mono">04</span><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b>Archivo</b><small class="mono">Lore</small></button>
+          <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="dock__n mono">05</span><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b>Ranking</b><small class="mono">Global</small></button>
+          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="dock__n mono">06</span><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono">Guía</small></button>
         </nav>
       </div>
     </div>
