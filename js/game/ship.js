@@ -1,312 +1,57 @@
-// Satélite del jugador. Unidad local: 1 = radio de colisión.
+// Nave del jugador: partes vivas sobre el modelo estático de js/game/art/ships.js.
+// Unidad local: 1 = radio de colisión.
 //
-// Las piezas estáticas (bus con lámina térmica, celdas solares, armazón, antena parabólica,
-// radiadores, tobera) se pre-renderizan UNA vez por skin y tamaño en un sprite. En cada frame
-// solo se dibuja lo vivo: aura de la skin, llama principal, propulsores laterales, luces de
-// navegación, pulso del núcleo y el destello que recorre los paneles.
+// El modelo (silueta, paneles, blindaje…) se pre-renderiza UNA vez por unidad y tamaño.
+// En cada frame solo se dibuja lo vivo: aura, llamas de sus motores, propulsores laterales,
+// luces, núcleo, destello de paneles, partes móviles propias (rotores, cristales, manecillas,
+// drones en sus bahías), animación de reposo y los DAÑOS acumulados por vida perdida.
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
+import { MODELS, WARDEN_BAYS } from './art/ships.js';
 
-const EXT_X = 3.0; // extensión del sprite estático (en radios)
-const EXT_Y = 1.9;
 const cache = new Map();
-
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-
-// -------------------------------------------------------------------------------------
-//  Geometría de paneles por estilo (también se usa para recortar el destello)
-// -------------------------------------------------------------------------------------
-const mirror = (pts) => pts.map((v, i) => (i % 2 === 0 ? -v : v));
-const PANEL_SHAPES = {
-  wide: [[-1.02, -0.52, -2.62, -0.52, -2.62, 0.52, -1.02, 0.52]],
-  split: [[-1.02, -0.92, -2.4, -0.92, -2.4, -0.14, -1.02, -0.14], [-1.02, 0.14, -2.4, 0.14, -2.4, 0.92, -1.02, 0.92]],
-  delta: [[-1.0, -0.38, -2.8, 0.82, -1.0, 0.62]],
-  heavy: [[-1.02, -0.74, -2.66, -0.44, -2.66, 0.44, -1.02, 0.74]],
-  prism: [[-1.02, 0, -1.88, -0.82, -2.78, 0, -1.88, 0.82]],
-  ring: null, // paneles circulares: se tratan aparte
-};
-const paths = new Map();
-
-function panelPath(style) {
-  if (paths.has(style)) return paths.get(style);
-  const p = new Path2D();
-  const shapes = PANEL_SHAPES[style];
-  if (shapes) {
-    for (const s of shapes) {
-      for (const pts of [s, mirror(s)]) {
-        p.moveTo(pts[0], pts[1]);
-        for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]);
-        p.closePath();
-      }
-    }
-  } else {
-    p.arc(-1.85, 0, 0.82, 0, TAU);
-    p.moveTo(2.67, 0);
-    p.arc(1.85, 0, 0.82, 0, TAU);
-  }
-  paths.set(style, p);
-  return p;
-}
-
-// -------------------------------------------------------------------------------------
-//  Pre-render de las piezas estáticas
-// -------------------------------------------------------------------------------------
-function cells(g, pts, color, cols, rows) {
-  const xs = pts.filter((_, i) => i % 2 === 0);
-  const ys = pts.filter((_, i) => i % 2 === 1);
-  const x0 = Math.min(...xs);
-  const x1 = Math.max(...xs);
-  const y0 = Math.min(...ys);
-  const y1 = Math.max(...ys);
-  g.save();
-  g.beginPath();
-  g.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-  g.closePath();
-  // Base oscura de la celda con un degradado del color de la skin
-  const gr = g.createLinearGradient(x0, y0, x1, y1);
-  gr.addColorStop(0, rgba(color, 0.55));
-  gr.addColorStop(0.5, '#0a1430');
-  gr.addColorStop(1, rgba(color, 0.4));
-  g.fillStyle = gr;
-  g.fill();
-  g.clip();
-  // Rejilla de celdas
-  g.strokeStyle = 'rgba(2,6,20,.85)';
-  g.lineWidth = 0.05;
-  g.beginPath();
-  for (let i = 1; i < cols; i++) {
-    const x = x0 + ((x1 - x0) * i) / cols;
-    g.moveTo(x, y0);
-    g.lineTo(x, y1);
-  }
-  for (let j = 1; j < rows; j++) {
-    const y = y0 + ((y1 - y0) * j) / rows;
-    g.moveTo(x0, y);
-    g.lineTo(x1, y);
-  }
-  g.stroke();
-  // Reflejo fijo diagonal (superficie de vidrio)
-  const sh = g.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.6, y1);
-  sh.addColorStop(0, 'rgba(255,255,255,.22)');
-  sh.addColorStop(0.45, 'rgba(255,255,255,0)');
-  g.fillStyle = sh;
-  g.fillRect(x0, y0, x1 - x0, y1 - y0);
-  g.restore();
-  // Marco
-  g.strokeStyle = color;
-  g.lineWidth = 0.08;
-  g.stroke();
-}
-
-function truss(g, xa, xb) {
-  // Brazo de armazón: dos largueros con arriostrado en zigzag
-  g.strokeStyle = '#7b8798';
-  g.lineWidth = 0.07;
-  g.beginPath();
-  g.moveTo(xa, -0.09);
-  g.lineTo(xb, -0.09);
-  g.moveTo(xa, 0.09);
-  g.lineTo(xb, 0.09);
-  const n = 4;
-  for (let i = 0; i < n; i++) {
-    const a = xa + ((xb - xa) * i) / n;
-    const b = xa + ((xb - xa) * (i + 1)) / n;
-    g.moveTo(a, i % 2 ? 0.09 : -0.09);
-    g.lineTo(b, i % 2 ? -0.09 : 0.09);
-  }
-  g.stroke();
-}
-
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
-
-function drawStatic(g, skin) {
-  const c = skin.colors;
-  const style = skin.style.panels;
-
-  // Radiadores (aletas inferiores)
-  g.fillStyle = '#c7d0dc';
-  g.strokeStyle = '#64748b';
-  g.lineWidth = 0.04;
-  for (const s of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(s * 0.28, 0.7);
-    g.lineTo(s * 0.62, 0.98);
-    g.lineTo(s * 0.62, 1.12);
-    g.lineTo(s * 0.28, 0.86);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-
-  // Brazos y paneles
-  truss(g, -0.62, -1.04);
-  truss(g, 0.62, 1.04);
-  const shapes = PANEL_SHAPES[style];
-  if (shapes) {
-    const cols = style === 'heavy' ? 7 : style === 'split' ? 5 : 6;
-    const rows = style === 'split' ? 2 : 3;
-    for (const s of shapes) {
-      cells(g, s, c.a, cols, rows);
-      cells(g, mirror(s), c.b, cols, rows);
-    }
-  } else {
-    // Paneles anulares (Quantum)
-    for (const [x, col] of [[-1.85, c.a], [1.85, c.b]]) {
-      g.save();
-      g.translate(x, 0);
-      g.strokeStyle = col;
-      g.lineWidth = 0.3;
-      g.beginPath();
-      g.arc(0, 0, 0.66, 0, TAU);
-      g.stroke();
-      g.strokeStyle = 'rgba(2,6,20,.8)';
-      g.lineWidth = 0.04;
-      g.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * TAU;
-        g.moveTo(Math.cos(a) * 0.51, Math.sin(a) * 0.51);
-        g.lineTo(Math.cos(a) * 0.81, Math.sin(a) * 0.81);
-      }
-      g.stroke();
-      g.fillStyle = rgba(col, 0.18);
-      g.beginPath();
-      g.arc(0, 0, 0.5, 0, TAU);
-      g.fill();
-      g.restore();
-    }
-  }
-
-  // Tobera principal
-  const nz = g.createLinearGradient(-0.26, 0, 0.26, 0);
-  nz.addColorStop(0, '#475569');
-  nz.addColorStop(0.5, '#e2e8f0');
-  nz.addColorStop(1, '#334155');
-  g.fillStyle = nz;
-  g.beginPath();
-  g.moveTo(-0.16, 0.7);
-  g.lineTo(0.16, 0.7);
-  g.lineTo(0.27, 0.95);
-  g.lineTo(-0.27, 0.95);
-  g.closePath();
-  g.fill();
-
-  // Bus: cuerpo principal con lámina térmica
-  roundRect(g, -0.64, -0.74, 1.28, 1.48, 0.2);
-  const body = g.createLinearGradient(-0.64, -0.74, 0.64, 0.74);
-  body.addColorStop(0, '#94a3b8');
-  body.addColorStop(0.12, c.body);
-  body.addColorStop(0.7, c.body);
-  body.addColorStop(1, '#03050c');
-  g.fillStyle = body;
-  g.fill();
-  g.save();
-  g.clip();
-  // Arrugas de la lámina (polígonos tenues fijos)
-  g.fillStyle = 'rgba(255,255,255,.07)';
-  const folds = [[-0.6, -0.5, -0.1, -0.7, 0.05, -0.3], [0.1, 0.1, 0.6, -0.2, 0.5, 0.4], [-0.5, 0.2, -0.1, 0.6, -0.6, 0.7]];
-  for (const f of folds) {
-    g.beginPath();
-    g.moveTo(f[0], f[1]);
-    g.lineTo(f[2], f[3]);
-    g.lineTo(f[4], f[5]);
-    g.fill();
-  }
-  // Paneles de servicio y costuras
-  g.strokeStyle = rgba(c.b, 0.55);
-  g.lineWidth = 0.035;
-  g.strokeRect(-0.44, -0.56, 0.88, 0.3);
-  g.strokeRect(-0.44, 0.3, 0.88, 0.28);
-  g.beginPath();
-  g.moveTo(-0.64, -0.14);
-  g.lineTo(0.64, -0.14);
-  g.stroke();
-  g.restore();
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.08;
-  g.stroke();
-  // Remaches
-  g.fillStyle = 'rgba(226,232,240,.75)';
-  for (const [x, y] of [[-0.5, -0.6], [0.5, -0.6], [-0.5, 0.6], [0.5, 0.6]]) {
-    g.beginPath();
-    g.arc(x, y, 0.035, 0, TAU);
-    g.fill();
-  }
-
-  // Antena parabólica en el techo
-  g.strokeStyle = '#94a3b8';
-  g.lineWidth = 0.06;
-  g.beginPath();
-  g.moveTo(0.22, -0.74);
-  g.lineTo(0.38, -1.02);
-  g.stroke();
-  g.save();
-  g.translate(0.42, -1.12);
-  g.rotate(-0.5);
-  const dish = g.createLinearGradient(-0.3, 0, 0.3, 0);
-  dish.addColorStop(0, '#64748b');
-  dish.addColorStop(0.5, '#f1f5f9');
-  dish.addColorStop(1, '#475569');
-  g.fillStyle = dish;
-  g.beginPath();
-  g.ellipse(0, 0, 0.32, 0.12, 0, 0, Math.PI);
-  g.fill();
-  g.strokeStyle = '#cbd5e1';
-  g.lineWidth = 0.03;
-  g.beginPath();
-  g.moveTo(0, 0.02);
-  g.lineTo(0, -0.2);
-  g.stroke();
-  g.restore();
-
-  // Mástil de antena izquierdo
-  g.strokeStyle = '#94a3b8';
-  g.lineWidth = 0.05;
-  g.beginPath();
-  g.moveTo(-0.3, -0.74);
-  g.lineTo(-0.3, -1.32);
-  g.stroke();
-
-  // Marco del lente central
-  g.fillStyle = '#050816';
-  g.beginPath();
-  g.arc(0, 0.06, 0.32, 0, TAU);
-  g.fill();
-  g.strokeStyle = rgba(c.a, 0.8);
-  g.lineWidth = 0.05;
-  g.stroke();
-}
+export const modelOf = (skin) => MODELS[skin.model] ?? MODELS.recon;
 
 function staticSprite(skin, ppu) {
+  const M = modelOf(skin);
   const bucket = Math.max(6, Math.ceil(ppu / 4) * 4);
   const key = `${skin.id}:${bucket}`;
   let spr = cache.get(key);
   if (spr) return spr;
-  const w = Math.ceil(EXT_X * 2 * bucket);
-  const h = Math.ceil(EXT_Y * 2 * bucket);
+  const w = Math.ceil(M.ext[0] * 2 * bucket);
+  const h = Math.ceil(M.ext[1] * 2 * bucket);
   spr = canvas(w, h);
   const g = spr.getContext('2d');
   g.translate(w / 2, h / 2);
   g.scale(bucket, bucket);
-  drawStatic(g, skin);
-  if (cache.size > 40) cache.clear();
+  M.draw(g, skin.colors, skin);
+  if (cache.size > 60) cache.clear();
   cache.set(key, spr);
   return spr;
 }
 
 // -------------------------------------------------------------------------------------
-//  Auras animadas por skin
+//  Auras animadas por unidad
 // -------------------------------------------------------------------------------------
 const AURAS = {
+  // Halo astral de Seraph: anillo elíptico sobre la cabeza con estrellas que lo recorren
+  halo(g, c, t) {
+    g.strokeStyle = rgba(c.a, 0.55);
+    g.lineWidth = 0.08;
+    g.beginPath();
+    g.ellipse(0, -1.75, 0.95, 0.24, 0, 0, TAU);
+    g.stroke();
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const a = t * 1.3 + (i * TAU) / 4;
+      g.globalAlpha = 0.6 + 0.4 * Math.sin(a);
+      g.drawImage(glowDot(i % 2 ? c.b : '#ffffff'), Math.cos(a) * 0.95 - 0.25, -1.75 + Math.sin(a) * 0.24 - 0.25, 0.5, 0.5);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
   ghost(g, c, t) {
     for (let i = 0; i < 2; i++) {
       const k = (t * 0.6 + i * 0.5) % 1;
@@ -394,100 +139,344 @@ const AURAS = {
   },
 };
 
+
 // -------------------------------------------------------------------------------------
-//  Piezas vivas
+//  Partes móviles propias de cada modelo (encima del sprite)
 // -------------------------------------------------------------------------------------
-function flame(g, c, t, thrust) {
-  const f = 0.75 + 0.2 * Math.sin(t * 41) + 0.12 * Math.sin(t * 23) + thrust * 0.9;
-  g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = 0.85;
-  g.drawImage(glowDot(c.flame), -0.75, 0.62, 1.5, 1.1 + f * 1.4);
-  g.globalAlpha = 1;
-  // Núcleo blanco + envoltura del color de la skin
-  for (const [w, col, k] of [[0.26, c.flame, 1.25], [0.13, '#ffffff', 0.8]]) {
-    g.fillStyle = col;
+const LIVE = {
+  // Rotores de las cuatro góndolas (disco borroso que gira) y arcos entre bobinas
+  volt(g, c, t, o) {
+    g.globalCompositeOperation = 'lighter';
+    for (const [i, [x, y]] of [[-1.45, -1.05], [1.45, -1.05], [-1.45, 1.05], [1.45, 1.05]].entries()) {
+      g.globalAlpha = 0.22;
+      g.beginPath();
+      g.ellipse(x, y, 0.55, 0.55, 0, 0, TAU);
+      g.fillStyle = rgba(c.a, 0.4);
+      g.fill();
+      g.globalAlpha = 0.55;
+      const a = t * 38 + i;
+      g.strokeStyle = '#e2e8f0';
+      g.lineWidth = 0.05;
+      g.beginPath();
+      g.moveTo(x + Math.cos(a) * 0.52, y + Math.sin(a) * 0.52);
+      g.lineTo(x - Math.cos(a) * 0.52, y - Math.sin(a) * 0.52);
+      g.stroke();
+    }
+    // Chispa entre bobinas cada cierto tiempo (más frecuente con la habilidad)
+    const k = (t * (o.boost ? 6 : 1.3)) % 1;
+    if (k < 0.18) {
+      g.globalAlpha = 1 - k / 0.18;
+      zigzag(g, -1.45, -1.23, 1.45, -1.23, c.b, 0.04, t);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+  // Esquirlas que orbitan el prisma
+  aurora(g, c, t) {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.1 + (i * TAU) / 3;
+      const x = Math.cos(a) * 1.55;
+      const y = Math.sin(a) * 0.55 + 0.1;
+      const s = 0.16 + 0.05 * Math.sin(a);
+      g.globalAlpha = Math.sin(a) > 0 ? 1 : 0.55; // por delante / por detrás
+      g.beginPath();
+      g.moveTo(x, y - s * 1.6);
+      g.lineTo(x + s, y);
+      g.lineTo(x, y + s * 1.6);
+      g.lineTo(x - s, y);
+      g.closePath();
+      g.fillStyle = i % 2 ? c.b : c.a;
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  },
+  // Drones acoplados en sus bahías (desaparecen mientras están desplegados)
+  warden(g, c, t, o) {
+    if (o.deployed) return;
+    for (const [i, [x, y, a]] of WARDEN_BAYS.entries()) {
+      g.save();
+      g.translate(x * 0.86, y * 0.86 + Math.sin(t * 3 + i) * 0.02);
+      g.rotate(a + Math.PI / 2);
+      g.beginPath();
+      g.moveTo(0, -0.14);
+      g.lineTo(0.16, 0.12);
+      g.lineTo(-0.16, 0.12);
+      g.closePath();
+      g.fillStyle = c.a;
+      g.fill();
+      g.restore();
+    }
+  },
+  // Manecillas del reloj y anillo de engranaje que avanza a saltos
+  chrono(g, c, t) {
+    const tick = Math.floor(t * 2) + Math.min(1, ((t * 2) % 1) * 6);
+    for (const [len, w, sp, col] of [[0.55, 0.06, TAU / 60, c.a], [0.38, 0.09, TAU / 720, c.b]]) {
+      const a = tick * sp * 30 - Math.PI / 2;
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      g.stroke();
+    }
+    g.fillStyle = '#e0f2fe';
     g.beginPath();
-    g.moveTo(-w, 0.95);
-    g.quadraticCurveTo(0, 0.95 + f * k * 1.3, w, 0.95);
+    g.arc(0, 0, 0.07, 0, TAU);
     g.fill();
+  },
+  // Alas que "respiran" con un brillo que las recorre
+  seraph(g, c, t) {
+    const k = (t * 0.5) % 1;
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.5 * Math.sin(k * Math.PI);
+    for (const s of [-1, 1]) g.drawImage(glowDot(c.a), s * (0.4 + k * 1.6) - 0.35, -0.6 - k * 0.3, 0.7, 0.7);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+};
+
+// Rayo en zigzag (arcos eléctricos)
+export function zigzag(g, x0, y0, x1, y1, col, w, seed, n = 7, amp = 0.18) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L;
+  const ny = dx / L;
+  g.beginPath();
+  g.moveTo(x0, y0);
+  for (let i = 1; i < n; i++) {
+    const o = Math.sin(seed * 91 + i * 12.9898) * 43758.5453;
+    const r = (o - Math.floor(o) - 0.5) * 2 * amp * L * 0.25;
+    g.lineTo(x0 + (dx * i) / n + nx * r, y0 + (dy * i) / n + ny * r);
+  }
+  g.lineTo(x1, y1);
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.stroke();
+}
+
+// -------------------------------------------------------------------------------------
+//  Llamas, propulsores, luces y destello
+// -------------------------------------------------------------------------------------
+function flames(g, M, c, t, thrust, sputter) {
+  g.globalCompositeOperation = 'lighter';
+  for (const [i, [x, y, w, len]] of M.engines.entries()) {
+    let f = (0.75 + 0.2 * Math.sin(t * 41 + i) + 0.12 * Math.sin(t * 23 + i * 2) + thrust * 0.9) * len;
+    if (sputter) {
+      // Motor averiado: tose y se apaga a ratos
+      const n = Math.sin(t * 17 + i * 5) + Math.sin(t * 7.3 + i);
+      if (n < -1.1) continue;
+      f *= 0.55 + 0.25 * Math.sin(t * 53 + i);
+    }
+    g.globalAlpha = 0.8;
+    g.drawImage(glowDot(c.flame), x - w * 2.8, y - w * 1.3, w * 5.6, w * 4 + f * 1.4);
+    g.globalAlpha = 1;
+    for (const [ww, col, k] of [[w, c.flame, 1.25], [w * 0.5, '#ffffff', 0.8]]) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(x - ww, y);
+      g.quadraticCurveTo(x, y + f * k * 1.3, x + ww, y);
+      g.fill();
+    }
   }
   g.globalCompositeOperation = 'source-over';
 }
 
 // Propulsores laterales: soplidos cortos cuando la nave cambia de dirección.
-function rcs(g, c, side, t) {
+function rcs(g, M, c, side, t) {
   if (Math.abs(side) < 0.15) return;
   const s = Math.sign(side);
   const k = Math.min(1, Math.abs(side));
-  const flick = 0.7 + 0.3 * Math.sin(t * 60);
+  const x = M.ext[0] * 0.38;
   g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = k * flick;
-  // Los chorros salen del lado contrario al movimiento
-  for (const y of [-0.55, 0.55]) g.drawImage(glowDot(c.flame), -s * 1.05 - 0.45, y - 0.2, 0.9, 0.4);
+  g.globalAlpha = k * (0.7 + 0.3 * Math.sin(t * 60));
+  for (const y of [-0.5, 0.5]) g.drawImage(glowDot(c.flame), -s * x - 0.45, y - 0.2, 0.9, 0.4);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 }
 
-function lights(g, c, t, style) {
-  // Luces de navegación: roja a babor, verde a estribor, alternadas
-  const tip = style === 'ring' ? 2.7 : style === 'delta' || style === 'prism' ? 2.8 : 2.66;
-  const on = (t * 1.25) % 1;
+const colOf = (c, k) => (k === 'a' ? c.a : k === 'b' ? c.b : k);
+
+function lights(g, M, c, t, flicker) {
   g.globalCompositeOperation = 'lighter';
-  for (const [x, col, phase] of [[-tip, '#f43f5e', 0], [tip, '#34d399', 0.5]]) {
-    const v = Math.max(0, 1 - Math.abs(on - phase) * 6);
-    if (v <= 0) continue;
+  for (const [x, y, k, hz, ph, size] of M.lights) {
+    let v = Math.max(0, 1 - Math.abs(((t * hz + ph) % 1) - 0.5) * 5);
+    if (flicker && Math.sin(t * 29 + x * 7) > 0.4) v *= 0.15; // luces que fallan
+    if (v <= 0.02) continue;
     g.globalAlpha = v;
-    g.drawImage(glowDot(col), x - 0.4, -0.4, 0.8, 0.8);
+    g.drawImage(glowDot(colOf(c, k)), x - size / 2, y - size / 2, size, size);
   }
-  // Baliza superior y lente central
-  g.globalAlpha = Math.sin(t * 4) > 0.3 ? 1 : 0.2;
-  g.drawImage(glowDot(c.a), -0.62, -1.68, 0.64, 0.64);
-  g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3);
-  g.drawImage(glowDot(c.glow), -0.6, -0.54, 1.2, 1.2);
+  // Núcleo (lente, reactor, estrella…)
+  const [cx, cy, cr] = M.core;
+  g.globalAlpha = (0.7 + 0.3 * Math.sin(t * 3)) * (flicker ? 0.6 + 0.4 * Math.sin(t * 41) : 1);
+  g.drawImage(glowDot(c.glow), cx - cr, cy - cr, cr * 2, cr * 2);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.arc(0, 0.06, 0.1, 0, TAU);
-  g.fill();
 }
 
-// Destello que barre los paneles cada pocos segundos.
-function glint(g, style, t) {
+// Destello que barre la nave cada pocos segundos (recortado a su silueta)
+function glint(g, M, skin, t) {
   const p = (t * 0.35) % 1;
   if (p > 0.35) return;
-  const x = -3 + (p / 0.35) * 6;
-  g.save();
-  g.clip(panelPath(style));
+  const W = M.ext[0];
+  const x = -W + (p / 0.35) * W * 2;
   const gr = g.createLinearGradient(x - 0.5, -1, x + 0.5, 1);
   gr.addColorStop(0, 'rgba(255,255,255,0)');
-  gr.addColorStop(0.5, 'rgba(255,255,255,.55)');
+  gr.addColorStop(0.5, 'rgba(255,255,255,.35)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.save();
+  if (M.glint) g.clip(M.glint(skin));
+  else {
+    g.beginPath();
+    g.ellipse(0, 0, W * 0.8, M.ext[1] * 0.8, 0, 0, TAU);
+    g.clip();
+  }
   g.globalCompositeOperation = 'lighter';
   g.fillStyle = gr;
-  g.fillRect(-3, -1.2, 6, 2.4);
+  g.fillRect(-W, -M.ext[1], W * 2, M.ext[1] * 2);
   g.restore();
+}
+
+// -------------------------------------------------------------------------------------
+//  Daños acumulados: cada vida perdida agrega una herida en el siguiente punto del modelo
+//  (quemadura, grietas, fuga de energía de su color). Desde el 2º daño las luces fallan
+//  y los motores tosen.
+// -------------------------------------------------------------------------------------
+const CRACKS = new Map();
+function cracksFor(id, i) {
+  const key = `${id}:${i}`;
+  let c = CRACKS.get(key);
+  if (c) return c;
+  let seed = [...key].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 9) >>> 0;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  c = [];
+  for (let k = 0; k < 4; k++) {
+    let a = rnd() * TAU;
+    const pts = [0, 0];
+    let x = 0;
+    let y = 0;
+    for (let s = 0; s < 3; s++) {
+      a += (rnd() - 0.5) * 1.2;
+      x += Math.cos(a) * (0.12 + rnd() * 0.14);
+      y += Math.sin(a) * (0.12 + rnd() * 0.14);
+      pts.push(x, y);
+    }
+    c.push(pts);
+  }
+  CRACKS.set(key, c);
+  return c;
+}
+
+function damage(g, M, skin, t, level) {
+  const c = skin.colors;
+  for (let i = 0; i < Math.min(level, M.dmg.length); i++) {
+    const [x, y] = M.dmg[i];
+    // Quemadura
+    const gr = g.createRadialGradient(x, y, 0, x, y, 0.55);
+    gr.addColorStop(0, 'rgba(10,5,2,.85)');
+    gr.addColorStop(0.5, 'rgba(40,16,4,.45)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - 0.55, y - 0.55, 1.1, 1.1);
+    // Grietas incandescentes
+    g.lineCap = 'round';
+    for (const pts of cracksFor(skin.id, i)) {
+      g.beginPath();
+      g.moveTo(x + pts[0], y + pts[1]);
+      for (let k = 2; k < pts.length; k += 2) g.lineTo(x + pts[k], y + pts[k + 1]);
+      g.strokeStyle = 'rgba(0,0,0,.8)';
+      g.lineWidth = 0.1;
+      g.stroke();
+      g.strokeStyle = rgba(c.leak, 0.55 + 0.35 * Math.sin(t * 9 + i * 2));
+      g.lineWidth = 0.04;
+      g.stroke();
+    }
+    // Fuga de energía que parpadea
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.45 + 0.45 * Math.abs(Math.sin(t * (7 + i * 3) + i));
+    g.drawImage(glowDot(c.leak), x - 0.42, y - 0.42, 0.84, 0.84);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+// -------------------------------------------------------------------------------------
+//  Animación en reposo (desplazamiento/rotación/escala suaves según la unidad)
+// -------------------------------------------------------------------------------------
+function idle(g, kind, t) {
+  switch (kind) {
+    case 'bob': g.translate(0, Math.sin(t * 1.6) * 0.07); break;
+    case 'hover': g.translate(Math.sin(t * 13) * 0.015, Math.sin(t * 2.4) * 0.05 + Math.sin(t * 17) * 0.012); break;
+    case 'sway': g.rotate(Math.sin(t * 1.3) * 0.05); break;
+    case 'pulse': { const k = 1 + Math.sin(t * 2.2) * 0.02; g.scale(k, k); break; }
+    case 'drift': g.translate(Math.sin(t * 0.7) * 0.06, Math.cos(t * 0.9) * 0.05); break;
+    case 'tick': g.rotate(Math.sin(Math.floor(t * 2) * 1.3) * 0.015); break;
+    case 'float': g.translate(0, Math.sin(t * 1.1) * 0.1); g.rotate(Math.sin(t * 0.8) * 0.03); break;
+    default: break;
+  }
 }
 
 // -------------------------------------------------------------------------------------
 //  API: el contexto ya viene trasladado/rotado/escalado (1 unidad = radio de la nave)
 //  boost: 0..1 habilidad activa · thrust: 0..1 velocidad · side: -1..1 giro lateral
+//  o: { dmg: vidas perdidas, deployed: drones fuera (Warden) }
 // -------------------------------------------------------------------------------------
-export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0) {
+export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {}) {
   const c = skin.colors;
+  const M = modelOf(skin);
+  const dmg = o.dmg ?? 0;
   const m = g.getTransform();
   const ppu = Math.hypot(m.a, m.b);
 
+  g.save();
+  idle(g, skin.motion?.idle, t);
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = 0.28 + boost * 0.5;
   g.drawImage(glowDot(c.glow), -4.4, -4.4, 8.8, 8.8);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  AURAS[skin.style.aura]?.(g, c, t);
+  AURAS[skin.style?.aura]?.(g, c, t);
 
-  flame(g, c, t, thrust);
-  rcs(g, c, side, t);
-  g.drawImage(staticSprite(skin, ppu), -EXT_X, -EXT_Y, EXT_X * 2, EXT_Y * 2);
-  glint(g, skin.style.panels, t + skin.id.length);
-  lights(g, c, t, skin.style.panels);
+  flames(g, M, c, t, thrust, dmg >= 2);
+  rcs(g, M, c, side, t);
+  // Nova gira lentamente sobre sí misma (los pétalos siguen al sol)
+  if (skin.motion?.idle === 'spin') {
+    g.save();
+    g.rotate(t * 0.25);
+    g.drawImage(staticSprite(skin, ppu), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+    g.restore();
+  } else {
+    g.drawImage(staticSprite(skin, ppu), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+  }
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed });
+  if (dmg) damage(g, M, skin, t, dmg);
+  glint(g, M, skin, t + skin.id.length);
+  lights(g, M, c, t, dmg >= 2);
+  g.restore();
+}
+
+// Silueta (catálogo/hangar bloqueado): el modelo relleno de un solo color con borde.
+export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,184,.55)') {
+  const M = modelOf(skin);
+  const m = g.getTransform();
+  const ppu = Math.hypot(m.a, m.b);
+  const spr = staticSprite(skin, ppu);
+  const tmp = canvas(spr.width, spr.height);
+  const tg = tmp.getContext('2d');
+  tg.drawImage(spr, 0, 0);
+  tg.globalCompositeOperation = 'source-in';
+  tg.fillStyle = rim;
+  tg.fillRect(0, 0, tmp.width, tmp.height);
+  const W = M.ext[0];
+  const H = M.ext[1];
+  g.drawImage(tmp, -W, -H, W * 2, H * 2);
+  tg.globalCompositeOperation = 'source-over';
+  tg.clearRect(0, 0, tmp.width, tmp.height);
+  tg.drawImage(spr, 0, 0);
+  tg.globalCompositeOperation = 'source-in';
+  tg.fillStyle = fill;
+  tg.fillRect(0, 0, tmp.width, tmp.height);
+  const k = 0.94;
+  g.drawImage(tmp, -W * k, -H * k, W * 2 * k, H * 2 * k);
 }

@@ -1,14 +1,14 @@
 // Arranque: conecta módulos, gestiona el ciclo de partida y corre el loop.
 import { BALANCE as B } from './config/balance.js';
-import { SKINS, getSkin, isUnlocked } from './config/skins.js';
+import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks } from './config/skins.js';
 import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { initInput, poll, press, flush } from './core/input.js';
 import * as store from './core/storage.js';
 import { on } from './core/events.js';
-import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState } from './core/audio.js';
+import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine } from './core/audio.js';
 import { setLang, detectLang } from './core/i18n.js';
-import { updatePlayer } from './game/player.js';
+import { updatePlayer, stopAbility } from './game/player.js';
 import { updateOrbits } from './game/orbital.js';
 import { updateWaves } from './game/waves.js';
 import { tickScoring } from './game/scoring.js';
@@ -22,8 +22,12 @@ import { initMilestones } from './ui/milestones.js';
 import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
 import { resetTrail } from './game/trail.js';
 import { initFx } from './game/fx.js';
+import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 
 const save = store.load();
+migrateUnlocks(save);
+refreshUnlocks(save);
+store.save();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas, G);
@@ -67,6 +71,7 @@ function equip(id) {
 
 function startRun(mode) {
   document.activeElement?.blur?.();
+  stopAbility(G);
   clearAll(G);
   clearParticles();
   resetRun(mode);
@@ -82,6 +87,7 @@ function startRun(mode) {
   resetMusicState();
   muffleMusic(false);
   playMusic(mode);
+  startEngine(G.skin);
 }
 
 function pause() {
@@ -90,6 +96,7 @@ function pause() {
   loop.setPaused(true);
   ui.show('pause');
   muffleMusic(true);
+  stopEngine();
 }
 
 function resume() {
@@ -99,9 +106,13 @@ function resume() {
   loop.setPaused(false);
   ui.show(null);
   muffleMusic(false);
+  startEngine(G.skin);
 }
 
 function toMenu() {
+  stopAbility(G);
+  stopEngine();
+  G.death = null;
   clearAll(G);
   clearParticles();
   G.phase = 'menu';
@@ -115,28 +126,32 @@ function toMenu() {
 
 function finalize() {
   const s = save.stats;
-  const before = new Set(SKINS.filter((k) => isUnlocked(k, save)).map((k) => k.id));
   s.games++;
   s.expelled += G.stats.expelled;
   s.absorbed += G.stats.absorbed;
   s.bestCombo = Math.max(s.bestCombo, G.combo.max);
   s.bestWave = Math.max(s.bestWave, G.wave.n);
+  if (G.mode === 'caos') s.caosWave = Math.max(s.caosWave, G.wave.n);
+  s.distance += G.stats.dist * 100; // 1 u de mundo = 100 km de órbita
   const record = G.score > (save.best[G.mode] ?? 0);
   if (record) save.best[G.mode] = G.score;
+  const fresh = refreshUnlocks(save); // desbloqueos persistentes (sin duplicados)
   store.save();
   return {
     score: G.score, best: save.best[G.mode], record, wave: G.wave.n, combo: G.combo.max,
     expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
-    unlocked: SKINS.filter((k) => !before.has(k.id) && isUnlocked(k, save)),
+    unlocked: fresh,
   };
 }
 
 on('gameover', () => {
+  stopAbility(G);
   const result = finalize();
+  // Si la nave se destruye, el informe final espera a que termine su secuencia
   setTimeout(() => {
     hud.show(false);
     ui.showOver(result);
-  }, 900);
+  }, 900 + deathTime(G) * 1000);
   // Tras el estribillo de fin de partida vuelve el ambiente del menú
   setTimeout(() => G.phase === 'over' && playMusic('menu'), 3200);
 });
@@ -168,6 +183,7 @@ function update(rawDt) {
   } else if (G.phase === 'over') {
     updateOrbits(G, dt); // el campo sigue moviéndose detrás del informe final
   }
+  tickShipFx(G, dt);
   sweep(G);
   updateParticles(dt);
 }
@@ -190,6 +206,7 @@ initAudio(save.sound, save.music);
 playMusic('menu');
 initParticles();
 initFx();
+initShipFx(G);
 initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
 initMilestones(document.getElementById('hud'));
 initInput(canvas);

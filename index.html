@@ -153,7 +153,7 @@
           <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="dock__n mono">01</span><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono">Skins</small></button>
           <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b>Logros</b><small class="mono">Trofeos</small></button>
           <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="dock__n mono">03</span><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b>Misiones</b><small class="mono">Semanal</small></button>
-          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="dock__n mono">04</span><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b>Archivo</b><small class="mono">Lore</small></button>
+          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="dock__n mono">04</span><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b><small class="mono" data-i18n="menu.archiveSub"></small></button>
           <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="dock__n mono">05</span><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b>Ranking</b><small class="mono">Global</small></button>
           <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="dock__n mono">06</span><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono">Guía</small></button>
         </nav>
@@ -163,23 +163,50 @@
 
   <!-- ============ HANGAR ============ -->
   <section class="screen" data-screen="hangar">
-    <div class="panel panel--wide">
+    <div class="panel panel--wide station">
       <header class="panel__head">
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
         <h2 class="panel__title" data-i18n="hangar.title"></h2>
+        <span class="chip mono panel__count" data-hangar="count">1 / 10</span>
       </header>
-      <div class="hangar">
-        <div class="hangar__stage">
-          <canvas class="hangar__preview" data-hangar="preview"></canvas>
-          <h3 class="hangar__name" data-hangar="name"></h3>
-          <p class="hangar__ability mono" data-hangar="ability"></p>
-          <p class="hangar__desc" data-hangar="desc"></p>
+      <p class="station__sub mono" data-i18n="hangar.station"></p>
+      <div class="station__body">
+        <div class="bay">
+          <div class="bay__frame">
+            <i class="corners"></i>
+            <canvas class="bay__view" data-hangar="preview"></canvas>
+            <canvas class="bay__view" data-hangar="demo" hidden></canvas>
+            <div class="bay__lock" data-hangar="lock" hidden>
+              <svg class="i"><use href="#i-lock"/></svg>
+              <b data-i18n="hangar.demoLocked"></b>
+              <ul data-hangar="lockReq"></ul>
+            </div>
+            <p class="bay__cap mono" data-hangar="demoCap" hidden data-i18n="hangar.demoHint"></p>
+            <span class="bay__tag bay__tag--rarity mono" data-hangar="rarity"></span>
+            <span class="bay__tag bay__tag--cls mono" data-hangar="cls"></span>
+            <span class="bay__scan"></span>
+          </div>
+          <div class="seg bay__tabs">
+            <button class="seg__btn" data-action="hview" data-view="model" data-i18n="hangar.model"></button>
+            <button class="seg__btn" data-action="hview" data-view="demo" data-i18n="hangar.demo"></button>
+          </div>
+        </div>
+        <div class="dossier" data-hangar="dossier">
+          <p class="dossier__code mono" data-hangar="code"></p>
+          <h3 class="dossier__name" data-hangar="name"></h3>
+          <p class="dossier__desc" data-hangar="desc"></p>
+          <section class="ability-card">
+            <p class="ability-card__label mono" data-i18n="hangar.ability"></p>
+            <h4 class="ability-card__name"><svg class="i"><use href="#i-bolt"/></svg><span data-hangar="abName"></span></h4>
+            <p class="ability-card__desc" data-hangar="abDesc"></p>
+            <p class="ability-card__chips" data-hangar="abChips"></p>
+          </section>
           <dl class="stats" data-hangar="stats"></dl>
-          <p class="hangar__req" data-hangar="req" hidden></p>
+          <div class="req" data-hangar="req"></div>
           <button class="btn btn--primary" data-action="equip" data-hangar="equip"></button>
         </div>
-        <ul class="hangar__grid" data-hangar="grid"></ul>
       </div>
+      <ul class="hangar__grid" data-hangar="grid"></ul>
     </div>
   </section>
 
@@ -205,13 +232,12 @@
     </div>
   </section>
   <section class="screen" data-screen="archive">
-    <div class="panel panel--narrow">
+    <div class="panel panel--wide">
       <header class="panel__head">
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
-        <h2 class="panel__title">Archivo</h2>
+        <h2 class="panel__title" data-i18n="archive.title"></h2><span class="chip mono panel__count" data-count="archive">0 / 10</span>
       </header>
-      <ul class="list" data-list="archive"></ul>
-      <div class="empty" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><p>Los registros de O.R.B.I.T. se desbloquean jugando.</p></div>
+      <ul class="catalog" data-list="archive"></ul>
     </div>
   </section>
   <section class="screen" data-screen="ranking">

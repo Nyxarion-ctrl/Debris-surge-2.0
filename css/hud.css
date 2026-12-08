@@ -164,6 +164,7 @@
 /* =========================================================================
    SURGE listo: el botón de habilidad late y brilla
    ========================================================================= */
+.ctrl--ability.is-active { color: #fff; box-shadow: 0 0 0 2px var(--accent), 0 0 26px var(--accent); }
 .ctrl--ability.is-ready { color: #fff; animation: surge-ready 1.1s ease-in-out infinite; }
 .ctrl--ability.is-ready::after {
   content: '';

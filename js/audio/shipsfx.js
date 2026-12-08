@@ -1,0 +1,327 @@
+// Identidad sonora de cada unidad del hangar (se suma al banco general de js/audio/sfx.js,
+// que no se modifica): motor en marcha, propulsión, habilidad (activación, ejecución, final),
+// impactos, daño acumulativo, averías y destrucción final sincronizada con js/game/shipfx.js.
+import { A, onReady } from './engine.js';
+import { voice } from './synth.js';
+import { SFX } from './sfx.js';
+
+let DRY;
+let WET;
+let HALL;
+onReady(() => {
+  DRY = A.sfx;
+  const mk = (amt) => {
+    const g = A.ctx.createGain();
+    const s = A.ctx.createGain();
+    s.gain.value = amt;
+    g.connect(A.sfx);
+    g.connect(s).connect(A.revSfx);
+    return g;
+  };
+  WET = mk(0.45);
+  HALL = mk(1);
+});
+
+const now = () => A.ctx.currentTime;
+const R = (a, b) => a + Math.random() * (b - a);
+const ok = () => A.ctx && A.sfxOn && A.ctx.state === 'running';
+const last = new Map();
+const gate = (k, gap) => {
+  const t = now();
+  if (t - (last.get(k) ?? -1) < gap) return false;
+  last.set(k, t);
+  return true;
+};
+
+// Atajos de timbre
+const noise = (dest, t, type, f, f2, d, vol, q = 1, a = 0.004) => voice(dest, t, { wave: 'noise', flt: [type, f, f2, d, q], a, d, vol });
+const tone = (dest, t, wave, f, f2, d, vol, extra = {}) => voice(dest, t, { wave, f, f2, pt: d * 0.8, d, vol, ...extra });
+const boom = (t, f, d, vol, dest = WET) => tone(dest, t, 'sine', f, f * 0.3, d, vol);
+const bell = (t, n, d, vol, dest = HALL) => voice(dest, t, { wave: 'sine', n, fm: [3.5, 2, d * 0.7], d, vol });
+const pad = (t, notes, dur, vol, wave = 'sine', dest = HALL) =>
+  notes.forEach((n) => voice(dest, t, { wave, n, vib: [5, 10], a: Math.min(0.5, dur * 0.3), d: 0.3, s: 0.8, dur, r: 0.6, vol }));
+
+// ═══ MOTOR EN MARCHA (bucle continuo, responde a la velocidad y al daño) ═════════════
+// osc: [forma, Hz, volumen, desafinación] · flt: [tipo, Hz, Q] · lfo: [Hz, profundidad]
+const ENGINES = {
+  recon: { osc: [['sawtooth', 55, 0.5, 0], ['sine', 110, 0.4, 0]], flt: ['lowpass', 320, 1.5] },
+  phantom: { osc: [['sine', 70, 0.6, 0]], noise: ['bandpass', 900, 3, 0.5], flt: ['lowpass', 1400, 0.7] },
+  volt: { osc: [['square', 120, 0.25, 0], ['sawtooth', 200, 0.3, 7]], flt: ['bandpass', 1300, 1.2], lfo: [28, 0.5] },
+  nova: { osc: [['sine', 82, 0.5, 0], ['triangle', 164, 0.35, 6], ['sine', 246, 0.15, -6]], flt: ['lowpass', 900, 0.7], lfo: [0.4, 0.2] },
+  titan: { osc: [['sawtooth', 41, 0.7, 0], ['sawtooth', 41.6, 0.5, 0]], noise: ['lowpass', 220, 0.8, 0.6], flt: ['lowpass', 190, 2], drive: 3 },
+  aurora: { osc: [['sine', 220, 0.35, 0], ['sine', 330, 0.25, 4], ['sine', 440, 0.12, -4]], flt: ['lowpass', 2400, 0.7], lfo: [3.2, 0.25] },
+  warden: { osc: [['sawtooth', 96, 0.4, 0], ['sawtooth', 97.5, 0.4, 0]], flt: ['bandpass', 600, 1.6], lfo: [9, 0.35] },
+  chrono: { osc: [['sine', 98, 0.5, 0], ['triangle', 196, 0.2, 0]], flt: ['lowpass', 700, 0.7] },
+  quantum: { osc: [['sine', 36, 0.55, 0], ['sine', 37.3, 0.5, 0]], noise: ['lowpass', 400, 1, 0.3], flt: ['lowpass', 500, 1], lfo: [0.25, 0.3] },
+  seraph: { osc: [['sine', 261.6, 0.3, 0], ['sine', 329.6, 0.22, 5], ['sine', 392, 0.2, -5]], flt: ['lowpass', 3000, 0.7], lfo: [5, 0.08] },
+};
+const ENGINE_VOL = 0.07;
+
+let eng = null;
+
+export function startEngine(skin) {
+  stopEngine();
+  onReady(() => {
+    if (eng) return;
+    const ctx = A.ctx;
+    const E = ENGINES[skin.voice] ?? ENGINES.recon;
+    const out = ctx.createGain();
+    out.gain.value = 0.0001;
+    out.gain.setTargetAtTime(ENGINE_VOL, ctx.currentTime, 0.4);
+    out.connect(A.sfx);
+    const trem = ctx.createGain();
+    trem.connect(out);
+    const flt = ctx.createBiquadFilter();
+    [flt.type, flt.frequency.value, flt.Q.value] = E.flt;
+    let head = flt;
+    if (E.drive) {
+      const ws = ctx.createWaveShaper();
+      const c = new Float32Array(256);
+      for (let i = 0; i < 256; i++) c[i] = Math.tanh(((i / 255) * 2 - 1) * E.drive);
+      ws.curve = c;
+      flt.connect(ws);
+      head = ws;
+    }
+    head.connect(trem);
+    const nodes = [out, trem, flt];
+    const oscs = E.osc.map(([wave, f, vol, det]) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = wave;
+      o.frequency.value = f;
+      o.detune.value = det;
+      g.gain.value = vol;
+      o.connect(g).connect(flt);
+      o.start();
+      nodes.push(o, g);
+      return o;
+    });
+    if (E.noise) {
+      const src = ctx.createBufferSource();
+      src.buffer = A.noise;
+      src.loop = true;
+      const nf = ctx.createBiquadFilter();
+      const ng = ctx.createGain();
+      [nf.type, nf.frequency.value, nf.Q.value, ng.gain.value] = E.noise;
+      src.connect(nf).connect(ng).connect(flt);
+      src.start();
+      nodes.push(src, nf, ng);
+    }
+    if (E.lfo) {
+      const l = ctx.createOscillator();
+      const lg = ctx.createGain();
+      l.frequency.value = E.lfo[0];
+      lg.gain.value = E.lfo[1];
+      trem.gain.value = 1 - E.lfo[1];
+      l.connect(lg).connect(trem.gain);
+      l.start();
+      nodes.push(l, lg);
+    }
+    eng = { out, flt, oscs, base: E.osc.map((o) => o[1]), f0: E.flt[1], nodes, voice: skin.voice, crackT: 0 };
+  });
+}
+
+export function stopEngine(fade = 0.25) {
+  if (!eng) return;
+  const e = eng;
+  eng = null;
+  const t = A.ctx.currentTime;
+  e.out.gain.cancelScheduledValues(t);
+  e.out.gain.setTargetAtTime(0.0001, t, fade / 3);
+  setTimeout(() => {
+    for (const n of e.nodes) {
+      try { n.stop?.(); } catch { /* ya detenido */ }
+      n.disconnect();
+    }
+  }, fade * 1000 + 300);
+}
+
+// Se llama varias veces por segundo: propulsión (velocidad) y averías (daño)
+export function tickEngine(thrust, dmg, dt) {
+  if (!eng || !A.ctx || A.ctx.state !== 'running') return;
+  const t = now();
+  const wob = dmg >= 2 ? 1 + (Math.random() - 0.5) * 0.06 : 1;
+  eng.oscs.forEach((o, i) => o.frequency.setTargetAtTime(eng.base[i] * (1 + thrust * 0.18) * wob, t, 0.08));
+  eng.flt.frequency.setTargetAtTime(eng.f0 * (1 + thrust * 1.6), t, 0.1);
+  // Motor dañado: baja de potencia y "tose" a ratos
+  const drop = dmg >= 2 && Math.random() < 0.12 ? 0.25 : 1;
+  eng.out.gain.setTargetAtTime(ENGINE_VOL * (1 - dmg * 0.12) * drop * (0.85 + thrust * 0.35), t, 0.06);
+  // Averías: chasquidos eléctricos desde el primer daño, más con cada vida perdida
+  if (dmg && A.sfxOn && (eng.crackT -= dt) <= 0) {
+    eng.crackT = R(0.7, 1.8) / dmg;
+    for (let i = 0; i < 1 + dmg; i++) noise(DRY, t + R(0, 0.12), 'bandpass', R(2500, 6000), 0, 0.02, 0.05 * dmg, 4);
+  }
+}
+
+// ═══ HABILIDAD: activación (+ capa sostenida durante su duración) ═════════════════════
+const START = {
+  shockwave: () => SFX.ability(),
+  phase(t, d) {
+    noise(WET, t, 'bandpass', 3500, 400, 0.6, 0.2, 2);
+    tone(HALL, t, 'sine', 880, 220, 0.7, 0.08, { vib: [7, 40] });
+    voice(HALL, t + 0.1, { wave: 'sine', f: 440, vib: [3, 30], a: 0.3, d: 0.3, s: 0.6, dur: d - 0.4, r: 0.4, vol: 0.025 });
+  },
+  emp(t) {
+    tone(DRY, t, 'sawtooth', 180, 2400, 0.22, 0.09, { flt: ['bandpass', 1500, 4000, 0.2, 3] });
+    noise(DRY, t + 0.2, 'highpass', 3000, 0, 0.12, 0.3);
+    boom(t + 0.2, 140, 0.35, 0.35);
+  },
+  plasma(t, d) {
+    noise(WET, t, 'lowpass', 400, 3000, 0.5, 0.3);
+    tone(WET, t, 'sine', 110, 440, 0.5, 0.18);
+    voice(WET, t + 0.2, { wave: 'noise', flt: ['bandpass', 1100, 0, 0, 0.8], a: 0.2, d: 0.3, s: 0.8, dur: d - 0.4, r: 0.4, vol: 0.06 });
+    voice(WET, t + 0.2, { wave: 'sawtooth', f: 73, flt: ['lowpass', 500], a: 0.2, d: 0.3, s: 0.8, dur: d - 0.4, r: 0.4, vol: 0.03, vib: [6, 20] });
+  },
+  railbeam(t, d) {
+    tone(DRY, t, 'square', 80, 1400, 0.35, 0.06, { flt: ['lowpass', 600, 5000, 0.35] });
+    boom(t + 0.3, 90, 0.4, 0.4);
+    voice(WET, t + 0.3, { wave: 'sawtooth', f: 220, uni: [3, 25], flt: ['bandpass', 1400, 0, 0, 2], a: 0.03, d: 0.2, s: 0.8, dur: d - 0.5, r: 0.3, vol: 0.06 });
+  },
+  contain(t, d) {
+    [76, 83, 88, 95].forEach((n, i) => bell(t + i * 0.05, n, 0.9, 0.06));
+    pad(t + 0.2, [64, 71, 76], d - 0.5, 0.02, 'triangle');
+  },
+  drones(t) {
+    for (let i = 0; i < 4; i++) {
+      noise(DRY, t + i * 0.09, 'bandpass', 1800, 0, 0.04, 0.2, 3);
+      tone(WET, t + i * 0.09, 'sawtooth', 300, 900, 0.25, 0.03, { flt: ['bandpass', 1200, 0, 0, 2] });
+    }
+  },
+  stasis(t, d) {
+    for (let i = 0; i < 8; i++) tone(DRY, t + 0.3 * (1 - (1 - i / 8) ** 2), 'sine', 1900, 0, 0.04, 0.07, { fm: [2.3, 1.5, 0.03] });
+    tone(WET, t + 0.25, 'sawtooth', 420, 70, 0.9, 0.06, { flt: ['lowpass', 2000, 200, 0.9] });
+    bell(t + 0.3, 45, 2.4, 0.12);
+    voice(HALL, t + 0.4, { wave: 'sine', f: 98, a: 0.3, d: 0.4, s: 0.7, dur: d - 0.6, r: 0.5, vol: 0.05, vib: [0.5, 15] });
+  },
+  singularity(t, d) {
+    tone(WET, t, 'sine', 140, 28, 0.8, 0.45);
+    noise(WET, t, 'lowpass', 200, 2500, 0.5, 0.2);
+    voice(WET, t + 0.3, { wave: 'sine', f: 32, a: 0.3, d: 0.3, s: 0.9, dur: d - 0.5, r: 0.4, vol: 0.13, vib: [0.6, 30] });
+    voice(HALL, t + 0.3, { wave: 'noise', flt: ['lowpass', 300, 0, 0, 1], a: 0.4, d: 0.3, s: 0.7, dur: d - 0.5, r: 0.4, vol: 0.08 });
+  },
+  constellation(t, d) {
+    pad(t, [60, 64, 67, 72, 76], d - 0.4, 0.03, 'triangle');
+    [84, 88, 91, 96].forEach((n, i) => bell(t + 0.1 + i * 0.07, n, 1.6, 0.05));
+    noise(HALL, t, 'highpass', 6000, 0, 1.6, 0.05);
+  },
+};
+
+// Ejecución: cada acción de la habilidad sobre una pieza
+const FX = {
+  zap: (t) => { noise(DRY, t, 'highpass', 2500, 0, 0.08, 0.3); tone(DRY, t, 'square', R(900, 1500), 300, 0.08, 0.04); },
+  phaseCut: (t) => { noise(WET, t, 'bandpass', 2600, 900, 0.12, 0.12, 2); tone(WET, t, 'sine', 1200, 600, 0.1, 0.04); },
+  burn: (t) => { noise(DRY, t, 'bandpass', 2000, 600, 0.25, 0.16, 1.2); tone(DRY, t, 'sine', 300, 120, 0.15, 0.06); },
+  beamHit: (t) => voice(WET, t, { wave: 'sine', f: R(1400, 2200), fm: [2.76, 1.4, 0.1], d: 0.2, vol: 0.07 }),
+  trap: (t) => bell(t, 88 + ((Math.random() * 4) | 0) * 2, 0.4, 0.035, WET),
+  release: (t) => { noise(HALL, t, 'highpass', 5000, 0, 0.5, 0.12); [76, 81, 88].forEach((n, i) => bell(t + i * 0.04, n, 0.8, 0.05)); },
+  ram: (t) => { tone(DRY, t, 'triangle', 220, 80, 0.08, 0.12); noise(DRY, t, 'bandpass', 2500, 0, 0.03, 0.15, 3); },
+  consume: (t) => tone(WET, t, 'sine', R(500, 800), 60, 0.25, 0.08),
+  collapse: (t) => { boom(t, 70, 0.9, 0.5); noise(WET, t, 'lowpass', 3000, 100, 0.8, 0.3); },
+  starCut: (t) => bell(t, [84, 86, 88, 91, 93][(Math.random() * 5) | 0], 0.6, 0.05, WET),
+  ascend: (t) => { pad(t, [55, 62, 67, 71, 74], 1.4, 0.04, 'triangle'); boom(t, 60, 1.2, 0.4); noise(HALL, t, 'highpass', 5000, 0, 1.5, 0.08); },
+};
+
+const END = {
+  phase: (t) => { noise(WET, t, 'bandpass', 400, 3500, 0.4, 0.12, 2); tone(WET, t, 'sine', 220, 880, 0.35, 0.05); },
+  emp: (t) => { for (let i = 0; i < 3; i++) noise(DRY, t + i * 0.07, 'bandpass', 5000, 0, 0.02, 0.08, 4); },
+  plasma: (t) => noise(WET, t, 'lowpass', 2500, 200, 0.6, 0.12),
+  railbeam: (t) => tone(WET, t, 'sawtooth', 880, 60, 0.6, 0.06, { flt: ['lowpass', 3000, 200, 0.6] }),
+  drones: (t) => { for (let i = 0; i < 4; i++) noise(DRY, t + i * 0.08, 'bandpass', 2200, 0, 0.03, 0.15, 4); },
+  stasis: (t) => tone(WET, t, 'sawtooth', 70, 420, 0.6, 0.06, { flt: ['lowpass', 200, 2000, 0.6] }),
+};
+
+// ═══ IMPACTO RECIBIDO: capa propia sobre el golpe general (sfx.hit) ════════════════════
+const HIT = {
+  satellite: (t) => { voice(WET, t, { wave: 'sine', f: 480, fm: [2.4, 2, 0.2], d: 0.5, vol: 0.08 }); },
+  ship: (t) => { boom(t, 70, 0.4, 0.3, DRY); noise(DRY, t, 'lowpass', 900, 0, 0.25, 0.15); },
+  drone: (t) => { for (let i = 0; i < 4; i++) noise(DRY, t + i * 0.04, 'bandpass', R(3000, 6000), 0, 0.02, 0.15, 4); },
+  entity: (t) => { tone(HALL, t, 'sine', 600, 150, 0.4, 0.08, { vib: [12, 60] }); },
+};
+
+// ═══ DESTRUCCIÓN FINAL (mismos tiempos que js/game/shipfx.js) ══════════════════════════
+const blast = (t, k = 1) => {
+  boom(t, 85, 1, 0.55 * k);
+  noise(WET, t, 'lowpass', 3200, 90, 1, 0.45 * k, 0.8);
+  noise(DRY, t, 'highpass', 4000, 0, 0.06, 0.3 * k);
+};
+const DEATH = {
+  breakup(t) {
+    noise(DRY, t, 'bandpass', 1800, 0, 0.2, 0.25);
+    noise(DRY, t + 0.35, 'bandpass', 2400, 0, 0.2, 0.25);
+    blast(t + 0.95);
+    for (let i = 0; i < 4; i++) voice(WET, t + 1 + i * 0.12, { wave: 'sine', f: R(1500, 3000), fm: [2.76, 1.4, 0.2], d: 0.3, vol: 0.05 });
+  },
+  glitch(t) {
+    for (let i = 0; i < 10; i++) voice(DRY, t + i * 0.075, { wave: 'square', f: R(200, 2400), d: 0.05, vol: 0.05, flt: ['bandpass', 1500, 0, 0, 2] });
+    noise(HALL, t + 0.8, 'highpass', 4000, 0, 0.6, 0.2);
+    tone(HALL, t + 0.8, 'sine', 1800, 200, 0.5, 0.07);
+  },
+  overload(t) {
+    tone(DRY, t, 'sawtooth', 200, 3200, 1, 0.06, { flt: ['bandpass', 1000, 5000, 1, 4] });
+    for (const k of [0.3, 0.6, 0.8]) noise(DRY, t + k, 'highpass', 3000, 0, 0.1, 0.25);
+    blast(t + 1.0, 0.9);
+    noise(WET, t + 1.0, 'bandpass', 4000, 600, 0.5, 0.25, 2);
+  },
+  solarflare(t) {
+    noise(WET, t, 'highpass', 800, 0, 1.1, 0.12, 1, 0.9);
+    tone(WET, t, 'sine', 220, 1760, 1.1, 0.06);
+    blast(t + 1.1, 1.1);
+    [64, 71, 76].forEach((n, i) => bell(t + 1.15 + i * 0.05, n, 1.6, 0.05));
+  },
+  reactor(t) {
+    for (const k of [0.2, 0.55]) { boom(t + k, 110, 0.4, 0.35, DRY); noise(DRY, t + k, 'lowpass', 2000, 0, 0.3, 0.25); }
+    tone(WET, t, 'sawtooth', 60, 30, 1.1, 0.08, { drive: 4 });
+    blast(t + 1.15, 1.25);
+  },
+  shatter(t) {
+    for (let i = 0; i < 5; i++) noise(DRY, t + i * 0.16, 'bandpass', R(3000, 6000), 0, 0.03, 0.12, 5);
+    noise(HALL, t + 0.9, 'highpass', 5000, 0, 0.8, 0.3);
+    for (let i = 0; i < 7; i++) bell(t + 0.9 + i * 0.03, 84 + ((Math.random() * 12) | 0), 0.9, 0.05);
+  },
+  scatter(t) {
+    for (let i = 0; i < 6; i++) tone(DRY, t + 0.05 + i * 0.04, 'sawtooth', 400, 1200, 0.2, 0.03, { flt: ['bandpass', 1400, 0, 0, 2] });
+    blast(t + 1.0);
+  },
+  rewind(t) {
+    for (let i = 0; i < 14; i++) tone(DRY, t + 1.2 * (1 - (1 - i / 14) ** 0.6), 'sine', 1900, 0, 0.04, 0.06, { fm: [2.3, 1.5, 0.03] });
+    tone(WET, t + 0.4, 'sawtooth', 300, 40, 0.8, 0.07, { flt: ['lowpass', 2000, 100, 0.8] });
+    bell(t + 1.2, 40, 3, 0.2);
+    noise(HALL, t + 1.2, 'highpass', 5000, 0, 0.8, 0.15);
+  },
+  collapse(t) {
+    noise(WET, t, 'lowpass', 150, 6000, 1, 0.3, 1, 0.95);
+    tone(WET, t, 'sine', 60, 900, 1, 0.08);
+    boom(t + 1.0, 55, 1.4, 0.7);
+    noise(HALL, t + 1.0, 'lowpass', 2500, 80, 1.2, 0.3);
+  },
+  ascend(t) {
+    pad(t, [57, 64, 69, 73, 76], 1.3, 0.035, 'triangle');
+    noise(HALL, t, 'highpass', 3000, 0, 1.3, 0.06, 1, 1.2);
+    [81, 85, 88, 93, 97].forEach((n, i) => bell(t + 1.3 + i * 0.06, n, 2, 0.06));
+    boom(t + 1.3, 70, 1.2, 0.4);
+  },
+};
+
+// ═══ API ═════════════════════════════════════════════════════════════════════════════
+export const SHIP_SFX = {
+  abilityStart(skin) {
+    if (!ok()) return;
+    START[skin.ability.id]?.(now(), skin.ability.dur);
+  },
+  abilityFx(kind) {
+    if (!ok() || !gate(kind, kind === 'trap' ? 0.05 : 0.04)) return;
+    FX[kind]?.(now());
+  },
+  abilityEnd(id) {
+    if (!ok()) return;
+    END[id]?.(now());
+  },
+  hit(skin) {
+    if (!ok()) return;
+    HIT[skin.cls]?.(now());
+  },
+  death(type) {
+    if (!ok()) return;
+    DEATH[type]?.(now());
+  },
+};

@@ -8,6 +8,8 @@ import { drawParticles } from './particles.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
+import { drawAbility } from './abilities.js';
+import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
@@ -15,9 +17,17 @@ import { TAU } from './physics.js';
 const GEO = B.geo;
 const SH = { x: 0, y: 0, r: 0, z: 0 };
 
+// Vista mínima del mundo para dibujar habilidades (misma forma que su adaptador)
+const ABILITY_VIEW = {
+  get sat() { return VIEW_G.sat; },
+  get debris() { return VIEW_G.debris; },
+  active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
+};
+let VIEW_G = null;
 const HAZARD = '#f43f5e'; // rojo de peligro: no lo usa ninguna categoría de debris
 
 export function createRenderer(canvas, G) {
+  VIEW_G = G;
   const ctx = canvas.getContext('2d', { alpha: false });
 
   function resize() {
@@ -57,10 +67,17 @@ export function createRenderer(canvas, G) {
       drawOrbitZone(ctx, G, rt);
       drawPlanet(ctx, G, rt);
       drawDebris(ctx, rt);
+      if (G.ability) {
+        world();
+        drawAbility(ctx, ABILITY_VIEW, G.ability, rt, 1 / G.S);
+      }
       if (G.phase === 'playing' || G.phase === 'paused') {
         if (G.phase === 'playing') pushTrail(G.sat.x, G.sat.y, Math.hypot(G.sat.vx, G.sat.vy), dt);
         world();
         drawPlayer(ctx, rt);
+      } else if (G.death) {
+        world();
+        drawDying(ctx, rt);
       }
       world();
       drawParticles(ctx, G);
@@ -173,6 +190,20 @@ export function createRenderer(canvas, G) {
     ctx.globalAlpha = 1;
   }
 
+  // La destrucción final: la nave tiembla/cambia según su secuencia hasta desaparecer
+  function drawDying(ctx, rt) {
+    const look = deathLook(G);
+    if (!look) return;
+    const s = G.sat;
+    drawDeathOverlay(ctx, G, look, rt, 1 / G.S);
+    const jx = (Math.random() - 0.5) * look.j;
+    const jy = (Math.random() - 0.5) * look.j;
+    ctx.globalAlpha = look.a;
+    place(s.x + jx, s.y + jy - (look.rise ?? 0), s.bank + (look.spin ?? 0), B.sat.r * 0.9 * look.s);
+    drawSatellite(ctx, G.skin, rt, look.heat ?? 0, 0, 0, { dmg: s.dmg, deployed: look.deployed });
+    ctx.globalAlpha = 1;
+  }
+
   function drawPlayer(ctx, rt) {
     const s = G.sat;
     const sk = G.skin;
@@ -227,10 +258,12 @@ export function createRenderer(canvas, G) {
 
     // Nave (parpadea si es invulnerable tras un golpe)
     if (s.invuln > 0 && Math.sin(rt * 40) > 0) ctx.globalAlpha = 0.35;
-    const boost = G.mods.some((m) => m.src.startsWith('ab:')) ? 1 : 0;
+    const ab = G.ability?.id;
+    if (ab === 'phase') ctx.globalAlpha = 0.45 + 0.2 * Math.sin(rt * 14); // fase espectral
+    const boost = ab ? 1 : 0;
     const speed = Math.hypot(s.vx, s.vy);
     place(s.x, s.y, s.bank, B.sat.r * 0.9);
-    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), Math.max(-1, Math.min(1, s.vx / 0.6)));
+    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), Math.max(-1, Math.min(1, s.vx / 0.6)), { dmg: s.dmg, deployed: ab === 'drones' });
     ctx.globalAlpha = 1;
   }
 

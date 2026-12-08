@@ -12,7 +12,8 @@ const MS = B.milestones;
 export function addSurge(G, amount) {
   const s = G.sat;
   if (s.surge >= 1) return;
-  s.surge = Math.min(1, s.surge + amount);
+  // Cada unidad carga su habilidad a su ritmo (las más poderosas tardan más)
+  s.surge = Math.min(1, s.surge + amount * (G.skin?.charge ?? 1));
   if (s.surge >= 1) emit('surgeReady');
 }
 
@@ -53,10 +54,11 @@ export function newChain(G) {
   return id;
 }
 
-export function onAbsorb(G, d) {
+// fromAbility: recogido por una habilidad (no recarga el medidor SURGE, evita bucles)
+export function onAbsorb(G, d, fromAbility = false) {
   if (G.phase !== 'playing') return;
   bump(G, 1);
-  addSurge(G, SG.absorb);
+  if (!fromAbility) addSurge(G, SG.absorb);
   G.stats.absorbed++;
   const pts = award(G, d.type.pts);
   const pu = d.type.pu;
@@ -84,6 +86,16 @@ export function onExpel(G, d) {
   }
   emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), pts, color: d.type.color });
   return true;
+}
+
+// Desintegrado por una habilidad: puntúa como una expulsión (sin carambola ni SURGE).
+export function onDestroy(G, d) {
+  d.dead = true;
+  if (G.phase !== 'playing') return;
+  bump(G, 1);
+  G.stats.expelled++;
+  const pts = award(G, d.type.pts * B.score.expelMul);
+  emit('expel', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), pts, color: d.type.color });
 }
 
 export function onClean(G) {
@@ -115,7 +127,9 @@ export function damage(G, x, y, planet = false) {
   emit('comboEnd');
   if (G.modeCfg.time) G.timeLeft = Math.max(0, G.timeLeft - G.modeCfg.hitPenalty);
   else G.lives--;
-  emit('hit', { x, y, planet });
+  // Daño acumulativo de la nave: cada vida perdida deja una herida visible y audible
+  s.dmg = Math.min(3, s.dmg + 1);
+  emit('hit', { x, y, planet, dmg: s.dmg });
   if (!G.modeCfg.time && G.lives <= 0) endRun(G);
   return true;
 }

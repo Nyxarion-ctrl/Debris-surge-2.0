@@ -1,69 +1,190 @@
-// Naves del hangar: colores, estilo visual, stats y habilidad. Fuente única para canvas y UI.
-// style.panels: wide | split | delta | heavy | ring | prism · style.aura: none | ghost | sun | ring | orbitals | prism | clock
+// Catálogo de unidades del hangar: FUENTE ÚNICA de datos para el juego, el hangar, el
+// catálogo (Archivo), la demo de habilidades y el audio. Los textos (descripción, nombre de
+// habilidad, requisitos) están en js/config/lang/* con la clave del id.
+//
+//  cls      satellite | ship | drone | entity          (categoría tecnológica)
+//  rarity   common | rare | epic | legendary | mythic
+//  model    modelo de js/game/art/ships.js             (silueta, motores, luces, daños)
+//  motion   follow (seguimiento del puntero) · speed (teclado) · bank (alabeo) · idle (animación
+//           en reposo: bob | hover | sway | spin | pulse | drift | tick | float)
+//  stats    field · pulse · energy (multiplicadores, 1 = base)
+//  charge   velocidad de carga del medidor SURGE (la "recarga" de la habilidad)
+//  ability  id de js/game/abilities.js + parámetros (dur s, radius u, …)
+//  death    secuencia de destrucción (js/game/shipfx.js)
+//  voice    identidad sonora (js/audio/shipsfx.js)
+//  req      lista de condiciones (todas) — null = desbloqueada desde el inicio
+export const RARITY = {
+  common: { color: '#94a3b8', rank: 0 },
+  rare: { color: '#38bdf8', rank: 1 },
+  epic: { color: '#a855f7', rank: 2 },
+  legendary: { color: '#f59e0b', rank: 3 },
+  mythic: { color: '#f43f5e', rank: 4 },
+};
+
 export const SKINS = [
   {
-    id: 'recon', name: 'Orbital Recon',
-    colors: { body: '#241044', a: '#22d3ee', b: '#a855f7', glow: '#22d3ee', flame: '#fb923c' },
+    id: 'recon', name: 'Orbital Recon', cls: 'satellite', rarity: 'common', model: 'recon',
+    colors: { body: '#241044', a: '#22d3ee', b: '#a855f7', glow: '#22d3ee', flame: '#fb923c', leak: '#fb923c' },
     style: { panels: 'wide', aura: 'none' },
+    motion: { follow: 1, speed: 1, bank: 1, idle: 'bob' },
     stats: { field: 1, pulse: 1, energy: 1 },
-    ability: { id: 'sweep', cd: 14, burst: { radius: 1.6, force: 1.35 } },
+    charge: 1,
+    ability: { id: 'shockwave', dur: 0.75, radius: 0.6, force: 1.3 },
+    death: 'breakup', voice: 'recon',
     req: null,
   },
   {
-    id: 'phantom', name: 'Phantom Recon',
-    colors: { body: '#0f172a', a: '#e2e8f0', b: '#67e8f9', glow: '#a5f3fc', flame: '#67e8f9' },
-    style: { panels: 'delta', aura: 'ghost' },
-    stats: { field: 0.95, pulse: 1, energy: 1.2 },
-    ability: { id: 'phase', cd: 18, dur: 4, mods: { invuln: 1 } },
-    req: { kind: 'score', n: 5000 },
+    id: 'phantom', name: 'Phantom Wraith', cls: 'ship', rarity: 'rare', model: 'phantom',
+    colors: { body: '#0b1220', a: '#e2e8f0', b: '#67e8f9', glow: '#a5f3fc', flame: '#67e8f9', leak: '#67e8f9' },
+    style: { aura: 'ghost' },
+    motion: { follow: 1.35, speed: 1.15, bank: 1.4, idle: 'sway' },
+    stats: { field: 0.92, pulse: 0.95, energy: 1.2 },
+    charge: 0.95,
+    ability: { id: 'phase', dur: 4.5, radius: 0.055 },
+    death: 'glitch', voice: 'phantom',
+    req: [{ kind: 'score', n: 5000 }],
   },
   {
-    id: 'nova', name: 'Solar Nova',
-    colors: { body: '#2a1205', a: '#fbbf24', b: '#f97316', glow: '#f59e0b', flame: '#fde68a' },
-    style: { panels: 'split', aura: 'sun' },
+    id: 'volt', name: 'Arc Tempest', cls: 'drone', rarity: 'rare', model: 'volt',
+    colors: { body: '#0c1630', a: '#60a5fa', b: '#facc15', glow: '#93c5fd', flame: '#bfdbfe', leak: '#facc15' },
+    style: { aura: 'none' },
+    motion: { follow: 1.2, speed: 1.1, bank: 0.6, idle: 'hover' },
+    stats: { field: 0.95, pulse: 1.1, energy: 1.05 },
+    charge: 0.95,
+    ability: { id: 'emp', dur: 1.1, radius: 0.5, targets: 8, hop: 0.085 },
+    death: 'overload', voice: 'volt',
+    req: [{ kind: 'expelled', n: 250 }],
+  },
+  {
+    id: 'nova', name: 'Solar Nova', cls: 'satellite', rarity: 'rare', model: 'nova',
+    colors: { body: '#2a1205', a: '#fbbf24', b: '#f97316', glow: '#f59e0b', flame: '#fde68a', leak: '#fb923c' },
+    style: { aura: 'sun' },
+    motion: { follow: 0.95, speed: 0.95, bank: 0.5, idle: 'spin' },
     stats: { field: 1.15, pulse: 0.95, energy: 1 },
-    ability: { id: 'supernova', cd: 16, dur: 5, mods: { field: 2 } },
-    req: { kind: 'score', n: 15000 },
+    charge: 0.9,
+    ability: { id: 'plasma', dur: 5, radius: 0.15, burn: 0.18 },
+    death: 'solarflare', voice: 'nova',
+    req: [{ kind: 'wave', n: 6 }],
   },
   {
-    id: 'titan', name: 'Golden Titan',
-    colors: { body: '#1c1408', a: '#facc15', b: '#d97706', glow: '#fde047', flame: '#fb923c' },
-    style: { panels: 'heavy', aura: 'ring' },
+    id: 'titan', name: 'Golden Titan', cls: 'ship', rarity: 'epic', model: 'titan',
+    colors: { body: '#1c1408', a: '#facc15', b: '#d97706', glow: '#fde047', flame: '#fb923c', leak: '#f97316' },
+    style: { aura: 'ring' },
+    motion: { follow: 0.78, speed: 0.85, bank: 0.7, idle: 'pulse' },
     stats: { field: 0.9, pulse: 1.3, energy: 0.9 },
-    ability: { id: 'hammer', cd: 16, dur: 6, mods: { pulseForce: 2 } },
-    req: { kind: 'expelled', n: 300 },
+    charge: 0.85,
+    ability: { id: 'railbeam', dur: 2.6, length: 0.62, width: 0.024, turns: 1.5, force: 0.95 },
+    death: 'reactor', voice: 'titan',
+    req: [{ kind: 'distance', n: 80000 }],
   },
   {
-    id: 'quantum', name: 'Quantum Void',
-    colors: { body: '#0d0420', a: '#a78bfa', b: '#ec4899', glow: '#8b5cf6', flame: '#c4b5fd' },
-    style: { panels: 'ring', aura: 'orbitals' },
-    stats: { field: 1.1, pulse: 1.1, energy: 1 },
-    ability: { id: 'singularity', cd: 20, dur: 3.5, mods: { field: 2.6 } },
-    req: { kind: 'wave', n: 8 },
-  },
-  {
-    id: 'aurora', name: 'Aurora Prism',
-    colors: { body: '#062a27', a: '#34d399', b: '#f472b6', glow: '#5eead4', flame: '#a7f3d0' },
-    style: { panels: 'prism', aura: 'prism' },
+    id: 'aurora', name: 'Aurora Prism', cls: 'entity', rarity: 'epic', model: 'aurora',
+    colors: { body: '#062a27', a: '#34d399', b: '#f472b6', glow: '#5eead4', flame: '#a7f3d0', leak: '#f472b6' },
+    style: { aura: 'prism' },
+    motion: { follow: 1.05, speed: 1, bank: 0.3, idle: 'float' },
     stats: { field: 1.05, pulse: 1, energy: 1.15 },
-    ability: { id: 'prism', cd: 18, dur: 6, mods: { score: 2 } },
-    req: { kind: 'combo', n: 40 },
+    charge: 0.85,
+    ability: { id: 'contain', dur: 4, radius: 0.3 },
+    death: 'shatter', voice: 'aurora',
+    req: [{ kind: 'combo', n: 40 }],
   },
   {
-    id: 'chrono', name: 'Chrono Bastion',
-    colors: { body: '#0a1a30', a: '#38bdf8', b: '#2dd4bf', glow: '#7dd3fc', flame: '#bae6fd' },
-    style: { panels: 'wide', aura: 'clock' },
+    id: 'warden', name: 'Warden Hive', cls: 'drone', rarity: 'epic', model: 'warden',
+    colors: { body: '#111a14', a: '#84cc16', b: '#f59e0b', glow: '#bef264', flame: '#d9f99d', leak: '#f59e0b' },
+    style: { aura: 'none' },
+    motion: { follow: 0.9, speed: 0.95, bank: 0.5, idle: 'drift' },
+    stats: { field: 1, pulse: 1.05, energy: 1.1 },
+    charge: 0.82,
+    ability: { id: 'drones', dur: 7, count: 4, speed: 1.15, range: 0.65 },
+    death: 'scatter', voice: 'warden',
+    req: [{ kind: 'absorbed', n: 2500 }],
+  },
+  {
+    id: 'chrono', name: 'Chrono Bastion', cls: 'satellite', rarity: 'legendary', model: 'chrono',
+    colors: { body: '#0a1a30', a: '#38bdf8', b: '#2dd4bf', glow: '#7dd3fc', flame: '#bae6fd', leak: '#7dd3fc' },
+    style: { aura: 'clock' },
+    motion: { follow: 0.9, speed: 0.95, bank: 0.4, idle: 'tick' },
     stats: { field: 1, pulse: 1.1, energy: 1.1 },
-    ability: { id: 'stasis', cd: 20, dur: 5, mods: { time: 0.45 } },
-    req: { kind: 'games', n: 25 },
+    charge: 0.78,
+    ability: { id: 'stasis', dur: 5, radius: 0.32, time: 0.45 },
+    death: 'rewind', voice: 'chrono',
+    req: [{ kind: 'caosWave', n: 8 }],
+  },
+  {
+    id: 'quantum', name: 'Quantum Void', cls: 'entity', rarity: 'legendary', model: 'quantum',
+    colors: { body: '#0d0420', a: '#a78bfa', b: '#ec4899', glow: '#8b5cf6', flame: '#c4b5fd', leak: '#ec4899' },
+    style: { aura: 'orbitals' },
+    motion: { follow: 1.1, speed: 1.05, bank: 0.2, idle: 'pulse' },
+    stats: { field: 1.1, pulse: 1.1, energy: 1 },
+    charge: 0.75,
+    ability: { id: 'singularity', dur: 3.5, radius: 0.5, pull: 2.6, eat: 0.05 },
+    death: 'collapse', voice: 'quantum',
+    req: [{ kind: 'blitz', n: 40000 }],
+  },
+  {
+    id: 'seraph', name: 'Seraph Ascendant', cls: 'entity', rarity: 'mythic', model: 'seraph',
+    colors: { body: '#1a1206', a: '#fde68a', b: '#f0abfc', glow: '#fbbf24', flame: '#fffbeb', leak: '#f0abfc' },
+    style: { aura: 'halo' },
+    motion: { follow: 1.15, speed: 1.1, bank: 0.35, idle: 'float' },
+    stats: { field: 1.15, pulse: 1.15, energy: 1.15 },
+    charge: 0.7,
+    ability: { id: 'constellation', dur: 6, nodes: 6, ring: 0.235, spin: 0.35 },
+    death: 'ascend', voice: 'seraph',
+    req: [{ kind: 'skins', n: 9 }, { kind: 'score', n: 150000 }, { kind: 'games', n: 60 }],
   },
 ];
 
 export const getSkin = (id) => SKINS.find((s) => s.id === id) ?? SKINS[0];
 
-export function reqValue(skin, save) {
+// Valor actual del jugador para una condición de desbloqueo
+export function reqValue(kind, save) {
   const s = save.stats;
-  return { score: save.best.normal, expelled: s.expelled, wave: s.bestWave, combo: s.bestCombo, games: s.games }[skin.req.kind];
+  switch (kind) {
+    case 'score': return save.best.normal;
+    case 'blitz': return save.best.blitz;
+    case 'expelled': return s.expelled;
+    case 'absorbed': return s.absorbed;
+    case 'wave': return s.bestWave;
+    case 'caosWave': return s.caosWave;
+    case 'combo': return s.bestCombo;
+    case 'games': return s.games;
+    case 'distance': return Math.floor(s.distance);
+    // Unidades ganadas sin contar las que piden esta misma condición (la propia Seraph)
+    case 'skins': return SKINS.filter((k) => !k.req?.some((r) => r.kind === 'skins') && isUnlocked(k, save)).length;
+    default: return 0;
+  }
 }
 
-export const isUnlocked = (skin, save) => !skin.req || reqValue(skin, save) >= skin.req.n;
+const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind, save) >= r.n);
+
+// Desbloqueo PERSISTENTE: una vez ganada, la unidad queda en save.unlocked para siempre
+// (aunque en el futuro cambien los requisitos). No hay estados duplicados.
+export const isUnlocked = (skin, save) => !skin.req || save.unlocked.includes(skin.id);
+
+// Revisa todas las condiciones y guarda las nuevas unidades. Devuelve las recién ganadas.
+// Varias pasadas: desbloquear una puede cumplir la condición "skins" de otra.
+export function refreshUnlocks(save) {
+  const fresh = [];
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (const sk of SKINS) {
+      if (!sk.req || save.unlocked.includes(sk.id) || !meets(sk, save)) continue;
+      save.unlocked.push(sk.id);
+      fresh.push(sk);
+      changed = true;
+    }
+    if (!changed) break;
+  }
+  return fresh;
+}
+
+// Partidas guardadas de la versión anterior: se respetan las naves que ya se habían ganado
+// con las reglas antiguas, para no quitarle nada al jugador.
+const LEGACY = { phantom: ['score', 5000], nova: ['score', 15000], titan: ['expelled', 300], quantum: ['wave', 8], aurora: ['combo', 40], chrono: ['games', 25] };
+export function migrateUnlocks(save) {
+  if (save.skinsV2) return;
+  for (const [id, [kind, n]] of Object.entries(LEGACY)) {
+    if (!save.unlocked.includes(id) && reqValue(kind, save) >= n) save.unlocked.push(id);
+  }
+  save.skinsV2 = true;
+}

@@ -22,6 +22,7 @@ export function updateOrbits(G, dt) {
 
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing') continue;
+    if (d.frozen) continue; // detenido por la cronostasis (Chrono Bastion)
     step(d, ts);
     d.rot += d.vr * ts;
     const r = (d.dist = Math.hypot(d.x, d.y));

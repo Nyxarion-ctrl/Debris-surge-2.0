@@ -1,15 +1,19 @@
-// Hangar: rejilla de naves con vista previa animada, stats, habilidad y requisito de desbloqueo.
-import { SKINS, getSkin, isUnlocked, reqValue } from '../config/skins.js';
+// Hangar · Estación orbital: bahía central con la unidad en su plataforma (o su demostración),
+// expediente técnico (clase, rareza, descripción, habilidad, características, requisitos) y
+// la rejilla con las 10 unidades. Todo sale de js/config/skins.js (fuente única).
+import { SKINS, RARITY, getSkin, isUnlocked, reqValue } from '../config/skins.js';
 import { t } from '../core/i18n.js';
-import { drawSatellite } from '../game/ship.js';
+import { drawSatellite, drawSilhouette } from '../game/ship.js';
+import { createDemo } from './demo.js';
 
-const STATS = ['field', 'pulse', 'energy'];
+const STATS = ['field', 'pulse', 'energy', 'speed'];
+const statOf = (sk, k) => (k === 'speed' ? (sk.motion.follow + sk.motion.speed) / 2 : sk.stats[k]);
 
-// Dibuja una nave centrada en un <canvas> ajustado a su tamaño CSS.
-export function drawPreview(canvas, skin, rt, zoom = 1) {
+// Prepara un <canvas> a su tamaño CSS y devuelve el contexto con el origen en el centro.
+function fit(canvas) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
-  if (!w || !h) return;
+  if (!w || !h) return null;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cw = Math.round(w * dpr);
   const ch = Math.round(h * dpr);
@@ -19,48 +23,197 @@ export function drawPreview(canvas, skin, rt, zoom = 1) {
   }
   const g = canvas.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  const s = (Math.min(w, h) / 9) * dpr * zoom; // 9 u de lado: el halo (r = 4,2 u) cabe sin cortarse
-  g.setTransform(s, 0, 0, s, canvas.width / 2, canvas.height / 2);
-  drawSatellite(g, skin, rt, 0);
+  g.clearRect(0, 0, cw, ch);
+  return { g, w: cw, h: ch, dpr };
+}
+
+// Nave centrada en un canvas (menú, tarjetas, catálogo). locked → silueta
+export function drawPreview(canvas, skin, rt, zoom = 1, locked = false) {
+  const c = fit(canvas);
+  if (!c) return;
+  const s = (Math.min(c.w, c.h) / 9) * zoom; // 9 u de lado: el halo cabe sin cortarse
+  c.g.setTransform(s, 0, 0, s, c.w / 2, c.h / 2);
+  if (locked) drawSilhouette(c.g, skin);
+  else drawSatellite(c.g, skin, rt, 0);
+}
+
+// Bahía de la estación: suelo en perspectiva, foco de luz, plataforma y la unidad flotando.
+function drawBay(canvas, skin, rt, locked, intro) {
+  const c = fit(canvas);
+  if (!c) return;
+  const { g, w, h } = c;
+  const rc = RARITY[skin.rarity].color;
+  const cx = w / 2;
+  const py = h * 0.74;
+  // Rejilla del suelo
+  g.strokeStyle = 'rgba(148,163,184,.12)';
+  g.lineWidth = 1;
+  g.beginPath();
+  for (let i = -8; i <= 8; i++) {
+    g.moveTo(cx + i * w * 0.02, py - h * 0.05);
+    g.lineTo(cx + i * w * 0.12, h);
+  }
+  for (let k = 0; k < 6; k++) {
+    const y = py - h * 0.05 + (h * 0.32) * (k / 5) ** 1.6;
+    g.moveTo(0, y);
+    g.lineTo(w, y);
+  }
+  g.stroke();
+  // Haz del foco
+  const beam = g.createLinearGradient(0, 0, 0, py);
+  beam.addColorStop(0, 'rgba(255,255,255,0)');
+  beam.addColorStop(1, `${rc}33`);
+  g.fillStyle = beam;
+  g.beginPath();
+  g.moveTo(cx - w * 0.06, 0);
+  g.lineTo(cx + w * 0.06, 0);
+  g.lineTo(cx + w * 0.26, py);
+  g.lineTo(cx - w * 0.26, py);
+  g.closePath();
+  g.fill();
+  // Plataforma con anillos de holograma
+  for (let i = 0; i < 3; i++) {
+    g.beginPath();
+    g.ellipse(cx, py, w * (0.22 + i * 0.06), h * (0.045 + i * 0.012), 0, 0, Math.PI * 2);
+    g.strokeStyle = i ? `${rc}${i === 1 ? '66' : '33'}` : rc;
+    g.lineWidth = (3 - i) * c.dpr * 0.6;
+    g.stroke();
+  }
+  const pad = g.createRadialGradient(cx, py, 0, cx, py, w * 0.22);
+  pad.addColorStop(0, `${rc}55`);
+  pad.addColorStop(1, `${rc}00`);
+  g.fillStyle = pad;
+  g.beginPath();
+  g.ellipse(cx, py, w * 0.22, h * 0.045, 0, 0, Math.PI * 2);
+  g.fill();
+  // Marcas giratorias sobre la plataforma
+  g.strokeStyle = `${rc}aa`;
+  g.lineWidth = 2 * c.dpr;
+  for (let i = 0; i < 6; i++) {
+    const a = rt * 0.6 + (i / 6) * Math.PI * 2;
+    g.beginPath();
+    g.ellipse(cx, py, w * 0.25, h * 0.055, 0, a, a + 0.25);
+    g.stroke();
+  }
+  // Unidad: entra con escala y destello al seleccionarla
+  const k = Math.min(1, intro / 0.45);
+  const ease = 1 - (1 - k) ** 3;
+  const s = (Math.min(w, h * 1.25) / 9.5) * (0.82 + 0.18 * ease);
+  const y = h * 0.44 + Math.sin(rt * 1.4) * h * 0.012;
+  g.globalAlpha = ease;
+  g.setTransform(s, 0, 0, s, cx, y);
+  if (locked) drawSilhouette(g, skin, '#060a14', `${rc}88`);
+  else drawSatellite(g, skin, rt, 0, 0.25, 0);
+  g.globalAlpha = 1;
+  if (k < 1) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = rc;
+    g.globalAlpha = 1 - k;
+    g.lineWidth = 3 * c.dpr;
+    g.beginPath();
+    g.ellipse(cx, py, w * (0.1 + k * 0.4), h * (0.02 + k * 0.08), 0, 0, Math.PI * 2);
+    g.stroke();
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+// Texto de cada condición de desbloqueo con su progreso actual
+export function reqLines(sk, save) {
+  if (!sk.req) return [];
+  return sk.req.map((r) => {
+    const v = Math.min(reqValue(r.kind, save), r.n);
+    return { text: t(`req.${r.kind}`, { n: r.n.toLocaleString() }), v, n: r.n, done: v >= r.n };
+  });
+}
+
+export function abilityChips(sk) {
+  const ab = sk.ability;
+  const range = ab.radius ?? ab.length ?? ab.range ?? ab.ring ?? 0;
+  return [
+    [t('hangar.range'), `${Math.round(range * 100)} km`],
+    [t('hangar.dur'), `${ab.dur.toLocaleString()} s`],
+    [t('hangar.charge'), `×${(1 / sk.charge).toFixed(2)}`],
+  ];
 }
 
 export function createHangar(root, { equip, getSave, getEquipped }) {
   const q = (k) => root.querySelector(`[data-hangar="${k}"]`);
   const grid = q('grid');
   const stage = q('preview');
+  const demoCanvas = q('demo');
+  const demo = createDemo(demoCanvas);
   let sel = 'recon';
+  let view = 'model';
+  let intro = 0;
+  let lastRt = 0;
 
   function build() {
     const save = getSave();
-    grid.replaceChildren(...SKINS.map((sk) => {
+    q('count').textContent = `${SKINS.filter((k) => isUnlocked(k, save)).length} / ${SKINS.length}`;
+    grid.replaceChildren(...SKINS.map((sk, i) => {
       const li = document.createElement('li');
       const locked = !isUnlocked(sk, save);
       li.innerHTML = `<button class="skin-card${locked ? ' is-locked' : ''}" data-action="pick" data-id="${sk.id}"
-        style="--c1:${sk.colors.a};--c2:${sk.colors.b}"><canvas></canvas><span class="skin-card__name">${sk.name}</span>
+        style="--c1:${sk.colors.a};--c2:${sk.colors.b};--rc:${RARITY[sk.rarity].color}">
+        <span class="skin-card__n mono">${String(i + 1).padStart(2, '0')}</span><canvas></canvas>
+        <span class="skin-card__name">${locked ? '???' : sk.name}</span>
         ${locked ? '<svg class="i skin-card__lock"><use href="#i-lock"/></svg>' : ''}</button>`;
       return li;
     }));
     // Las miniaturas se dibujan una vez, ya con el layout calculado.
-    grid.querySelectorAll('.skin-card').forEach((b) => drawPreview(b.querySelector('canvas'), getSkin(b.dataset.id), 0.4, 1.3));
+    grid.querySelectorAll('.skin-card').forEach((b) => {
+      const sk = getSkin(b.dataset.id);
+      drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25, b.classList.contains('is-locked'));
+    });
+  }
+
+  function setView(v) {
+    const sk = getSkin(sel);
+    const locked = !isUnlocked(sk, getSave());
+    view = v;
+    root.querySelectorAll('[data-action="hview"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === v));
+    const showDemo = v === 'demo' && !locked;
+    stage.hidden = showDemo;
+    demoCanvas.hidden = !showDemo;
+    q('lock').hidden = !(v === 'demo' && locked);
+    q('demoCap').hidden = !showDemo;
+    if (showDemo) demo.start(sk);
+    else demo.stop();
   }
 
   function select(id) {
     sel = id;
+    intro = 0;
     const sk = getSkin(id);
     const save = getSave();
     const locked = !isUnlocked(sk, save);
     const equipped = getEquipped() === id;
+    const rc = RARITY[sk.rarity].color;
     root.style.setProperty('--c1', sk.colors.a);
     root.style.setProperty('--c2', sk.colors.b);
+    root.style.setProperty('--rc', rc);
+    const idx = SKINS.indexOf(sk) + 1;
+    q('code').textContent = t('hangar.unit', { n: String(idx).padStart(2, '0'), t: SKINS.length });
     q('name').textContent = sk.name;
-    q('ability').textContent = `${t(`ab.${sk.ability.id}`)} · ${t('hangar.surge')}`;
-    q('desc').textContent = t(`ab.${sk.ability.id}.d`);
+    q('cls').textContent = t(`cls.${sk.cls}`);
+    q('rarity').textContent = t(`rarity.${sk.rarity}`);
+    q('desc').textContent = t(`skin.${sk.id}.d`);
+    q('abName').textContent = t(`ab.${sk.ability.id}`);
+    q('abDesc').textContent = t(`ab.${sk.ability.id}.d`);
+    q('abChips').innerHTML = abilityChips(sk).map(([k, v]) => `<span class="chip"><b>${k}</b> ${v}</span>`).join('');
     q('stats').innerHTML = STATS.map((k) => `<div class="stat"><dt>${t(`hangar.${k}`)}</dt>
-      <dd><i style="transform:scaleX(${(sk.stats[k] / 1.35).toFixed(3)})"></i></dd></div>`).join('');
+      <dd><i style="transform:scaleX(${Math.min(1, statOf(sk, k) / 1.35).toFixed(3)})"></i></dd></div>`).join('');
+    const lines = reqLines(sk, save);
     const req = q('req');
-    req.hidden = !locked;
-    if (locked) req.textContent = `${t(`req.${sk.req.kind}`, { n: sk.req.n.toLocaleString() })} · ${Math.min(reqValue(sk, save), sk.req.n).toLocaleString()}/${sk.req.n.toLocaleString()}`;
+    req.dataset.state = locked ? 'locked' : 'open';
+    req.innerHTML = locked
+      ? `<h4>${t('hangar.reqTitle')}</h4>${lines.map((l) => `<div class="req__row${l.done ? ' is-done' : ''}">
+          <span>${l.text}</span><span class="mono">${l.v.toLocaleString()}/${l.n.toLocaleString()}</span>
+          <i style="--p:${(l.v / l.n).toFixed(3)}"></i></div>`).join('')}`
+      : `<h4>${t('hangar.unlockedTitle')}</h4>`;
+    q('lockReq').innerHTML = lines.map((l) => `<li class="${l.done ? 'is-done' : ''}">${l.text}</li>`).join('');
     const btn = q('equip');
     btn.disabled = locked || equipped;
     btn.textContent = t(locked ? 'hangar.locked' : equipped ? 'hangar.equipped' : 'hangar.equip');
@@ -68,18 +221,34 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
       b.classList.toggle('is-selected', b.dataset.id === id);
       b.classList.toggle('is-equipped', b.dataset.id === getEquipped());
     });
+    // Animación de presentación del expediente
+    const dossier = q('dossier');
+    dossier.classList.remove('is-in');
+    void dossier.offsetWidth;
+    dossier.classList.add('is-in');
+    setView(view);
   }
 
   return {
     open() {
       build();
+      view = 'model';
       select(getEquipped());
     },
+    close() { demo.stop(); },
     select,
+    view: setView,
     equip() {
       equip(sel);
       select(sel);
     },
-    tick(rt) { drawPreview(stage, getSkin(sel), rt, 1.25); },
+    tick(rt) {
+      const dt = lastRt ? Math.min(0.05, rt - lastRt) : 0;
+      lastRt = rt;
+      intro += dt;
+      const sk = getSkin(sel);
+      if (!demoCanvas.hidden) demo.tick(rt);
+      else drawBay(stage, sk, rt, !isUnlocked(sk, getSave()), intro);
+    },
   };
 }

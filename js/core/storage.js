@@ -9,7 +9,9 @@ const DEFAULTS = {
   quality: 'auto',
   tutorial: false,
   best: { normal: 0, caos: 0, blitz: 0 },
-  stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0 },
+  stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
+  unlocked: [], // unidades del hangar ganadas (persistente)
+  skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
 };
 
 let data = structuredClone(DEFAULTS);
@@ -22,7 +24,9 @@ function merge(base, src) {
   for (const k of Object.keys(base)) {
     if (!(k in src)) continue;
     if (isObj(base[k])) merge(base[k], src[k]);
-    else if (typeof src[k] === typeof base[k]) base[k] = src[k];
+    else if (Array.isArray(base[k])) {
+      if (Array.isArray(src[k])) base[k] = src[k].filter((v) => typeof v === 'string');
+    } else if (typeof src[k] === typeof base[k]) base[k] = src[k];
   }
   return base;
 }

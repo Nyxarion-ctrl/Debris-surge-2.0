@@ -67,7 +67,7 @@ function reset(d) {
   d.mass = 1;
   d.state = '';
   d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
-  d.ballistic = d.held = d.noScore = d.dead = false;
+  d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
   return d;
 }
 

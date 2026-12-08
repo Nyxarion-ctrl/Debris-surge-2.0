@@ -1,10 +1,12 @@
-// Satélite del jugador: movimiento, campo de absorción, contacto, pulso y habilidad de skin.
+// Nave del jugador: movimiento (propio de cada unidad), campo de absorción, contacto, pulso
+// y habilidad especial de la unidad (js/game/abilities.js sobre el debris del juego).
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { clamp, radialImpulse, attract, damp } from './physics.js';
 import { mod, hasMod, addMod } from './modifiers.js';
-import { onAbsorb, damage, newChain } from './scoring.js';
+import { onAbsorb, onDestroy, damage, newChain } from './scoring.js';
 import { launch } from './orbital.js';
+import { startAbility, stepAbility, cancelAbility } from './abilities.js';
 
 const S = B.sat;
 const F = B.field;
@@ -18,22 +20,24 @@ export function updatePlayer(G, inp, dt) {
   if (s.cd > 0) s.cd -= dt;
   s.energy = Math.min(1, s.energy + P.regen * G.skin.stats.energy * dt);
   interact(G, dt);
+  if (G.ability && !stepAbility(world(G), G.ability, dt)) endAbility(G);
   if (inp.pulse) firePulse(G);
   if (inp.ability) useAbility(G);
 }
 
 function move(G, inp, dt) {
   const s = G.sat;
+  const mo = G.skin.motion;
   s.px = s.x;
   s.py = s.y;
   if (inp.axisX || inp.axisY) {
-    s.x += inp.axisX * S.keySpeed * dt;
-    s.y += inp.axisY * S.keySpeed * dt;
+    s.x += inp.axisX * S.keySpeed * mo.speed * dt;
+    s.y += inp.axisY * S.keySpeed * mo.speed * dt;
   } else if (inp.dragX || inp.dragY) {
     s.x += (inp.dragX / G.S) * S.touchGain;
     s.y += (inp.dragY / G.S) * S.touchGain;
   } else if (inp.mode === 'mouse' && inp.hasPointer) {
-    const k = 1 - Math.exp(-S.follow * dt);
+    const k = 1 - Math.exp(-S.follow * mo.follow * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;
     s.y += ((inp.y - G.oy) / G.S - s.y) * k;
   }
@@ -50,7 +54,10 @@ function move(G, inp, dt) {
   }
   s.vx = (s.x - s.px) / dt;
   s.vy = (s.y - s.py) / dt;
-  s.bank += (clamp(s.vx * 0.6, -0.4, 0.4) - s.bank) * Math.min(1, dt * 10);
+  G.stats.dist += Math.hypot(s.x - s.px, s.y - s.py);
+  // Alabeo propio: las naves se inclinan mucho, los drones y entidades casi nada
+  const bk = 0.4 * mo.bank;
+  s.bank += (clamp(s.vx * 0.6 * mo.bank, -bk, bk) - s.bank) * Math.min(1, dt * 10);
 }
 
 function interact(G, dt) {
@@ -137,13 +144,55 @@ export function firePulse(G, opts = {}) {
   emit('pulse', { x: s.x, y: s.y, r: R, hits, color: G.skin.colors.a });
 }
 
+// ─── Habilidad especial ──────────────────────────────────────────────────────────
+// Adaptador del juego para js/game/abilities.js (la demo del hangar usa otro con la misma forma)
+const W = {
+  G: null, sat: null, debris: null, chain: 0,
+  // type nulo = pieza ya devuelta al pool (una referencia guardada por la habilidad)
+  active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
+  kill(d) {
+    if (d.type.pu) return W.collect(d);
+    onDestroy(W.G, d);
+  },
+  collect(d) {
+    if (!d.type.absorb) return W.kill(d);
+    d.state = 'absorbing';
+    d.at = 0;
+    d.sx = d.x;
+    d.sy = d.y;
+    d.frozen = false;
+    onAbsorb(W.G, d, true);
+  },
+  launch: (d) => launch(d, W.chain),
+  mod: (src, mods, dur) => addMod(W.G, src, mods, dur),
+  fx: (kind, x, y) => emit('abilityFx', { id: W.G.ability?.id, skin: W.G.skin.id, kind, x, y }),
+};
+function world(G) {
+  W.G = G;
+  W.sat = G.sat;
+  W.debris = G.debris;
+  return W;
+}
+
 function useAbility(G) {
   const s = G.sat;
-  const ab = G.skin.ability;
-  // La habilidad no tiene tiempo de recarga: se gana llenando el medidor SURGE con combos
-  if (s.surge < 1) return emit('abilityFail');
+  // Se gana llenando el medidor SURGE con combos (cada unidad lo carga a su ritmo) y no se
+  // puede encadenar mientras la anterior sigue activa
+  if (s.surge < 1 || G.ability) return emit('abilityFail');
   s.surge = 0;
-  if (ab.burst) firePulse(G, { free: true, ...ab.burst });
-  if (ab.mods) addMod(G, `ab:${ab.id}`, ab.mods, ab.dur);
-  emit('ability', { id: ab.id, x: s.x, y: s.y, color: G.skin.colors.glow });
+  world(G).chain = newChain(G);
+  G.ability = startAbility(W, G.skin);
+  emit('ability', { id: G.skin.ability.id, skin: G.skin.id, x: s.x, y: s.y, color: G.skin.colors.glow });
+}
+
+function endAbility(G) {
+  emit('abilityEnd', { id: G.ability.id, skin: G.skin.id, x: G.sat.x, y: G.sat.y });
+  G.ability = null;
+}
+
+// Fin de partida o salida al menú: deja el debris en un estado limpio
+export function stopAbility(G) {
+  if (!G.ability) return;
+  cancelAbility(world(G), G.ability);
+  G.ability = null;
 }

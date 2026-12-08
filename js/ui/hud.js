@@ -67,6 +67,8 @@ export function createHud(root, G) {
       el.ability.style.setProperty('--p', v / 40);
       el.ability.classList.toggle('is-ready', v >= 40);
     });
+    // Habilidad en curso: el botón brilla con el color de la unidad
+    put('abOn', !!G.ability, (v) => el.ability.classList.toggle('is-active', v));
   }
 
   function toast(text, tone = 'accent') {

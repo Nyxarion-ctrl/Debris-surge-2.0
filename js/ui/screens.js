@@ -2,6 +2,7 @@
 import { t, getLang } from '../core/i18n.js';
 import { emit } from '../core/events.js';
 import { createHangar, drawPreview } from './hangar.js';
+import { buildCatalog } from './catalog.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -22,6 +23,8 @@ export function createScreens(cb, G) {
     current = name;
     document.body.dataset.screen = name ?? 'game';
     if (name === 'hangar') hangar.open();
+    else hangar.close();
+    if (name === 'archive') buildCatalog($('[data-list="archive"]'), $('[data-count="archive"]'), cb.getSave());
   }
 
   const actions = {
@@ -39,6 +42,7 @@ export function createScreens(cb, G) {
     quality: (b) => { cb.setQuality(b.dataset.q); refresh(); },
     howtoDone: () => { cb.howtoDone(); show(back); },
     pick: (b) => hangar.select(b.dataset.id),
+    hview: (b) => hangar.view(b.dataset.view),
     equip: () => hangar.equip(),
   };
 

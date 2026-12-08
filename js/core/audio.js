@@ -6,8 +6,9 @@ import { G } from './state.js';
 import { unlock, setSfxOn, setMusicOn, muffle } from '../audio/engine.js';
 import { SFX } from '../audio/sfx.js';
 import { playMusic, stopMusic, setIntensity } from '../audio/music.js';
+import { SHIP_SFX, startEngine, stopEngine, tickEngine } from '../audio/shipsfx.js';
 
-export { playMusic, stopMusic };
+export { playMusic, stopMusic, startEngine, stopEngine };
 export const setSound = setSfxOn;
 export const setMusic = setMusicOn;
 export const muffleMusic = muffle;
@@ -37,11 +38,21 @@ export function initAudio(sound, music) {
   on('clank', (e) => SFX.clank(e.x));
   on('pulse', (e) => SFX.pulse(e.hits));
   on('pulseFail', () => SFX.pulseFail());
-  on('hit', () => SFX.hit());
+  on('hit', () => {
+    SFX.hit();
+    SHIP_SFX.hit(G.skin);
+  });
   on('shieldBreak', () => SFX.shieldBreak());
   on('explode', (e) => SFX.explode(e.x));
   on('powerup', (e) => SFX.powerup(e.id));
-  on('ability', () => SFX.ability());
+  // Habilidades: cada unidad suena distinta al activar, al actuar y al terminar
+  on('ability', () => SHIP_SFX.abilityStart(G.skin));
+  on('abilityFx', (e) => SHIP_SFX.abilityFx(e.kind));
+  on('abilityEnd', (e) => SHIP_SFX.abilityEnd(e.id));
+  on('shipDeath', (e) => {
+    stopEngine(0.5);
+    SHIP_SFX.death(e.type);
+  });
   on('surgeReady', () => SFX.surgeReady());
   on('clean', () => SFX.clean());
   on('overload', () => SFX.overload());
@@ -64,10 +75,18 @@ export function initAudio(sound, music) {
   });
   on('gameover', () => {
     stopMusic(1.4);
-    SFX.gameover();
+    // Si la nave se destruye, el estribillo final llega después de su explosión
+    const lost = !G.modeCfg.time && G.lives <= 0;
+    setTimeout(() => SFX.gameover(), lost ? 1300 : 0);
+    if (!lost) stopEngine(0.6);
   });
   on('ui', () => SFX.ui());
 
   // Revisión periódica barata (final de Blitz)
   setInterval(refresh, 500);
+  // Motor de la nave: propulsión según la velocidad y averías según el daño
+  setInterval(() => {
+    if (G.phase !== 'playing') return;
+    tickEngine(Math.min(1, Math.hypot(G.sat.vx, G.sat.vy) / 0.8), G.sat.dmg, 0.08);
+  }, 80);
 }
