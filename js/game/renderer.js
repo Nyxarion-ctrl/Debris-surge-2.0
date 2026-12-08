@@ -48,18 +48,20 @@ export function createRenderer(canvas, G) {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawSky(ctx, G, rt, dt);
-    world();
-    drawOrbitZone(ctx, G, rt);
-    drawPlanet(ctx, G, rt);
-    drawDebris(ctx, rt);
-    const live = G.phase === 'playing' || G.phase === 'paused';
-    if (live) {
-      if (G.phase === 'playing') pushTrail(G.sat.x, G.sat.y, Math.hypot(G.sat.vx, G.sat.vy), dt);
+    // El mundo de juego solo existe fuera del menú (el menú tiene su propia escena)
+    if (G.phase !== 'menu') {
       world();
-      drawPlayer(ctx, rt);
+      drawOrbitZone(ctx, G, rt);
+      drawPlanet(ctx, G, rt);
+      drawDebris(ctx, rt);
+      if (G.phase === 'playing' || G.phase === 'paused') {
+        if (G.phase === 'playing') pushTrail(G.sat.x, G.sat.y, Math.hypot(G.sat.vx, G.sat.vy), dt);
+        world();
+        drawPlayer(ctx, rt);
+      }
+      world();
+      drawParticles(ctx, G);
     }
-    world();
-    drawParticles(ctx, G);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawFlash(ctx, canvas.width, canvas.height);
   }

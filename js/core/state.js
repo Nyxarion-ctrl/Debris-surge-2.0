@@ -1,7 +1,6 @@
 // Estado centralizado de la partida y de la vista.
 import { BALANCE as B } from '../config/balance.js';
 
-export const MENU_ZOOM = 2.4;
 
 export const G = {
   phase: 'menu', // menu | playing | paused | over
@@ -47,14 +46,12 @@ export function setViewport(w, h, dpr) {
   applyCamera();
 }
 
-// Menú: planeta grande asomando por abajo (horizonte orbital). Partida: planeta centrado.
+// Cámara del mundo de juego. El menú tiene su propia escena (menuScene.js),
+// así que la cámara ya no hace zoom al planeta: solo suaviza cambios.
 export function updateCamera(dt) {
-  const menu = G.phase === 'menu';
-  const z = menu ? MENU_ZOOM : 1;
-  const y = menu ? (G.H / 2 + G.U * 0.05) / G.U : 0;
   const k = dt ? 1 - Math.exp(-4 * dt) : 1;
-  G.cam.z += (z - G.cam.z) * k;
-  G.cam.y += (y - G.cam.y) * k;
+  G.cam.z += (1 - G.cam.z) * k;
+  G.cam.y += (0 - G.cam.y) * k;
   applyCamera();
 }
 

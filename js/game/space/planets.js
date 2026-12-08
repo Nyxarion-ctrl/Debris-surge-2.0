@@ -7,10 +7,11 @@
 //  3. El disco solo se re-pinta cuando la rotación avanza un texel (≈8 veces por segundo),
 //     no en cada frame. Luz, sombra, atmósfera y anillos son capas pre-renderizadas.
 //
+// Este módulo solo sabe construir y dibujar planetas; dónde aparece cada uno lo decide scenes.js.
+//
 // Capas por planeta: superficie · nubes (giran a otra velocidad) · sombra/terminador ·
 // luces nocturnas o emisivas (ciudades, lava, ácido) · brillo de borde + especular + halo · anillo.
 import { BALANCE as B } from '../../config/balance.js';
-import { MENU_ZOOM } from '../../core/state.js';
 import { createNoise, ramp, smooth } from './noise.js';
 
 const TAU = Math.PI * 2;
@@ -238,41 +239,21 @@ const TYPES = {
 };
 
 // =====================================================================================
-//  Elenco de la escena: planeta hogar (en el mundo) + planetas de fondo (en pantalla).
-//  Posiciones [x, y, r]: x/y en fracción del ancho/alto, r en fracción de min(ancho, alto).
+//  Catálogo de planetas. Las ESCENAS (menú y partida) deciden dónde y a qué tamaño
+//  se dibujan; este módulo solo genera, guarda y pinta cuerpos celestes.
 // =====================================================================================
-const HOME = { id: 'home', type: 'terra', seed: 7 };
+const DEFS = {
+  home: { type: 'terra', seed: 7 },
+  nyx: { type: 'gas', seed: 11 },
+  selene: { type: 'moon', seed: 5 },
+  ignis: { type: 'lava', seed: 23 },
+  glacia: { type: 'ice', seed: 41 },
+  vex: { type: 'toxic', seed: 77 },
+};
 
-const CAST = [
-  {
-    id: 'nyx', type: 'gas', seed: 11, depth: 0.5,
-    land: { menu: [0.9, 0.12, 0.22], play: [0.95, 0.09, 0.12] },
-    port: { menu: [1.06, 0.03, 0.22], play: [1.05, 0.04, 0.15] },
-  },
-  {
-    id: 'selene', type: 'moon', seed: 5, depth: 0.6,
-    land: { menu: [0.73, 0.07, 0.034], play: [0.83, 0.05, 0.02] },
-    port: { menu: [0.13, 0.06, 0.045], play: [0.1, 0.04, 0.026] },
-  },
-  {
-    id: 'ignis', type: 'lava', seed: 23, depth: 0.35,
-    land: { menu: [0.05, 0.83, 0.12], play: [0.03, 0.9, 0.07] },
-    port: { menu: [-0.03, 0.62, 0.15], play: [-0.03, 0.9, 0.085] },
-  },
-  {
-    id: 'glacia', type: 'ice', seed: 41, depth: 0.3,
-    land: { menu: [0.035, 0.16, 0.055], play: [0.03, 0.13, 0.032] },
-    port: { menu: [1.04, 0.5, 0.1], play: [1.04, 0.62, 0.06] },
-  },
-  {
-    id: 'vex', type: 'toxic', seed: 77, depth: 0.25,
-    land: { menu: [0.5, 0.09, 0.028], play: [0.975, 0.87, 0.045] },
-    port: { menu: [0.62, 0.035, 0.022], play: [0.97, 0.94, 0.04] },
-  },
-];
-
-const textures = new Map(); // tipo+semilla → capas en resolución final (se conservan al redimensionar)
+const textures = new Map(); // tipo+semilla+calidad → capas (se conservan al redimensionar)
 const bodies = new Map(); // id → planeta listo para dibujar
+const wanted = new Map(); // id → diámetro en px pedido por las escenas
 const queue = [];
 
 // =====================================================================================
@@ -539,7 +520,7 @@ function drawRing(ctx, body, x, y, r, front) {
   ctx.restore();
 }
 
-function drawBody(ctx, body, x, y, r, alpha, rt, frozen) {
+function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   refresh(body, rt, frozen);
   const d = r * 2;
   ctx.globalAlpha = alpha;
@@ -564,66 +545,46 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen) {
 // =====================================================================================
 //  API
 // =====================================================================================
-function makeBody(def, S, quality) {
-  const body = bodies.get(def.id) ?? { ...def, cfg: TYPES[def.type], cur: null };
+function makeBody(id, S, quality) {
+  const def = DEFS[id];
+  const body = bodies.get(id) ?? { id, ...def, cfg: TYPES[def.type] };
   body.tex = buildTexture(def.type, def.seed, quality);
   buildSphere(body, S);
-  bodies.set(def.id, body);
-  return body;
+  bodies.set(id, body);
 }
 
-function capFor(G, home) {
-  if (G.quality === 'low') return home ? 340 : 220;
-  return home ? 560 : 380;
+const capFor = (G, home) => (G.quality === 'low' ? (home ? 360 : 240) : home ? 600 : 400);
+
+// Cada escena pide los planetas que usa con el diámetro máximo (px de dispositivo).
+export function wantPlanet(id, diameter) {
+  wanted.set(id, Math.max(wanted.get(id) ?? 0, diameter));
 }
 
-// Llamar al iniciar y al redimensionar. El planeta hogar se construye al momento;
-// los de fondo se encolan y se generan de a uno por frame para no congelar la carga.
+// Construye lo pedido: lo que aún no existe se genera al momento (primera carga);
+// los que ya existen y cambian de tamaño se reconstruyen de a uno por frame (tickPlanets).
 export function buildPlanets(G) {
-  const homeS = Math.min(capFor(G, true), Math.round(B.geo.planetR * G.U * MENU_ZOOM * 2 * G.dpr));
-  makeBody(HOME, homeS, G.quality);
   queue.length = 0;
-  const m = Math.min(G.W, G.H);
-  const orient = G.W >= G.H ? 'land' : 'port';
-  for (const def of CAST) {
-    const lay = def[orient];
-    const S = Math.min(capFor(G, false), Math.max(24, Math.round(Math.max(lay.menu[2], lay.play[2]) * m * 2 * G.dpr)));
-    queue.push({ def, S });
+  for (const [id, d] of wanted) {
+    const S = Math.min(capFor(G, id === 'home'), Math.max(24, Math.round(d)));
+    if (id === 'home' || !bodies.has(id)) makeBody(id, S, G.quality);
+    else queue.push({ id, S });
   }
+  wanted.clear();
 }
 
-// Planetas de fondo en coordenadas de pantalla (antes del mundo).
-export function drawScenery(ctx, G, rt, dt) {
-  if (queue.length) {
-    const { def, S } = queue.shift();
-    makeBody(def, S, G.quality);
-  }
-  const m = Math.min(G.W, G.H);
-  const orient = G.W >= G.H ? 'land' : 'port';
-  const menu = G.phase === 'menu';
-  const k = 1 - Math.exp(-3 * dt);
-  const frozen = G.quality === 'low' && !menu; // en móvil, en partida, el fondo no gira
-  for (const def of CAST) {
-    const body = bodies.get(def.id);
-    if (!body?.lut) continue;
-    const [tx, ty, tr] = def[orient][menu ? 'menu' : 'play'];
-    const ta = menu ? 1 : 0.55;
-    const c = (body.cur ??= { x: tx, y: ty, r: tr, a: ta });
-    c.x += (tx - c.x) * k;
-    c.y += (ty - c.y) * k;
-    c.r += (tr - c.r) * k;
-    c.a += (ta - c.a) * k;
-    const par = menu ? 0 : def.depth * 0.035;
-    const x = (c.x * G.W - G.sat.x * m * par) * G.dpr;
-    const y = (c.y * G.H - G.sat.y * m * par) * G.dpr;
-    const r = c.r * m * G.dpr;
-    if (r < 1.5 || c.a < 0.02) continue;
-    drawBody(ctx, body, x, y, r, c.a, rt, frozen);
-  }
+export function tickPlanets(G) {
+  if (!queue.length) return;
+  const { id, S } = queue.shift();
+  makeBody(id, S, G.quality);
+}
+
+// Dibuja un planeta en (x, y) con radio r en las unidades de la transformación actual.
+export function drawPlanetBody(ctx, id, x, y, r, alpha, rt, frozen = false) {
+  const body = bodies.get(id);
+  if (body?.lut && r > 0 && alpha > 0.01) drawBody(ctx, body, x, y, r, alpha, rt, frozen);
 }
 
 // Planeta hogar en coordenadas de mundo (la transformación de cámara ya está aplicada).
 export function drawHomePlanet(ctx, G, rt) {
-  const body = bodies.get('home');
-  if (body) drawBody(ctx, body, 0, 0, B.geo.planetR, 1, rt, false);
+  drawPlanetBody(ctx, 'home', 0, 0, B.geo.planetR, 1, rt, false);
 }

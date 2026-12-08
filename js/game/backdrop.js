@@ -1,29 +1,47 @@
-// Fondo: conecta el cielo (starfield.js), los planetas (planets.js) y la zona orbital
-// del juego (anillo de saturación + radio de escape), que se dibuja aquí.
+// Fondo: orquesta capas independientes.
+//   starfield.js  cielo (nebulosa, estrellas, estrellas fugaces) — compartido
+//   menuScene.js  composición del menú (planetas, luna orbitando, debris a la deriva)
+//   playScene.js  planetas lejanos de la partida
+//   + aquí: zona orbital del juego (anillo de saturación y radio de escape)
+// Menú y partida no comparten posiciones ni cámara: al cambiar de fase se funden.
 import { BALANCE as B } from '../config/balance.js';
-import { rgba, mix } from './color.js';
+import { rgba, mix as mixColor } from './color.js';
 import { TAU } from './physics.js';
 import { buildStarfield, drawStarfield } from './space/starfield.js';
-import { buildPlanets, drawScenery, drawHomePlanet } from './space/planets.js';
+import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
+import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
+import { buildPlayScene, drawPlayScene } from './space/playScene.js';
+import { tickPointer } from './space/pointer.js';
 
 const GEO = B.geo;
+let menuMix = 1; // 1 = escena de menú visible · 0 = escena de partida
 
 export function buildBackdrop(G) {
   buildStarfield(G);
+  buildMenuScene(G);
+  buildPlayScene(G);
   buildPlanets(G);
 }
 
+export const getMenuMix = () => menuMix;
+
 // Píxeles de dispositivo, transformación identidad.
 export function drawSky(ctx, G, rt, dt) {
-  drawStarfield(ctx, G, rt, dt);
-  drawScenery(ctx, G, rt, dt);
+  tickPointer(rt, dt);
+  tickPlanets(G);
+  const target = G.phase === 'menu' ? 1 : 0;
+  menuMix += (target - menuMix) * (1 - Math.exp(-4 * dt));
+  if (Math.abs(target - menuMix) < 0.003) menuMix = target;
+  drawStarfield(ctx, G, rt, dt, menuMix);
+  if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix);
+  if (menuMix > 0) drawMenuScene(ctx, G, rt, dt, menuMix);
 }
 
 // Coordenadas de mundo (la transformación de cámara ya está aplicada).
 export function drawOrbitZone(ctx, G, rt) {
   const lw = 1 / G.S;
   const sat = Math.round(Math.min(1, G.saturation) * 20) / 20; // cuantizado: limita colores distintos
-  const col = sat < 0.6 ? mix('#22d3ee', '#fbbf24', sat / 0.6) : mix('#fbbf24', '#f43f5e', (sat - 0.6) / 0.4);
+  const col = sat < 0.6 ? mixColor('#22d3ee', '#fbbf24', sat / 0.6) : mixColor('#fbbf24', '#f43f5e', (sat - 0.6) / 0.4);
   const alarm = G.overload > 0 ? 0.5 + 0.5 * Math.sin(rt * 14) : 0;
 
   ctx.beginPath();

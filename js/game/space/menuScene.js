@@ -1,0 +1,190 @@
+// Escena del MENÚ: composición propia, independiente de la partida.
+//  · Planetas colocados para lucirse (no tapados por la interfaz), con flotación suave
+//    y parallax según el puntero.
+//  · Selene orbita a Nyx en el plano de su anillo: pasa por detrás y por delante.
+//  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
+//    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
+import { wantPlanet, drawPlanetBody } from './planets.js';
+import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
+import { TYPES } from '../entities.js';
+import { pointer } from './pointer.js';
+
+const TAU = Math.PI * 2;
+
+// x, y en fracción de pantalla · r en fracción de min(ancho, alto)
+// depth: cuánto se mueve con el parallax · bob: amplitud de flotación
+const LAYOUT = {
+  land: {
+    glacia: { x: 0.4, y: 0.11, r: 0.045, depth: 0.7, bob: 0.01 },
+    vex: { x: 0.665, y: 0.95, r: 0.034, depth: 0.8, bob: 0.012 },
+    nyx: { x: 0.93, y: 0.1, r: 0.17, depth: 0.35, bob: 0.006 },
+    ignis: { x: 0.035, y: 0.8, r: 0.13, depth: 0.5, bob: 0.008 },
+    home: { x: 0.47, y: 1.07, r: 0.3, depth: 0.15, bob: 0.003 },
+  },
+  port: {
+    glacia: { x: 0.07, y: 0.17, r: 0.045, depth: 0.7, bob: 0.01 },
+    vex: { x: 0.86, y: 0.31, r: 0.035, depth: 0.8, bob: 0.012 },
+    nyx: { x: 1.0, y: 0.07, r: 0.2, depth: 0.35, bob: 0.006 },
+    ignis: { x: 1.07, y: 0.53, r: 0.14, depth: 0.5, bob: 0.008 },
+    home: { x: -0.1, y: 0.34, r: 0.22, depth: 0.2, bob: 0.004 },
+  },
+};
+const ORDER = ['glacia', 'vex', 'nyx', 'ignis', 'home']; // de lejos a cerca
+const MOON = { host: 'nyx', id: 'selene', orbit: 1.9, tilt: 0.3, angle: -0.38, period: 40, size: 0.2 };
+const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
+
+// Debris que flota en el menú
+const FLOAT_TYPES = ['scrap', 'scrap', 'scrap', 'panel', 'panel', 'core', 'hulk', 'hulk', 'toxic', 'meteor', 'unstable', 'pu_field', 'pu_shield'];
+const items = [];
+const flyby = { on: false, t: 0, next: 6 };
+let orient = 'land';
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function respawn(it, G, edge) {
+  const m = Math.min(G.W, G.H);
+  it.type = TYPES[FLOAT_TYPES[(Math.random() * FLOAT_TYPES.length) | 0]];
+  it.variant = (Math.random() * 4) | 0;
+  it.depth = rand(0.35, 1.5);
+  it.size = it.type.r * m * 1.4 * it.depth;
+  // Deriva general hacia la izquierda y un poco hacia abajo, con variación
+  const sp = rand(5, 16) * it.depth;
+  const ang = Math.PI + rand(-0.55, 0.35);
+  it.vx = Math.cos(ang) * sp;
+  it.vy = -Math.sin(ang) * sp * 0.6 + rand(-3, 3);
+  it.rot = rand(0, TAU);
+  it.vr = rand(-0.5, 0.5) / (it.type.mass ?? 1);
+  it.alpha = Math.min(1, 0.3 + it.depth * 0.5);
+  const pad = it.size * 3;
+  if (edge) {
+    // Entra por el borde derecho (o por arriba/abajo) para no "aparecer" a la vista
+    if (Math.random() < 0.7) {
+      it.x = G.W + pad;
+      it.y = rand(0, G.H);
+    } else {
+      it.x = rand(G.W * 0.3, G.W + pad);
+      it.y = Math.random() < 0.5 ? -pad : G.H + pad;
+    }
+  } else {
+    it.x = rand(0, G.W);
+    it.y = rand(0, G.H);
+  }
+}
+
+export function buildMenuScene(G) {
+  orient = G.W >= G.H ? 'land' : 'port';
+  const m = Math.min(G.W, G.H);
+  for (const [id, p] of Object.entries(LAYOUT[orient])) wantPlanet(id, p.r * m * 2 * G.dpr * 1.05);
+  wantPlanet(MOON.id, LAYOUT[orient][MOON.host].r * MOON.size * m * 2 * G.dpr * 1.2);
+
+  const n = G.quality === 'low' ? 9 : 16;
+  items.length = 0;
+  for (let i = 0; i < n; i++) {
+    const it = {};
+    respawn(it, G, false);
+    items.push(it);
+  }
+  items.sort((a, b) => a.depth - b.depth);
+}
+
+function drawDebrisItem(ctx, it, G, alpha, px, py) {
+  const d = G.dpr;
+  const img = debrisSprite(it.type, it.variant, it.size * d);
+  const hs = it.size * SPRITE_PAD * d;
+  const c = Math.cos(it.rot);
+  const s = Math.sin(it.rot);
+  ctx.globalAlpha = alpha * it.alpha;
+  ctx.setTransform(c, s, -s, c, (it.x + px * it.depth) * d, (it.y + py * it.depth) * d);
+  ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+}
+
+function updateDebris(G, dt) {
+  for (const it of items) {
+    it.x += it.vx * dt;
+    it.y += it.vy * dt;
+    it.rot += it.vr * dt;
+    const pad = it.size * 4;
+    if (it.x < -pad || it.x > G.W + pad * 2 || it.y < -pad * 2 || it.y > G.H + pad * 2) respawn(it, G, true);
+  }
+  // Paso cercano: un fragmento grande cruza rápido delante de todo
+  if (!flyby.on && (flyby.next -= dt) <= 0) {
+    respawn(flyby, G, true);
+    flyby.depth = 2.6;
+    flyby.size = flyby.type.r * Math.min(G.W, G.H) * 3.2;
+    flyby.x = G.W + flyby.size * 3;
+    flyby.y = rand(G.H * 0.15, G.H * 0.85);
+    const sp = rand(140, 210);
+    flyby.vx = -sp;
+    flyby.vy = rand(-0.25, 0.25) * sp;
+    flyby.vr = rand(-1.6, 1.6);
+    flyby.alpha = 1;
+    flyby.on = true;
+  }
+  if (flyby.on) {
+    flyby.x += flyby.vx * dt;
+    flyby.y += flyby.vy * dt;
+    flyby.rot += flyby.vr * dt;
+    if (flyby.x < -flyby.size * 4) {
+      flyby.on = false;
+      flyby.next = rand(9, 16);
+    }
+  }
+}
+
+// Píxeles de dispositivo. alpha: visibilidad de la escena (fundido con la partida).
+export function drawMenuScene(ctx, G, rt, dt, alpha) {
+  const lay = LAYOUT[orient];
+  const m = Math.min(G.W, G.H);
+  const d = G.dpr;
+  const px = -pointer.x * PARALLAX.x;
+  const py = -pointer.y * PARALLAX.y;
+  updateDebris(G, dt);
+
+  // Debris lejano (detrás de los planetas)
+  for (const it of items) if (it.depth < 0.8) drawDebrisItem(ctx, it, G, alpha, px, py);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+
+  // Planetas
+  const pos = {};
+  ORDER.forEach((id, i) => {
+    const p = lay[id];
+    const x = (p.x * G.W + px * p.depth) * d;
+    const y = (p.y * G.H + py * p.depth + Math.sin(rt * 0.3 + i * 1.7) * p.bob * G.H) * d;
+    const r = p.r * m * d;
+    pos[id] = { x, y, r };
+    if (id === MOON.host) drawMoonAndHost(ctx, x, y, r, rt, alpha);
+    else drawPlanetBody(ctx, id, x, y, r, alpha, rt);
+  });
+
+  // Debris cercano (delante de los planetas)
+  for (const it of items) if (it.depth >= 0.8) drawDebrisItem(ctx, it, G, alpha, px, py);
+  if (flyby.on) {
+    drawDebrisItem(ctx, flyby, G, alpha, px, py);
+    // Brillo de estela del paso cercano
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha * 0.35;
+    const gs = flyby.size * 3 * d;
+    ctx.drawImage(glowDot(flyby.type.color), (flyby.x + px * 2.6) * d - gs, (flyby.y + py * 2.6) * d - gs, gs * 2, gs * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+}
+
+// La luna recorre una elipse en el plano del anillo: detrás del planeta en la mitad lejana.
+function drawMoonAndHost(ctx, x, y, r, rt, alpha) {
+  const a = (rt / MOON.period) * TAU;
+  const ex = Math.cos(a) * r * MOON.orbit;
+  const ey = Math.sin(a) * r * MOON.orbit * MOON.tilt;
+  const ca = Math.cos(MOON.angle);
+  const sa = Math.sin(MOON.angle);
+  const mx = x + ex * ca - ey * sa;
+  const my = y + ex * sa + ey * ca;
+  const behind = Math.sin(a) < 0;
+  const mr = r * MOON.size * (1 + Math.sin(a) * 0.12); // más grande cuando se acerca
+  if (behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha * 0.92, rt);
+  drawPlanetBody(ctx, MOON.host, x, y, r, alpha, rt);
+  if (!behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha, rt);
+}

@@ -3,6 +3,7 @@
 // y estrellas fugaces. Todo lo estático se hornea en una textura; en el loop solo se dibujan
 // las ~300 estrellas vivas y los meteoros.
 import { createNoise, smooth } from './noise.js';
+import { pointer } from './pointer.js';
 
 const TAU = Math.PI * 2;
 
@@ -17,11 +18,7 @@ const LAYER_DRIFT = [1.2, 2.4, 4.2]; // px/s de deriva en el menú
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 let nebula = null;
-let stars = null; // Float32Array: x, y, size, phase, speed, layer, color, flare
-let order = null; // índices ordenados por color: menos cambios de fillStyle
 const flares = new Map();
-const meteors = Array.from({ length: 3 }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, len: 0, color: '' }));
-let nextMeteor = 2;
 
 // ---------------------------------------------------------------------------------
 //  Sprites
@@ -188,24 +185,44 @@ function buildNebula(G) {
 
 // ---------------------------------------------------------------------------------
 //  Estrellas vivas
+//  Cada estrella: x, y (0..1) · tamaño · fase · velocidad de centelleo · capa · color ·
+//  tipo (0 punto, 1 halo, 2 destello de difracción) · brillo base
 // ---------------------------------------------------------------------------------
+const F = 9;
+let stars = null;
+let order = null; // puntos ordenados por color: menos cambios de fillStyle
+let glowIdx = null;
+let flareIdx = null;
+
 function buildStars(G) {
   const low = G.quality === 'low';
-  const count = Math.round(Math.min(low ? 170 : 320, (G.W * G.H) / (low ? 4200 : 2600)));
-  stars = new Float32Array(count * 8);
+  const count = Math.round(Math.min(low ? 190 : 360, (G.W * G.H) / (low ? 3800 : 2300)));
+  stars = new Float32Array(count * F);
+  const dots = [];
+  const glows = [];
+  const fl = [];
+  const maxFlares = low ? 7 : 13;
   for (let i = 0; i < count; i++) {
-    const o = i * 8;
+    const o = i * F;
     const layer = i % 3;
+    const mag = Math.random() ** 2.6; // muchas tenues, pocas brillantes
     stars[o] = Math.random();
     stars[o + 1] = Math.random();
-    stars[o + 2] = LAYER_SIZE[layer] * (0.7 + Math.random() * 0.7);
+    stars[o + 2] = LAYER_SIZE[layer] * (0.65 + mag * 1.3);
     stars[o + 3] = Math.random() * TAU;
-    stars[o + 4] = 0.6 + Math.random() * 2.6;
+    stars[o + 4] = 0.5 + Math.random() * 2.4;
     stars[o + 5] = layer;
     stars[o + 6] = pickTemp();
-    stars[o + 7] = layer === 2 && Math.random() < 0.16 ? 1 : 0; // destello de difracción
+    let kind = 0;
+    if (layer === 2 && mag > 0.55 && fl.length < maxFlares) kind = 2;
+    else if (layer >= 1 && mag > 0.35) kind = 1;
+    stars[o + 7] = kind;
+    stars[o + 8] = 0.35 + mag * 0.65;
+    (kind === 2 ? fl : kind === 1 ? glows : dots).push(i);
   }
-  order = Array.from({ length: count }, (_, i) => i).sort((a, b) => stars[a * 8 + 6] - stars[b * 8 + 6]);
+  order = dots.sort((a, b) => stars[a * F + 6] - stars[b * F + 6]);
+  glowIdx = glows;
+  flareIdx = fl;
 }
 
 export function buildStarfield(G) {
@@ -213,104 +230,204 @@ export function buildStarfield(G) {
   buildStars(G);
 }
 
-function spawnMeteor(G) {
-  const m = meteors.find((s) => s.life <= 0);
-  if (!m) return;
-  const fromLeft = Math.random() < 0.5;
-  const speed = 520 + Math.random() * 420;
-  const ang = (fromLeft ? 0.35 : Math.PI - 0.35) + (Math.random() - 0.5) * 0.4;
-  m.x = Math.random() * G.W;
-  m.y = Math.random() * G.H * 0.45;
-  m.vx = Math.cos(ang) * speed;
-  m.vy = Math.sin(ang) * speed;
-  m.len = 0.14 + Math.random() * 0.12; // segundos de estela
-  m.life = m.max = 0.8 + Math.random() * 0.6;
-  m.color = ['#cffafe', '#e9d5ff', '#ffffff', '#bae6fd'][(Math.random() * 4) | 0];
+// Posición en pantalla con deriva (menú) y parallax (puntero en menú / satélite en partida).
+function starPos(o, G, rt, menuMix, out) {
+  const { W, H } = G;
+  const layer = stars[o + 5];
+  const depth = LAYER_PARALLAX[layer] / LAYER_PARALLAX[2];
+  const m = Math.min(W, H);
+  // Menú: deriva diagonal lenta + puntero · Partida: deriva mínima + satélite
+  const drift = rt * LAYER_DRIFT[layer] * (0.3 + menuMix * 0.7);
+  const dx = -drift - pointer.x * 26 * depth * menuMix - G.sat.x * m * LAYER_PARALLAX[layer] * (1 - menuMix);
+  const dy = drift * 0.35 - pointer.y * 16 * depth * menuMix - G.sat.y * m * LAYER_PARALLAX[layer] * (1 - menuMix);
+  out.x = ((((stars[o] * W + dx) % W) + W) % W) * G.dpr;
+  out.y = ((((stars[o + 1] * H + dy) % H) + H) % H) * G.dpr;
 }
 
-// Dibujo en píxeles de dispositivo con transformación identidad.
-export function drawStarfield(ctx, G, rt, dt) {
-  const { W, H, dpr } = G;
-  const menu = G.phase === 'menu';
-  const m = Math.min(W, H);
-  const px = G.sat.x * m;
-  const py = G.sat.y * m;
+const P = { x: 0, y: 0 };
 
-  // Nebulosa con parallax muy leve
-  const nw = W * 1.06 * dpr;
-  const nh = H * 1.06 * dpr;
-  const par = menu ? 0 : 0.012;
-  ctx.drawImage(nebula, (-W * 0.03 - px * par) * dpr, (-H * 0.03 - py * par) * dpr, nw, nh);
-  // En partida el cielo se atenúa (sigue al zoom de cámara): la acción manda
-  const dim = Math.min(1, Math.max(0, (2.4 - G.cam.z) / 1.4)) * 0.4;
+function drawStars(ctx, G, rt, menuMix) {
+  const d = G.dpr;
+  // 1) Puntos: centelleo lento + titileo fino
+  let lastColor = -1;
+  for (let j = 0; j < order.length; j++) {
+    const o = order[j] * F;
+    starPos(o, G, rt, menuMix, P);
+    const ph = stars[o + 3];
+    const sp = stars[o + 4];
+    const tw = stars[o + 8] * (0.62 + 0.3 * Math.sin(rt * sp + ph) + 0.08 * Math.sin(rt * sp * 6.3 + ph * 3));
+    const ci = stars[o + 6];
+    if (ci !== lastColor) {
+      ctx.fillStyle = STAR_TEMPS[ci][0];
+      lastColor = ci;
+    }
+    const s = stars[o + 2] * d;
+    ctx.globalAlpha = tw;
+    ctx.fillRect(P.x - s / 2, P.y - s / 2, s, s);
+  }
+
+  // 2) Estrellas con halo: núcleo nítido + resplandor que respira
+  ctx.globalCompositeOperation = 'lighter';
+  for (const i of glowIdx) {
+    const o = i * F;
+    starPos(o, G, rt, menuMix, P);
+    const ph = stars[o + 3];
+    const sp = stars[o + 4];
+    const tw = 0.55 + 0.45 * Math.sin(rt * sp * 0.8 + ph);
+    const col = STAR_TEMPS[stars[o + 6]][0];
+    const s = stars[o + 2] * d;
+    const gs = s * (3.2 + tw * 1.6);
+    ctx.globalAlpha = stars[o + 8] * (0.35 + tw * 0.45);
+    ctx.drawImage(glowSprite(col), P.x - gs, P.y - gs, gs * 2, gs * 2);
+    ctx.globalAlpha = stars[o + 8] * (0.7 + tw * 0.3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(P.x - s * 0.45, P.y - s * 0.45, s * 0.9, s * 0.9);
+  }
+
+  // 3) Destellos de difracción: pulso de tamaño, giro muy lento y "chispazo" ocasional
+  for (const i of flareIdx) {
+    const o = i * F;
+    starPos(o, G, rt, menuMix, P);
+    const ph = stars[o + 3];
+    const sp = stars[o + 4] * 0.6;
+    const wave = Math.sin(rt * sp + ph);
+    const spark = Math.max(0, wave - 0.92) / 0.08; // pico breve: la estrella "estalla"
+    const col = STAR_TEMPS[stars[o + 6]][0];
+    const fs = stars[o + 2] * d * (6.5 + wave * 1.5 + spark * 6);
+    const rot = Math.sin(rt * 0.05 + ph) * 0.35;
+    const c = Math.cos(rot);
+    const sn = Math.sin(rot);
+    ctx.globalAlpha = 0.55 + 0.3 * wave + spark * 0.15;
+    ctx.setTransform(c, sn, -sn, c, P.x, P.y);
+    ctx.drawImage(flareSprite(col), -fs, -fs, fs * 2, fs * 2);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------------------------
+//  Estrellas fugaces: cola cónica con degradado, cabeza incandescente, chispas que
+//  se desprenden y entran/salen con suavidad. A veces un bólido (más lento, cálido y largo)
+//  o una pareja paralela.
+// ---------------------------------------------------------------------------------
+const SPARKS = 14;
+const meteors = Array.from({ length: 4 }, () => ({
+  life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, len: 0, w: 0, color: '', head: '', fire: false, emit: 0,
+  sx: new Float32Array(SPARKS), sy: new Float32Array(SPARKS), sl: new Float32Array(SPARKS), si: 0,
+}));
+let nextMeteor = 1.5;
+
+function launch(G, from) {
+  const m = meteors.find((s) => s.life <= 0);
+  if (!m) return null;
+  const fire = !from && Math.random() < 0.16;
+  const leftToRight = from ? from.vx > 0 : Math.random() < 0.5;
+  const ang = (leftToRight ? 0.42 : Math.PI - 0.42) + (Math.random() - 0.5) * 0.35;
+  const speed = fire ? 380 + Math.random() * 140 : 640 + Math.random() * 420;
+  m.fire = fire;
+  m.x = from ? from.x - 40 + Math.random() * 30 : Math.random() * G.W;
+  m.y = from ? from.y + 26 + Math.random() * 20 : Math.random() * G.H * 0.42;
+  m.vx = Math.cos(ang) * speed;
+  m.vy = Math.sin(ang) * speed;
+  m.len = fire ? 320 : 150 + Math.random() * 130;
+  m.w = fire ? 3.4 : 1.7 + Math.random() * 0.8;
+  m.life = m.max = fire ? 1.9 : 0.75 + Math.random() * 0.5;
+  m.color = fire ? '#fdba74' : ['#a5f3fc', '#e9d5ff', '#bae6fd', '#c7d2fe'][(Math.random() * 4) | 0];
+  m.head = fire ? '#fff7ed' : '#ffffff';
+  m.sl.fill(0);
+  m.si = 0;
+  m.emit = 0;
+  return m;
+}
+
+function drawMeteors(ctx, G, dt, menuMix) {
+  if ((nextMeteor -= dt) <= 0) {
+    const m = launch(G);
+    if (m && !m.fire && Math.random() < 0.22) launch(G, m); // pareja
+    nextMeteor = menuMix > 0.5 ? 2.5 + Math.random() * 4 : 7 + Math.random() * 7;
+  }
+  const d = G.dpr;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of meteors) {
+    // Chispas (siguen visibles aunque el meteoro ya se haya ido)
+    for (let i = 0; i < SPARKS; i++) {
+      if (s.sl[i] <= 0) continue;
+      s.sl[i] -= dt;
+      const a = Math.max(0, s.sl[i] / 0.55);
+      const ss = (s.fire ? 3.2 : 2) * d * a;
+      ctx.globalAlpha = a * 0.8;
+      ctx.drawImage(glowSprite(s.color), s.sx[i] * d - ss, s.sy[i] * d - ss, ss * 2, ss * 2);
+    }
+    if (s.life <= 0) continue;
+    s.life -= dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if ((s.emit -= dt) <= 0) {
+      s.emit = s.fire ? 0.02 : 0.035;
+      const i = s.si++ % SPARKS;
+      s.sx[i] = s.x + (Math.random() - 0.5) * 6;
+      s.sy[i] = s.y + (Math.random() - 0.5) * 6;
+      s.sl[i] = 0.55;
+    }
+    const k = s.life / s.max;
+    const env = Math.min(1, (1 - k) / 0.12) * Math.min(1, k / 0.3); // entra y sale suave
+    const sp = Math.hypot(s.vx, s.vy);
+    const ux = s.vx / sp;
+    const uy = s.vy / sp;
+    const nx = -uy;
+    const ny = ux;
+    const hx = s.x * d;
+    const hy = s.y * d;
+    const L = s.len * d * (0.5 + env * 0.5);
+    const tx = hx - ux * L;
+    const ty = hy - uy * L;
+    const w = s.w * d;
+    // Cola cónica: ancha en la cabeza, se afina hasta desaparecer
+    const gr = ctx.createLinearGradient(hx, hy, tx, ty);
+    gr.addColorStop(0, s.head);
+    gr.addColorStop(0.15, s.color);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = env;
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.moveTo(hx + nx * w, hy + ny * w);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(hx - nx * w, hy - ny * w);
+    ctx.arc(hx, hy, w, Math.atan2(-ny, -nx), Math.atan2(ny, nx));
+    ctx.fill();
+    // Cabeza incandescente (el bólido parpadea)
+    const flick = s.fire ? 0.8 + 0.2 * Math.sin(s.life * 60) : 1;
+    const hs = (s.fire ? 16 : 9) * d * flick;
+    ctx.drawImage(glowSprite(s.color), hx - hs, hy - hs, hs * 2, hs * 2);
+    const cs = (s.fire ? 5 : 3) * d;
+    ctx.drawImage(glowSprite(s.head), hx - cs, hy - cs, cs * 2, cs * 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------------------------------------------------------------------------
+//  Dibujo (píxeles de dispositivo, transformación identidad)
+//  menuMix: 1 = menú (deriva + parallax del puntero) · 0 = partida (parallax del satélite)
+// ---------------------------------------------------------------------------------
+export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
+  const { W, H, dpr } = G;
+  const m = Math.min(W, H);
+  const play = 1 - menuMix;
+
+  // Nebulosa: parallax mínimo
+  const nx = -pointer.x * 8 * menuMix - G.sat.x * m * 0.012 * play;
+  const ny = -pointer.y * 5 * menuMix - G.sat.y * m * 0.012 * play;
+  ctx.drawImage(nebula, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+
+  // En partida el cielo se atenúa: la acción manda
+  const dim = play * 0.4;
   if (dim > 0.01) {
     ctx.fillStyle = `rgba(3,5,14,${dim.toFixed(2)})`;
     ctx.fillRect(0, 0, W * dpr, H * dpr);
   }
 
-  // Estrellas: pequeñas con fillRect agrupadas por color; las brillantes con sprite
-  let lastColor = -1;
-  for (let j = 0; j < order.length; j++) {
-    const o = order[j] * 8;
-    const layer = stars[o + 5];
-    const drift = rt * LAYER_DRIFT[layer] * (menu ? 1 : 0.35);
-    const pp = menu ? 0 : LAYER_PARALLAX[layer];
-    const x = ((((stars[o] * W - drift - px * pp) % W) + W) % W) * dpr;
-    const y = ((((stars[o + 1] * H - py * pp) % H) + H) % H) * dpr;
-    // Centelleo: onda lenta + parpadeo rápido sutil
-    const ph = stars[o + 3];
-    const sp = stars[o + 4];
-    const tw = 0.55 + 0.35 * Math.sin(rt * sp + ph) + 0.1 * Math.sin(rt * sp * 5.3 + ph * 2);
-    const s = stars[o + 2] * dpr;
-    const ci = stars[o + 6];
-    if (stars[o + 7]) {
-      const fs = s * (7 + 2 * tw);
-      ctx.globalAlpha = 0.45 + tw * 0.55;
-      ctx.drawImage(flareSprite(STAR_TEMPS[ci][0]), x - fs, y - fs, fs * 2, fs * 2);
-      lastColor = -1;
-      continue;
-    }
-    if (ci !== lastColor) {
-      ctx.fillStyle = STAR_TEMPS[ci][0];
-      lastColor = ci;
-    }
-    ctx.globalAlpha = tw;
-    ctx.fillRect(x - s / 2, y - s / 2, s, s);
-  }
-  ctx.globalAlpha = 1;
-
-  // Estrellas fugaces
-  if ((nextMeteor -= dt) <= 0) {
-    spawnMeteor(G);
-    nextMeteor = (menu ? 3.5 : 7) + Math.random() * (menu ? 5 : 8);
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  for (const s of meteors) {
-    if (s.life <= 0) continue;
-    s.life -= dt;
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
-    const k = s.life / s.max;
-    const a = Math.min(1, k * 3) * Math.min(1, (1 - k) * 6);
-    const hx = s.x * dpr;
-    const hy = s.y * dpr;
-    const tx = (s.x - s.vx * s.len) * dpr;
-    const ty = (s.y - s.vy * s.len) * dpr;
-    const gr = ctx.createLinearGradient(hx, hy, tx, ty);
-    gr.addColorStop(0, s.color);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = gr;
-    ctx.lineWidth = 1.8 * dpr;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    const hs = 7 * dpr;
-    ctx.drawImage(glowSprite(s.color), hx - hs, hy - hs, hs * 2, hs * 2);
-  }
-  ctx.globalAlpha = 1;
-  ctx.lineCap = 'butt';
-  ctx.globalCompositeOperation = 'source-over';
+  drawStars(ctx, G, rt, menuMix);
+  drawMeteors(ctx, G, dt, menuMix);
 }

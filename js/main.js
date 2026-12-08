@@ -13,7 +13,7 @@ import { updateOrbits } from './game/orbital.js';
 import { updateWaves } from './game/waves.js';
 import { tickScoring } from './game/scoring.js';
 import { tickMods } from './game/modifiers.js';
-import { sweep, clearAll, ensureAmbient } from './game/entities.js';
+import { sweep, clearAll } from './game/entities.js';
 import { initParticles, updateParticles, clearParticles, setParticleCap } from './game/particles.js';
 import { createRenderer } from './game/renderer.js';
 import { createHud } from './ui/hud.js';
@@ -153,9 +153,8 @@ function update(rawDt) {
     updateWaves(G, dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
-  } else {
-    ensureAmbient(G);
-    updateOrbits(G, dt);
+  } else if (G.phase === 'over') {
+    updateOrbits(G, dt); // el campo sigue moviéndose detrás del informe final
   }
   sweep(G);
   updateParticles(dt);
