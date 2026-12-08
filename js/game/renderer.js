@@ -1,0 +1,148 @@
+// Orquestador del dibujado en canvas: tamaño/DPR, capas del mundo y el satélite.
+import { BALANCE as B } from '../config/balance.js';
+import { setViewport, updateCamera } from '../core/state.js';
+import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
+import { debrisSprite, clearSpriteCache, SPRITE_PAD } from './sprites.js';
+import { drawSatellite } from './ship.js';
+import { drawParticles } from './particles.js';
+import { hasMod } from './modifiers.js';
+import { rgba } from './color.js';
+import { TAU } from './physics.js';
+
+const GEO = B.geo;
+
+export function createRenderer(canvas, G) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function resize() {
+    const cap = G.quality === 'low' ? B.view.dprLow : B.view.dprHigh;
+    const dpr = Math.min(window.devicePixelRatio || 1, cap);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    setViewport(w, h, dpr);
+    updateCamera(0);
+    clearSpriteCache();
+    buildBackdrop(G);
+  }
+
+  function draw(rt, dt) {
+    updateCamera(dt);
+    const k = G.dpr * G.S;
+    const ox = G.ox * G.dpr;
+    const oy = G.oy * G.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawSky(ctx, G, rt, dt);
+    ctx.setTransform(k, 0, 0, k, ox, oy);
+    drawOrbitZone(ctx, G, rt);
+    drawPlanet(ctx, G, rt);
+    drawDebris(ctx, k, ox, oy, rt);
+    ctx.setTransform(k, 0, 0, k, ox, oy);
+    if (G.phase === 'playing' || G.phase === 'paused') drawPlayer(ctx, k, ox, oy, rt);
+    ctx.setTransform(k, 0, 0, k, ox, oy);
+    drawParticles(ctx, G);
+  }
+
+  function drawDebris(ctx, k, ox, oy, rt) {
+    const lw = 1 / G.S;
+    // Avisos: trayectoria de meteoros y mecha de inestables
+    for (const d of G.debris) {
+      if (d.dead) continue;
+      if (d.ballistic) {
+        const a = 0.25 + 0.2 * Math.sin(rt * 10);
+        ctx.strokeStyle = rgba('#fb923c', a);
+        ctx.lineWidth = lw * 1.4;
+        ctx.setLineDash([0.012, 0.012]);
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        const s = (Math.hypot(d.x, d.y) - GEO.planetR) / Math.hypot(d.vx, d.vy);
+        ctx.lineTo(d.x + d.vx * s, d.y + d.vy * s);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (d.type.fuse && d.state === 'orbit') {
+        const f = Math.max(0, d.fuse / B.unstable.fuse);
+        ctx.strokeStyle = rgba('#f43f5e', f < 0.3 ? 0.5 + 0.5 * Math.sin(rt * 20) : 0.7);
+        ctx.lineWidth = lw * 2;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r * 1.7, -Math.PI / 2, -Math.PI / 2 + f * TAU);
+        ctx.stroke();
+      }
+    }
+    // Sprites con rotación aplicada directamente en la matriz (sin save/restore)
+    for (const d of G.debris) {
+      if (d.dead) continue;
+      const scale = d.state === 'absorbing' ? 1 - Math.min(1, d.at) * 0.7 : 1;
+      const img = debrisSprite(d.type, d.variant, d.r * k);
+      const hs = d.r * SPRITE_PAD * scale;
+      const c = Math.cos(d.rot) * k;
+      const s = Math.sin(d.rot) * k;
+      ctx.globalAlpha = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
+      ctx.setTransform(c, s, -s, c, ox + d.x * k, oy + d.y * k);
+      ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPlayer(ctx, k, ox, oy, rt) {
+    const s = G.sat;
+    const sk = G.skin;
+    const col = G.danger ? '#f43f5e' : sk.colors.a;
+    const lw = 1 / G.S;
+
+    // Campo de absorción
+    const fr = G.fieldR;
+    const gr = ctx.createRadialGradient(s.x, s.y, fr * 0.2, s.x, s.y, fr);
+    gr.addColorStop(0, rgba(col, 0));
+    gr.addColorStop(1, rgba(col, G.danger ? 0.16 : 0.1));
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, fr, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(rt * 0.8);
+    ctx.setLineDash([0.01, 0.014]);
+    ctx.strokeStyle = rgba(col, 0.45);
+    ctx.lineWidth = lw * 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, fr, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Energía del pulso como arco alrededor de la nave
+    const er = B.sat.r * 3.4;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = lw * 3;
+    ctx.strokeStyle = 'rgba(148,163,184,.18)';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, er, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = s.energy >= B.pulse.cost ? sk.colors.b : '#64748b';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, er, -Math.PI / 2, -Math.PI / 2 + s.energy * TAU);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+
+    if (hasMod(G, 'shield')) {
+      ctx.strokeStyle = rgba('#34d399', 0.55 + 0.25 * Math.sin(rt * 6));
+      ctx.lineWidth = lw * 2.2;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, B.sat.r * 2.6, 0, TAU);
+      ctx.stroke();
+    }
+
+    // Nave (parpadea si es invulnerable tras un golpe)
+    if (s.invuln > 0 && Math.sin(rt * 40) > 0) ctx.globalAlpha = 0.35;
+    const boost = G.mods.some((m) => m.src.startsWith('ab:')) ? 1 : 0;
+    const sc = B.sat.r * 0.9 * k;
+    const c = Math.cos(s.bank) * sc;
+    const sn = Math.sin(s.bank) * sc;
+    ctx.setTransform(c, sn, -sn, c, ox + s.x * k, oy + s.y * k);
+    drawSatellite(ctx, sk, rt, boost);
+    ctx.globalAlpha = 1;
+  }
+
+  return { resize, draw };
+}

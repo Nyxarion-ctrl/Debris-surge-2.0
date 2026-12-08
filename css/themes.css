@@ -1,0 +1,24 @@
+/* Temas: el color de la nave equipada llega por variables (--accent, --accent-2, --glow)
+   desde js/config/skins.js. Aquí solo van variaciones por modo, idioma y calidad. */
+
+/* Acento del modo en el menú */
+body[data-mode='caos'] .menu__panel .seg__btn[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--danger), 0 6px 18px -10px var(--danger); }
+body[data-mode='caos'] .best-row b { color: var(--danger); }
+body[data-mode='blitz'] .menu__panel .seg__btn[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--warn), 0 6px 18px -10px var(--warn); }
+
+/* Japonés: menos espaciado entre letras y sin mayúsculas forzadas */
+html[lang='ja'] { --track: .04em; }
+html[lang='ja'] .title { letter-spacing: .1em; }
+html[lang='ja'] .tagline { max-width: 24em; }
+
+/* Calidad ligera: sin animaciones decorativas ni sombras amplias */
+body.lowfx .btn--primary::after,
+body.lowfx .emblem::before,
+body.lowfx .emblem::after { animation: none; }
+body.lowfx .title__a,
+body.lowfx .title__b { filter: none; }
+body.lowfx .panel { box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

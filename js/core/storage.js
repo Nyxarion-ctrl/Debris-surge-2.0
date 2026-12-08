@@ -1,0 +1,44 @@
+// Guardado seguro en localStorage con valores por defecto y validación de tipos.
+const KEY = 'ds2:save';
+
+const DEFAULTS = {
+  lang: '',
+  skin: 'recon',
+  sound: true,
+  quality: 'auto',
+  tutorial: false,
+  best: { normal: 0, caos: 0, blitz: 0 },
+  stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0 },
+};
+
+let data = structuredClone(DEFAULTS);
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// Copia solo claves conocidas y del mismo tipo: un guardado corrupto no rompe el juego.
+function merge(base, src) {
+  if (!isObj(src)) return base;
+  for (const k of Object.keys(base)) {
+    if (!(k in src)) continue;
+    if (isObj(base[k])) merge(base[k], src[k]);
+    else if (typeof src[k] === typeof base[k]) base[k] = src[k];
+  }
+  return base;
+}
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) data = merge(structuredClone(DEFAULTS), JSON.parse(raw));
+  } catch { /* almacenamiento bloqueado o JSON inválido: se usan los valores por defecto */ }
+  return data;
+}
+
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* cuota llena o modo privado */ }
+}
+
+export function set(key, value) {
+  data[key] = value;
+  save();
+}

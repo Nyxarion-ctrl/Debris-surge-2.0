@@ -1,0 +1,109 @@
+// HUD en DOM: solo escribe cuando un valor cambia (nunca re-pinta todo por frame).
+import { t } from '../core/i18n.js';
+import { on } from '../core/events.js';
+
+const POP = [{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }];
+const TOAST = [
+  { opacity: 0, transform: 'translateY(12px) scale(.96)' },
+  { opacity: 1, transform: 'none', offset: 0.12 },
+  { opacity: 1, transform: 'none', offset: 0.8 },
+  { opacity: 0, transform: 'translateY(-10px)' },
+];
+
+export function createHud(root, G) {
+  const $ = (k) => root.querySelector(`[data-hud="${k}"]`);
+  const el = {
+    score: $('score'), best: $('best'), wave: $('wave'), phase: $('phase'), pill: $('wavePill'),
+    meter: $('meter'), sat: $('sat'), satFill: $('satFill'), lives: $('lives'), time: $('time'),
+    combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
+    toasts: $('toasts'), flash: $('flash'), ability: root.querySelector('[data-press="ability"]'),
+  };
+  let prev = {};
+
+  const put = (key, val, fn) => {
+    if (prev[key] === val) return;
+    prev[key] = val;
+    fn(val);
+  };
+
+  function renderLives(n, max) {
+    el.lives.replaceChildren(...Array.from({ length: max }, (_, i) => {
+      const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      s.setAttribute('class', `life${i < n ? '' : ' is-lost'}`);
+      s.innerHTML = '<use href="#i-sat"/>';
+      return s;
+    }));
+  }
+
+  function update() {
+    put('score', G.score, (v) => { el.score.textContent = v.toLocaleString(); });
+    put('wave', G.wave.n, (v) => { el.wave.textContent = `${t('hud.wave')} ${v}`; });
+    put('phase', G.wave.phase, (v) => {
+      el.phase.textContent = t(`phase.${v}`);
+      el.pill.dataset.phase = v;
+    });
+    put('sat', Math.round(G.saturation * 100), (v) => {
+      el.sat.textContent = `${v}%`;
+      el.satFill.style.transform = `scaleX(${Math.min(1, v / 100)})`;
+      el.meter.dataset.level = v >= 100 ? 'crit' : v >= 70 ? 'warn' : 'ok';
+    });
+    if (G.modeCfg.time) {
+      put('time', Math.ceil(G.timeLeft), (v) => {
+        el.time.textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
+        el.time.classList.toggle('is-low', v <= 10);
+      });
+    } else {
+      put('lives', G.lives, (v) => renderLives(Math.max(0, v), G.modeCfg.lives));
+    }
+    put('energy', Math.round(G.sat.energy * 50), (v) => {
+      el.energy.style.transform = `scaleX(${v / 50})`;
+      el.energy.parentElement.classList.toggle('is-low', v < 17);
+    });
+    put('ab', Math.round((1 - Math.max(0, G.sat.abilityCd) / G.skin.ability.cd) * 40), (v) => {
+      el.ability.style.setProperty('--p', v / 40);
+      el.ability.classList.toggle('is-ready', v >= 40);
+    });
+  }
+
+  function toast(text, tone = 'accent') {
+    const n = document.createElement('div');
+    n.className = `toast toast--${tone}`;
+    n.textContent = text;
+    el.toasts.append(n);
+    n.animate(TOAST, { duration: 1900, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => n.remove();
+  }
+
+  on('combo', (n) => {
+    if (n < 2) return;
+    el.comboN.textContent = `x${n}`;
+    el.combo.classList.add('is-on');
+    el.comboN.animate(POP, { duration: 180, easing: 'ease-out' });
+  });
+  on('comboMult', (m) => { el.comboMult.textContent = m > 1 ? `×${m}` : ''; });
+  on('comboEnd', () => el.combo.classList.remove('is-on'));
+  on('wave', (e) => {
+    if (e.phase === 'surge') toast(t('toast.surge'), 'warn');
+    else if (e.phase === 'calm' && e.n > 1) toast(t('toast.wave', { n: e.n }));
+  });
+  on('clean', (e) => toast(`${t('toast.clean')}  +${e.pts.toLocaleString()}`, 'ok'));
+  on('overload', () => toast(t('toast.overload'), 'danger'));
+  on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
+  on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
+  on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
+  on('hit', () => el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
+  on('lang', () => { prev = {}; });
+
+  return {
+    update,
+    reset() {
+      prev = {};
+      el.combo.classList.remove('is-on');
+      el.comboMult.textContent = '';
+      el.toasts.replaceChildren();
+      el.time.hidden = !G.modeCfg.time;
+      el.lives.hidden = !!G.modeCfg.time;
+    },
+    setBest(v) { el.best.textContent = v.toLocaleString(); },
+    show(v) { root.hidden = !v; },
+  };
+}
