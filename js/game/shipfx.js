@@ -13,6 +13,7 @@ import { rand, TAU } from './physics.js';
 import { modelOf, zigzag } from './ship.js';
 
 const U = B.sat.r * 0.9; // radio del modelo en unidades de mundo
+const ENERGY = new Set(['crystal', 'void', 'astral']); // daños de energía, no de metal
 
 // Posición en el mundo de un punto del modelo (con el alabeo de la nave)
 function toWorld(G, px, py) {
@@ -20,9 +21,10 @@ function toWorld(G, px, py) {
   const k = modelOf(G.skin).scale ?? 1;
   px *= k;
   py *= k;
-  const c = Math.cos(s.bank);
-  const n = Math.sin(s.bank);
-  return [s.x + (px * c - py * n) * U, s.y + (px * n + py * c) * U];
+  const c = Math.cos(s.rot);
+  const n = Math.sin(s.rot);
+  const u = U * G.ES;
+  return [s.x + (px * c - py * n) * u, s.y + (px * n + py * c) * u];
 }
 
 function spray(x, y, n, speed, size, cols, shape, life, glow = false) {
@@ -214,13 +216,17 @@ export function tickShipFx(G, dt) {
   if ((sparkT -= dt) <= 0) {
     sparkT = rand(0.5, 1.2) / s.dmg;
     const [px, py] = toWorld(G, ...M.dmg[(Math.random() * Math.min(s.dmg, M.dmg.length)) | 0]);
-    burst(px, py, Math.random() < 0.6 ? '#fde68a' : G.skin.colors.leak, 3 + s.dmg, 0.18, 0.006, 0.3);
+    // Entidades de energía sueltan destellos de su color; las máquinas, chispas
+    const spark = ENERGY.has(M.dmgStyle) ? (Math.random() < 0.5 ? '#ffffff' : G.skin.colors.leak) : (Math.random() < 0.6 ? '#fde68a' : G.skin.colors.leak);
+    burst(px, py, spark, 3 + s.dmg, 0.18, 0.006, 0.3);
   }
   // Humo desde el 2º daño
   if (s.dmg >= 2 && (smokeT -= dt) <= 0) {
     smokeT = rand(0.25, 0.5);
     const [px, py] = toWorld(G, ...M.dmg[1]);
-    cloud(px, py, -s.vx * 0.2, -s.vy * 0.2 + 0.02, 0.004, 0.022, '#52525b', 0.9, 0.3);
+    // Humo en las máquinas; en las entidades, una neblina de energía de su color
+    if (ENERGY.has(M.dmgStyle)) cloud(px, py, -s.vx * 0.2, -s.vy * 0.2, 0.004, 0.02, G.skin.colors.leak, 0.8, 0.18);
+    else cloud(px, py, -s.vx * 0.2, -s.vy * 0.2 + 0.02, 0.004, 0.022, '#52525b', 0.9, 0.3);
   }
 }
 

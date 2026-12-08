@@ -46,7 +46,7 @@ function move(G, inp, dt) {
 
   // El satélite no puede atravesar el planeta.
   const r = Math.hypot(s.x, s.y);
-  const min = B.geo.planetR + S.r * 1.6;
+  const min = B.geo.planetR + S.r * G.ES * 1.6;
   if (r < min) {
     const k = min / (r || 1e-6);
     s.x = r ? s.x * k : 0;
@@ -58,6 +58,28 @@ function move(G, inp, dt) {
   // Alabeo propio: las naves se inclinan mucho, los drones y entidades casi nada
   const bk = 0.4 * mo.bank;
   s.bank += (clamp(s.vx * 0.6 * mo.bank, -bk, bk) - s.bank) * Math.min(1, dt * 10);
+  steer(s, mo, dt);
+}
+
+// Orientación visual. Las naves con propulsores (steer) giran la proa hacia donde se mueven,
+// con su propia rapidez de giro, y se inclinan en la curva. Las demás (drones, satélites,
+// entidades) no rotan: solo se ladean con el desplazamiento lateral.
+function steer(s, mo, dt) {
+  if (!mo.steer) {
+    s.turn = 0;
+    s.rot = s.bank;
+    return;
+  }
+  const sp = Math.hypot(s.vx, s.vy);
+  let d = 0;
+  if (sp > 0.06) {
+    const target = Math.atan2(s.vy, s.vx) + Math.PI / 2; // la proa del modelo apunta a -y
+    d = Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
+    s.heading += d * Math.min(1, mo.turn * dt);
+  }
+  // Giro actual (para la inclinación en la curva y los propulsores laterales)
+  s.turn += (clamp(d * 2, -1, 1) - s.turn) * Math.min(1, dt * 8);
+  s.rot = s.heading + s.turn * 0.12 * mo.bank;
 }
 
 function interact(G, dt) {
@@ -84,7 +106,7 @@ function interact(G, dt) {
         damp(d, 3, dt);
         d.held = true;
       }
-      if (dist < S.r + d.r) {
+      if (dist < S.r * G.ES + d.r) {
         d.state = 'absorbing';
         d.at = 0;
         d.sx = d.x;
@@ -95,7 +117,7 @@ function interact(G, dt) {
     }
 
     if (d.type.hazard && dist < fieldR * 1.4) danger = true;
-    if (dist < S.r * 1.1 + d.r) {
+    if (dist < S.r * G.ES * 1.1 + d.r) {
       if (d.type.hazard) damage(G, s.x, s.y);
       bounce(G, d, dist);
     }
@@ -114,7 +136,7 @@ function bounce(G, d, dist) {
     d.vx += nx * j;
     d.vy += ny * j;
   }
-  const push = S.r * 1.1 + d.r - dist;
+  const push = S.r * G.ES * 1.1 + d.r - dist;
   d.x += nx * push;
   d.y += ny * push;
   launch(d, newChain(G));

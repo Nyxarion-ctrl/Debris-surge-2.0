@@ -3,7 +3,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { setViewport, updateCamera } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
 import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
-import { drawSatellite } from './ship.js';
+import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { shake, drawFlash } from './juice.js';
@@ -12,6 +12,10 @@ import { drawAbility } from './abilities.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
+
+// El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
+// para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
+const DV = 1.15;
 import { TAU } from './physics.js';
 
 const GEO = B.geo;
@@ -72,7 +76,10 @@ export function createRenderer(canvas, G) {
         drawAbility(ctx, ABILITY_VIEW, G.ability, rt, 1 / G.S);
       }
       if (G.phase === 'playing' || G.phase === 'paused') {
-        if (G.phase === 'playing') pushTrail(G.sat.x, G.sat.y, Math.hypot(G.sat.vx, G.sat.vy), dt);
+        if (G.phase === 'playing') {
+          const [tx, ty] = nozzle();
+          pushTrail(tx, ty, Math.hypot(G.sat.vx, G.sat.vy), dt);
+        }
         world();
         drawPlayer(ctx, rt);
       } else if (G.death) {
@@ -123,7 +130,7 @@ export function createRenderer(canvas, G) {
     ctx.globalCompositeOperation = 'lighter';
     for (const d of G.debris) {
       if (d.dead || !d.ballistic || !d.type.tail) continue;
-      place(d.x, d.y, Math.atan2(-d.vy, -d.vx), d.r);
+      place(d.x, d.y, Math.atan2(-d.vy, -d.vx), d.r * DV);
       const f = 0.85 + 0.15 * Math.sin(rt * 23 + d.seed * 9);
       ctx.globalAlpha = 0.5 * f;
       ctx.drawImage(glowDot(d.type.tail), -0.6, -1.1, 7.5 * f, 2.2);
@@ -136,11 +143,11 @@ export function createRenderer(canvas, G) {
     for (const d of G.debris) {
       if (d.dead) continue;
       const scale = d.state === 'absorbing' ? 1 - Math.min(1, d.at) * 0.7 : 1;
-      const img = debrisSprite(d.type, d.variant, d.r * k);
+      const img = debrisSprite(d.type, d.variant, d.r * DV * k);
       const hs = SPRITE_PAD * scale;
       const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
       ctx.globalAlpha = a;
-      place(d.x, d.y, d.rot, d.r);
+      place(d.x, d.y, d.rot, d.r * DV);
       ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
       if (d.type.anim) drawAnim(ctx, d.type.anim, rt, d.seed, a);
     }
@@ -173,7 +180,7 @@ export function createRenderer(canvas, G) {
       }
       ctx.stroke();
       // Triángulo de aviso con "!" (siempre derecho, arriba a la derecha de la pieza)
-      const t = 0.0085 * (1 + 0.12 * p + 0.15 * near);
+      const t = 0.0085 * G.ES * (1 + 0.12 * p + 0.15 * near);
       const bx = d.x + R * 0.78;
       const by = d.y - R * 0.78;
       ctx.beginPath();
@@ -199,9 +206,27 @@ export function createRenderer(canvas, G) {
     const jx = (Math.random() - 0.5) * look.j;
     const jy = (Math.random() - 0.5) * look.j;
     ctx.globalAlpha = look.a;
-    place(s.x + jx, s.y + jy - (look.rise ?? 0), s.bank + (look.spin ?? 0), B.sat.r * 0.9 * look.s);
+    place(s.x + jx, s.y + jy - (look.rise ?? 0), s.rot + (look.spin ?? 0), B.sat.r * G.ES * 0.9 * look.s);
     drawSatellite(ctx, G.skin, rt, look.heat ?? 0, 0, 0, { dmg: s.dmg, deployed: look.deployed });
     ctx.globalAlpha = 1;
+  }
+
+  // Salida de la estela: el centro de las toberas del modelo (girado con la nave) y la
+  // separación real entre motores gemelos. Las entidades sin motores la dejan desde el centro.
+  function nozzle() {
+    const s = G.sat;
+    const M = modelOf(G.skin);
+    if (!M.engines.length) return [s.x, s.y, 0];
+    const u = B.sat.r * G.ES * 0.9 * (M.scale ?? 1);
+    let ey = 0;
+    let ex = 0;
+    for (const e of M.engines) {
+      ey += e[1] + e[3] * 0.35; // un poco detrás de la boca de la tobera, donde nace la llama
+      ex = Math.max(ex, Math.abs(e[0]));
+    }
+    ey = (ey / M.engines.length) * u;
+    const twin = M.engines.length === 2 ? ex * u : 0;
+    return [s.x - Math.sin(s.rot) * ey, s.y + Math.cos(s.rot) * ey, twin];
   }
 
   function drawPlayer(ctx, rt) {
@@ -232,7 +257,7 @@ export function createRenderer(canvas, G) {
     ctx.restore();
 
     // Energía del pulso como arco alrededor de la nave
-    const er = B.sat.r * 3.4;
+    const er = B.sat.r * G.ES * 3.4;
     ctx.lineCap = 'round';
     ctx.lineWidth = lw * 3;
     ctx.strokeStyle = 'rgba(148,163,184,.18)';
@@ -246,13 +271,14 @@ export function createRenderer(canvas, G) {
     ctx.lineCap = 'butt';
 
     // Estela de iones (debajo de la nave)
-    drawTrail(ctx, sk, B.sat.r * 0.55);
+    const [ax, ay, spread] = nozzle();
+    drawTrail(ctx, sk, B.sat.r * G.ES * 0.55, rt, ax, ay, spread);
 
     if (hasMod(G, 'shield')) {
       ctx.strokeStyle = rgba('#34d399', 0.55 + 0.25 * Math.sin(rt * 6));
       ctx.lineWidth = lw * 2.2;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, B.sat.r * 2.6, 0, TAU);
+      ctx.arc(s.x, s.y, B.sat.r * G.ES * 2.6, 0, TAU);
       ctx.stroke();
     }
 
@@ -262,8 +288,10 @@ export function createRenderer(canvas, G) {
     if (ab === 'phase') ctx.globalAlpha = 0.45 + 0.2 * Math.sin(rt * 14); // fase espectral
     const boost = ab ? 1 : 0;
     const speed = Math.hypot(s.vx, s.vy);
-    place(s.x, s.y, s.bank, B.sat.r * 0.9);
-    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), Math.max(-1, Math.min(1, s.vx / 0.6)), { dmg: s.dmg, deployed: ab === 'drones' });
+    place(s.x, s.y, s.rot, B.sat.r * G.ES * 0.9);
+    // Propulsores laterales: en las naves que giran, según el giro; en el resto, según el desplazamiento
+    const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, s.vx / 0.6));
+    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones' });
     ctx.globalAlpha = 1;
   }
 

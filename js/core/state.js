@@ -11,7 +11,7 @@ export const G = {
   limits: { ...B.limits.high },
 
   // Vista (px CSS) y mundo (u)
-  W: 0, H: 0, U: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
+  W: 0, H: 0, U: 1, ES: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
   // Cámara: origen del mundo en pantalla (ox, oy en px CSS) y escala S (px por u)
   cam: { x: 0, y: 0, z: 1 }, ox: 0, oy: 0, S: 1,
 
@@ -19,7 +19,7 @@ export const G = {
   score: 0,
   lives: 0,
   timeLeft: 0,
-  sat: { x: 0, y: 0.3, px: 0, py: 0, vx: 0, vy: 0, bank: 0, energy: 1, cd: 0, invuln: 0, surge: 0, dmg: 0 },
+  sat: { x: 0, y: 0.3, px: 0, py: 0, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 0, surge: 0, dmg: 0 },
   ability: null, // habilidad en curso (js/game/abilities.js)
   death: null, // secuencia de destrucción de la nave (js/game/shipfx.js)
   fieldR: B.field.r,
@@ -39,7 +39,14 @@ export function setViewport(w, h, dpr) {
   G.W = w;
   G.H = h;
   G.dpr = dpr;
-  G.U = Math.min(w, h);
+  // Escala del mundo. En celulares en vertical (ancho < 600 px y pantalla alargada) se
+  // aprovecha un 8 % más: el anillo de escape sigue cabiendo de lado a lado. En
+  // horizontal no, porque el HUD ocupa arriba y abajo.
+  const m = Math.min(w, h);
+  G.U = w < 600 && h / w > 1.3 ? Math.min(w * 1.08, h * 0.6) : m;
+  // Tamaño de las piezas (naves, debris, meteoros, tóxicos): en pantallas pequeñas
+  // crecen hasta un 30 % para verse y tocarse bien; en PC quedan igual (1).
+  G.ES = Math.min(1.3, Math.max(1, Math.sqrt(720 / G.U)));
   G.cx = w / 2;
   G.cy = h / 2;
   G.halfW = w / 2 / G.U;
@@ -70,7 +77,7 @@ export function resetRun(mode) {
     lives: cfg.lives, timeLeft: cfg.time, saturation: 0, overload: 0, chainSeq: 0, danger: false,
   });
   const y = Math.min(0.38, G.halfH - 0.1);
-  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0 });
+  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0 });
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });

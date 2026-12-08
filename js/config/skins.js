@@ -7,10 +7,12 @@
 //  model    modelo de js/game/art/ships.js             (silueta, motores, luces, daños)
 //  motion   follow (seguimiento del puntero) · speed (teclado) · bank (alabeo) · idle (animación
 //           en reposo: bob | hover | sway | spin | pulse | drift | tick | float)
+//           steer + turn: naves con propulsores que giran la proa hacia donde van (rad/s)
 //  stats    field · pulse · energy (multiplicadores, 1 = base)
 //  charge   velocidad de carga del medidor SURGE (la "recarga" de la habilidad)
 //  ability  id de js/game/abilities.js + parámetros (dur s, radius u, …)
 //  death    secuencia de destrucción (js/game/shipfx.js)
+//  trail    estilo de la estela al desplazarse (js/game/trail.js)
 //  voice    identidad sonora (js/audio/shipsfx.js)
 //  req      lista de condiciones (todas) — null = desbloqueada desde el inicio
 export const RARITY = {
@@ -26,22 +28,22 @@ export const SKINS = [
     id: 'recon', name: 'Orbital Recon', cls: 'satellite', rarity: 'common', model: 'recon',
     colors: { body: '#241044', a: '#22d3ee', b: '#a855f7', glow: '#22d3ee', flame: '#fb923c', leak: '#fb923c' },
     style: { panels: 'wide', aura: 'none' },
-    motion: { follow: 1, speed: 1, bank: 1, idle: 'bob' },
+    motion: { follow: 1, speed: 1, bank: 1, idle: 'bob', steer: true, turn: 7 },
     stats: { field: 1, pulse: 1, energy: 1 },
     charge: 1,
     ability: { id: 'shockwave', dur: 0.75, radius: 0.6, force: 1.3 },
-    death: 'breakup', voice: 'recon',
+    death: 'breakup', voice: 'recon', trail: 'ion',
     req: null,
   },
   {
     id: 'phantom', name: 'Phantom Wraith', cls: 'ship', rarity: 'rare', model: 'phantom',
     colors: { body: '#0b1220', a: '#e2e8f0', b: '#67e8f9', glow: '#a5f3fc', flame: '#67e8f9', leak: '#67e8f9' },
     style: { aura: 'ghost' },
-    motion: { follow: 1.35, speed: 1.15, bank: 1.4, idle: 'sway' },
+    motion: { follow: 1.35, speed: 1.15, bank: 1.4, idle: 'sway', steer: true, turn: 11 },
     stats: { field: 0.92, pulse: 0.95, energy: 1.2 },
     charge: 0.95,
     ability: { id: 'phase', dur: 4.5, radius: 0.055 },
-    death: 'glitch', voice: 'phantom',
+    death: 'glitch', voice: 'phantom', trail: 'contrail',
     req: [{ kind: 'score', n: 5000 }],
   },
   {
@@ -52,7 +54,7 @@ export const SKINS = [
     stats: { field: 0.95, pulse: 1.1, energy: 1.05 },
     charge: 0.95,
     ability: { id: 'emp', dur: 1.1, radius: 0.5, targets: 8, hop: 0.085 },
-    death: 'overload', voice: 'volt',
+    death: 'overload', voice: 'volt', trail: 'arc',
     req: [{ kind: 'expelled', n: 250 }],
   },
   {
@@ -63,18 +65,18 @@ export const SKINS = [
     stats: { field: 1.15, pulse: 0.95, energy: 1 },
     charge: 0.9,
     ability: { id: 'plasma', dur: 5, radius: 0.15, burn: 0.18 },
-    death: 'solarflare', voice: 'nova',
+    death: 'solarflare', voice: 'nova', trail: 'flare',
     req: [{ kind: 'wave', n: 6 }],
   },
   {
     id: 'titan', name: 'Golden Titan', cls: 'ship', rarity: 'epic', model: 'titan',
     colors: { body: '#1c1408', a: '#facc15', b: '#d97706', glow: '#fde047', flame: '#fb923c', leak: '#f97316' },
     style: { aura: 'ring' },
-    motion: { follow: 0.78, speed: 0.85, bank: 0.7, idle: 'pulse' },
+    motion: { follow: 0.78, speed: 0.85, bank: 0.7, idle: 'pulse', steer: true, turn: 3.2 },
     stats: { field: 0.9, pulse: 1.3, energy: 0.9 },
     charge: 0.85,
     ability: { id: 'railbeam', dur: 2.6, length: 0.62, width: 0.024, turns: 1.5, force: 0.95 },
-    death: 'reactor', voice: 'titan',
+    death: 'reactor', voice: 'titan', trail: 'exhaust',
     req: [{ kind: 'distance', n: 80000 }],
   },
   {
@@ -85,18 +87,18 @@ export const SKINS = [
     stats: { field: 1.05, pulse: 1, energy: 1.15 },
     charge: 0.85,
     ability: { id: 'contain', dur: 4, radius: 0.3 },
-    death: 'shatter', voice: 'aurora',
+    death: 'shatter', voice: 'aurora', trail: 'prism',
     req: [{ kind: 'combo', n: 40 }],
   },
   {
     id: 'warden', name: 'Warden Hive', cls: 'drone', rarity: 'epic', model: 'warden',
     colors: { body: '#111a14', a: '#84cc16', b: '#f59e0b', glow: '#bef264', flame: '#d9f99d', leak: '#f59e0b' },
     style: { aura: 'none' },
-    motion: { follow: 0.9, speed: 0.95, bank: 0.5, idle: 'drift' },
+    motion: { follow: 0.9, speed: 0.95, bank: 0.5, idle: 'drift', steer: true, turn: 4 },
     stats: { field: 1, pulse: 1.05, energy: 1.1 },
     charge: 0.82,
     ability: { id: 'drones', dur: 7, count: 4, speed: 1.15, range: 0.65 },
-    death: 'scatter', voice: 'warden',
+    death: 'scatter', voice: 'warden', trail: 'hive',
     req: [{ kind: 'absorbed', n: 2500 }],
   },
   {
@@ -107,7 +109,7 @@ export const SKINS = [
     stats: { field: 1, pulse: 1.1, energy: 1.1 },
     charge: 0.78,
     ability: { id: 'stasis', dur: 5, radius: 0.32, time: 0.45 },
-    death: 'rewind', voice: 'chrono',
+    death: 'rewind', voice: 'chrono', trail: 'ticks',
     req: [{ kind: 'caosWave', n: 8 }],
   },
   {
@@ -118,7 +120,7 @@ export const SKINS = [
     stats: { field: 1.1, pulse: 1.1, energy: 1 },
     charge: 0.75,
     ability: { id: 'singularity', dur: 3.5, radius: 0.5, pull: 2.6, eat: 0.05 },
-    death: 'collapse', voice: 'quantum',
+    death: 'collapse', voice: 'quantum', trail: 'warp',
     req: [{ kind: 'blitz', n: 40000 }],
   },
   {
@@ -129,7 +131,7 @@ export const SKINS = [
     stats: { field: 1.15, pulse: 1.15, energy: 1.15 },
     charge: 0.7,
     ability: { id: 'constellation', dur: 6, nodes: 6, ring: 0.235, spin: 0.35 },
-    death: 'ascend', voice: 'seraph',
+    death: 'ascend', voice: 'seraph', trail: 'feathers',
     req: [{ kind: 'skins', n: 9 }, { kind: 'score', n: 150000 }, { kind: 'games', n: 60 }],
   },
 ];
@@ -150,7 +152,7 @@ export function reqValue(kind, save) {
     case 'games': return s.games;
     case 'distance': return Math.floor(s.distance);
     // Unidades ganadas sin contar las que piden esta misma condición (la propia Seraph)
-    case 'skins': return SKINS.filter((k) => !k.req?.some((r) => r.kind === 'skins') && isUnlocked(k, save)).length;
+    case 'skins': return SKINS.filter((k) => !k.req?.some((r) => r.kind === 'skins') && (!k.req || save.unlocked.includes(k.id))).length;
     default: return 0;
   }
 }
@@ -159,7 +161,11 @@ const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind
 
 // Desbloqueo PERSISTENTE: una vez ganada, la unidad queda en save.unlocked para siempre
 // (aunque en el futuro cambien los requisitos). No hay estados duplicados.
-export const isUnlocked = (skin, save) => !skin.req || save.unlocked.includes(skin.id);
+// MODO PRUEBA: true = todas las unidades disponibles para probarlas (no toca el guardado).
+// Ponerlo en false para publicar el juego con los requisitos de desbloqueo.
+export const TEST_UNLOCK_ALL = true;
+
+export const isUnlocked = (skin, save) => TEST_UNLOCK_ALL || !skin.req || save.unlocked.includes(skin.id);
 
 // Revisa todas las condiciones y guarda las nuevas unidades. Devuelve las recién ganadas.
 // Varias pasadas: desbloquear una puede cumplir la condición "skins" de otra.

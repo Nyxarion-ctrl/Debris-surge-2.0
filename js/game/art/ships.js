@@ -522,7 +522,7 @@ function gloss(g, x0, y0, x1, y1, a = 0.35) {
 // =====================================================================================
 //  PHANTOM WRAITH · caza furtivo en delta (facetas de material absorbente de radar)
 // =====================================================================================
-const PHANTOM_HULL = mirrorX([0, -1.7, 0.42, -0.55, 1.95, 0.75, 1.05, 0.62, 0.55, 1.02, 0, 0.72]);
+export const PHANTOM_HULL = mirrorX([0, -1.7, 0.42, -0.55, 1.95, 0.75, 1.05, 0.62, 0.55, 1.02, 0, 0.72]);
 function phantom(g, c) {
   path(g, PHANTOM_HULL);
   g.fillStyle = lin(g, -1.5, -1.5, 1.5, 1.2, [[0, '#64748b'], [0.22, '#1e293b'], [0.7, '#0b1220'], [1, '#020409']]);
@@ -552,6 +552,31 @@ function phantom(g, c) {
   }
   seam(g, [0, -1.7, 0, 0.72], 'rgba(148,163,184,.25)', 0.03);
   seam(g, [-0.6, 0.3, 0, -0.2, 0.6, 0.3], 'rgba(148,163,184,.3)', 0.03);
+  // Compuertas de la bodega de armas (bajo las alas) con bisagras
+  for (const s of [-1, 1]) {
+    const bay = [s * 0.62, 0.12, s * 1.08, 0.36, s * 1.02, 0.46, s * 0.58, 0.24];
+    path(g, bay);
+    g.fillStyle = 'rgba(2,6,23,.65)';
+    g.fill();
+    g.strokeStyle = 'rgba(148,163,184,.45)';
+    g.lineWidth = 0.018;
+    g.stroke();
+    seam(g, [s * 0.6, 0.18, s * 1.05, 0.41], 'rgba(148,163,184,.3)', 0.012);
+    // Aletas estabilizadoras (derivas) inclinadas
+    path(g, [s * 0.5, 0.55, s * 0.82, 0.38, s * 0.86, 0.46, s * 0.56, 0.68]);
+    g.fillStyle = lin(g, s * 0.5, 0.4, s * 0.86, 0.68, [[0, '#475569'], [1, '#0f172a']]);
+    g.fill();
+    seam(g, [s * 0.5, 0.55, s * 0.82, 0.38], rgba(c.b, 0.7), 0.018);
+    // Galones de escuadrón y LEDs del borde de salida
+    for (let k = 0; k < 3; k++) seam(g, [s * (1.25 + k * 0.1), 0.5 + k * 0.03, s * (1.33 + k * 0.1), 0.42 + k * 0.03], rgba(c.b, 0.5), 0.02);
+    leds(g, [s * 0.8, 0.66, s * 1.2, 0.68, s * 1.6, 0.72], c.b, 0.016);
+  }
+  // Tira de sensores de la proa y sello de la unidad
+  seam(g, [0, -1.62, 0, -1.36], rgba(c.b, 0.8), 0.03);
+  leds(g, [0, -1.55, 0, -1.45], '#ffffff', 0.012);
+  path(g, [-0.1, 0.4, 0.1, 0.4, 0.06, 0.5, -0.06, 0.5]);
+  g.fillStyle = rgba(c.b, 0.5);
+  g.fill();
   // Tomas de aire junto a las raíces alares
   for (const s of [-1, 1]) {
     path(g, [s * 0.22, -0.25, s * 0.5, -0.05, s * 0.48, 0.12, s * 0.2, -0.05]);
@@ -576,6 +601,32 @@ function phantom(g, c) {
   g.strokeStyle = rgba(c.a, 0.55);
   g.lineWidth = 0.05;
   g.stroke();
+}
+
+// Esquema interno que revela el escáner (largueros, costillas, motores, cabina, depósitos)
+export function phantomSchematic(g) {
+  g.beginPath();
+  g.moveTo(0, -1.6);
+  g.lineTo(0, 0.7);
+  for (const s of [-1, 1]) {
+    g.moveTo(s * 0.12, -1.2);
+    g.lineTo(s * 1.7, 0.66);
+    g.moveTo(s * 0.2, 0.1);
+    g.lineTo(s * 1.2, 0.55);
+    for (let k = 0; k < 6; k++) {
+      const y = -0.9 + k * 0.28;
+      g.moveTo(s * 0.05, y);
+      g.lineTo(s * Math.min(1.6, 0.4 + (y + 0.9) * 0.9), y + 0.25);
+    }
+    g.rect(s > 0 ? 0.16 : -0.44, 0.55, 0.28, 0.38); // motor
+    g.moveTo(s * 0.3 + 0.08, 0.74);
+    g.arc(s * 0.3, 0.74, 0.08, 0, TAU);
+    g.moveTo(s * 0.55 + 0.12, 0.1);
+    g.ellipse(s * 0.55, 0.1, 0.12, 0.22, s * 0.5, 0, TAU); // depósito
+  }
+  g.moveTo(0.09, -0.85);
+  g.arc(0, -0.85, 0.09, 0, TAU); // piloto
+  g.rect(-0.07, -0.78, 0.14, 0.18);
 }
 
 // =====================================================================================
@@ -737,118 +788,307 @@ function nova(g, c) {
 }
 
 // =====================================================================================
-//  GOLDEN TITAN · crucero pesado acorazado con dos motores de fusión
+//  GOLDEN TITAN · acorazado de línea: proa blindada en cuña, superestructura con puente,
+//  torretas dobles, barbetas laterales con lanzamisiles y bloque de motores de fusión
 // =====================================================================================
-const TITAN_HULL = mirrorX([0, -1.45, 0.55, -1.25, 0.85, -0.7, 1.55, -0.45, 1.65, 0.25, 1.15, 0.6, 0.95, 1.05, 0.3, 1.05, 0, 0.8]);
-function titan(g, c) {
-  // Cañones laterales con bocachas
+const TITAN_HULL = mirrorX([0, -1.82, 0.26, -1.66, 0.48, -1.18, 0.62, -0.62, 0.72, 0.15, 0.72, 0.9, 0.3, 1.1, 0, 1.06]);
+function turret(g, c, x, y, r, rot = 0) {
+  // Base giratoria con anillo dorado y dos cañones
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
   for (const s of [-1, 1]) {
-    const x0 = s > 0 ? 1.45 : -1.75;
-    g.fillStyle = lin(g, x0, 0, x0 + 0.3, 0, [[0, '#57534e'], [0.5, '#e7e5e4'], [1, '#292524']]);
-    g.fillRect(x0, -1.25, 0.3, 0.9);
+    g.fillStyle = lin(g, s * r * 0.35 - 0.03, 0, s * r * 0.35 + 0.03, 0, [[0, '#57534e'], [0.5, '#e7e5e4'], [1, '#292524']]);
+    g.fillRect(s * r * 0.35 - 0.035, -r * 2.3, 0.07, r * 2);
     g.fillStyle = '#0c0a09';
-    g.fillRect(x0 + 0.08, -1.3, 0.14, 0.1);
-    for (let k = 0; k < 3; k++) g.fillRect(x0, -1.05 + k * 0.2, 0.3, 0.03);
+    g.fillRect(s * r * 0.35 - 0.025, -r * 2.32, 0.05, 0.05);
   }
-  path(g, TITAN_HULL);
-  g.fillStyle = hull(g, c, -1.6, -1.4, 1.6, 1.1);
-  g.fill();
-  path(g, TITAN_HULL);
-  bevel(g, 0.07);
-  // Placas de blindaje con ribete dorado y remaches
-  const plates = [
-    mirrorX([0, -1.2, 0.45, -1.05, 0.62, -0.6, 0, -0.45]),
-    [0.75, -0.6, 1.45, -0.38, 1.5, 0.2, 0.85, 0.1],
-    [-0.75, -0.6, -1.45, -0.38, -1.5, 0.2, -0.85, 0.1],
-    mirrorX([0, 0.5, 0.85, 0.5, 0.8, 0.75, 0, 0.72]),
-  ];
-  for (const p of plates) {
-    path(g, p);
-    g.fillStyle = 'rgba(255,255,255,.06)';
+  disc(g, 0, 0, r, rad(g, -r * 0.3, -r * 0.3, r * 1.3, [[0, '#fef3c7'], [0.35, '#a16207'], [1, '#1c1408']]));
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.025;
+  g.stroke();
+  disc(g, 0, -r * 0.15, r * 0.35, '#1c1408');
+  disc(g, 0, -r * 0.15, r * 0.15, rgba(c.b, 0.9));
+  g.restore();
+}
+function titan(g, c) {
+  // ── Barbetas laterales (alas blindadas) con lanzamisiles ──
+  for (const s of [-1, 1]) {
+    const sp = [s * 0.6, -0.62, s * 1.22, -0.4, s * 1.5, -0.04, s * 1.48, 0.5, s * 1.08, 0.72, s * 0.6, 0.62];
+    path(g, sp);
+    g.fillStyle = lin(g, s * 0.6, -0.6, s * 1.5, 0.7, [[0, '#57534e'], [0.3, c.body], [1, '#0c0a09']]);
     g.fill();
-    g.strokeStyle = rgba(c.a, 0.75);
-    g.lineWidth = 0.05;
+    // Celdas de misiles (rejilla de compuertas)
+    for (let r = 0; r < 3; r++) {
+      for (let k = 0; k < 3; k++) {
+        const x = s * (0.92 + k * 0.15);
+        const y = -0.18 + r * 0.16;
+        g.fillStyle = '#0c0a09';
+        g.fillRect(x - 0.055, y, 0.11, 0.11);
+        g.strokeStyle = rgba(c.a, 0.45);
+        g.lineWidth = 0.012;
+        g.strokeRect(x - 0.055, y, 0.11, 0.11);
+      }
+    }
+    // Ranuras de ventilación que brillan desde dentro
+    for (let k = 0; k < 4; k++) {
+      g.fillStyle = 'rgba(249,115,22,.75)';
+      g.fillRect(s * 1.28 - 0.06, 0.18 + k * 0.07, 0.12, 0.025);
+    }
+    // Ribete dorado del ala
+    path(g, sp);
+    g.strokeStyle = rgba(c.a, 0.9);
+    g.lineWidth = 0.035;
     g.stroke();
   }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) disc(g, s * (0.92 + k * 0.15), -0.46 + k * 0.05, 0.022, 'rgba(254,243,199,.8)');
-    // Rejillas de ventilación que brillan desde dentro
-    grille(g, s * 1.2 - 0.12, -0.15, 0.24, 0.26, 4, 'rgba(249,115,22,.75)');
-  }
-  seam(g, [-1.1, 0.45, 1.1, 0.45], 'rgba(250,204,21,.35)', 0.04);
-  // Torretas dorsales
-  for (const s of [-1, 1]) {
-    disc(g, s * 0.42, -0.2, 0.16, lin(g, s * 0.42 - 0.16, -0.36, s * 0.42 + 0.16, -0.04, [[0, '#fef3c7'], [0.5, '#a16207'], [1, '#422006']]));
-    g.fillStyle = '#292524';
-    g.fillRect(s * 0.42 - 0.03, -0.56, 0.06, 0.36);
-  }
-  // Puente de mando tripulado: cabina panorámica con dos tripulantes y antena
-  path(g, [0, -1.18, 0.4, -1.0, 0.36, -0.64, -0.36, -0.64, -0.4, -1.0]);
-  g.fillStyle = '#1c1408';
+  // ── Casco principal ──
+  path(g, TITAN_HULL);
+  g.fillStyle = hull(g, c, -1.0, -1.8, 1.0, 1.3);
   g.fill();
-  g.strokeStyle = rgba(c.a, 0.85);
-  g.lineWidth = 0.035;
+  g.save();
+  path(g, TITAN_HULL);
+  g.clip();
+  // Placas de blindaje de la proa en cuña (galones dorados)
+  for (let k = 0; k < 4; k++) {
+    const y = -1.55 + k * 0.22;
+    path(g, [0, y, 0.44, y + 0.3, 0.44, y + 0.38, 0, y + 0.1, -0.44, y + 0.38, -0.44, y + 0.3]);
+    g.fillStyle = k % 2 ? 'rgba(250,204,21,.32)' : 'rgba(255,255,255,.1)';
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.45)';
+    g.lineWidth = 0.014;
+    g.stroke();
+  }
+  // Placas de quilla a ambos lados del eje de la proa
+  for (let k = 0; k < 3; k++) rr2(g, -0.05, -1.42 + k * 0.12, 0.1, 0.08, 0.015, 'rgba(41,37,36,.85)');
+  // Paneles del casco y remaches
+  g.strokeStyle = 'rgba(250,204,21,.25)';
+  g.lineWidth = 0.018;
+  g.beginPath();
+  for (const y of [-0.55, -0.2, 0.25, 0.6, 0.95]) {
+    g.moveTo(-0.7, y);
+    g.lineTo(0.7, y);
+  }
   g.stroke();
-  // Ventanal panorámico (vidrio blindado en tres paneles) con dos tripulantes
-  const glass = [0, -1.08, 0.3, -0.96, 0.27, -0.74, -0.27, -0.74, -0.3, -0.96];
+  for (let k = 0; k < 8; k++) {
+    disc(g, -0.5 + (k % 4) * 0.33, -0.48 + Math.floor(k / 4) * 1.15, 0.018, 'rgba(254,243,199,.6)');
+  }
+  g.restore();
+  path(g, TITAN_HULL);
+  bevel(g, 0.07);
+  // Ariete con sensor de proa y luces de navegación
+  disc(g, 0, -1.58, 0.07, rad(g, -0.02, -1.6, 0.08, [[0, '#ecfeff'], [0.5, rgba(c.b, 0.9)], [1, '#0c0a09']]));
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.018;
+  g.stroke();
+  for (const s of [-1, 1]) {
+    seam(g, [s * 0.12, -1.42, s * 0.36, -1.06], rgba(c.a, 0.7), 0.02);
+    leds(g, [s * 0.2, -1.3, s * 0.28, -1.18], '#fde68a', 0.02);
+  }
+  // ── Superestructura (cubiertas escalonadas) ──
+  const deck = [-0.32, -1.02, 0.32, -1.02, 0.4, -0.5, 0.36, 0.9, -0.36, 0.9, -0.4, -0.5];
+  path(g, deck);
+  g.fillStyle = lin(g, -0.4, -1, 0.4, 0.9, [[0, '#a8a29e'], [0.4, '#3f3a33'], [1, '#141009']]);
+  g.fill();
+  path(g, deck);
+  g.strokeStyle = rgba(c.a, 0.8);
+  g.lineWidth = 0.03;
+  g.stroke();
+  seam(g, [-0.36, -0.3, 0.36, -0.3], 'rgba(0,0,0,.5)', 0.025);
+  seam(g, [-0.34, 0.75, 0.34, 0.75], 'rgba(0,0,0,.5)', 0.025);
+  // Ventanillas de las cubiertas
+  for (const s of [-1, 1]) for (let k = 0; k < 5; k++) disc(g, s * 0.3, -0.18 + k * 0.17, 0.02, '#fef3c7');
+  // ── Puente de mando (torre de 3 niveles con ventanal envolvente) ──
+  // Alerones del puente con luces de posición
+  for (const s of [-1, 1]) {
+    path(g, [s * 0.3, -0.94, s * 0.6, -0.88, s * 0.62, -0.74, s * 0.3, -0.7]);
+    g.fillStyle = lin(g, s * 0.3, -0.9, s * 0.62, -0.72, [[0, '#a8a29e'], [1, '#1c1917']]);
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.75);
+    g.lineWidth = 0.018;
+    g.stroke();
+    grille(g, s * 0.46 - 0.06, -0.86, 0.12, 0.08, 3, 'rgba(0,0,0,.55)');
+    disc(g, s * 0.59, -0.81, 0.03, s < 0 ? '#f43f5e' : '#34d399');
+  }
+  // Base de la torre (nivel 1)
+  const tower = [-0.2, -1.08, 0.2, -1.08, 0.34, -0.96, 0.34, -0.56, 0.24, -0.48, -0.24, -0.48, -0.34, -0.56, -0.34, -0.96];
+  path(g, tower);
+  g.fillStyle = lin(g, -0.34, -1.08, 0.34, -0.48, [[0, '#e7e5e4'], [0.3, '#78716c'], [0.7, '#292524'], [1, '#0c0a09']]);
+  g.fill();
+  path(g, tower);
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.026;
+  g.stroke();
+  // Ventanal envolvente (nivel 2) con tripulación y consolas
+  const glass = [0, -1.04, 0.17, -1.01, 0.29, -0.93, 0.29, -0.82, 0.2, -0.78, -0.2, -0.78, -0.29, -0.82, -0.29, -0.93, -0.17, -1.01];
   path(g, glass);
-  g.fillStyle = lin(g, 0, -1.08, 0, -0.74, [[0, '#e0f2fe'], [0.35, rgba(c.a, 0.45)], [1, '#0c0a09']]);
+  g.fillStyle = lin(g, 0, -1.04, 0, -0.78, [[0, '#cffafe'], [0.35, rgba(c.a, 0.35)], [1, '#0a0806']]);
   g.fill();
   g.save();
   path(g, glass);
   g.clip();
-  g.fillStyle = 'rgba(253,224,71,.5)'; // consola
-  g.fillRect(-0.27, -0.8, 0.54, 0.05);
-  for (const x of [-0.12, 0.12]) {
-    g.fillStyle = '#1c1917';
-    g.fillRect(x - 0.07, -0.88, 0.14, 0.1);
-    disc(g, x, -0.9, 0.05, '#e7e5e4');
-    g.fillStyle = rgba(c.b, 0.95);
-    g.fillRect(x - 0.035, -0.915, 0.07, 0.02);
+  // Consolas: fila de pantallas encendidas
+  for (let k = 0; k < 7; k++) {
+    const x = -0.24 + k * 0.08;
+    g.fillStyle = k % 3 === 1 ? 'rgba(56,189,248,.85)' : 'rgba(253,224,71,.75)';
+    g.fillRect(x - 0.025, -0.85, 0.05, 0.022);
   }
-  g.strokeStyle = 'rgba(255,255,255,.7)';
-  g.lineWidth = 0.025;
+  g.fillStyle = 'rgba(0,0,0,.55)';
+  g.fillRect(-0.29, -0.828, 0.58, 0.05);
+  // Oficiales (cabeza + hombreras) y capitán al centro
+  for (const [x, cap] of [[-0.18, 0], [-0.09, 0], [0, 1], [0.09, 0], [0.18, 0]]) {
+    const y = cap ? -0.925 : -0.9;
+    g.fillStyle = '#1c1917';
+    g.beginPath();
+    g.ellipse(x, y + 0.035, 0.042, 0.022, 0, 0, TAU);
+    g.fill();
+    disc(g, x, y, cap ? 0.03 : 0.024, '#e7e5e4');
+    g.fillStyle = cap ? rgba(c.a, 1) : rgba(c.b, 0.9);
+    g.fillRect(x - 0.022, y - 0.012, 0.044, 0.011);
+  }
+  // HUD proyectado en el cristal
+  g.strokeStyle = 'rgba(103,232,249,.55)';
+  g.lineWidth = 0.008;
   g.beginPath();
-  g.moveTo(-0.22, -0.99);
-  g.lineTo(-0.05, -1.04);
+  g.arc(0, -0.97, 0.05, 0, TAU);
+  g.moveTo(-0.08, -0.97);
+  g.lineTo(-0.06, -0.97);
+  g.moveTo(0.06, -0.97);
+  g.lineTo(0.08, -0.97);
+  g.stroke();
+  // Reflejos
+  g.strokeStyle = 'rgba(255,255,255,.75)';
+  g.lineWidth = 0.018;
+  g.beginPath();
+  g.moveTo(-0.22, -0.95);
+  g.lineTo(-0.08, -1.01);
+  g.moveTo(0.12, -1.0);
+  g.lineTo(0.17, -0.985);
   g.stroke();
   g.restore();
   path(g, glass);
-  g.strokeStyle = '#d6d3d1';
-  g.lineWidth = 0.035;
+  g.strokeStyle = '#e7e5e4';
+  g.lineWidth = 0.022;
   g.stroke();
-  seam(g, [-0.1, -1.05, -0.09, -0.74], '#d6d3d1', 0.03);
-  seam(g, [0.1, -1.05, 0.09, -0.74], '#d6d3d1', 0.03);
-  seam(g, [0, -1.18, 0, -1.44], '#a8a29e', 0.03);
-  disc(g, 0, -1.44, 0.04, '#f43f5e');
-  // Góndolas de motor con anillos
+  // Parteluces del ventanal
+  for (const [x0, y0] of [[-0.17, -1.01], [-0.07, -1.035], [0.07, -1.035], [0.17, -1.01]]) {
+    seam(g, [x0, y0, x0 * 1.1, -0.78], '#d6d3d1', 0.014);
+  }
+  // Techo del puente (nivel 3): cúpula de sensores, telémetro y radar
+  rr2(g, -0.22, -0.76, 0.44, 0.22, 0.04, lin(g, 0, -0.76, 0, -0.54, [[0, '#a8a29e'], [1, '#292524']]));
+  g.strokeStyle = rgba(c.a, 0.6);
+  g.lineWidth = 0.014;
+  roundRect(g, -0.22, -0.76, 0.44, 0.22, 0.04);
+  g.stroke();
+  g.fillStyle = lin(g, -0.3, 0, 0.3, 0, [[0, '#292524'], [0.5, '#d6d3d1'], [1, '#292524']]);
+  g.fillRect(-0.3, -0.735, 0.6, 0.035);
+  for (const s of [-1, 1]) disc(g, s * 0.3, -0.718, 0.03, '#1c1917'), disc(g, s * 0.3, -0.718, 0.014, rgba(c.b, 0.95));
+  disc(g, 0, -0.63, 0.075, rad(g, -0.03, -0.66, 0.1, [[0, '#fafaf9'], [0.5, '#a8a29e'], [1, '#1c1917']]));
+  g.strokeStyle = rgba(c.a, 0.85);
+  g.lineWidth = 0.012;
+  g.stroke();
+  disc(g, 0.022, -0.65, 0.015, 'rgba(255,255,255,.9)');
+  // Mástil de comunicaciones con antenas
   for (const s of [-1, 1]) {
-    g.beginPath();
-    g.ellipse(s * 0.6, 0.95, 0.38, 0.27, 0, 0, TAU);
-    g.fillStyle = lin(g, s * 0.6 - 0.38, 0, s * 0.6 + 0.38, 0, [[0, '#292524'], [0.5, '#d6d3d1'], [1, '#1c1917']]);
+    seam(g, [s * 0.14, -0.6, s * 0.2, -0.5], '#a8a29e', 0.014);
+    seam(g, [s * 0.4, -0.94, s * 0.46, -1.12], '#a8a29e', 0.016);
+    disc(g, s * 0.46, -1.12, 0.024, '#f43f5e');
+  }
+  // Emblema dorado de la flota (alas + estrella), dibujado: se lee a cualquier tamaño
+  for (const s of [-1, 1]) {
+    path(g, [s * 0.03, -0.52, s * 0.2, -0.56, s * 0.17, -0.5, s * 0.03, -0.47]);
+    g.fillStyle = 'rgba(250,204,21,.9)';
     g.fill();
-    g.strokeStyle = rgba(c.a, 0.8);
-    g.lineWidth = 0.03;
+  }
+  path(g, [0, -0.57, 0.035, -0.5, 0, -0.44, -0.035, -0.5]);
+  g.fillStyle = '#fef3c7';
+  g.fill();
+  // ── Torretas: dos dorsales y una por ala ──
+  turret(g, c, 0, -0.08, 0.15);
+  turret(g, c, 0, 0.45, 0.14);
+  turret(g, c, -1.12, -0.32, 0.12, -0.2);
+  turret(g, c, 1.12, -0.32, 0.12, 0.2);
+  // ── Reactor (ventana de contención) ──
+  disc(g, 0, 0.72, 0.13, '#0c0a09');
+  g.strokeStyle = rgba(c.b, 0.9);
+  g.lineWidth = 0.03;
+  g.stroke();
+  path(g, TITAN_HULL);
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.042;
+  g.stroke();
+  // ── Bloque de motores de fusión (vista cenital: góndola + tobera hacia atrás) ──
+  for (const s of [-1, 1]) {
+    const x = s * 0.55;
+    // Aletas disipadoras en el lado exterior
+    for (let k = 0; k < 4; k++) {
+      const y = 0.76 + k * 0.08;
+      path(g, [x + s * 0.24, y, x + s * 0.34, y + 0.025, x + s * 0.24, y + 0.05]);
+      g.fillStyle = '#44403c';
+      g.fill();
+    }
+    // Góndola blindada
+    rr2(g, x - 0.25, 0.68, 0.5, 0.46, 0.09, lin(g, x - 0.25, 0, x + 0.25, 0, [[0, '#1c1917'], [0.3, '#a8a29e'], [0.5, '#e7e5e4'], [0.75, '#57534e'], [1, '#0c0a09']]));
+    roundRect(g, x - 0.25, 0.68, 0.5, 0.46, 0.09);
+    g.strokeStyle = rgba(c.a, 0.9);
+    g.lineWidth = 0.026;
     g.stroke();
-    disc(g, s * 0.6, 1.0, 0.21, '#0c0a09');
+    // Toma de admisión frontal y rejilla
+    rr2(g, x - 0.15, 0.71, 0.3, 0.07, 0.03, '#0c0a09');
+    grille(g, x - 0.13, 0.72, 0.26, 0.05, 5, 'rgba(250,204,21,.35)');
+    // Costillas de refuerzo
+    g.strokeStyle = 'rgba(0,0,0,.45)';
+    g.lineWidth = 0.014;
     g.beginPath();
-    g.arc(s * 0.6, 1.0, 0.16, 0, TAU);
-    g.strokeStyle = 'rgba(251,146,60,.6)';
+    for (const y of [0.86, 0.94, 1.02]) {
+      g.moveTo(x - 0.23, y);
+      g.lineTo(x + 0.23, y);
+    }
+    g.stroke();
+    disc(g, x, 0.9, 0.035, '#1c1917');
+    disc(g, x, 0.9, 0.018, rgba(c.b, 0.9));
+    // Anillo de cardán incandescente
+    g.fillStyle = 'rgba(251,146,60,.85)';
+    g.fillRect(x - 0.2, 1.1, 0.4, 0.03);
+    // Tobera acampanada que se abre hacia atrás
+    const bell = [x - 0.17, 1.13, x + 0.17, 1.13, x + 0.26, 1.29, x - 0.26, 1.29];
+    path(g, bell);
+    g.fillStyle = lin(g, x - 0.26, 0, x + 0.26, 0, [[0, '#0c0a09'], [0.35, '#78716c'], [0.55, '#d6d3d1'], [1, '#0c0a09']]);
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.5)';
+    g.lineWidth = 0.01;
+    g.beginPath();
+    for (let k = 1; k < 4; k++) {
+      const f = k / 4;
+      const w = 0.17 + 0.09 * f;
+      g.moveTo(x - w, 1.13 + 0.16 * f);
+      g.lineTo(x + w, 1.13 + 0.16 * f);
+    }
+    g.stroke();
+    // Actuadores de vectorización
+    for (const d of [-1, 1]) seam(g, [x + d * 0.12, 1.08, x + d * 0.22, 1.24], '#a8a29e', 0.016);
+    // Boca de la tobera (borde trasero) con brillo interior
+    g.beginPath();
+    g.ellipse(x, 1.29, 0.26, 0.035, 0, 0, TAU);
+    g.fillStyle = '#ffedd5';
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.9);
+    g.lineWidth = 0.016;
     g.stroke();
   }
-  path(g, TITAN_HULL);
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.08;
-  g.stroke();
-  // Reactor central visible
-  disc(g, 0, 0.12, 0.32, '#0c0a09');
-  g.strokeStyle = rgba(c.b, 0.9);
-  g.lineWidth = 0.05;
-  g.stroke();
-  g.save();
-  g.translate(0, 0.12);
-  bolts(g, 8, 0.32, 0.025, 0.2, 'rgba(250,204,21,.85)');
-  g.restore();
+  // Tobera central auxiliar
+  rr2(g, -0.12, 1.02, 0.24, 0.1, 0.03, lin(g, -0.12, 0, 0.12, 0, [[0, '#292524'], [0.5, '#a8a29e'], [1, '#1c1917']]));
+  path(g, [-0.08, 1.12, 0.08, 1.12, 0.12, 1.2, -0.12, 1.2]);
+  g.fillStyle = lin(g, -0.12, 0, 0.12, 0, [[0, '#0c0a09'], [0.5, '#a8a29e'], [1, '#0c0a09']]);
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, 1.2, 0.12, 0.02, 0, 0, TAU);
+  g.fillStyle = 'rgba(253,186,116,.9)';
+  g.fill();
+}
+function rr2(g, x, y, w, h, r, fill) {
+  roundRect(g, x, y, w, h, r);
+  g.fillStyle = fill;
+  g.fill();
 }
 
 // =====================================================================================
@@ -912,82 +1152,133 @@ function aurora(g, c) {
 }
 
 // =====================================================================================
-//  WARDEN HIVE · nodriza hexagonal con panal, torre de mando y seis bahías de drones
+//  WARDEN HIVE · portadrones autónomo: casco central con núcleo de IA, dos cubiertas de
+//  lanzamiento laterales con drones acoplados en sus rieles, radar y motores en las góndolas
 // =====================================================================================
+// Ranuras de los drones acoplados: [x, y, rumbo] (en las dos cubiertas, mirando a proa)
 export const WARDEN_BAYS = [];
-for (let i = 0; i < 6; i++) {
-  const a = -Math.PI / 2 + (i / 6) * TAU;
-  WARDEN_BAYS.push([Math.cos(a) * 1.18, Math.sin(a) * 1.18, a]);
-}
+for (const s of [-1, 1]) for (const y of [-0.62, -0.02, 0.58]) WARDEN_BAYS.push([s * 1.05, y, -Math.PI / 2]);
+
 function warden(g, c) {
-  const hexAt = (r, rot = 0) => {
-    const h = [];
-    for (let i = 0; i < 6; i++) h.push(Math.cos(rot + i * (TAU / 6)) * r, Math.sin(rot + i * (TAU / 6)) * r);
-    return h;
-  };
-  // Casco inferior (da volumen: se ve el canto bajo la cubierta)
-  path(g, hexAt(1.36).map((v, i) => (i % 2 ? v + 0.1 : v)));
-  g.fillStyle = '#05080a';
-  g.fill();
-  const hex = hexAt(1.3);
-  path(g, hex);
-  g.fillStyle = hull(g, c, -1.3, -1.3, 1.3, 1.3);
-  g.fill();
-  g.save();
-  path(g, hex);
-  g.clip();
-  // Panal
-  g.strokeStyle = rgba(c.a, 0.22);
-  g.lineWidth = 0.025;
-  for (let y = -1.4, r = 0; y < 1.5; y += 0.34, r++) {
-    for (let x = -1.5 + (r % 2) * 0.2; x < 1.5; x += 0.4) {
-      g.beginPath();
-      for (let k = 0; k < 6; k++) g.lineTo(x + Math.cos(k * (TAU / 6)) * 0.19, y + Math.sin(k * (TAU / 6)) * 0.19);
-      g.closePath();
-      g.stroke();
+  const HULL = mirrorX([0, -1.55, 0.2, -1.38, 0.42, -0.9, 0.48, 0.5, 0.36, 1.12, 0, 1.2]);
+  // Pilones que unen el casco con las cubiertas
+  for (const s of [-1, 1]) {
+    for (const y of [-0.45, 0.55]) {
+      path(g, [s * 0.4, y - 0.12, s * 0.85, y - 0.08, s * 0.85, y + 0.12, s * 0.4, y + 0.14]);
+      g.fillStyle = lin(g, 0, y - 0.12, 0, y + 0.14, [[0, '#9ca3af'], [0.5, '#374151'], [1, '#111827']]);
+      g.fill();
+      seam(g, [s * 0.45, y, s * 0.82, y], rgba(c.b, 0.7), 0.025);
     }
   }
-  g.restore();
-  path(g, hex);
-  bevel(g, 0.08);
-  path(g, hex);
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.08;
-  g.stroke();
-  // Bahías: hangar con puertas abiertas y luces de pista
-  for (const [x, y, a] of WARDEN_BAYS) {
+  // ── Cubiertas de lanzamiento (góndolas laterales) ──
+  for (const s of [-1, 1]) {
+    const x = s * 1.05;
+    const pod = [x - 0.3, -0.95, x + 0.3, -0.95, x + 0.33, 0.9, x + 0.22, 1.08, x - 0.22, 1.08, x - 0.33, 0.9];
+    path(g, pod);
+    g.fillStyle = hull(g, c, x - 0.35, -1, x + 0.35, 1.1);
+    g.fill();
+    path(g, pod);
+    bevel(g, 0.05);
+    // Blindaje metálico del costado exterior, con remaches
+    path(g, [x + s * 0.3, -0.9, x + s * 0.33, 0.88, x + s * 0.22, 0.88, x + s * 0.21, -0.9]);
+    g.fillStyle = lin(g, x, -0.9, x + s * 0.33, 0.9, [[0, '#4b5563'], [0.5, '#d1d5db'], [1, '#374151']]);
+    g.fill();
+    for (let k = 0; k < 7; k++) disc(g, x + s * 0.27, -0.78 + k * 0.26, 0.018, 'rgba(17,24,39,.8)');
+    // Cubierta hundida (pista) con raíles y marcas
+    roundRect(g, x - 0.2, -0.88, 0.4, 1.72, 0.06);
+    g.fillStyle = '#05080a';
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.35);
+    g.lineWidth = 0.02;
+    g.beginPath();
+    for (const dx of [-0.12, 0.12]) {
+      g.moveTo(x + dx, -0.86);
+      g.lineTo(x + dx, 0.82);
+    }
+    g.stroke();
+    for (let k = 0; k < 8; k++) {
+      g.fillStyle = 'rgba(250,204,21,.7)';
+      g.fillRect(x - 0.035, -0.82 + k * 0.22, 0.07, 0.07);
+    }
+    // Puerta de lanzamiento en la proa de la cubierta (franjas de peligro)
     g.save();
-    g.translate(x * 0.86, y * 0.86);
-    g.rotate(a + Math.PI / 2);
-    g.fillStyle = '#020305';
-    g.fillRect(-0.24, -0.18, 0.48, 0.36);
-    g.fillStyle = lin(g, -0.24, 0, 0.24, 0, [[0, '#334155'], [0.5, '#64748b'], [1, '#334155']]);
-    g.fillRect(-0.3, -0.24, 0.1, 0.48);
-    g.fillRect(0.2, -0.24, 0.1, 0.48);
-    g.strokeStyle = c.b;
-    g.lineWidth = 0.035;
-    g.strokeRect(-0.24, -0.18, 0.48, 0.36);
-    leds(g, [-0.15, 0.22, 0, 0.22, 0.15, 0.22], c.b, 0.018);
+    roundRect(g, x - 0.3, -1.08, 0.6, 0.16, 0.05);
+    g.clip();
+    g.fillStyle = '#facc15';
+    g.fillRect(x - 0.3, -1.08, 0.6, 0.16);
+    g.strokeStyle = '#111827';
+    g.lineWidth = 0.06;
+    g.beginPath();
+    for (let k = -0.4; k < 0.4; k += 0.12) {
+      g.moveTo(x + k, -0.92);
+      g.lineTo(x + k + 0.12, -1.08);
+    }
+    g.stroke();
     g.restore();
+    // Brazos de mantenimiento junto a cada ranura
+    for (const [bx, by] of WARDEN_BAYS.filter((b) => Math.sign(b[0]) === s)) {
+      seam(g, [bx - s * 0.2, by - 0.12, bx - s * 0.32, by - 0.02, bx - s * 0.2, by + 0.1], '#64748b', 0.03);
+    }
+    // Góndola de motor trasera
+    roundRect(g, x - 0.2, 0.92, 0.4, 0.18, 0.06);
+    g.fillStyle = lin(g, x - 0.2, 0, x + 0.2, 0, [[0, '#1f2937'], [0.5, '#9ca3af'], [1, '#111827']]);
+    g.fill();
+    path(g, pod);
+    g.strokeStyle = rgba(c.a, 0.85);
+    g.lineWidth = 0.045;
+    g.stroke();
   }
-  // Torre de mando elevada (hexágono pequeño con ventanas)
-  const tower = hexAt(0.5, Math.PI / 6);
-  path(g, tower.map((v, i) => (i % 2 ? v + 0.06 : v)));
-  g.fillStyle = '#05080a';
+  // ── Casco central ──
+  path(g, HULL);
+  g.fillStyle = hull(g, c, -0.5, -1.5, 0.5, 1.2);
   g.fill();
-  path(g, tower);
-  g.fillStyle = lin(g, -0.5, -0.5, 0.5, 0.5, [[0, '#a3a3a3'], [0.3, '#1f2a1a'], [1, '#050805']]);
+  path(g, HULL);
+  bevel(g, 0.06);
+  // Placas de blindaje gris metal a los lados del núcleo y en la proa
+  for (const sg of [-1, 1]) {
+    path(g, [sg * 0.08, -1.3, sg * 0.3, -1.12, sg * 0.36, -0.72, sg * 0.08, -0.82]);
+    g.fillStyle = lin(g, 0, -1.3, sg * 0.36, -0.72, [[0, '#e5e7eb'], [0.5, '#6b7280'], [1, '#1f2937']]);
+    g.fill();
+    path(g, [sg * 0.38, 0.0, sg * 0.44, 0.34, sg * 0.26, 0.38, sg * 0.22, 0.04]);
+    g.fill();
+  }
+  // Placas de blindaje en V y rejillas de ventilación
+  for (const y of [-1.0, -0.62, 0.3, 0.7]) seam(g, [-0.38, y + 0.1, 0, y - 0.04, 0.38, y + 0.1], rgba(c.a, 0.45), 0.025);
+  grille(g, -0.3, 0.82, 0.6, 0.2, 4, 'rgba(132,204,22,.55)');
+  seam(g, [0, -1.55, 0, 1.18], 'rgba(255,255,255,.12)', 0.02);
+  // Franja de mando: cubierta elevada a lo largo del casco con ventanillas iluminadas
+  path(g, [-0.16, -0.7, 0.16, -0.7, 0.2, 0.92, -0.2, 0.92]);
+  g.fillStyle = 'rgba(255,255,255,.05)';
   g.fill();
-  path(g, tower);
+  for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) disc(g, sg * 0.34, -0.55 + k * 0.2, 0.018, k % 3 ? '#fef3c7' : c.a);
+  // Torretas de defensa puntual a los lados del radar
+  turret(g, c, -0.3, 0.2, 0.09);
+  turret(g, c, 0.3, 0.2, 0.09);
+  // Cabina de mando de la tripulación (cúpula de vidrio con dos pilotos)
+  cockpit(g, c, 0, -1.03, 0.17, 0.27, 1);
+  seam(g, [-0.24, -0.72, 0.24, -0.72], rgba(c.a, 0.7), 0.025);
+  // Mástil de sensores en la proa
+  seam(g, [0, -1.55, 0, -1.78], '#9ca3af', 0.03);
+  seam(g, [-0.1, -1.68, 0.1, -1.68], '#9ca3af', 0.025);
+  // Núcleo de IA: anillo de control con iris segmentado
+  disc(g, 0, -0.25, 0.34, '#05080a');
   g.strokeStyle = rgba(c.a, 0.9);
   g.lineWidth = 0.04;
   g.stroke();
-  for (let i = 0; i < 6; i++) {
-    const a = Math.PI / 6 + (i / 6) * TAU;
-    disc(g, Math.cos(a) * 0.38, Math.sin(a) * 0.38, 0.03, '#fef3c7');
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    path(g, [Math.cos(a) * 0.14, -0.25 + Math.sin(a) * 0.14, Math.cos(a + 0.5) * 0.28, -0.25 + Math.sin(a + 0.5) * 0.28, Math.cos(a + 0.75) * 0.27, -0.25 + Math.sin(a + 0.75) * 0.27]);
+    g.fillStyle = i % 2 ? '#1a2e05' : '#365314';
+    g.fill();
   }
-  // Núcleo de control (la cúpula del radar gira en ship.js)
-  disc(g, 0, 0, 0.26, rad(g, -0.06, -0.06, 0.3, [[0, '#ecfccb'], [0.45, c.a], [1, '#1a2e05']]));
+  disc(g, 0, -0.25, 0.13, rad(g, -0.03, -0.28, 0.15, [[0, '#ffffff'], [0.4, c.a], [1, '#1a2e05']]));
+  // Base del radar (la antena gira en ship.js)
+  disc(g, 0, 0.5, 0.2, lin(g, -0.2, 0.3, 0.2, 0.7, [[0, '#d1d5db'], [1, '#1f2937']]));
+  disc(g, 0, 0.5, 0.06, '#111827');
+  path(g, HULL);
+  g.strokeStyle = rgba(c.a, 0.85);
+  g.lineWidth = 0.045;
+  g.stroke();
 }
 
 // =====================================================================================
@@ -1223,10 +1514,11 @@ function seraph(g, c) {
 //  ext: medio tamaño del sprite (radios) · engines: [x, y, ancho, largo] llamas hacia +y
 //  lights: [x, y, color ('a'|'b'|#hex), hz, fase, tamaño] · core: [x, y, r] brillo central
 //  dmg: tres puntos donde aparecen los daños (uno por vida perdida, en orden)
+//  dmgStyle: cómo se rompe su material (metal, stealth, electric, solar, crystal, gear, void, astral)
 // =====================================================================================
 export const MODELS = {
   recon: {
-    ext: [3, 1.9], scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
+    ext: [3, 1.9], dmgStyle: 'metal', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
     lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.42, -1.52, 'a', 0.64, 0, 0.6],
       [-0.42, -0.79, '#f43f5e', 1.6, 0, 0.3], [0.42, -0.79, '#34d399', 1.6, 0.5, 0.3]],
@@ -1234,7 +1526,7 @@ export const MODELS = {
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
   },
   phantom: {
-    ext: [2.1, 1.85], draw: phantom, scale: 1.08, glowA: 0.9,
+    ext: [2.1, 1.85], dmgStyle: 'stealth', draw: phantom, scale: 1.08, glowA: 0.9,
     engines: [[-0.3, 0.98, 0.18, 0.8], [0.3, 0.98, 0.18, 0.8]],
     lights: [[-1.95, 0.75, '#ffffff', 1.6, 0, 0.6], [1.95, 0.75, '#ffffff', 1.6, 0.5, 0.6],
       [-1.1, 0.45, 'b', 2.4, 0.1, 0.3], [-1.45, 0.56, 'b', 2.4, 0.2, 0.3], [1.1, 0.45, 'b', 2.4, 0.6, 0.3], [1.45, 0.56, 'b', 2.4, 0.7, 0.3]],
@@ -1242,60 +1534,62 @@ export const MODELS = {
     dmg: [[1.1, 0.45], [-0.7, 0.25], [0.1, -0.6]],
   },
   volt: {
-    ext: [2, 1.75], draw: volt, scale: 1, glowA: 1,
+    ext: [2, 1.75], dmgStyle: 'electric', draw: volt, scale: 1, glowA: 1,
     engines: VOLT_PODS.map(([x, y]) => [x, y + 0.35, 0.12, 0.35]),
     lights: VOLT_PODS.map(([x, y], i) => [x, y - 0.18, 'b', 2.2, i * 0.25, 0.5]),
     core: [0, 0, 0.7],
     dmg: [[1.45, 1.05], [-1.45, -1.05], [0.3, 0.3]],
   },
   nova: {
-    ext: [2.35, 2.35], draw: nova, scale: 0.92, glowA: 1.1,
+    ext: [2.35, 2.35], dmgStyle: 'solar', draw: nova, scale: 0.92, glowA: 1.1,
     engines: [[0, 0.72, 0.16, 0.55]],
     lights: [[0, -2.25, 'a', 0.8, 0, 0.5], [0, 2.25, 'b', 0.8, 0.5, 0.5], [-2.25, 0, 'a', 0.8, 0.25, 0.5], [2.25, 0, 'b', 0.8, 0.75, 0.5]],
     core: [0, 0, 1.3],
-    dmg: [[1.2, -1.1], [-1.3, 0.9], [0.25, 0.2]],
+    dmg: [[0.57, -1.39], [-1.39, 0.57], [0.2, 0.15]], // sobre dos pétalos y la esfera
   },
   titan: {
-    ext: [1.9, 1.6], draw: titan, scale: 1.12, glowA: 1,
-    engines: [[-0.6, 1.12, 0.3, 1.4], [0.6, 1.12, 0.3, 1.4]],
-    lights: [[-1.55, -0.45, 'a', 1, 0, 0.6], [1.55, -0.45, 'a', 1, 0.5, 0.6], [0, -1.42, '#f43f5e', 0.7, 0, 0.5],
-      [-1.2, -0.02, '#fb923c', 0.5, 0, 0.5], [1.2, -0.02, '#fb923c', 0.5, 0.5, 0.5]],
-    core: [0, 0.1, 0.65],
-    dmg: [[1.15, -0.2], [-0.9, 0.35], [0.05, -0.85]],
+    ext: [1.65, 1.95], dmgStyle: 'metal', draw: titan, scale: 1.15, glowA: 1,
+    engines: [[-0.55, 1.29, 0.21, 1.4], [0.55, 1.29, 0.21, 1.4]],
+    lights: [[-1.5, -0.05, '#f43f5e', 1, 0, 0.55], [1.5, -0.05, '#34d399', 1, 0.5, 0.55], [0, -1.8, 'a', 0.7, 0, 0.45],
+      [-0.56, -0.95, '#f43f5e', 1.4, 0.2, 0.3], [0.56, -0.95, '#f43f5e', 1.4, 0.7, 0.3],
+      [-1.28, 0.28, '#fb923c', 0.5, 0, 0.45], [1.28, 0.28, '#fb923c', 0.5, 0.5, 0.45]],
+    core: [0, 0.72, 0.45],
+    dmg: [[1.2, 0.25], [-1.05, 0.4], [0.05, -1.25]],
   },
   aurora: {
-    ext: [1.55, 1.65], draw: aurora, scale: 1.12, glowA: 1.1,
-    engines: [[0, 1.4, 0.2, 0.6]],
+    ext: [1.55, 1.65], dmgStyle: 'crystal', draw: aurora, scale: 1.12, glowA: 1.1,
+    engines: [], // entidad: flota sin propulsores
     lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5]],
     core: [0, -0.05, 0.9],
     dmg: [[0.95, 0.3], [-1.0, -0.1], [0.15, 0.55]],
   },
   warden: {
-    ext: [1.55, 1.6], draw: warden, scale: 1.3, glowA: 1.1,
-    engines: [[-0.45, 1.15, 0.2, 0.75], [0.45, 1.15, 0.2, 0.75]],
-    lights: WARDEN_BAYS.map(([x, y], i) => [x * 0.86, y * 0.86, 'b', 0.9, i / 6, 0.4]),
-    core: [0, 0, 0.75],
-    dmg: [[0.9, -0.6], [-0.95, 0.45], [0.2, 0.75]],
+    ext: [1.45, 1.85], dmgStyle: 'metal', draw: warden, scale: 1.12, glowA: 1.1,
+    engines: [[-1.05, 1.1, 0.17, 0.75], [1.05, 1.1, 0.17, 0.75]],
+    lights: [[-1.05, -1.0, '#f43f5e', 1.2, 0, 0.45], [1.05, -1.0, '#34d399', 1.2, 0.5, 0.45], [0, -1.78, 'b', 0.8, 0, 0.45],
+      ...WARDEN_BAYS.map(([x, y], i) => [x + Math.sign(x) * 0.26, y, 'b', 0.9, i / 6, 0.3])],
+    core: [0, -0.25, 0.7],
+    dmg: [[1.1, 0.25], [-1.0, -0.35], [0.15, 0.65]],
   },
   chrono: {
-    ext: [2.15, 2.15], draw: chrono, scale: 1.12, glowA: 1.1,
-    engines: [[0, 1.62, 0.18, 0.6]],
+    ext: [2.15, 2.15], dmgStyle: 'gear', draw: chrono, scale: 1.05, glowA: 1.1,
+    engines: [], // estación: se reposiciona sin tobera visible
     lights: [[0, -1.35, 'b', 1, 0, 0.45], [1.35, 0, 'b', 1, 0.25, 0.45], [0, 1.35, 'b', 1, 0.5, 0.45], [-1.35, 0, 'b', 1, 0.75, 0.45]],
     core: [0, 0, 0.9],
     dmg: [[1.05, -0.95], [-1.2, 0.7], [0.35, 0.25]],
   },
   quantum: {
-    ext: [2.15, 1.45], draw: quantum, scale: 1.05, glowA: 1.1,
-    engines: [[0, 1.3, 0.14, 0.5]],
+    ext: [2.15, 1.45], dmgStyle: 'void', draw: quantum, scale: 1.05, glowA: 1.1,
+    engines: [], // entidad: se desplaza por el vacío
     lights: [[-1.9, 0.2, 'b', 1.3, 0, 0.55], [1.9, -0.2, 'b', 1.3, 0.5, 0.55]],
     core: [0, 0, 1.1],
-    dmg: [[1.5, 0.25], [-1.4, -0.4], [0.4, -0.75]],
+    dmg: [[1.82, -0.11], [-1.29, 0.73], [0.45, 0.64]], // sobre la mitad frontal del toroide
   },
   seraph: {
-    ext: [2.25, 1.75], draw: seraph, scale: 1, glowA: 0.45,
-    engines: [[0, 1.2, 0.18, 1]],
+    ext: [2.25, 1.75], dmgStyle: 'astral', draw: seraph, scale: 1.1, glowA: 0.45,
+    engines: [], // entidad astral: vuela sin propulsión
     lights: [[-1.9, -0.75, 'a', 0.7, 0, 0.6], [1.9, -0.75, 'a', 0.7, 0.5, 0.6], [0, -1.4, 'b', 1.4, 0, 0.5]],
     core: [0, -0.1, 1.2],
-    dmg: [[1.3, -0.5], [-1.25, -0.2], [0.05, 0.55]],
+    dmg: [[0.74, -0.69], [-0.74, -0.69], [0, 0.45]], // hojas de las alas y lanza central
   },
 };

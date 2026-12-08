@@ -157,7 +157,7 @@
   .hud-score { min-width: 0; padding: 7px 12px; }
   .hud-value { font-size: 21px; }
   .orbit-meter { width: min(320px, 82vw); }
-  .hud-combo { top: calc(146px + var(--sat)); }
+  .hud-combo { top: calc(186px + var(--sat)); }
   .life { width: 20px; height: 20px; }
 }
 
