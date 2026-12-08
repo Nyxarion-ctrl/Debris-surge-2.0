@@ -49,6 +49,21 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
     }
   }
 
+  if (anim.puff) {
+    // Fuga de gas: dos bocanadas desfasadas que salen, crecen y se disipan
+    for (const [x, y, ang, c, hz, size] of anim.puff) {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      for (let k = 0; k < 2; k++) {
+        const p = (t * hz + seed + k * 0.5) % 1;
+        const d = p * 0.85;
+        const s = size * (0.45 + p * 1.5);
+        ctx.globalAlpha = alpha * 0.55 * (1 - p) * Math.min(1, p * 6);
+        ctx.drawImage(glowDot(c), x + ca * d - s, y + sa * d - s, s * 2, s * 2);
+      }
+    }
+  }
+
   ctx.globalAlpha = alpha;
   ctx.globalCompositeOperation = prevOp;
 }

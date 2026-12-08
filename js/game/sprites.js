@@ -5,8 +5,8 @@
 //   recolectables: 40 diseños en js/game/art/ (normal, satélite, militar, especial,
 //                  ancestral, legendario) — catálogo en js/config/debris.js
 //   hulk     trozo de casco: costillas, remaches, número de serie y antena parabólica
-//   toxic    bidón con fuga: símbolo de peligro y gotas de ácido brillante
-//   meteor   roca con cráteres y grietas de magma
+//   peligros: 8 tóxicos y 8 meteoros en js/game/art/ (toxic, meteor) — catálogo en
+//             js/config/hazards.js
 //   unstable núcleo de reactor: carcasa hexagonal, franjas de peligro y núcleo rojo
 //   pu_*     power-ups: ficha hexagonal con doble anillo e ícono
 import { rgba } from './color.js';
@@ -17,8 +17,10 @@ import { MILITARY } from './art/military.js';
 import { SPECIAL } from './art/special.js';
 import { ANCIENT } from './art/ancient.js';
 import { LEGENDARY } from './art/legendary.js';
+import { TOXIC } from './art/toxic.js';
+import { METEOR } from './art/meteor.js';
 
-const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY };
+const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...TOXIC, ...METEOR };
 
 const PAD = 1.9; // margen alrededor del radio para el glow
 const glows = new Map();
@@ -206,106 +208,6 @@ const SHAPES = {
     g.lineTo(0, -0.22);
     g.stroke();
     g.restore();
-  },
-
-  toxic(g, rnd, t, lw) {
-    halo(g, t.color, 0.8);
-    g.rotate((rnd() - 0.5) * 0.8);
-    // Bidón
-    const body = g.createLinearGradient(-0.7, 0, 0.7, 0);
-    body.addColorStop(0, '#1a2e05');
-    body.addColorStop(0.35, '#65a30d');
-    body.addColorStop(0.7, '#3f6212');
-    body.addColorStop(1, '#0f1a04');
-    g.fillStyle = body;
-    g.beginPath();
-    g.ellipse(0, -0.68, 0.66, 0.2, 0, 0, TAU);
-    g.rect(-0.66, -0.68, 1.32, 1.36);
-    g.ellipse(0, 0.68, 0.66, 0.2, 0, 0, TAU);
-    g.fill();
-    g.strokeStyle = 'rgba(15,26,4,.8)';
-    g.lineWidth = lw * 1.6;
-    g.beginPath();
-    for (const y of [-0.35, 0.35]) {
-      g.moveTo(-0.66, y);
-      g.lineTo(0.66, y);
-    }
-    g.stroke();
-    // Símbolo de peligro biológico/químico simplificado
-    g.fillStyle = '#0b1404';
-    g.beginPath();
-    g.arc(0, 0, 0.28, 0, TAU);
-    g.fill();
-    g.fillStyle = '#d9f99d';
-    for (let i = 0; i < 3; i++) {
-      const a = -Math.PI / 2 + (i * TAU) / 3;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.arc(0, 0, 0.24, a - 0.45, a + 0.45);
-      g.closePath();
-      g.fill();
-    }
-    g.fillStyle = '#0b1404';
-    g.beginPath();
-    g.arc(0, 0, 0.07, 0, TAU);
-    g.fill();
-    // Fuga de ácido
-    halo(g, '#bef264', 0.9, 0.55);
-    g.fillStyle = '#d9f99d';
-    for (let i = 0; i < 4; i++) {
-      g.beginPath();
-      g.arc(0.55 + rnd() * 0.45, -0.2 + i * 0.32, 0.05 + rnd() * 0.08, 0, TAU);
-      g.fill();
-    }
-  },
-
-  meteor(g, rnd, t, lw) {
-    halo(g, t.color, 0.65);
-    const pts = jag(rnd, 10, 0.3);
-    poly(g, pts);
-    const gr = g.createRadialGradient(-0.35, -0.35, 0, 0, 0, 1.1);
-    gr.addColorStop(0, '#9a4a16');
-    gr.addColorStop(0.6, '#3a1606');
-    gr.addColorStop(1, '#120500');
-    g.fillStyle = gr;
-    g.fill();
-    g.save();
-    g.clip();
-    // Cráteres
-    for (let i = 0; i < 4; i++) {
-      const x = (rnd() - 0.5) * 1.2;
-      const y = (rnd() - 0.5) * 1.2;
-      const r = 0.1 + rnd() * 0.16;
-      g.fillStyle = 'rgba(0,0,0,.4)';
-      g.beginPath();
-      g.arc(x, y, r, 0, TAU);
-      g.fill();
-      g.strokeStyle = 'rgba(253,186,116,.35)';
-      g.lineWidth = lw;
-      g.beginPath();
-      g.arc(x, y, r, Math.PI, Math.PI * 1.6);
-      g.stroke();
-    }
-    // Grietas de magma
-    g.strokeStyle = '#fdba74';
-    g.lineWidth = lw * 1.3;
-    g.beginPath();
-    for (let i = 0; i < 3; i++) {
-      let x = (rnd() - 0.5) * 0.5;
-      let y = (rnd() - 0.5) * 0.5;
-      g.moveTo(x, y);
-      for (let k = 0; k < 3; k++) {
-        x += (rnd() - 0.5) * 0.7;
-        y += (rnd() - 0.5) * 0.7;
-        g.lineTo(x, y);
-      }
-    }
-    g.stroke();
-    g.restore();
-    poly(g, pts);
-    g.strokeStyle = t.color;
-    g.lineWidth = lw * 1.3;
-    g.stroke();
   },
 
   unstable(g, rnd, t, lw) {

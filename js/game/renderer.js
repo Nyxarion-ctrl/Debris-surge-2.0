@@ -2,7 +2,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { setViewport, updateCamera } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
-import { debrisSprite, clearSpriteCache, SPRITE_PAD } from './sprites.js';
+import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite } from './ship.js';
 import { drawParticles } from './particles.js';
 import { pushTrail, drawTrail } from './trail.js';
@@ -14,6 +14,8 @@ import { TAU } from './physics.js';
 
 const GEO = B.geo;
 const SH = { x: 0, y: 0, r: 0, z: 0 };
+
+const HAZARD = '#f43f5e'; // rojo de peligro: no lo usa ninguna categoría de debris
 
 export function createRenderer(canvas, G) {
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -100,6 +102,19 @@ export function createRenderer(canvas, G) {
         ctx.stroke();
       }
     }
+    // Estela de entrada de los meteoros (en el sentido opuesto a su velocidad)
+    ctx.globalCompositeOperation = 'lighter';
+    for (const d of G.debris) {
+      if (d.dead || !d.ballistic || !d.type.tail) continue;
+      place(d.x, d.y, Math.atan2(-d.vy, -d.vx), d.r);
+      const f = 0.85 + 0.15 * Math.sin(rt * 23 + d.seed * 9);
+      ctx.globalAlpha = 0.5 * f;
+      ctx.drawImage(glowDot(d.type.tail), -0.6, -1.1, 7.5 * f, 2.2);
+      ctx.globalAlpha = 0.45;
+      ctx.drawImage(glowDot('#fff7ed'), -0.4, -0.5, 3.6 * f, 1);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
     // Sprites con rotación aplicada directamente en la matriz (sin save/restore)
     for (const d of G.debris) {
       if (d.dead) continue;
@@ -111,6 +126,49 @@ export function createRenderer(canvas, G) {
       place(d.x, d.y, d.rot, d.r);
       ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
       if (d.type.anim) drawAnim(ctx, d.type.anim, rt, d.seed, a);
+    }
+    ctx.globalAlpha = 1;
+    drawHazardMarks(ctx, rt, lw);
+  }
+
+  // Indicador de peligro (tóxicos y meteoros): anillo rojo segmentado que gira y triángulo
+  // de aviso. Late más rápido y se marca más cuando la nave se acerca.
+  function drawHazardMarks(ctx, rt, lw) {
+    world();
+    const sx = G.sat.x;
+    const sy = G.sat.y;
+    const reach = (G.fieldR || 0.1) * 2.5;
+    ctx.strokeStyle = HAZARD;
+    ctx.fillStyle = HAZARD;
+    for (const d of G.debris) {
+      if (d.dead || !d.type.hazard || d.state === 'expelled') continue;
+      const near = Math.max(0, 1 - Math.hypot(d.x - sx, d.y - sy) / reach);
+      const p = 0.5 + 0.5 * Math.sin(rt * (2.4 + near * 6) + d.seed * 6);
+      const R = d.r * 1.7 + 0.005;
+      const a0 = rt * 1.1 + d.seed * TAU;
+      ctx.globalAlpha = Math.min(1, 0.45 + 0.25 * p + 0.35 * near);
+      ctx.lineWidth = lw * (1.5 + near * 1.2);
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = a0 + (i * TAU) / 3;
+        ctx.moveTo(d.x + Math.cos(a) * R, d.y + Math.sin(a) * R);
+        ctx.arc(d.x, d.y, R, a, a + 1.35);
+      }
+      ctx.stroke();
+      // Triángulo de aviso con "!" (siempre derecho, arriba a la derecha de la pieza)
+      const t = 0.0085 * (1 + 0.12 * p + 0.15 * near);
+      const bx = d.x + R * 0.78;
+      const by = d.y - R * 0.78;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - t);
+      ctx.lineTo(bx + t * 0.98, by + t * 0.72);
+      ctx.lineTo(bx - t * 0.98, by + t * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#1a0308';
+      ctx.fillRect(bx - t * 0.11, by - t * 0.42, t * 0.22, t * 0.62);
+      ctx.fillRect(bx - t * 0.11, by + t * 0.32, t * 0.22, t * 0.2);
+      ctx.fillStyle = HAZARD;
     }
     ctx.globalAlpha = 1;
   }

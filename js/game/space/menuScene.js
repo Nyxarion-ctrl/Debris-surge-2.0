@@ -9,6 +9,7 @@ import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
 import { TYPES } from '../entities.js';
 import { pointer } from './pointer.js';
 import { DESIGNS } from '../../config/debris.js';
+import { HAZARD_DESIGNS } from '../../config/hazards.js';
 import { drawAnim } from '../art/anim.js';
 
 const TAU = Math.PI * 2;
@@ -37,8 +38,10 @@ const MOON = { host: 'nyx', id: 'selene', orbit: 1.75, tilt: 0.28, angle: 0.05, 
 const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 
 // Debris que flota en el menú
-// Muestra variada del catálogo (sin legendarios: esos se ganan jugando) + algunos peligros
-const FLOAT_TYPES = [...DESIGNS.filter((d) => d.cat !== 'legendary').map((d) => d.id), 'hulk', 'toxic', 'meteor', 'unstable'];
+// Muestra variada del catálogo (sin legendarios: esos se ganan jugando) + peligros.
+// El debris va doble para que los peligros sean ~1 de cada 6 piezas.
+const SCRAP = DESIGNS.filter((d) => d.cat !== 'legendary').map((d) => d.id);
+const FLOAT_TYPES = [...SCRAP, ...SCRAP, ...HAZARD_DESIGNS.map((d) => d.id), 'hulk', 'unstable'];
 const items = [];
 // Zonas de calma: el debris se vuelve casi transparente detrás del título y la consola
 const QUIET = ['.title', '.tagline', '.console'];

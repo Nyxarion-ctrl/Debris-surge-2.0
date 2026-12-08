@@ -3,6 +3,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
+import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js';
 
 // Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js)
 const COLLECTIBLES = {};
@@ -15,12 +16,25 @@ for (const d of DESIGNS) {
 const BY_CAT = {};
 for (const t of Object.values(COLLECTIBLES)) (BY_CAT[t.cat] ??= []).push(t);
 
+// Peligros con varios diseños: tóxico y meteoro, 8 cada uno (js/config/hazards.js)
+const HAZARDS = {};
+const BY_GROUP = {};
+for (const d of HAZARD_DESIGNS) {
+  const grp = HAZARD_GROUPS[d.group];
+  const t = {
+    id: d.id, group: d.group, r: d.r, mass: hazardMass(d), pts: d.pts, w: d.w,
+    hazard: grp.hazard, ballistic: grp.ballistic, color: grp.color,
+    speed: d.speed ?? 1, tail: d.tail, anim: d.anim,
+  };
+  HAZARDS[d.id] = t;
+  (BY_GROUP[d.group] ??= []).push(t);
+}
+
 // absorb: el campo lo recoge · heavy: rebota y daña si cae al planeta · hazard: daña al tocar.
 export const TYPES = {
   ...COLLECTIBLES,
+  ...HAZARDS,
   hulk: { id: 'hulk', r: 0.03, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2 },
-  toxic: { id: 'toxic', r: 0.019, mass: 1.4, pts: 120, weight: 7, hazard: true, color: '#a3e635', minWave: 3 },
-  meteor: { id: 'meteor', r: 0.024, mass: 1.8, pts: 150, weight: 5, hazard: true, ballistic: true, color: '#fb923c', minWave: 4 },
   unstable: { id: 'unstable', r: 0.02, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5 },
   pu_field: { id: 'pu_field', r: 0.016, mass: 0.8, pts: 30, weight: 1.2, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2 },
   pu_shield: { id: 'pu_shield', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'shield', color: '#34d399', minWave: 2 },
@@ -38,9 +52,10 @@ export const POWERUPS = {
 export const VARIANTS = 4;
 // Primera tirada: peligros, power-ups o "recolectable" (que luego decide categoría y diseño)
 const COLLECT = { collect: true, weight: COLLECTIBLE_WEIGHT };
-const FIRST = [COLLECT, ...Object.values(TYPES).filter((t) => !t.cat)];
+const GROUPS = Object.entries(HAZARD_GROUPS).map(([group, g]) => ({ ...g, group }));
+const FIRST = [COLLECT, ...GROUPS, ...Object.values(TYPES).filter((t) => !t.cat && !t.group)];
 const lastRare = {}; // categoría → G.t de la última aparición (enfriamiento)
-const lastDesign = {}; // categoría → último diseño (evita repetir seguido)
+const lastDesign = {}; // categoría o grupo → último diseño (evita repetir seguido)
 const seen = new Set(); // categorías que ya salieron en esta partida (debut)
 
 function reset(d) {
@@ -91,8 +106,9 @@ export function spawn(G, type, inRing = false) {
       const dx = -sa * off - d.x;
       const dy = ca * off - d.y;
       const L = Math.hypot(dx, dy);
-      d.vx = (dx / L) * B.spawn.meteorSpeed;
-      d.vy = (dy / L) * B.spawn.meteorSpeed;
+      const v = B.spawn.meteorSpeed * (type.speed ?? 1);
+      d.vx = (dx / L) * v;
+      d.vy = (dy / L) * v;
       d.ballistic = true;
     } else {
       const v = B.spawn.speed + rand(-1, 1) * B.spawn.speedJitter;
@@ -123,10 +139,14 @@ function pickCollectible(G) {
   const [cat] = debut && Math.random() < DEBUT_CHANCE ? debut : pickWeighted(cats, ([, c]) => c.share);
   seen.add(cat);
   if (CATEGORIES[cat].cooldown) lastRare[cat] = G.t;
-  const list = BY_CAT[cat];
+  return pickVaried(cat, BY_CAT[cat]);
+}
+
+// Diseño por peso w, sin repetir el último de ese grupo/categoría
+function pickVaried(key, list) {
   let t = pickWeighted(list, (d) => d.w);
-  if (t === lastDesign[cat] && list.length > 1) t = pickWeighted(list, (d) => (d === t ? 0 : d.w));
-  lastDesign[cat] = t;
+  if (t === lastDesign[key] && list.length > 1) t = pickWeighted(list, (d) => (d === t ? 0 : d.w));
+  lastDesign[key] = t;
   return t;
 }
 
@@ -134,7 +154,9 @@ export function pickType(G, surge = false) {
   const n = G.wave.n;
   const hz = G.modeCfg.hazardMul * (surge ? 1.3 : 1);
   const first = pickWeighted(FIRST, (t) => ((t.minWave ?? 1) > n ? 0 : t.weight * (t.hazard || t.heavy ? hz : 1)));
-  return first.collect ? pickCollectible(G) : first;
+  if (first.collect) return pickCollectible(G);
+  if (first.group) return pickVaried(first.group, BY_GROUP[first.group]);
+  return first;
 }
 
 export function resetRarity() {
