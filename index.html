@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#050816">
+  <meta name="description" content="Debris Surge 2.0 — limpia la órbita, expulsa el debris y mantén el cielo despejado.">
+  <title>Debris Surge 2.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-screen="menu" data-mode="normal">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-sat" viewBox="0 0 24 24"><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor" opacity=".35"/><rect x="9" y="8" width="6" height="8" rx="1.5"/><rect x="1.5" y="9.5" width="6" height="5" rx=".5"/><rect x="16.5" y="9.5" width="6" height="5" rx=".5"/><path d="M12 8V4.5M7.5 12H9m6 0h1.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-hangar" viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-6h10v6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5a10.5 10.5 0 0 1 0 21a10.5 10.5 0 0 1 0-21" stroke-dasharray="3 3"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l9-12h-6.5z" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+
+  <canvas id="game" aria-label="Debris Surge"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hud" hidden>
+    <div class="hud__flash" data-hud="flash"></div>
+    <div class="hud__top">
+      <div class="hud-card hud-score">
+        <span class="hud-label" data-i18n="hud.score"></span>
+        <strong class="hud-value" data-hud="score">0</strong>
+        <span class="hud-sub"><span data-i18n="hud.best"></span> <b data-hud="best">0</b></span>
+      </div>
+      <div class="hud-center">
+        <div class="wave-pill" data-hud="wavePill"><span data-hud="wave"></span><i></i><span data-hud="phase"></span></div>
+        <div class="orbit-meter" data-hud="meter">
+          <div class="orbit-meter__head"><span data-i18n="hud.orbit"></span><b data-hud="sat">0%</b></div>
+          <div class="orbit-meter__bar"><i data-hud="satFill"></i></div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-card hud-status">
+          <div class="hud-lives" data-hud="lives"></div>
+          <div class="hud-time" data-hud="time" hidden>1:30</div>
+        </div>
+        <button class="icon-btn" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
+      </div>
+    </div>
+
+    <div class="hud-combo" data-hud="combo"><b data-hud="comboN"></b><span data-i18n="hud.combo"></span><em data-hud="comboMult"></em></div>
+    <div class="hud-toasts" data-hud="toasts"></div>
+
+    <div class="hud__bottom">
+      <div class="energy">
+        <div class="energy__head"><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd>Space</kbd></span></div>
+        <div class="energy__bar"><i data-hud="energy"></i></div>
+      </div>
+      <div class="ctrls">
+        <button class="ctrl ctrl--ability" data-press="ability" data-i18n-aria="hud.ability"><svg class="i"><use href="#i-bolt"/></svg><kbd class="keys">E</kbd></button>
+        <button class="ctrl ctrl--pulse" data-press="pulse" data-i18n-aria="hud.pulse"><svg class="i"><use href="#i-pulse"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menú principal -->
+  <section class="screen screen--menu" data-screen="menu">
+    <div class="menu">
+      <div class="menu__brand">
+        <div class="emblem"><canvas data-preview="emblem"></canvas></div>
+        <p class="kicker mono">O.R.B.I.T. · Sector 7 · 2041</p>
+        <h1 class="title"><span class="title__a">Debris</span><span class="title__b">Surge</span><span class="title__ver mono">2.0</span></h1>
+        <p class="tagline" data-i18n="menu.tagline"></p>
+      </div>
+      <div class="panel menu__panel">
+        <div class="seg" role="group">
+          <button class="seg__btn" data-action="mode" data-mode="normal" data-i18n="mode.normal"></button>
+          <button class="seg__btn" data-action="mode" data-mode="caos" data-i18n="mode.caos"></button>
+          <button class="seg__btn" data-action="mode" data-mode="blitz" data-i18n="mode.blitz"></button>
+        </div>
+        <p class="mode-desc" data-mode-desc></p>
+        <div class="best-row mono"><span data-i18n="menu.best"></span><b data-best>0</b></div>
+        <button class="btn btn--primary btn--xl" data-action="play"><svg class="i"><use href="#i-play"/></svg><span data-i18n="menu.play"></span></button>
+        <div class="menu__row">
+          <button class="btn" data-action="open" data-target="hangar"><svg class="i"><use href="#i-hangar"/></svg><span data-i18n="menu.hangar"></span></button>
+          <button class="btn" data-action="open" data-target="settings"><svg class="i"><use href="#i-gear"/></svg><span data-i18n="menu.settings"></span></button>
+          <button class="btn btn--icon" data-action="open" data-target="howto" data-i18n-aria="menu.howto"><svg class="i"><use href="#i-help"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <footer class="menu__foot mono">v2.0 · <span data-lang-chip>ES</span></footer>
+  </section>
+
+  <!-- Hangar -->
+  <section class="screen" data-screen="hangar">
+    <div class="panel panel--wide">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2 class="panel__title" data-i18n="hangar.title"></h2>
+      </header>
+      <div class="hangar">
+        <div class="hangar__stage">
+          <canvas class="hangar__preview" data-hangar="preview"></canvas>
+          <h3 class="hangar__name" data-hangar="name"></h3>
+          <p class="hangar__ability mono" data-hangar="ability"></p>
+          <p class="hangar__desc" data-hangar="desc"></p>
+          <dl class="stats" data-hangar="stats"></dl>
+          <p class="hangar__req" data-hangar="req" hidden></p>
+          <button class="btn btn--primary" data-action="equip" data-hangar="equip"></button>
+        </div>
+        <ul class="hangar__grid" data-hangar="grid"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ajustes -->
+  <section class="screen" data-screen="settings">
+    <div class="panel panel--narrow">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2 class="panel__title" data-i18n="settings.title"></h2>
+      </header>
+      <div class="field">
+        <span class="field__label mono" data-i18n="settings.lang"></span>
+        <div class="seg seg--4">
+          <button class="seg__btn" data-action="lang" data-lang="es">Español</button>
+          <button class="seg__btn" data-action="lang" data-lang="en">English</button>
+          <button class="seg__btn" data-action="lang" data-lang="pt">Português</button>
+          <button class="seg__btn" data-action="lang" data-lang="ja">日本語</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field__label mono" data-i18n="settings.sound"></span>
+        <button class="toggle" data-action="sound"><i></i><span></span></button>
+      </div>
+      <div class="field">
+        <span class="field__label mono" data-i18n="settings.quality"></span>
+        <div class="seg">
+          <button class="seg__btn" data-action="quality" data-q="auto" data-i18n="q.auto"></button>
+          <button class="seg__btn" data-action="quality" data-q="high" data-i18n="q.high"></button>
+          <button class="seg__btn" data-action="quality" data-q="low" data-i18n="q.low"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cómo jugar -->
+  <section class="screen screen--modal" data-screen="howto">
+    <div class="panel panel--narrow howto">
+      <h2 class="panel__title" data-i18n="howto.title"></h2>
+      <ol class="howto__steps">
+        <li style="--c:#22d3ee"><b data-i18n="howto.absorb"></b><p data-i18n="howto.absorb.d"></p></li>
+        <li style="--c:#c084fc"><b data-i18n="howto.expel"></b><p data-i18n="howto.expel.d"></p></li>
+        <li style="--c:#fbbf24"><b data-i18n="howto.protect"></b><p data-i18n="howto.protect.d"></p></li>
+      </ol>
+      <p class="howto__ctrl mono only-desktop" data-i18n="howto.pc"></p>
+      <p class="howto__ctrl mono only-touch" data-i18n="howto.touch"></p>
+      <button class="btn btn--primary" data-action="howtoDone" data-i18n="howto.ok"></button>
+    </div>
+  </section>
+
+  <!-- Pausa -->
+  <section class="screen screen--modal" data-screen="pause">
+    <div class="panel panel--narrow stack">
+      <h2 class="panel__title panel__title--center" data-i18n="pause.title"></h2>
+      <button class="btn btn--primary btn--xl" data-action="resume"><svg class="i"><use href="#i-play"/></svg><span data-i18n="pause.resume"></span></button>
+      <button class="btn" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="pause.restart"></span></button>
+      <button class="btn" data-action="quit"><svg class="i"><use href="#i-back"/></svg><span data-i18n="pause.quit"></span></button>
+    </div>
+  </section>
+
+  <!-- Game over -->
+  <section class="screen screen--modal" data-screen="over">
+    <div class="panel panel--narrow stack over">
+      <p class="kicker mono">O.R.B.I.T. · Report</p>
+      <h2 class="over__title" data-over="title"></h2>
+      <p class="over__record mono" data-over="record" data-i18n="over.record" hidden></p>
+      <div class="over__score">
+        <span class="mono" data-i18n="over.score"></span>
+        <strong data-over="score">0</strong>
+        <span class="mono over__best"><span data-i18n="over.best"></span> <b data-over="best">0</b></span>
+      </div>
+      <dl class="over__grid">
+        <div><dt data-i18n="over.wave"></dt><dd data-over="wave"></dd></div>
+        <div><dt data-i18n="over.combo"></dt><dd data-over="combo"></dd></div>
+        <div><dt data-i18n="over.expelled"></dt><dd data-over="expelled"></dd></div>
+        <div><dt data-i18n="over.absorbed"></dt><dd data-over="absorbed"></dd></div>
+      </dl>
+      <p class="over__unlock" data-over="unlocked" hidden></p>
+      <button class="btn btn--primary btn--xl" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="over.retry"></span></button>
+      <button class="btn" data-action="quit"><span data-i18n="over.menu"></span></button>
+    </div>
+  </section>
+</body>
+</html>
