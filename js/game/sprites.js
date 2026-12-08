@@ -2,9 +2,8 @@
 // Cada tipo/variante/tamaño se dibuja una sola vez; en el loop solo hay drawImage.
 //
 // Debris de la 2.0 (objetos reconocibles, no manchas):
-//   scrap    chapa retorcida con remaches y borde rasgado
-//   panel    panel solar roto: celdas, grietas, esquina arrancada y cable colgando
-//   core     celda de energía: cilindro metálico con ventana ámbar encendida
+//   recolectables: 40 diseños en js/game/art/ (normal, satélite, militar, especial,
+//                  ancestral, legendario) — catálogo en js/config/debris.js
 //   hulk     trozo de casco: costillas, remaches, número de serie y antena parabólica
 //   toxic    bidón con fuga: símbolo de peligro y gotas de ácido brillante
 //   meteor   roca con cráteres y grietas de magma
@@ -12,6 +11,14 @@
 //   pu_*     power-ups: ficha hexagonal con doble anillo e ícono
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
+import { NORMAL } from './art/normal.js';
+import { SATELLITE } from './art/satellite.js';
+import { MILITARY } from './art/military.js';
+import { SPECIAL } from './art/special.js';
+import { ANCIENT } from './art/ancient.js';
+import { LEGENDARY } from './art/legendary.js';
+
+const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY };
 
 const PAD = 1.9; // margen alrededor del radio para el glow
 const glows = new Map();
@@ -154,126 +161,6 @@ const GLYPHS = {
 //  Formas
 // ---------------------------------------------------------------------------------
 const SHAPES = {
-  scrap(g, rnd, t, lw) {
-    const pts = jag(rnd, 8, 0.55, 1, 0.75);
-    poly(g, pts);
-    g.fillStyle = metal(g, '#64748b', '#f1f5f9', '#1e293b');
-    g.fill();
-    selfShade(g);
-    // Pliegue de la chapa
-    g.strokeStyle = 'rgba(255,255,255,.45)';
-    g.lineWidth = lw * 1.2;
-    g.beginPath();
-    g.moveTo(pts[0] * 0.7, pts[1] * 0.7);
-    g.lineTo(pts[8] * 0.6, pts[9] * 0.6);
-    g.stroke();
-    g.strokeStyle = 'rgba(0,0,0,.4)';
-    g.beginPath();
-    g.moveTo(pts[0] * 0.7 + 0.06, pts[1] * 0.7 + 0.06);
-    g.lineTo(pts[8] * 0.6 + 0.06, pts[9] * 0.6 + 0.06);
-    g.stroke();
-    // Borde rasgado
-    poly(g, pts);
-    g.strokeStyle = 'rgba(241,245,249,.85)';
-    g.lineWidth = lw;
-    g.stroke();
-    rivets(g, [-0.3, -0.15, 0.05, 0.25, 0.35, -0.1], 0.06, 'rgba(15,23,42,.8)');
-  },
-
-  panel(g, rnd, t, lw) {
-    halo(g, t.color, 0.22);
-    g.rotate((rnd() - 0.5) * 0.6);
-    // Esquina arrancada
-    const cut = 0.35 + rnd() * 0.3;
-    const shape = [-1, -0.62, 1 - cut, -0.62, 1, -0.62 + cut, 1, 0.62, -1, 0.62];
-    poly(g, shape);
-    const gr = g.createLinearGradient(-1, -0.6, 1, 0.6);
-    gr.addColorStop(0, '#0e7490');
-    gr.addColorStop(0.5, '#082f49');
-    gr.addColorStop(1, '#0c4a6e');
-    g.fillStyle = gr;
-    g.fill();
-    g.save();
-    g.clip();
-    g.strokeStyle = 'rgba(2,6,23,.9)';
-    g.lineWidth = lw * 1.5;
-    g.beginPath();
-    for (let i = 1; i < 6; i++) {
-      g.moveTo(-1 + i / 3, -0.62);
-      g.lineTo(-1 + i / 3, 0.62);
-    }
-    g.moveTo(-1, 0);
-    g.lineTo(1, 0);
-    g.stroke();
-    // Reflejo de vidrio
-    const sh = g.createLinearGradient(-1, -0.62, 0.2, 0.62);
-    sh.addColorStop(0, 'rgba(255,255,255,.35)');
-    sh.addColorStop(0.5, 'rgba(255,255,255,0)');
-    g.fillStyle = sh;
-    g.fillRect(-1, -0.62, 2, 1.24);
-    // Grietas
-    g.strokeStyle = 'rgba(224,242,254,.75)';
-    g.lineWidth = lw;
-    g.beginPath();
-    let x = -0.2 + rnd() * 0.4;
-    let y = -0.1;
-    g.moveTo(x, y);
-    for (let k = 0; k < 4; k++) {
-      x += (rnd() - 0.4) * 0.5;
-      y += (rnd() - 0.5) * 0.5;
-      g.lineTo(x, y);
-    }
-    g.stroke();
-    g.restore();
-    poly(g, shape);
-    g.strokeStyle = '#a5f3fc';
-    g.lineWidth = lw * 1.4;
-    g.stroke();
-    // Cable colgando
-    g.strokeStyle = '#f97316';
-    g.lineWidth = lw * 2;
-    g.beginPath();
-    g.moveTo(-1, 0.3);
-    g.bezierCurveTo(-1.35, 0.4, -1.15, 0.9, -1.45, 1.05);
-    g.stroke();
-  },
-
-  core(g, rnd, t, lw) {
-    halo(g, t.color, 0.75);
-    g.rotate(rnd() * TAU);
-    // Cilindro
-    const body = g.createLinearGradient(-0.5, 0, 0.5, 0);
-    body.addColorStop(0, '#334155');
-    body.addColorStop(0.35, '#e2e8f0');
-    body.addColorStop(0.65, '#94a3b8');
-    body.addColorStop(1, '#1e293b');
-    g.fillStyle = body;
-    g.beginPath();
-    if (g.roundRect) g.roundRect(-0.5, -0.92, 1, 1.84, 0.3);
-    else g.rect(-0.5, -0.92, 1, 1.84);
-    g.fill();
-    // Ventana de energía
-    const win = g.createLinearGradient(0, -0.45, 0, 0.45);
-    win.addColorStop(0, '#fff7d6');
-    win.addColorStop(0.5, t.color);
-    win.addColorStop(1, '#b45309');
-    g.fillStyle = win;
-    g.fillRect(-0.36, -0.45, 0.72, 0.9);
-    halo(g, '#fff7d6', 0.9, 0.7);
-    g.strokeStyle = 'rgba(15,23,42,.8)';
-    g.lineWidth = lw * 1.4;
-    g.beginPath();
-    for (const y of [-0.62, -0.5, 0.5, 0.62]) {
-      g.moveTo(-0.5, y);
-      g.lineTo(0.5, y);
-    }
-    g.stroke();
-    // Terminales
-    g.fillStyle = '#cbd5e1';
-    g.fillRect(-0.16, -1.08, 0.32, 0.18);
-    g.fillRect(-0.12, 0.9, 0.24, 0.14);
-  },
-
   hulk(g, rnd, t, lw) {
     halo(g, t.color, 0.25);
     const pts = jag(rnd, 12, 0.22);
@@ -496,7 +383,10 @@ export function debrisSprite(type, variant, pxR) {
   g.translate(size / 2, size / 2);
   g.scale(bucket, bucket);
   const seed = [...type.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + variant * 977;
-  (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.scrap)(g, rng(seed), type, 1.6 / bucket);
+  const lw = 1.6 / bucket;
+  const art = ART[type.id];
+  if (art) art(g, rng(seed), lw);
+  else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
   cache.set(key, c);
   return c;
 }

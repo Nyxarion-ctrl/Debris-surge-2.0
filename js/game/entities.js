@@ -2,22 +2,12 @@
 import { BALANCE as B } from '../config/balance.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { rand, pickWeighted, TAU } from './physics.js';
-import { CATEGORIES, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
-
-// Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js)
-const COLLECTIBLES = {};
-for (const d of DESIGNS) {
-  COLLECTIBLES[d.id] = {
-    id: d.id, cat: d.cat, r: d.r, mass: massOf(d), pts: d.pts, w: d.w,
-    absorb: true, color: CATEGORIES[d.cat].color, anim: d.anim,
-  };
-}
-const BY_CAT = {};
-for (const t of Object.values(COLLECTIBLES)) (BY_CAT[t.cat] ??= []).push(t);
 
 // absorb: el campo lo recoge · heavy: rebota y daña si cae al planeta · hazard: daña al tocar.
 export const TYPES = {
-  ...COLLECTIBLES,
+  scrap: { id: 'scrap', r: 0.011, mass: 0.6, pts: 10, weight: 46, absorb: true, color: '#cbd5e1' },
+  panel: { id: 'panel', r: 0.015, mass: 1, pts: 20, weight: 30, absorb: true, color: '#67e8f9' },
+  core: { id: 'core', r: 0.014, mass: 1, pts: 60, weight: 7, absorb: true, color: '#fbbf24', minWave: 2 },
   hulk: { id: 'hulk', r: 0.03, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2 },
   toxic: { id: 'toxic', r: 0.019, mass: 1.4, pts: 120, weight: 7, hazard: true, color: '#a3e635', minWave: 3 },
   meteor: { id: 'meteor', r: 0.024, mass: 1.8, pts: 150, weight: 5, hazard: true, ballistic: true, color: '#fb923c', minWave: 4 },
@@ -36,19 +26,15 @@ export const POWERUPS = {
 };
 
 export const VARIANTS = 4;
-// Primera tirada: peligros, power-ups o "recolectable" (que luego decide categoría y diseño)
-const COLLECT = { collect: true, weight: COLLECTIBLE_WEIGHT };
-const FIRST = [COLLECT, ...Object.values(TYPES).filter((t) => !t.cat)];
-const lastRare = {}; // categoría → G.t de la última aparición (enfriamiento)
-const lastDesign = {}; // categoría → último diseño (evita repetir seguido)
-const seen = new Set(); // categorías que ya salieron en esta partida (debut)
+const LIST = Object.values(TYPES);
+const AMBIENT = [TYPES.scrap, TYPES.scrap, TYPES.panel, TYPES.core, TYPES.hulk];
 
 function reset(d) {
   d.type = null;
   d.x = d.y = d.vx = d.vy = d.r = d.rot = d.vr = 0;
   d.mass = 1;
   d.state = '';
-  d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
+  d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = 0;
   d.ballistic = d.held = d.noScore = d.dead = false;
   return d;
 }
@@ -62,10 +48,8 @@ export function spawn(G, type, inRing = false) {
   d.r = type.r;
   d.mass = type.mass;
   d.variant = (Math.random() * VARIANTS) | 0;
-  d.seed = Math.random();
   d.rot = rand(0, TAU);
-  const spin = type.anim?.spin;
-  d.vr = (spin ? rand(spin[0], spin[1]) : rand(0.4, 1.2) / type.mass) * (Math.random() < 0.5 ? -1 : 1);
+  d.vr = rand(-1.2, 1.2) / type.mass;
   d.fuse = type.fuse ? B.unstable.fuse : 0;
 
   const a = rand(0, TAU);
@@ -105,42 +89,15 @@ export function spawn(G, type, inRing = false) {
   return d;
 }
 
-// Cuántas piezas de cada categoría hay ahora mismo en juego (para los topes).
-function countByCat(G) {
-  const c = {};
-  for (const d of G.debris) if (!d.dead && d.type.cat && d.state !== 'expelled') c[d.type.cat] = (c[d.type.cat] ?? 0) + 1;
-  return c;
-}
-
-// Elige categoría respetando oleada mínima, tope en pantalla y enfriamiento; luego el diseño.
-function pickCollectible(G) {
-  const n = G.wave.n;
-  const counts = countByCat(G);
-  const cats = Object.entries(CATEGORIES).filter(([id, c]) =>
-    n >= c.minWave && (counts[id] ?? 0) < c.cap && G.t - (lastRare[id] ?? -1e9) >= c.cooldown);
-  // Debut: una categoría recién desbloqueada se adelanta para que se vea pronto
-  const debut = cats.find(([id, c]) => c.debut && !seen.has(id));
-  const [cat] = debut && Math.random() < DEBUT_CHANCE ? debut : pickWeighted(cats, ([, c]) => c.share);
-  seen.add(cat);
-  if (CATEGORIES[cat].cooldown) lastRare[cat] = G.t;
-  const list = BY_CAT[cat];
-  let t = pickWeighted(list, (d) => d.w);
-  if (t === lastDesign[cat] && list.length > 1) t = pickWeighted(list, (d) => (d === t ? 0 : d.w));
-  lastDesign[cat] = t;
-  return t;
-}
-
 export function pickType(G, surge = false) {
   const n = G.wave.n;
   const hz = G.modeCfg.hazardMul * (surge ? 1.3 : 1);
-  const first = pickWeighted(FIRST, (t) => ((t.minWave ?? 1) > n ? 0 : t.weight * (t.hazard || t.heavy ? hz : 1)));
-  return first.collect ? pickCollectible(G) : first;
+  return pickWeighted(LIST, (t) => ((t.minWave ?? 1) > n ? 0 : t.weight * (t.hazard || t.heavy ? hz : 1)));
 }
 
-export function resetRarity() {
-  for (const k in lastRare) delete lastRare[k];
-  for (const k in lastDesign) delete lastDesign[k];
-  seen.clear();
+// Debris decorativo orbitando en el menú y en game over.
+export function ensureAmbient(G) {
+  if (G.debris.length < B.ambient) spawn(G, AMBIENT[(Math.random() * AMBIENT.length) | 0], true);
 }
 
 export function sweep(G) {

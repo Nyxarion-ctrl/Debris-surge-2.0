@@ -8,6 +8,8 @@ import { wantPlanet, drawPlanetBody } from './planets.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
 import { TYPES } from '../entities.js';
 import { pointer } from './pointer.js';
+import { DESIGNS } from '../../config/debris.js';
+import { drawAnim } from '../art/anim.js';
 
 const TAU = Math.PI * 2;
 
@@ -35,7 +37,8 @@ const MOON = { host: 'nyx', id: 'selene', orbit: 1.75, tilt: 0.28, angle: 0.05, 
 const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 
 // Debris que flota en el menú
-const FLOAT_TYPES = ['scrap', 'scrap', 'scrap', 'panel', 'panel', 'core', 'hulk', 'hulk', 'toxic', 'meteor', 'unstable', 'pu_field', 'pu_shield'];
+// Muestra variada del catálogo (sin legendarios: esos se ganan jugando) + algunos peligros
+const FLOAT_TYPES = [...DESIGNS.filter((d) => d.cat !== 'legendary').map((d) => d.id), 'hulk', 'toxic', 'meteor', 'unstable'];
 const items = [];
 // Zonas de calma: el debris se vuelve casi transparente detrás del título y la consola
 const QUIET = ['.title', '.tagline', '.console'];
@@ -70,6 +73,7 @@ function respawn(it, G, edge) {
   const m = Math.min(G.W, G.H);
   it.type = TYPES[FLOAT_TYPES[(Math.random() * FLOAT_TYPES.length) | 0]];
   it.variant = (Math.random() * 4) | 0;
+  it.seed = Math.random();
   it.depth = rand(0.35, 1.25);
   it.size = Math.min(it.type.r * m * 1.4 * it.depth, m * 0.03); // el cercano no tapa la escena
   it.fade = 1;
@@ -79,7 +83,8 @@ function respawn(it, G, edge) {
   it.vx = Math.cos(ang) * sp;
   it.vy = -Math.sin(ang) * sp * 0.6 + rand(-3, 3);
   it.rot = rand(0, TAU);
-  it.vr = rand(-0.5, 0.5) / (it.type.mass ?? 1);
+  const spin = it.type.anim?.spin;
+  it.vr = (spin ? rand(spin[0], spin[1]) * 0.6 : rand(0.2, 0.5)) * (Math.random() < 0.5 ? -1 : 1);
   it.alpha = Math.min(1, 0.3 + it.depth * 0.5);
   const pad = it.size * 3;
   if (edge) {
@@ -126,6 +131,12 @@ function drawDebrisItem(ctx, it, G, alpha, px, py, dt) {
   ctx.globalAlpha = alpha * it.alpha * it.fade;
   ctx.setTransform(c, s, -s, c, sx * d, sy * d);
   ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+  if (it.type.anim) {
+    // Las animaciones van en unidades de radio de la pieza
+    const k = it.size * d;
+    ctx.setTransform(c * k, s * k, -s * k, c * k, sx * d, sy * d);
+    drawAnim(ctx, it.type.anim, performance.now() / 1000, it.seed, ctx.globalAlpha);
+  }
 }
 
 function updateDebris(G, dt) {

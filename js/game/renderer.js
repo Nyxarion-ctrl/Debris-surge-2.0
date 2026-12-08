@@ -7,6 +7,7 @@ import { drawSatellite } from './ship.js';
 import { drawParticles } from './particles.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { shake, drawFlash } from './juice.js';
+import { drawAnim } from './art/anim.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
@@ -105,9 +106,11 @@ export function createRenderer(canvas, G) {
       const scale = d.state === 'absorbing' ? 1 - Math.min(1, d.at) * 0.7 : 1;
       const img = debrisSprite(d.type, d.variant, d.r * k);
       const hs = SPRITE_PAD * scale;
-      ctx.globalAlpha = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
+      const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
+      ctx.globalAlpha = a;
       place(d.x, d.y, d.rot, d.r);
       ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+      if (d.type.anim) drawAnim(ctx, d.type.anim, rt, d.seed, a);
     }
     ctx.globalAlpha = 1;
   }

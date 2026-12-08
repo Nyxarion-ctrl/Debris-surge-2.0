@@ -13,7 +13,7 @@ import { updateOrbits } from './game/orbital.js';
 import { updateWaves } from './game/waves.js';
 import { tickScoring } from './game/scoring.js';
 import { tickMods } from './game/modifiers.js';
-import { sweep, clearAll } from './game/entities.js';
+import { sweep, clearAll, resetRarity } from './game/entities.js';
 import { initParticles, updateParticles, clearParticles, setParticleCap } from './game/particles.js';
 import { createRenderer } from './game/renderer.js';
 import { createHud } from './ui/hud.js';
@@ -68,6 +68,7 @@ function startRun(mode) {
   clearAll(G);
   clearParticles();
   resetRun(mode);
+  resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
   flush();
