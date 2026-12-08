@@ -54,7 +54,7 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     root.style.setProperty('--c1', sk.colors.a);
     root.style.setProperty('--c2', sk.colors.b);
     q('name').textContent = sk.name;
-    q('ability').textContent = `${t(`ab.${sk.ability.id}`)} · ${t('hangar.cd', { n: sk.ability.cd })}`;
+    q('ability').textContent = `${t(`ab.${sk.ability.id}`)} · ${t('hangar.surge')}`;
     q('desc').textContent = t(`ab.${sk.ability.id}.d`);
     q('stats').innerHTML = STATS.map((k) => `<div class="stat"><dt>${t(`hangar.${k}`)}</dt>
       <dd><i style="transform:scaleX(${(sk.stats[k] / 1.35).toFixed(3)})"></i></dd></div>`).join('');

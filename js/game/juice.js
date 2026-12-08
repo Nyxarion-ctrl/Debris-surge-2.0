@@ -1,0 +1,73 @@
+// Sensación de juego ("game feel"): sacudida de cámara por trauma, congelado breve en los
+// impactos (hit-stop), destello de pantalla y pulso de zoom. Reacciona a eventos: ningún
+// otro módulo necesita saber que existe.
+import { on } from '../core/events.js';
+
+const J = {
+  trauma: 0, // 0..1 · la sacudida es trauma² (los golpes fuertes se sienten mucho más)
+  freeze: 0, // s restantes de hit-stop
+  flash: 0, // 0..1
+  flashColor: '#ffffff',
+  kick: 0, // pulso de zoom (positivo = acerca)
+  enabled: true,
+};
+
+const MAX_SHAKE = 16; // px CSS
+const MAX_ROLL = 0.025; // rad
+
+const add = (t) => { J.trauma = Math.min(1, J.trauma + t); };
+const freeze = (s) => { J.freeze = Math.max(J.freeze, s); };
+const flash = (a, color = '#ffffff') => {
+  if (a >= J.flash) J.flashColor = color;
+  J.flash = Math.max(J.flash, a);
+};
+
+export function initJuice(reduced = false) {
+  J.enabled = !reduced;
+  on('hit', (e) => { add(e.planet ? 0.5 : 0.62); freeze(0.09); flash(0.35, '#f43f5e'); });
+  on('impact', () => add(0.42));
+  on('explode', () => { add(0.45); freeze(0.05); flash(0.2, '#fb923c'); });
+  on('expel', () => add(0.07));
+  on('carom', (e) => { add(0.16 + e.n * 0.04); freeze(0.035); J.kick = Math.max(J.kick, 0.012); });
+  on('pulse', (e) => { add(e.hits ? 0.14 : 0.06); J.kick = Math.max(J.kick, 0.008); });
+  on('ability', (e) => { add(0.32); flash(0.38, e.color); J.kick = 0.03; });
+  on('overload', () => { add(0.75); flash(0.4, '#f43f5e'); });
+  on('clean', () => flash(0.22, '#22d3ee'));
+  on('milestone', (e) => { add(0.1 + e.tier * 0.06); J.kick = Math.max(J.kick, 0.008 + e.tier * 0.006); });
+  on('shieldBreak', () => { add(0.3); flash(0.25, '#34d399'); });
+}
+
+export function tickJuice(dt) {
+  J.trauma = Math.max(0, J.trauma - dt * 1.5);
+  J.freeze = Math.max(0, J.freeze - dt);
+  J.flash = Math.max(0, J.flash - dt * 2.6);
+  J.kick *= Math.exp(-dt * 7);
+}
+
+// Escala de tiempo de la simulación (casi congelada durante el hit-stop).
+export const timeScale = () => (J.freeze > 0 ? 0.06 : 1);
+
+// Desplazamiento de cámara en px CSS y giro en rad. Ruido suave con senos de distinta frecuencia.
+export function shake(rt, out) {
+  const s = J.enabled ? J.trauma * J.trauma : 0;
+  out.x = MAX_SHAKE * s * (Math.sin(rt * 53.1) * 0.6 + Math.sin(rt * 31.7 + 1.3) * 0.4);
+  out.y = MAX_SHAKE * s * (Math.sin(rt * 47.3 + 2.1) * 0.6 + Math.sin(rt * 27.9) * 0.4);
+  out.r = MAX_ROLL * s * Math.sin(rt * 39.5 + 0.7);
+  out.z = J.enabled ? J.kick : 0;
+  return out;
+}
+
+// Destello de pantalla completa (píxeles de dispositivo).
+export function drawFlash(ctx, w, h) {
+  if (J.flash < 0.01 || !J.enabled) return;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = J.flash * 0.55;
+  ctx.fillStyle = J.flashColor;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+export function resetJuice() {
+  J.trauma = J.freeze = J.flash = J.kick = 0;
+}

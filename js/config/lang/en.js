@@ -34,6 +34,14 @@ export default {
   'toast.carom': 'Carom ×{n}',
   'toast.shield': 'Shield broken',
 
+  'ms.0': 'Nice!',
+  'ms.1': 'Great!',
+  'ms.2': 'Unstoppable!',
+  'ms.3': 'Legendary!',
+  'ms.4': 'SURGE!',
+  'toast.surgeReady': 'SURGE ready!',
+  'hangar.surge': 'Charges with combos',
+
   'pu.field': 'Wide field',
   'pu.shield': 'Shield',
   'pu.overcharge': 'Infinite pulse',

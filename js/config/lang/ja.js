@@ -34,6 +34,14 @@ export default {
   'toast.carom': '連鎖 ×{n}',
   'toast.shield': 'シールド破損',
 
+  'ms.0': 'ナイス！',
+  'ms.1': 'グレート！',
+  'ms.2': '止まらない！',
+  'ms.3': '伝説級！',
+  'ms.4': 'サージ！',
+  'toast.surgeReady': 'サージ準備完了！',
+  'hangar.surge': 'コンボでチャージ',
+
   'pu.field': 'ワイドフィールド',
   'pu.shield': 'シールド',
   'pu.overcharge': '無限パルス',

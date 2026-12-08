@@ -16,7 +16,6 @@ export function updatePlayer(G, inp, dt) {
   move(G, inp, dt);
   if (s.invuln > 0) s.invuln -= dt;
   if (s.cd > 0) s.cd -= dt;
-  if (s.abilityCd > 0) s.abilityCd -= dt;
   s.energy = Math.min(1, s.energy + P.regen * G.skin.stats.energy * dt);
   interact(G, dt);
   if (inp.pulse) firePulse(G);
@@ -141,8 +140,9 @@ export function firePulse(G, opts = {}) {
 function useAbility(G) {
   const s = G.sat;
   const ab = G.skin.ability;
-  if (s.abilityCd > 0) return;
-  s.abilityCd = ab.cd;
+  // La habilidad no tiene tiempo de recarga: se gana llenando el medidor SURGE con combos
+  if (s.surge < 1) return emit('abilityFail');
+  s.surge = 0;
   if (ab.burst) firePulse(G, { free: true, ...ab.burst });
   if (ab.mods) addMod(G, `ab:${ab.id}`, ab.mods, ab.dur);
   emit('ability', { id: ab.id, x: s.x, y: s.y, color: G.skin.colors.glow });

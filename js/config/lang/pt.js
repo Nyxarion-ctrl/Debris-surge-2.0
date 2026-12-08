@@ -34,6 +34,14 @@ export default {
   'toast.carom': 'Carambola ×{n}',
   'toast.shield': 'Escudo quebrado',
 
+  'ms.0': 'Boa!',
+  'ms.1': 'Incrível!',
+  'ms.2': 'Imparável!',
+  'ms.3': 'Lendário!',
+  'ms.4': 'SURGE!',
+  'toast.surgeReady': 'SURGE pronto!',
+  'hangar.surge': 'Carrega com combos',
+
   'pu.field': 'Campo amplo',
   'pu.shield': 'Escudo',
   'pu.overcharge': 'Pulso infinito',

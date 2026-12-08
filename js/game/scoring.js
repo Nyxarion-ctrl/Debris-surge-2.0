@@ -5,6 +5,16 @@ import { mod, hasMod, dropMod, addMod } from './modifiers.js';
 import { POWERUPS } from './entities.js';
 
 const C = B.combo;
+const SG = B.surge;
+const MS = B.milestones;
+
+// Llena el medidor SURGE y avisa al completarlo.
+export function addSurge(G, amount) {
+  const s = G.sat;
+  if (s.surge >= 1) return;
+  s.surge = Math.min(1, s.surge + amount);
+  if (s.surge >= 1) emit('surgeReady');
+}
 
 function setMult(G, mult) {
   if (mult === G.combo.mult) return;
@@ -14,7 +24,17 @@ function setMult(G, mult) {
 
 function bump(G, k) {
   const c = G.combo;
+  const prev = c.n;
   c.n += k;
+  // Hitos: x5, x10, x15, x20, x25 y luego cada 25 (nivel máximo)
+  const last = MS[MS.length - 1];
+  for (let i = 0; i < MS.length; i++) {
+    if (prev < MS[i] && c.n >= MS[i]) emit('milestone', { tier: i, n: MS[i] });
+  }
+  if (c.n > last && Math.floor(c.n / last) > Math.floor(prev / last)) {
+    emit('milestone', { tier: MS.length - 1, n: Math.floor(c.n / last) * last });
+  }
+  if (prev < last && c.n >= last) addSurge(G, 1);
   c.t = C.window;
   if (c.n > c.max) c.max = c.n;
   setMult(G, Math.min(C.multMax, 1 + Math.floor(c.n / C.step) * C.multStep));
@@ -36,6 +56,7 @@ export function newChain(G) {
 export function onAbsorb(G, d) {
   if (G.phase !== 'playing') return;
   bump(G, 1);
+  addSurge(G, SG.absorb);
   G.stats.absorbed++;
   const pts = award(G, d.type.pts);
   const pu = d.type.pu;
@@ -49,6 +70,7 @@ export function onAbsorb(G, d) {
 export function onExpel(G, d) {
   if (G.phase !== 'playing' || d.noScore) return;
   bump(G, C.expelGain);
+  addSurge(G, SG.expel);
   G.stats.expelled++;
   const ch = G.chains.get(d.chain);
   const n = ch ? ++ch.n : 1;
@@ -56,6 +78,7 @@ export function onExpel(G, d) {
   const pts = award(G, d.type.pts * B.score.expelMul * (1 + B.score.chainBonus * (n - 1)));
   if (n >= 2) {
     G.stats.caroms++;
+    addSurge(G, SG.carom * (n - 1));
     emit('carom', { x: d.x, y: d.y, n });
   }
   emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, pts, color: d.type.color });
@@ -103,6 +126,8 @@ export function tickScoring(G, dt) {
     emit('comboEnd');
   }
   for (const [id, ch] of G.chains) if ((ch.t -= dt) <= 0) G.chains.delete(id);
+  // Sin combo activo el medidor se descarga despacio (nunca si ya está lleno)
+  if (c.n === 0 && G.sat.surge > 0 && G.sat.surge < 1) G.sat.surge = Math.max(0, G.sat.surge - SG.decay * dt);
   if (G.modeCfg.time && (G.timeLeft -= dt) <= 0) {
     G.timeLeft = 0;
     endRun(G);

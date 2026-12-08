@@ -5,11 +5,14 @@ import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js
 import { debrisSprite, clearSpriteCache, SPRITE_PAD } from './sprites.js';
 import { drawSatellite } from './ship.js';
 import { drawParticles } from './particles.js';
+import { pushTrail, drawTrail } from './trail.js';
+import { shake, drawFlash } from './juice.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
 
 const GEO = B.geo;
+const SH = { x: 0, y: 0, r: 0, z: 0 };
 
 export function createRenderer(canvas, G) {
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -27,25 +30,50 @@ export function createRenderer(canvas, G) {
     buildBackdrop(G);
   }
 
+  // Matriz de mundo (cámara + sacudida): [a b c d e f] en píxeles de dispositivo.
+  const M = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, k: 1, roll: 0 };
+  const world = () => ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+
   function draw(rt, dt) {
     updateCamera(dt);
-    const k = G.dpr * G.S;
-    const ox = G.ox * G.dpr;
-    const oy = G.oy * G.dpr;
+    shake(rt, SH);
+    const k = G.dpr * G.S * (1 + SH.z);
+    M.k = k;
+    M.roll = SH.r;
+    M.a = M.d = k * Math.cos(SH.r);
+    M.b = k * Math.sin(SH.r);
+    M.c = -M.b;
+    M.e = (G.ox + SH.x) * G.dpr;
+    M.f = (G.oy + SH.y) * G.dpr;
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawSky(ctx, G, rt, dt);
-    ctx.setTransform(k, 0, 0, k, ox, oy);
+    world();
     drawOrbitZone(ctx, G, rt);
     drawPlanet(ctx, G, rt);
-    drawDebris(ctx, k, ox, oy, rt);
-    ctx.setTransform(k, 0, 0, k, ox, oy);
-    if (G.phase === 'playing' || G.phase === 'paused') drawPlayer(ctx, k, ox, oy, rt);
-    ctx.setTransform(k, 0, 0, k, ox, oy);
+    drawDebris(ctx, rt);
+    const live = G.phase === 'playing' || G.phase === 'paused';
+    if (live) {
+      if (G.phase === 'playing') pushTrail(G.sat.x, G.sat.y, Math.hypot(G.sat.vx, G.sat.vy), dt);
+      world();
+      drawPlayer(ctx, rt);
+    }
+    world();
     drawParticles(ctx, G);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawFlash(ctx, canvas.width, canvas.height);
   }
 
-  function drawDebris(ctx, k, ox, oy, rt) {
+  // Coloca un objeto del mundo en (x, y) con giro propio y escala (sin save/restore).
+  function place(x, y, rot, scale) {
+    const a = rot + M.roll;
+    const s = M.k * scale;
+    ctx.setTransform(Math.cos(a) * s, Math.sin(a) * s, -Math.sin(a) * s, Math.cos(a) * s, M.e + M.a * x + M.c * y, M.f + M.b * x + M.d * y);
+  }
+
+  function drawDebris(ctx, rt) {
     const lw = 1 / G.S;
+    const k = M.k;
     // Avisos: trayectoria de meteoros y mecha de inestables
     for (const d of G.debris) {
       if (d.dead) continue;
@@ -74,17 +102,15 @@ export function createRenderer(canvas, G) {
       if (d.dead) continue;
       const scale = d.state === 'absorbing' ? 1 - Math.min(1, d.at) * 0.7 : 1;
       const img = debrisSprite(d.type, d.variant, d.r * k);
-      const hs = d.r * SPRITE_PAD * scale;
-      const c = Math.cos(d.rot) * k;
-      const s = Math.sin(d.rot) * k;
+      const hs = SPRITE_PAD * scale;
       ctx.globalAlpha = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
-      ctx.setTransform(c, s, -s, c, ox + d.x * k, oy + d.y * k);
+      place(d.x, d.y, d.rot, d.r);
       ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
     }
     ctx.globalAlpha = 1;
   }
 
-  function drawPlayer(ctx, k, ox, oy, rt) {
+  function drawPlayer(ctx, rt) {
     const s = G.sat;
     const sk = G.skin;
     const col = G.danger ? '#f43f5e' : sk.colors.a;
@@ -125,6 +151,9 @@ export function createRenderer(canvas, G) {
     ctx.stroke();
     ctx.lineCap = 'butt';
 
+    // Estela de iones (debajo de la nave)
+    drawTrail(ctx, sk, B.sat.r * 0.55);
+
     if (hasMod(G, 'shield')) {
       ctx.strokeStyle = rgba('#34d399', 0.55 + 0.25 * Math.sin(rt * 6));
       ctx.lineWidth = lw * 2.2;
@@ -136,11 +165,9 @@ export function createRenderer(canvas, G) {
     // Nave (parpadea si es invulnerable tras un golpe)
     if (s.invuln > 0 && Math.sin(rt * 40) > 0) ctx.globalAlpha = 0.35;
     const boost = G.mods.some((m) => m.src.startsWith('ab:')) ? 1 : 0;
-    const sc = B.sat.r * 0.9 * k;
-    const c = Math.cos(s.bank) * sc;
-    const sn = Math.sin(s.bank) * sc;
-    ctx.setTransform(c, sn, -sn, c, ox + s.x * k, oy + s.y * k);
-    drawSatellite(ctx, sk, rt, boost);
+    const speed = Math.hypot(s.vx, s.vy);
+    place(s.x, s.y, s.bank, B.sat.r * 0.9);
+    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), Math.max(-1, Math.min(1, s.vx / 0.6)));
     ctx.globalAlpha = 1;
   }
 

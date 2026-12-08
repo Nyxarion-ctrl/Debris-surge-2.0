@@ -20,6 +20,10 @@ export const BALANCE = Object.freeze({
   pulse: { r: 0.21, force: 0.6, cost: 0.34, regen: 0.26, cooldown: 0.22 },
 
   combo: { window: 2.4, step: 5, multStep: 0.5, multMax: 6, expelGain: 2 },
+  // Hitos de combo (x5…x25; después cada 25 repite el nivel máximo)
+  milestones: [5, 10, 15, 20, 25],
+  // Medidor SURGE: se llena jugando bien y dispara la habilidad de la nave
+  surge: { absorb: 0.022, expel: 0.055, carom: 0.04, decay: 0.03 },
   score: { expelMul: 2, chainBonus: 0.5, cleanBonus: 400 },
 
   spawn: { speed: 0.26, speedJitter: 0.08, tangential: 0.12, meteorSpeed: 0.3 },

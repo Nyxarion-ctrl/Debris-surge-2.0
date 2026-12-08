@@ -18,6 +18,9 @@ import { initParticles, updateParticles, clearParticles, setParticleCap } from '
 import { createRenderer } from './game/renderer.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
+import { initMilestones } from './ui/milestones.js';
+import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
+import { resetTrail } from './game/trail.js';
 
 const save = store.load();
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -65,6 +68,8 @@ function startRun(mode) {
   clearAll(G);
   clearParticles();
   resetRun(mode);
+  resetJuice();
+  resetTrail(G.sat.x, G.sat.y);
   flush();
   hud.reset();
   hud.setBest(save.best[mode] ?? 0);
@@ -137,7 +142,9 @@ document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('poi
 }));
 addEventListener('resize', () => renderer.resize());
 
-function update(dt) {
+function update(rawDt) {
+  tickJuice(rawDt);
+  const dt = rawDt * timeScale(); // hit-stop: la simulación casi se congela un instante
   const inp = poll();
   if (G.phase === 'playing') {
     G.t += dt;
@@ -170,6 +177,8 @@ equip(isUnlocked(getSkin(save.skin), save) ? save.skin : 'recon');
 applyQuality();
 initAudio(save.sound);
 initParticles();
+initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
+initMilestones(document.getElementById('hud'));
 initInput(canvas);
 ui.refresh();
 ui.show(save.tutorial ? 'menu' : 'howto');

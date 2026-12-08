@@ -1,6 +1,7 @@
 // HUD en DOM: solo escribe cuando un valor cambia (nunca re-pinta todo por frame).
 import { t } from '../core/i18n.js';
 import { on } from '../core/events.js';
+import { BALANCE as B } from '../config/balance.js';
 
 const POP = [{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }];
 const TOAST = [
@@ -16,7 +17,7 @@ export function createHud(root, G) {
     score: $('score'), best: $('best'), wave: $('wave'), phase: $('phase'), pill: $('wavePill'),
     meter: $('meter'), sat: $('sat'), satFill: $('satFill'), lives: $('lives'), time: $('time'),
     combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
-    toasts: $('toasts'), flash: $('flash'), ability: root.querySelector('[data-press="ability"]'),
+    toasts: $('toasts'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'),
   };
   let prev = {};
 
@@ -59,7 +60,10 @@ export function createHud(root, G) {
       el.energy.style.transform = `scaleX(${v / 50})`;
       el.energy.parentElement.classList.toggle('is-low', v < 17);
     });
-    put('ab', Math.round((1 - Math.max(0, G.sat.abilityCd) / G.skin.ability.cd) * 40), (v) => {
+    put('cbar', Math.round((G.combo.n ? G.combo.t / B.combo.window : 0) * 60), (v) => {
+      el.comboBar.style.transform = `scaleX(${v / 60})`;
+    });
+    put('ab', Math.round(G.sat.surge * 40), (v) => {
       el.ability.style.setProperty('--p', v / 40);
       el.ability.classList.toggle('is-ready', v >= 40);
     });
@@ -90,6 +94,7 @@ export function createHud(root, G) {
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
   on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
   on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
+  on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));
   on('hit', () => el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
   on('lang', () => { prev = {}; });
 
