@@ -8,7 +8,7 @@
   <title>Debris Surge 2.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/hud.css">
   <link rel="stylesheet" href="css/screens.css">
@@ -16,23 +16,32 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body data-screen="menu" data-mode="normal">
+  <!-- Iconos (un solo sprite SVG reutilizado con <use>) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-sat" viewBox="0 0 24 24"><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor" opacity=".35"/><rect x="9" y="8" width="6" height="8" rx="1.5"/><rect x="1.5" y="9.5" width="6" height="5" rx=".5"/><rect x="16.5" y="9.5" width="6" height="5" rx=".5"/><path d="M12 8V4.5M7.5 12H9m6 0h1.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
-    <symbol id="i-hangar" viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-6h10v6"/></symbol>
-    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
-    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.3"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-hangar" viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-6h10v6"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7M10 17h4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/><path d="M9 7.5h7"/></symbol>
+    <symbol id="i-rank" viewBox="0 0 24 24"><path d="M3 20h18M5 20v-6h4v6M10 20V8h4v12M15 20v-9h4v9"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
-    <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5a10.5 10.5 0 0 1 0 21a10.5 10.5 0 0 1 0-21" stroke-dasharray="3 3"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.2 2.3-5 3.5-7.8.7 1.6 1.5 2.4 2.6 2.9C12 6.6 13 4.4 15 3c-.3 3.1 3.5 5.7 3.5 11.2 0 3.9-2.6 6.8-6.5 6.8z"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l9-12h-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5a10.5 10.5 0 0 1 0 21a10.5 10.5 0 0 1 0-21" stroke-dasharray="3 3"/></symbol>
   </svg>
 
   <canvas id="game" aria-label="Debris Surge"></canvas>
 
-  <!-- HUD -->
+  <!-- ============ HUD (partida) ============ -->
   <div id="hud" class="hud" hidden>
     <div class="hud__flash" data-hud="flash"></div>
     <div class="hud__top">
@@ -56,10 +65,8 @@
         <button class="icon-btn" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
       </div>
     </div>
-
     <div class="hud-combo" data-hud="combo"><b data-hud="comboN"></b><span data-i18n="hud.combo"></span><em data-hud="comboMult"></em></div>
     <div class="hud-toasts" data-hud="toasts"></div>
-
     <div class="hud__bottom">
       <div class="energy">
         <div class="energy__head"><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd>Space</kbd></span></div>
@@ -72,35 +79,58 @@
     </div>
   </div>
 
-  <!-- Menú principal -->
+  <!-- ============ MENÚ PRINCIPAL ============ -->
   <section class="screen screen--menu" data-screen="menu">
+    <header class="topbar">
+      <div class="status-pill mono"><i></i>O.R.B.I.T. <span>· online</span></div>
+      <div class="topbar__actions">
+        <button class="chip mono" data-action="open" data-target="settings" aria-label="Idioma"><svg class="i"><use href="#i-globe"/></svg><span data-lang-chip>ES</span></button>
+        <button class="icon-btn" data-action="open" data-target="settings" data-i18n-aria="menu.settings"><svg class="i"><use href="#i-gear"/></svg></button>
+      </div>
+    </header>
+
     <div class="menu">
-      <div class="menu__brand">
+      <!-- Identidad -->
+      <div class="hero">
         <div class="emblem"><canvas data-preview="emblem"></canvas></div>
-        <p class="kicker mono">O.R.B.I.T. · Sector 7 · 2041</p>
+        <p class="pill mono"><i></i>Sector 7 · 2041</p>
         <h1 class="title"><span class="title__a">Debris</span><span class="title__b">Surge</span><span class="title__ver mono">2.0</span></h1>
         <p class="tagline" data-i18n="menu.tagline"></p>
+        <ul class="hero__chips">
+          <li class="tile-ico" style="--c:var(--accent)"><svg class="i"><use href="#i-target"/></svg></li>
+          <li class="tile-ico" style="--c:#c084fc"><svg class="i"><use href="#i-pulse"/></svg></li>
+          <li class="tile-ico" style="--c:var(--warn)"><svg class="i"><use href="#i-bolt"/></svg></li>
+        </ul>
       </div>
-      <div class="panel menu__panel">
-        <div class="seg" role="group">
-          <button class="seg__btn" data-action="mode" data-mode="normal" data-i18n="mode.normal"></button>
-          <button class="seg__btn" data-action="mode" data-mode="caos" data-i18n="mode.caos"></button>
-          <button class="seg__btn" data-action="mode" data-mode="blitz" data-i18n="mode.blitz"></button>
+
+      <!-- Consola de mando -->
+      <div class="panel panel--glow console">
+        <span class="label mono">Modo de misión</span>
+        <div class="modes" role="group">
+          <button class="mode" data-action="mode" data-mode="normal" style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><b data-i18n="mode.normal"></b></button>
+          <button class="mode" data-action="mode" data-mode="caos" style="--c:var(--danger)"><span class="tile-ico"><svg class="i"><use href="#i-flame"/></svg></span><b data-i18n="mode.caos"></b></button>
+          <button class="mode" data-action="mode" data-mode="blitz" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-bolt"/></svg></span><b data-i18n="mode.blitz"></b></button>
         </div>
-        <p class="mode-desc" data-mode-desc></p>
-        <div class="best-row mono"><span data-i18n="menu.best"></span><b data-best>0</b></div>
-        <button class="btn btn--primary btn--xl" data-action="play"><svg class="i"><use href="#i-play"/></svg><span data-i18n="menu.play"></span></button>
-        <div class="menu__row">
-          <button class="btn" data-action="open" data-target="hangar"><svg class="i"><use href="#i-hangar"/></svg><span data-i18n="menu.hangar"></span></button>
-          <button class="btn" data-action="open" data-target="settings"><svg class="i"><use href="#i-gear"/></svg><span data-i18n="menu.settings"></span></button>
-          <button class="btn btn--icon" data-action="open" data-target="howto" data-i18n-aria="menu.howto"><svg class="i"><use href="#i-help"/></svg></button>
+        <div class="briefing">
+          <p class="briefing__desc" data-mode-desc></p>
+          <div class="briefing__best"><span class="mono" data-i18n="menu.best"></span><b class="mono" data-best>0</b></div>
         </div>
+        <button class="btn btn--primary btn--xl btn--play" data-action="play">
+          <svg class="i"><use href="#i-play"/></svg><span data-i18n="menu.play"></span><svg class="i btn__end"><use href="#i-arrow"/></svg>
+        </button>
+        <nav class="nav-grid">
+          <button class="nav-tile" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono">Skins</small></button>
+          <button class="nav-tile" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b>Logros</b><small class="mono">Trofeos</small></button>
+          <button class="nav-tile" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b>Misiones</b><small class="mono">Semanal</small></button>
+          <button class="nav-tile" data-action="open" data-target="archive" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b>Archivo</b><small class="mono">Lore</small></button>
+          <button class="nav-tile" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b>Ranking</b><small class="mono">Global</small></button>
+          <button class="nav-tile" data-action="open" data-target="howto" style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono">Guía</small></button>
+        </nav>
       </div>
     </div>
-    <footer class="menu__foot mono">v2.0 · <span data-lang-chip>ES</span></footer>
   </section>
 
-  <!-- Hangar -->
+  <!-- ============ HANGAR ============ -->
   <section class="screen" data-screen="hangar">
     <div class="panel panel--wide">
       <header class="panel__head">
@@ -122,7 +152,49 @@
     </div>
   </section>
 
-  <!-- Ajustes -->
+  <!-- ============ LOGROS / MISIONES / ARCHIVO / RANKING (contenido en Etapa 6) ============ -->
+  <section class="screen" data-screen="achievements">
+    <div class="panel panel--wide">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2 class="panel__title">Logros</h2><span class="chip mono panel__count" data-count="achievements">0 / 0</span>
+      </header>
+      <ul class="list" data-list="achievements"></ul>
+      <div class="empty" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><p>Los logros se activan en la próxima actualización.</p></div>
+    </div>
+  </section>
+  <section class="screen" data-screen="missions">
+    <div class="panel panel--narrow">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2 class="panel__title">Misiones</h2>
+      </header>
+      <ul class="list" data-list="missions"></ul>
+      <div class="empty" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><p>Las misiones semanales se activan en la próxima actualización.</p></div>
+    </div>
+  </section>
+  <section class="screen" data-screen="archive">
+    <div class="panel panel--narrow">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2 class="panel__title">Archivo</h2>
+      </header>
+      <ul class="list" data-list="archive"></ul>
+      <div class="empty" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><p>Los registros de O.R.B.I.T. se desbloquean jugando.</p></div>
+    </div>
+  </section>
+  <section class="screen" data-screen="ranking">
+    <div class="panel panel--narrow">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2 class="panel__title">Ranking</h2>
+      </header>
+      <ol class="list" data-list="ranking"></ol>
+      <div class="empty" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><p>El ranking global se conecta en la próxima actualización.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ AJUSTES ============ -->
   <section class="screen" data-screen="settings">
     <div class="panel panel--narrow">
       <header class="panel__head">
@@ -130,7 +202,7 @@
         <h2 class="panel__title" data-i18n="settings.title"></h2>
       </header>
       <div class="field">
-        <span class="field__label mono" data-i18n="settings.lang"></span>
+        <span class="label mono" data-i18n="settings.lang"></span>
         <div class="seg seg--4">
           <button class="seg__btn" data-action="lang" data-lang="es">Español</button>
           <button class="seg__btn" data-action="lang" data-lang="en">English</button>
@@ -139,11 +211,11 @@
         </div>
       </div>
       <div class="field">
-        <span class="field__label mono" data-i18n="settings.sound"></span>
+        <span class="label mono" data-i18n="settings.sound"></span>
         <button class="toggle" data-action="sound"><i></i><span></span></button>
       </div>
       <div class="field">
-        <span class="field__label mono" data-i18n="settings.quality"></span>
+        <span class="label mono" data-i18n="settings.quality"></span>
         <div class="seg">
           <button class="seg__btn" data-action="quality" data-q="auto" data-i18n="q.auto"></button>
           <button class="seg__btn" data-action="quality" data-q="high" data-i18n="q.high"></button>
@@ -153,24 +225,24 @@
     </div>
   </section>
 
-  <!-- Cómo jugar -->
+  <!-- ============ CÓMO JUGAR ============ -->
   <section class="screen screen--modal" data-screen="howto">
-    <div class="panel panel--narrow howto">
+    <div class="panel panel--narrow panel--glow howto">
       <h2 class="panel__title" data-i18n="howto.title"></h2>
       <ol class="howto__steps">
-        <li style="--c:#22d3ee"><b data-i18n="howto.absorb"></b><p data-i18n="howto.absorb.d"></p></li>
-        <li style="--c:#c084fc"><b data-i18n="howto.expel"></b><p data-i18n="howto.expel.d"></p></li>
-        <li style="--c:#fbbf24"><b data-i18n="howto.protect"></b><p data-i18n="howto.protect.d"></p></li>
+        <li style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><div><b data-i18n="howto.absorb"></b><p data-i18n="howto.absorb.d"></p></div></li>
+        <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-pulse"/></svg></span><div><b data-i18n="howto.expel"></b><p data-i18n="howto.expel.d"></p></div></li>
+        <li style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><div><b data-i18n="howto.protect"></b><p data-i18n="howto.protect.d"></p></div></li>
       </ol>
       <p class="howto__ctrl mono only-desktop" data-i18n="howto.pc"></p>
       <p class="howto__ctrl mono only-touch" data-i18n="howto.touch"></p>
-      <button class="btn btn--primary" data-action="howtoDone" data-i18n="howto.ok"></button>
+      <button class="btn btn--primary btn--xl" data-action="howtoDone"><span data-i18n="howto.ok"></span><svg class="i btn__end"><use href="#i-arrow"/></svg></button>
     </div>
   </section>
 
-  <!-- Pausa -->
+  <!-- ============ PAUSA ============ -->
   <section class="screen screen--modal" data-screen="pause">
-    <div class="panel panel--narrow stack">
+    <div class="panel panel--narrow panel--glow stack">
       <h2 class="panel__title panel__title--center" data-i18n="pause.title"></h2>
       <button class="btn btn--primary btn--xl" data-action="resume"><svg class="i"><use href="#i-play"/></svg><span data-i18n="pause.resume"></span></button>
       <button class="btn" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="pause.restart"></span></button>
@@ -178,10 +250,10 @@
     </div>
   </section>
 
-  <!-- Game over -->
+  <!-- ============ GAME OVER ============ -->
   <section class="screen screen--modal" data-screen="over">
-    <div class="panel panel--narrow stack over">
-      <p class="kicker mono">O.R.B.I.T. · Report</p>
+    <div class="panel panel--narrow panel--glow stack over">
+      <p class="pill mono"><i></i>O.R.B.I.T. · Report</p>
       <h2 class="over__title" data-over="title"></h2>
       <p class="over__record mono" data-over="record" data-i18n="over.record" hidden></p>
       <div class="over__score">
