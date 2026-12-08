@@ -97,7 +97,8 @@ export default {
 
   'settings.title': '設定',
   'settings.lang': '言語',
-  'settings.sound': 'サウンド',
+  'settings.sound': '効果音',
+  'settings.music': '音楽',
   'settings.quality': '画質',
   'on': 'オン',
   'off': 'オフ',

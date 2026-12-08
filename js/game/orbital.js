@@ -3,13 +3,15 @@
 // Estados del debris:
 //   incoming  → viene de fuera de pantalla hacia el radio de escape
 //   orbit     → atrapado por el anillo: gira y cae lentamente hacia el planeta
-//   expelled  → cruzó el radio de escape hacia fuera: puntos y se va de la pantalla
+//   expelled  → cruzó el radio de escape hacia fuera: puntos y se destruye en ese borde
+//               (sin puntos —p. ej. en la sobrecarga— sigue volando hasta salir de pantalla)
 //   absorbing → lo está recogiendo el satélite (lo maneja player.js)
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { radialImpulse, resolveCollision, damp } from './physics.js';
 import { mod } from './modifiers.js';
 import { onExpel, damage, newChain } from './scoring.js';
+import { kindOf } from './entities.js';
 
 const O = B.orbit;
 const GEO = B.geo;
@@ -38,7 +40,7 @@ export function updateOrbits(G, dt) {
     }
     if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0) {
       d.state = 'expelled';
-      onExpel(G, d);
+      if (onExpel(G, d)) d.dead = true;
       continue;
     }
     if (d.type.fuse && (d.fuse -= ts) <= 0) {
@@ -94,7 +96,7 @@ export function launch(d, chain) {
 function impact(G, d) {
   d.dead = true;
   const harmful = d.type.heavy || d.type.hazard;
-  emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, color: d.type.color });
+  emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), color: d.type.color });
   if (harmful) damage(G, d.x, d.y, true);
 }
 

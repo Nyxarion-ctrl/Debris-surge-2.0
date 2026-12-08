@@ -6,7 +6,7 @@ import { createLoop } from './core/loop.js';
 import { initInput, poll, press, flush } from './core/input.js';
 import * as store from './core/storage.js';
 import { on } from './core/events.js';
-import { initAudio, setSound } from './core/audio.js';
+import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState } from './core/audio.js';
 import { setLang, detectLang } from './core/i18n.js';
 import { updatePlayer } from './game/player.js';
 import { updateOrbits } from './game/orbital.js';
@@ -21,6 +21,7 @@ import { createScreens } from './ui/screens.js';
 import { initMilestones } from './ui/milestones.js';
 import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
 import { resetTrail } from './game/trail.js';
+import { initFx } from './game/fx.js';
 
 const save = store.load();
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -39,6 +40,7 @@ const ui = createScreens({
   getSave: () => save,
   setLang: (l) => { setLang(l); store.set('lang', l); },
   toggleSound: () => { store.set('sound', !save.sound); setSound(save.sound); },
+  toggleMusic: () => { store.set('music', !save.music); setMusic(save.music); },
   setQuality: (q) => { store.set('quality', q); applyQuality(); },
   howtoDone: () => store.set('tutorial', true),
 }, G);
@@ -77,6 +79,9 @@ function startRun(mode) {
   hud.show(true);
   ui.show(null);
   loop.setPaused(false);
+  resetMusicState();
+  muffleMusic(false);
+  playMusic(mode);
 }
 
 function pause() {
@@ -84,6 +89,7 @@ function pause() {
   G.phase = 'paused';
   loop.setPaused(true);
   ui.show('pause');
+  muffleMusic(true);
 }
 
 function resume() {
@@ -92,6 +98,7 @@ function resume() {
   flush();
   loop.setPaused(false);
   ui.show(null);
+  muffleMusic(false);
 }
 
 function toMenu() {
@@ -102,6 +109,8 @@ function toMenu() {
   loop.setPaused(false);
   ui.refresh();
   ui.show('menu');
+  muffleMusic(false);
+  playMusic('menu');
 }
 
 function finalize() {
@@ -128,6 +137,8 @@ on('gameover', () => {
     hud.show(false);
     ui.showOver(result);
   }, 900);
+  // Tras el estribillo de fin de partida vuelve el ambiente del menú
+  setTimeout(() => G.phase === 'over' && playMusic('menu'), 3200);
 });
 
 on('input:pause', () => {
@@ -175,8 +186,10 @@ document.body.classList.toggle('is-touch', isTouch);
 setLang(save.lang || detectLang());
 equip(isUnlocked(getSkin(save.skin), save) ? save.skin : 'recon');
 applyQuality();
-initAudio(save.sound);
+initAudio(save.sound, save.music);
+playMusic('menu');
 initParticles();
+initFx();
 initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
 initMilestones(document.getElementById('hud'));
 initInput(canvas);

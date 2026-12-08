@@ -2,7 +2,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { mod, hasMod, dropMod, addMod } from './modifiers.js';
-import { POWERUPS } from './entities.js';
+import { POWERUPS, kindOf } from './entities.js';
 
 const C = B.combo;
 const SG = B.surge;
@@ -64,11 +64,12 @@ export function onAbsorb(G, d) {
     addMod(G, `pu:${pu}`, POWERUPS[pu].mods, POWERUPS[pu].dur);
     emit('powerup', { id: pu, x: d.x, y: d.y, color: d.type.color });
   }
-  emit('absorb', { x: d.x, y: d.y, pts, color: d.type.color, combo: G.combo.n });
+  emit('absorb', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), pts, color: d.type.color, combo: G.combo.n });
 }
 
+// Devuelve true si la expulsión puntuó (la pieza se destruye en el borde de la órbita).
 export function onExpel(G, d) {
-  if (G.phase !== 'playing' || d.noScore) return;
+  if (G.phase !== 'playing' || d.noScore) return false;
   bump(G, C.expelGain);
   addSurge(G, SG.expel);
   G.stats.expelled++;
@@ -81,7 +82,8 @@ export function onExpel(G, d) {
     addSurge(G, SG.carom * (n - 1));
     emit('carom', { x: d.x, y: d.y, n });
   }
-  emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, pts, color: d.type.color });
+  emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), pts, color: d.type.color });
+  return true;
 }
 
 export function onClean(G) {

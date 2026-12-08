@@ -97,7 +97,8 @@ export default {
 
   'settings.title': 'Settings',
   'settings.lang': 'Language',
-  'settings.sound': 'Sound',
+  'settings.sound': 'Sound effects',
+  'settings.music': 'Music',
   'settings.quality': 'Graphics quality',
   'on': 'On',
   'off': 'Off',

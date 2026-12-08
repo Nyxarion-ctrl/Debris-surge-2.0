@@ -42,6 +42,9 @@ export const TYPES = {
   pu_slow: { id: 'pu_slow', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'slow', color: '#c084fc', minWave: 3 },
 };
 
+// Familia de una pieza para efectos y sonido: categoría, grupo de peligro o tipo propio
+export const kindOf = (t) => t.cat ?? t.group ?? (t.pu ? 'pu' : t.id);
+
 export const POWERUPS = {
   field: { mods: { field: 1.8 }, dur: 8 },
   shield: { mods: { shield: 1 }, dur: 20 },

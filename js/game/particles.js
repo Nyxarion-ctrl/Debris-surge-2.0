@@ -1,4 +1,4 @@
-// Partículas, ondas y textos flotantes desde pools. Reaccionan a eventos del juego.
+// Partículas, ondas, esquirlas, nubes y textos flotantes desde pools.
 import { createPool, swapRemove } from '../core/pool.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
@@ -11,9 +11,42 @@ const pops = [];
 const partPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 0, color: '' }), null, 200);
 const ringPool = createPool(() => ({ x: 0, y: 0, r: 0, vr: 0, life: 0, max: 1, color: '', w: 0 }), null, 16);
 const popPool = createPool(() => ({ x: 0, y: 0, text: '', life: 0, max: 1, color: '', size: 14 }), null, 24);
+// Esquirlas (trozos sólidos que giran) y nubes (gas, polvo) para las destrucciones
+const shards = [];
+const clouds = [];
+const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, life: 0, max: 1, color: '', shape: null, glow: false }), null, 120);
+const cloudPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, r0: 0, r1: 0, life: 0, max: 1, color: '', a: 0.5 }), null, 24);
 let cap = 400;
 
 export const setParticleCap = (n) => { cap = n; };
+
+// Formas de esquirla en radio 1 (x, y alternados)
+export const SHAPES = {
+  tri: [0, -1, 0.9, 0.7, -0.8, 0.6],
+  quad: [-0.8, -0.6, 0.9, -0.4, 0.7, 0.7, -0.6, 0.8],
+  sliver: [0, -1.4, 0.22, 0, 0, 1.1, -0.18, 0],
+  rock: [0.9, 0, 0.5, 0.8, -0.4, 0.9, -1, 0.1, -0.5, -0.8, 0.4, -0.9],
+  rune: [0, -1, 0.55, 0, 0, 1, -0.55, 0],
+  ray: [0, -2.6, 0.12, 0, 0, 0.6, -0.12, 0],
+};
+
+export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false) {
+  if (shards.length >= cap * 0.4) return;
+  const p = shardPool.acquire();
+  p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+  p.rot = rand(0, TAU); p.vr = rand(-9, 9);
+  p.size = size; p.color = color; p.shape = SHAPES[shape] ?? SHAPES.tri;
+  p.life = p.max = life * rand(0.75, 1.15); p.glow = glow;
+  shards.push(p);
+}
+
+export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
+  if (clouds.length >= cap * 0.06) return;
+  const c = cloudPool.acquire();
+  c.x = x; c.y = y; c.vx = vx; c.vy = vy; c.r0 = r0; c.r1 = r1; c.color = color; c.a = a;
+  c.life = c.max = life * rand(0.8, 1.2);
+  clouds.push(c);
+}
 
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
   for (let i = 0; i < n && parts.length < cap; i++) {
@@ -59,10 +92,32 @@ export function updateParticles(dt) {
   tick(parts, partPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
   tick(rings, ringPool, dt, (r) => { r.r += r.vr * dt; });
   tick(pops, popPool, dt, (p) => { p.y -= 0.06 * dt; });
+  const fs = Math.exp(-1.3 * dt);
+  tick(shards, shardPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fs; p.vy *= fs; p.rot += p.vr * dt; });
+  const fc = Math.exp(-1.6 * dt);
+  tick(clouds, cloudPool, dt, (c) => { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= fc; c.vy *= fc; });
+}
+
+function drawShard(ctx, p) {
+  const k = p.life / p.max;
+  const s = p.size * (0.55 + 0.45 * k);
+  const c = Math.cos(p.rot) * s;
+  const n = Math.sin(p.rot) * s;
+  const pts = p.shape;
+  ctx.globalAlpha = Math.min(1, k * 1.6);
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i += 2) {
+    const x = p.x + pts[i] * c - pts[i + 1] * n;
+    const y = p.y + pts[i] * n + pts[i + 1] * c;
+    if (i) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+  }
+  ctx.fill();
 }
 
 export function clearParticles() {
-  for (const [list, pool] of [[parts, partPool], [rings, ringPool], [pops, popPool]]) {
+  for (const [list, pool] of [[parts, partPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
     list.length = 0;
   }
@@ -70,7 +125,16 @@ export function clearParticles() {
 
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
+  // Nubes de gas/polvo (mezcla normal) y esquirlas sólidas
+  for (const c of clouds) {
+    const k = c.life / c.max;
+    const r = c.r1 + (c.r0 - c.r1) * k * k;
+    ctx.globalAlpha = c.a * Math.min(1, k * 1.8) * Math.min(1, (1 - k) * 8 + 0.2);
+    ctx.drawImage(glowDot(c.color), c.x - r, c.y - r, r * 2, r * 2);
+  }
+  for (const p of shards) if (!p.glow) drawShard(ctx, p);
   ctx.globalCompositeOperation = 'lighter';
+  for (const p of shards) if (p.glow) drawShard(ctx, p);
   for (const p of parts) {
     const a = p.life / p.max;
     const s = p.size * (0.4 + a * 0.6);
@@ -104,15 +168,9 @@ export function drawParticles(ctx, G) {
 }
 
 export function initParticles() {
-  on('absorb', (e) => {
-    burst(e.x, e.y, e.color, 7, 0.16, 0.012, 0.45);
-    popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13);
-  });
-  on('expel', (e) => {
-    burst(e.x, e.y, e.color, 14, 0.2, 0.016, 0.7, e.vx * 0.5, e.vy * 0.5);
-    ring(e.x, e.y, e.color, 0.01, 0.25, 0.45, 0.005);
-    popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16);
-  });
+  // Las destrucciones (absorber, expulsar, quemarse, impactar) viven en fx.js
+  on('absorb', (e) => popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
+  on('expel', (e) => popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
   on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15));
   on('pulse', (e) => {
     ring(e.x, e.y, e.color, 0.02, e.r * 2.6, 0.38, 0.01);
@@ -130,11 +188,6 @@ export function initParticles() {
     ring(e.x, e.y, '#f43f5e', 0.02, 0.6, 0.5, 0.012);
   });
   on('shieldBreak', (e) => ring(e.x, e.y, '#34d399', 0.03, 0.5, 0.5, 0.012));
-  on('burn', (e) => burst(e.x, e.y, '#fb923c', 6, 0.08, 0.01, 0.4));
-  on('impact', (e) => {
-    burst(e.x, e.y, '#fb7185', 22, 0.3, 0.02, 0.8);
-    ring(e.x, e.y, '#fb7185', 0.01, 0.3, 0.6, 0.01);
-  });
   on('explode', (e) => {
     burst(e.x, e.y, '#fb923c', 26, 0.5, 0.02, 0.8);
     ring(e.x, e.y, '#f43f5e', 0.01, e.r * 3, 0.45, 0.012);

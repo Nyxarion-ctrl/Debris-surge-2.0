@@ -5,6 +5,7 @@ const DEFAULTS = {
   lang: '',
   skin: 'recon',
   sound: true,
+  music: true,
   quality: 'auto',
   tutorial: false,
   best: { normal: 0, caos: 0, blitz: 0 },

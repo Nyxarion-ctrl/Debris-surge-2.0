@@ -27,7 +27,11 @@ export function initJuice(reduced = false) {
   on('hit', (e) => { add(e.planet ? 0.5 : 0.62); freeze(0.09); flash(0.35, '#f43f5e'); });
   on('impact', () => add(0.42));
   on('explode', () => { add(0.45); freeze(0.05); flash(0.2, '#fb923c'); });
-  on('expel', () => add(0.07));
+  on('expel', (e) => {
+    const big = { legendary: 0.3, military: 0.15, meteor: 0.14, ancient: 0.12, toxic: 0.1 }[e.kind] ?? 0.07;
+    add(big);
+    if (e.kind === 'legendary') { flash(0.3, '#fbbf24'); freeze(0.06); J.kick = Math.max(J.kick, 0.02); }
+  });
   on('carom', (e) => { add(0.16 + e.n * 0.04); freeze(0.035); J.kick = Math.max(J.kick, 0.012); });
   on('pulse', (e) => { add(e.hits ? 0.14 : 0.06); J.kick = Math.max(J.kick, 0.008); });
   on('ability', (e) => { add(0.32); flash(0.38, e.color); J.kick = 0.03; });

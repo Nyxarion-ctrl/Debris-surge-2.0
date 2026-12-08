@@ -1,84 +1,73 @@
-// Efectos de sonido sintetizados con Web Audio (sin archivos). Se activa con el primer gesto.
+// Fachada de audio: conecta los eventos del juego con los efectos (js/audio/sfx.js) y
+// decide qué música suena y con qué intensidad (js/audio/music.js). Se activa con el
+// primer gesto del jugador (los navegadores no permiten sonido antes).
 import { on } from './events.js';
+import { G } from './state.js';
+import { unlock, setSfxOn, setMusicOn, muffle } from '../audio/engine.js';
+import { SFX } from '../audio/sfx.js';
+import { playMusic, stopMusic, setIntensity } from '../audio/music.js';
 
-let ctx = null;
-let master = null;
-let noiseBuf = null;
-let enabled = true;
+export { playMusic, stopMusic };
+export const setSound = setSfxOn;
+export const setMusic = setMusicOn;
+export const muffleMusic = muffle;
 
-function unlock() {
-  if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume();
-    return;
-  }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  ctx = new AC();
-  master = ctx.createGain();
-  master.gain.value = enabled ? 0.5 : 0;
-  master.connect(ctx.destination);
-  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
-  const ch = noiseBuf.getChannelData(0);
-  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+// Intensidad: base por fase de oleada + "caliente" con combo alto + final de Blitz
+const I = { wave: 0, hot: 0, hotT: 0 };
+function refresh() {
+  const blitzEnd = G.phase === 'playing' && G.modeCfg?.time && G.timeLeft < 15;
+  setIntensity(blitzEnd ? 3 : Math.min(2, I.wave + I.hot));
 }
 
-function tone(freq, dur, type = 'sine', gain = 0.15, slideTo = 0, delay = 0) {
-  if (!ctx || !enabled) return;
-  const t = ctx.currentTime + delay;
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(master);
-  o.start(t);
-  o.stop(t + dur + 0.02);
+export function resetMusicState() {
+  I.wave = I.hot = 0;
+  refresh();
 }
 
-function noise(dur, gain, freq) {
-  if (!ctx || !enabled) return;
-  const t = ctx.currentTime;
-  const src = ctx.createBufferSource();
-  const f = ctx.createBiquadFilter();
-  const g = ctx.createGain();
-  src.buffer = noiseBuf;
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(freq, t);
-  f.frequency.exponentialRampToValueAtTime(80, t + dur);
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(f).connect(g).connect(master);
-  src.start(t);
-  src.stop(t + dur);
-}
+export function initAudio(sound, music) {
+  setSfxOn(sound);
+  setMusicOn(music);
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
 
-const chord = (notes, gap = 0.08) => notes.forEach((f, i) => tone(f, 0.25, 'triangle', 0.1, 0, i * gap));
+  on('absorb', (e) => SFX.absorb(e.kind, e.combo, e.x));
+  on('expel', (e) => SFX.destroy(e.kind, e.x, e.r));
+  on('burn', (e) => SFX.burn(e.x));
+  on('impact', (e) => SFX.destroy(e.kind, e.x, e.r, 1.4));
+  on('carom', (e) => SFX.carom(e.n, e.x));
+  on('clank', (e) => SFX.clank(e.x));
+  on('pulse', (e) => SFX.pulse(e.hits));
+  on('pulseFail', () => SFX.pulseFail());
+  on('hit', () => SFX.hit());
+  on('shieldBreak', () => SFX.shieldBreak());
+  on('explode', (e) => SFX.explode(e.x));
+  on('powerup', (e) => SFX.powerup(e.id));
+  on('ability', () => SFX.ability());
+  on('surgeReady', () => SFX.surgeReady());
+  on('clean', () => SFX.clean());
+  on('overload', () => SFX.overload());
+  on('milestone', (e) => {
+    SFX.milestone(e.tier);
+    if (e.tier >= 1) {
+      I.hot = 1;
+      refresh();
+    }
+  });
+  on('comboEnd', () => {
+    I.hot = 0;
+    refresh();
+  });
+  on('wave', (e) => {
+    I.wave = e.phase === 'surge' ? 1 : 0;
+    if (e.phase === 'surge') SFX.waveSurge();
+    else if (e.phase === 'calm' && e.n > 1) SFX.waveCalm();
+    refresh();
+  });
+  on('gameover', () => {
+    stopMusic(1.4);
+    SFX.gameover();
+  });
+  on('ui', () => SFX.ui());
 
-export function setSound(v) {
-  enabled = v;
-  if (master) master.gain.value = v ? 0.5 : 0;
-}
-
-export function initAudio(sound) {
-  enabled = sound;
-  addEventListener('pointerdown', unlock);
-  addEventListener('keydown', unlock);
-
-  on('absorb', (e) => tone(520 + Math.min(e.combo, 30) * 22, 0.08, 'triangle', 0.1));
-  on('expel', () => tone(280, 0.28, 'sawtooth', 0.05, 900));
-  on('carom', () => tone(660, 0.16, 'triangle', 0.12, 1320));
-  on('pulse', () => { tone(150, 0.3, 'sine', 0.25, 55); noise(0.22, 0.1, 2000); });
-  on('pulseFail', () => tone(120, 0.08, 'square', 0.05));
-  on('clank', () => tone(900, 0.04, 'square', 0.03));
-  on('hit', () => { tone(90, 0.4, 'square', 0.12, 40); noise(0.4, 0.2, 700); });
-  on('explode', () => noise(0.5, 0.22, 1200));
-  on('powerup', () => chord([660, 880, 1320], 0.05));
-  on('ability', () => { tone(220, 0.5, 'sawtooth', 0.06, 880); noise(0.3, 0.08, 3000); });
-  on('wave', (e) => e.phase === 'surge' && tone(220, 0.6, 'sawtooth', 0.05, 440));
-  on('clean', () => chord([523, 659, 784, 1046]));
-  on('overload', () => tone(160, 0.8, 'sawtooth', 0.1, 60));
-  on('gameover', () => tone(330, 1.1, 'sawtooth', 0.08, 55));
-  on('ui', () => tone(880, 0.05, 'sine', 0.05));
+  // Revisión periódica barata (final de Blitz)
+  setInterval(refresh, 500);
 }

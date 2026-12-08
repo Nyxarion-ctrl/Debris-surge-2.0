@@ -1,0 +1,125 @@
+// Efectos visuales de destrucción: cada familia se rompe a su manera, acorde a su diseño.
+//   normal     chapa: esquirlas grises que giran + chispas blancas
+//   satellite  electrónica: trozos naranja, vidrio solar azul y chispazos eléctricos
+//   military   blindaje: fogonazo, bola de fuego y onda expansiva azul
+//   special    cristal/energía: implosión cian, astillas de vidrio brillantes
+//   ancient    reliquia: motas violeta que flotan despacio y anillos lentos (runas)
+//   legendary  artefacto: rayos dorados, triple onda y lluvia de destellos
+//   toxic      contenedor: nubes de gas verde que se expanden y gotas de ácido
+//   meteor     roca: pedruscos que ruedan, brasas y nube de polvo
+import { on } from '../core/events.js';
+import { burst, ring, shard, cloud } from './particles.js';
+import { rand, TAU } from './physics.js';
+
+// Esquirlas en abanico: dirección aleatoria + parte de la velocidad de la pieza
+function spray(e, n, speed, size, colors, shape, life, glow = false, inherit = 0.35) {
+  const vx0 = (e.vx ?? 0) * inherit;
+  const vy0 = (e.vy ?? 0) * inherit;
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU);
+    const v = speed * rand(0.35, 1);
+    const c = colors[i % colors.length];
+    const sh = Array.isArray(shape) ? shape[i % shape.length] : shape;
+    shard(e.x, e.y, vx0 + Math.cos(a) * v, vy0 + Math.sin(a) * v, size * rand(0.8, 1.7), c, sh, life, glow);
+  }
+}
+
+const S = (e) => Math.max(0.7, Math.min(2, (e.r ?? 0.015) / 0.015)); // escala por tamaño
+
+const BREAK = {
+  normal(e) {
+    const s = S(e);
+    spray(e, 7, 0.22, 0.006 * s, ['#e2e8f0', '#94a3b8', '#64748b'], ['quad', 'tri', 'sliver'], 0.9);
+    burst(e.x, e.y, '#ffffff', 6, 0.35, 0.006, 0.3);
+    ring(e.x, e.y, '#cbd5e1', 0.006, 0.18, 0.3, 0.003);
+  },
+  satellite(e) {
+    const s = S(e);
+    spray(e, 5, 0.22, 0.006 * s, ['#fb923c', '#fdba74', '#78350f'], ['quad', 'tri'], 0.9);
+    spray(e, 4, 0.26, 0.006 * s, ['#1d4ed8', '#60a5fa'], 'sliver', 0.8);
+    burst(e.x, e.y, '#fde047', 9, 0.5, 0.006, 0.25);
+    burst(e.x, e.y, '#67e8f9', 4, 0.4, 0.008, 0.2);
+    ring(e.x, e.y, '#fb923c', 0.006, 0.2, 0.3, 0.003);
+  },
+  military(e) {
+    const s = S(e);
+    burst(e.x, e.y, '#ffffff', 1, 0.001, 0.06 * s, 0.14);
+    burst(e.x, e.y, '#fb923c', 12, 0.25, 0.018 * s, 0.55);
+    burst(e.x, e.y, '#fde68a', 6, 0.15, 0.012, 0.35);
+    spray(e, 6, 0.3, 0.007 * s, ['#334155', '#64748b', '#1e293b'], ['quad', 'rock'], 1);
+    cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.05 * s, '#475569', 0.9, 0.35);
+    ring(e.x, e.y, '#60a5fa', 0.01, 0.4 * s, 0.4, 0.007);
+  },
+  special(e) {
+    const s = S(e);
+    ring(e.x, e.y, '#a5f3fc', 0.05 * s, -0.12, 0.22, 0.004); // implosión
+    ring(e.x, e.y, '#22d3ee', 0.006, 0.32 * s, 0.45, 0.006);
+    spray(e, 9, 0.28, 0.006 * s, ['#a5f3fc', '#22d3ee', '#ecfeff'], 'sliver', 0.8, true, 0.2);
+    burst(e.x, e.y, '#22d3ee', 10, 0.3, 0.008, 0.5);
+  },
+  ancient(e) {
+    const s = S(e);
+    spray(e, 12, 0.07, 0.005 * s, ['#e9d5ff', '#c084fc', '#a855f7'], 'rune', 1.6, true, 0.08);
+    ring(e.x, e.y, '#c084fc', 0.01, 0.12, 1.1, 0.004);
+    ring(e.x, e.y, '#e9d5ff', 0.01, 0.06, 1.4, 0.003);
+    cloud(e.x, e.y, 0, 0, 0.01, 0.06 * s, '#7e22ce', 1.4, 0.3);
+  },
+  legendary(e) {
+    burst(e.x, e.y, '#ffffff', 1, 0.001, 0.12, 0.2);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + rand(-0.1, 0.1);
+      shard(e.x, e.y, Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0.012, i % 2 ? '#fde68a' : '#fbbf24', 'ray', 0.7, true);
+    }
+    ring(e.x, e.y, '#fbbf24', 0.01, 0.55, 0.6, 0.01);
+    ring(e.x, e.y, '#ffffff', 0.01, 0.35, 0.45, 0.005);
+    ring(e.x, e.y, '#fde68a', 0.01, 0.2, 0.9, 0.004);
+    burst(e.x, e.y, '#fde68a', 22, 0.4, 0.01, 1);
+  },
+  toxic(e) {
+    const s = S(e);
+    for (let i = 0; i < 3; i++) {
+      const a = rand(0, TAU);
+      cloud(e.x, e.y, Math.cos(a) * 0.04 + (e.vx ?? 0) * 0.15, Math.sin(a) * 0.04 + (e.vy ?? 0) * 0.15, 0.01, rand(0.04, 0.07) * s, i ? '#84cc16' : '#bef264', 1.3, 0.4);
+    }
+    spray(e, 9, 0.24, 0.004 * s, ['#d9f99d', '#a3e635'], 'rock', 0.8, true, 0.2);
+    spray(e, 4, 0.2, 0.006 * s, ['#365314', '#3f3f46'], 'quad', 0.9);
+    ring(e.x, e.y, '#a3e635', 0.008, 0.22, 0.4, 0.004);
+  },
+  meteor(e) {
+    const s = S(e);
+    spray(e, 8, 0.24, 0.008 * s, ['#57534e', '#44403c', '#78716c', '#292524'], 'rock', 1.1, false, 0.4);
+    burst(e.x, e.y, '#fb923c', 12, 0.35, 0.008, 0.6, (e.vx ?? 0) * 0.3, (e.vy ?? 0) * 0.3);
+    burst(e.x, e.y, '#fde68a', 5, 0.25, 0.006, 0.4);
+    cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.06 * s, '#78716c', 1.2, 0.35);
+    ring(e.x, e.y, '#fb923c', 0.01, 0.25 * s, 0.45, 0.005);
+  },
+  hulk(e) {
+    spray(e, 8, 0.25, 0.01, ['#a78bfa', '#4c1d95', '#64748b'], ['quad', 'tri'], 1.1);
+    burst(e.x, e.y, '#c4b5fd', 10, 0.3, 0.012, 0.5);
+    ring(e.x, e.y, '#a78bfa', 0.01, 0.3, 0.5, 0.008);
+  },
+  pu(e) {
+    ring(e.x, e.y, e.color, 0.01, 0.25, 0.4, 0.005);
+    burst(e.x, e.y, e.color, 10, 0.25, 0.01, 0.5);
+  },
+};
+
+export function initFx() {
+  // Absorber: chispa breve del color de la pieza (la recoge el campo, no se rompe)
+  on('absorb', (e) => {
+    burst(e.x, e.y, e.color, 6, 0.14, 0.011, 0.4);
+    if (e.kind === 'legendary' || e.kind === 'ancient') ring(e.x, e.y, e.color, 0.008, 0.18, 0.5, 0.004);
+  });
+  // Expulsar: la pieza se destruye al cruzar el borde de la órbita
+  on('expel', (e) => (BREAK[e.kind] ?? BREAK.normal)(e));
+  // Cae al planeta: se quema en la atmósfera
+  on('burn', (e) => {
+    burst(e.x, e.y, '#fb923c', 6, 0.08, 0.01, 0.4);
+    burst(e.x, e.y, e.color, 3, 0.06, 0.008, 0.3);
+  });
+  // Un peligro o un casco choca contra el planeta: su destrucción + golpe rojo
+  on('impact', (e) => {
+    (BREAK[e.kind] ?? BREAK.hulk)(e);
+    ring(e.x, e.y, '#fb7185', 0.01, 0.3, 0.6, 0.01);
+  });
+}

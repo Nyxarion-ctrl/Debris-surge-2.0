@@ -35,6 +35,7 @@ export function createScreens(cb, G) {
     quit: cb.quit,
     lang: (b) => { cb.setLang(b.dataset.lang); refresh(); },
     sound: () => { cb.toggleSound(); refresh(); },
+    music: () => { cb.toggleMusic(); refresh(); },
     quality: (b) => { cb.setQuality(b.dataset.q); refresh(); },
     howtoDone: () => { cb.howtoDone(); show(back); },
     pick: (b) => hangar.select(b.dataset.id),
@@ -62,9 +63,11 @@ export function createScreens(cb, G) {
     const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b.dataset[attr] === val));
     mark('[data-action="lang"]', 'lang', getLang());
     mark('[data-action="quality"]', 'q', save.quality);
-    const snd = $('[data-action="sound"]');
-    snd.setAttribute('aria-pressed', save.sound);
-    snd.querySelector('span').textContent = t(save.sound ? 'on' : 'off');
+    for (const k of ['sound', 'music']) {
+      const b = $(`[data-action="${k}"]`);
+      b.setAttribute('aria-pressed', save[k]);
+      b.querySelector('span').textContent = t(save[k] ? 'on' : 'off');
+    }
     $('[data-lang-chip]').textContent = getLang().toUpperCase();
   }
 
