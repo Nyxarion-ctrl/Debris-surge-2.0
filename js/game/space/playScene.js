@@ -2,6 +2,7 @@
 // espacio). Nada se comparte con el menú salvo el motor de planetas:
 //  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo: planetas que solo
 //    existen aquí, lejanos y en los huecos que deja el HUD.
+//  · Zéfira, gigante de tormentas coral con huracán, relámpagos y dos lunas que la orbitan.
 //  · Una estrella lejana que asoma por un borde con rayos de luz suaves.
 //  · Un cinturón de asteroides tenue que cruza el fondo en diagonal.
 //  · Una estación orbital diminuta que gira despacio con su baliza.
@@ -18,6 +19,7 @@ const LAYOUT = {
   land: {
     aurelia: { x: 0.085, y: 0.56, r: 0.1, depth: 0.4 },
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
+    zefira: { x: 0.3, y: 0.165, r: 0.048, depth: 0.22 },
     station: { x: 0.885, y: 0.64, s: 0.022, depth: 0.5 },
     sun: { x: 0.985, y: -0.06, s: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
@@ -25,6 +27,7 @@ const LAYOUT = {
   port: {
     aurelia: { x: 0.12, y: 0.84, r: 0.11, depth: 0.4 },
     kora: { x: 0.86, y: 0.275, r: 0.04, depth: 0.28 },
+    zefira: { x: 0.84, y: 0.58, r: 0.038, depth: 0.22 },
     station: { x: 0.85, y: 0.8, s: 0.03, depth: 0.5 },
     sun: { x: 1.04, y: 0.06, s: 0.55 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
@@ -124,7 +127,7 @@ export function buildPlayScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
-  for (const id of ['aurelia', 'kora']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
+  for (const id of ['aurelia', 'kora', 'zefira']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
   // El planeta hogar se ve en el centro del mundo
   wantPlanet('home', B.geo.planetR * G.U * 2 * G.dpr * 1.2);
   belt = buildBelt(G, lay);
@@ -171,7 +174,7 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const a = alpha * ALPHA;
-  const frozen = G.quality === 'low'; // en móvil los planetas de fondo no giran: ahorra batería
+  const frozen = G.quality === 'low' || G.opt?.bgAnim === false; // en móvil los planetas de fondo no giran: ahorra batería
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
 
   // Estrella lejana asomando por el borde (detrás de todo)
@@ -191,7 +194,7 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
   }
   ctx.globalAlpha = 1;
   // Planetas exclusivos de la partida (opacos por dentro: sin parpadeo)
-  for (const id of ['kora', 'aurelia']) {
+  for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];
     const [px, py] = par(p.depth);
     drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a, rt, frozen);

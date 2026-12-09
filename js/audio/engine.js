@@ -16,7 +16,12 @@ export const A = {
   noise: null,
   sfxOn: true,
   musicOn: true,
+  musicVol: 0.8, // volúmenes del jugador (0..1)
+  sfxVol: 0.9,
 };
+// Ganancia final de cada bus según encendido + volumen
+const mg = (k = 1) => (A.musicOn ? 0.69 * A.musicVol * k : 0);
+const sg = () => (A.sfxOn ? A.sfxVol : 0);
 
 const readyFns = [];
 export const onReady = (fn) => (A.ctx ? fn() : readyFns.push(fn));
@@ -69,11 +74,11 @@ export function unlock() {
   A.musicFilter.Q.value = 0.7;
   A.musicFilter.connect(A.master);
   A.music = ctx.createGain();
-  A.music.gain.value = A.musicOn ? 0.55 : 0;
+  A.music.gain.value = mg();
   A.music.connect(A.musicFilter);
 
   A.sfx = ctx.createGain();
-  A.sfx.gain.value = A.sfxOn ? 0.9 : 0;
+  A.sfx.gain.value = sg();
   A.sfx.connect(A.master);
 
   A.revMusic = reverb(ctx, 3.2, 2.6, A.music, 0.9);
@@ -126,12 +131,21 @@ export function setDelayTime(s) {
 
 export function setSfxOn(v) {
   A.sfxOn = v;
-  if (A.sfx) A.sfx.gain.setTargetAtTime(v ? 0.9 : 0, A.ctx.currentTime, 0.05);
+  if (A.sfx) A.sfx.gain.setTargetAtTime(sg(), A.ctx.currentTime, 0.05);
 }
 
 export function setMusicOn(v) {
   A.musicOn = v;
-  if (A.music) A.music.gain.setTargetAtTime(v ? 0.55 : 0, A.ctx.currentTime, 0.15);
+  if (A.music) A.music.gain.setTargetAtTime(mg(), A.ctx.currentTime, 0.15);
+}
+
+// Volúmenes del jugador (ajustes)
+export function setVolumes(music, sfx) {
+  A.musicVol = music;
+  A.sfxVol = sfx;
+  if (!A.ctx) return;
+  A.music.gain.setTargetAtTime(mg(A.muffled ? 0.58 : 1), A.ctx.currentTime, 0.08);
+  A.sfx.gain.setTargetAtTime(sg(), A.ctx.currentTime, 0.05);
 }
 
 // Pausa: la música se oye "a través de la pared" (filtro cerrado y más baja)
@@ -139,5 +153,6 @@ export function muffle(on) {
   if (!A.ctx) return;
   const t = A.ctx.currentTime;
   A.musicFilter.frequency.setTargetAtTime(on ? 520 : 20000, t, on ? 0.08 : 0.25);
-  A.music.gain.setTargetAtTime(A.musicOn ? (on ? 0.32 : 0.55) : 0, t, 0.15);
+  A.muffled = on;
+  A.music.gain.setTargetAtTime(mg(on ? 0.58 : 1), t, 0.15);
 }

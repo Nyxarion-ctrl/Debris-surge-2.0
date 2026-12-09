@@ -2,6 +2,7 @@
 import { createPool, swapRemove } from '../core/pool.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
+import { G } from '../core/state.js';
 import { glowDot } from './sprites.js';
 import { rand, TAU } from './physics.js';
 
@@ -169,8 +170,9 @@ export function drawParticles(ctx, G) {
 
 export function initParticles() {
   // Las destrucciones (absorber, expulsar, quemarse, impactar) viven en fx.js
-  on('absorb', (e) => popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
-  on('expel', (e) => popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
+  const pts = () => !G.opt || G.opt.popups; // ajuste: números de puntos flotantes
+  on('absorb', (e) => pts() && popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
+  on('expel', (e) => pts() && popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
   on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15));
   on('pulse', (e) => {
     ring(e.x, e.y, e.color, 0.02, e.r * 2.6, 0.38, 0.01);

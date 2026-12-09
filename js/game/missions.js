@@ -1,0 +1,251 @@
+// Misiones diarias/semanales, XP y rango de piloto, e historial de mejores partidas.
+// Escucha los mismos eventos que los logros. Guarda en save.mis (xp + medidas s) y en
+// save.runs (mejores partidas por modo, como texto compacto).
+import { on, emit } from '../core/events.js';
+import { MISSION_TEMPLATES, MISSION_BY_ID, XP, rankOf } from '../config/missions.js';
+
+const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
+const KINDS = new Set(['satellite', 'military', 'special', 'ancient']);
+const DAY = 86400000;
+const TOP = 10; // partidas guardadas por modo
+
+let G = null;
+let save = null;
+let S = null; // save.mis.s
+let persist = () => {};
+let dirty = 0;
+let runXp = 0;
+
+// Día y semana LOCALES (la semana empieza el lunes)
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / DAY);
+const weekOf = (d) => Math.floor((d + 3) / 7);
+
+function rnd(seed) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Elige plantillas distintas de forma estable para un periodo
+function pick(seed, n, avoid = []) {
+  const r = rnd(seed);
+  const pool = MISSION_TEMPLATES.filter((m) => !avoid.includes(m.id));
+  const out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0].id);
+  return out;
+}
+
+function dailyIds() {
+  const d = S.day;
+  const wk = weeklyIds(); // las diarias no repiten las de la semana
+  const base = pick(d * 7919 + 13, 3, wk);
+  return base.map((id, i) => {
+    const k = S[`ro${i}`] ?? 0;
+    if (!k) return id;
+    const others = base.filter((_, j) => j !== i);
+    return pick(d * 104729 + i * 131 + k * 977, 1, [...others, id, ...wk])[0];
+  });
+}
+const weeklyIds = () => pick(S.week * 6151 + 7, 3);
+
+// Lista de misiones activas con su estado
+export function missionList() {
+  roll();
+  const D = dailyIds().map((id, i) => ({ key: `d${i}`, slot: i, kind: 'day', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].goals[i], xp: XP.day[i], tier: i }));
+  const W = weeklyIds().map((id, i) => ({ key: `w${i}`, slot: i, kind: 'week', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].week, xp: XP.week[i], tier: 3 }));
+  for (const m of [...D, ...W]) {
+    m.value = Math.min(m.goal, S[m.key] ?? 0);
+    m.done = m.value >= m.goal;
+    m.claimed = !!S[`c${m.key}`];
+  }
+  return { daily: D, weekly: W };
+}
+
+// Cambio de día / semana: reinicia lo que corresponde
+function roll() {
+  const d = today();
+  if (S.day !== d) {
+    for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db)$/.test(k)) delete S[k];
+    S.day = d;
+    dirty = 0.01;
+  }
+  const w = weekOf(d);
+  if (S.week !== w) {
+    for (const k of Object.keys(S)) if (/^(w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
+    S.week = w;
+    dirty = 0.01;
+  }
+}
+
+function bump(stat, fn) {
+  roll();
+  const { daily, weekly } = missionList();
+  for (const m of [...daily, ...weekly]) {
+    if (m.t.stat !== stat || m.claimed) continue;
+    const v = fn(S[m.key] ?? 0, m.t.type);
+    if (v === S[m.key]) continue;
+    S[m.key] = v;
+    dirty = dirty || 1.5;
+    if (v >= m.goal && !S[`n${m.key}`]) {
+      S[`n${m.key}`] = 1;
+      emit('missionDone', m);
+      dirty = 0.01;
+    }
+  }
+}
+const add = (stat, n = 1) => bump(stat, (v, type) => (type === 'sum' ? v + n : v));
+const best = (stat, val) => bump(stat, (v, type) => (type === 'max' ? Math.max(v, val) : v));
+
+export function initMissions(game, saveData, saveFn) {
+  G = game;
+  save = saveData;
+  S = save.mis.s;
+  persist = saveFn;
+  roll();
+  // Historial: si aún no hay partidas guardadas, el mejor puntaje previo cuenta como una
+  if (!save.runs.length) {
+    for (const m of ['normal', 'caos', 'blitz']) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
+  }
+  const playing = () => G.phase === 'playing';
+  on('absorb', (e) => {
+    if (!playing()) return;
+    add('absorb');
+    if (KINDS.has(e.kind)) add(e.kind);
+  });
+  on('expel', (e) => {
+    if (!playing()) return;
+    add('expel');
+    if (HAZ.has(e.kind)) add('hazard');
+    if (e.kind === 'meteor') add('meteor');
+  });
+  on('carom', (e) => {
+    if (!playing()) return;
+    add('caroms');
+    best('chain', e.n);
+  });
+  on('pulse', (e) => playing() && e.hits >= 3 && add('bigPulse'));
+  on('combo', (n) => playing() && best('combo', n));
+  on('ability', () => playing() && add('ability'));
+  on('powerup', () => playing() && add('power'));
+  on('clean', () => playing() && add('clean'));
+  on('wave', (e) => {
+    if (!playing()) return;
+    best('wave', e.n);
+    if (G.mode === 'caos') best('caosWave', e.n);
+  });
+}
+
+let lastScore = 0;
+export function beginRunMissions() {
+  lastScore = 0;
+  runXp = 0;
+}
+
+export function tickMissions(dt) {
+  if (!S) return;
+  if (G.phase === 'playing') {
+    if (G.score > lastScore + 50 || (G.score > lastScore && dt > 0.2)) {
+      lastScore = G.score;
+      best('score', G.score);
+    }
+    S.sec = (S.sec ?? 0) + dt;
+    if (S.sec >= 60) {
+      S.sec -= 60;
+      add('minutes');
+    }
+  }
+  if (dirty > 0 && (dirty -= dt) <= 0) persist();
+}
+
+// Fin de partida: misiones de partida, XP de vuelo e historial. Devuelve la XP ganada.
+export function endRunMissions(result) {
+  best('score', result.score);
+  add('games');
+  add('total', result.score);
+  if (G.mode === 'blitz') add('blitz');
+  runXp = Math.min(30, Math.floor(result.score / 400));
+  save.mis.xp += runXp;
+  recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id);
+  persist();
+  return runXp;
+}
+
+function recordRun(mode, score, wave, combo, skin) {
+  if (score <= 0) return;
+  save.runs.push(`${mode}|${score}|${wave}|${combo}|${skin}|${Date.now()}`);
+  // Conserva las 10 mejores de cada modo
+  const by = {};
+  for (const r of save.runs) {
+    const m = r.split('|')[0];
+    (by[m] ??= []).push(r);
+  }
+  save.runs = Object.values(by).flatMap((l) => l.sort((a, b) => +b.split('|')[1] - +a.split('|')[1]).slice(0, TOP));
+}
+
+export function runsOf(mode) {
+  return save.runs
+    .map((r) => {
+      const [m, score, wave, combo, skin, ts] = r.split('|');
+      return { mode: m, score: +score, wave: +wave, combo: +combo, skin, ts: +ts };
+    })
+    .filter((r) => r.mode === mode)
+    .sort((a, b) => b.score - a.score);
+}
+
+// Reclamar recompensa de una misión o de un bono
+export function claim(key) {
+  roll();
+  const { daily, weekly } = missionList();
+  const all = [...daily, ...weekly];
+  let gain = 0;
+  if (key === 'db' || key === 'wb') {
+    const list = key === 'db' ? daily : weekly;
+    if (S[key] || !list.every((m) => m.claimed)) return 0;
+    S[key] = 1;
+    gain = key === 'db' ? XP.dailyBonus : XP.weeklyBonus;
+  } else {
+    const m = all.find((x) => x.key === key);
+    if (!m || !m.done || m.claimed) return 0;
+    S[`c${key}`] = 1;
+    gain = m.xp;
+  }
+  const before = rankOf(save.mis.xp).i;
+  save.mis.xp += gain;
+  if (rankOf(save.mis.xp).i > before) emit('rankUp', rankOf(save.mis.xp).cur);
+  persist();
+  return gain;
+}
+
+// Cambiar una misión diaria (1 vez al día, solo si no está completada)
+export function reroll(slot) {
+  roll();
+  const key = `d${slot}`;
+  if (S.rr || (S[`n${key}`] ?? 0)) return false;
+  S[`ro${slot}`] = (S[`ro${slot}`] ?? 0) + 1;
+  delete S[key];
+  S.rr = 1;
+  persist();
+  return true;
+}
+
+export const canReroll = () => !S?.rr;
+export const bonusGot = (k) => !!S?.[k];
+export const pilot = () => ({ xp: save.mis.xp, ...rankOf(save.mis.xp) });
+export const pendingClaims = () => {
+  const { daily, weekly } = missionList();
+  return [...daily, ...weekly].filter((m) => m.done && !m.claimed).length;
+};
+// Tiempo hasta el reinicio diario y semanal (ms)
+export function resetsIn() {
+  const off = new Date().getTimezoneOffset() * 60000;
+  const nowL = Date.now() - off;
+  const d = Math.floor(nowL / DAY);
+  const nextDay = (d + 1) * DAY;
+  const nextWeek = (weekOf(d) + 1) * 7 * DAY - 3 * DAY;
+  return { day: nextDay - nowL, week: nextWeek - nowL };
+}
+export const lastRunXp = () => runXp;

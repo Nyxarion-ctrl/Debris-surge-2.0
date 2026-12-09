@@ -16,6 +16,7 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body data-screen="menu" data-mode="normal">
+  <div class="fps mono" id="fps" hidden></div>
   <!-- Iconos (un solo sprite SVG reutilizado con <use>) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-sat" viewBox="0 0 24 24"><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor" opacity=".35"/><rect x="9" y="8" width="6" height="8" rx="1.5"/><rect x="1.5" y="9.5" width="6" height="5" rx=".5"/><rect x="16.5" y="9.5" width="6" height="5" rx=".5"/><path d="M12 8V4.5M7.5 12H9m6 0h1.5"/></symbol>
@@ -32,6 +33,10 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.3"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
     <symbol id="i-orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/></symbol>
@@ -90,7 +95,6 @@
     <header class="topbar">
       <div class="status-pill mono"><i></i>O.R.B.I.T. <span>· online</span></div>
       <div class="topbar__actions">
-        <button class="chip mono" data-action="open" data-target="settings" aria-label="Idioma"><svg class="i"><use href="#i-globe"/></svg><span data-lang-chip>ES</span></button>
         <button class="icon-btn" data-action="open" data-target="settings" data-i18n-aria="menu.settings"><svg class="i"><use href="#i-gear"/></svg></button>
       </div>
     </header>
@@ -152,12 +156,12 @@
         </div>
 
         <nav class="dock">
-          <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="dock__n mono">01</span><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono">Skins</small></button>
-          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b data-i18n="ach.title"></b><small class="mono">Trofeos</small></button>
-          <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="dock__n mono">03</span><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b>Misiones</b><small class="mono">Semanal</small></button>
+          <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="dock__n mono">01</span><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono" data-i18n="menu.hangarSub"></small></button>
+          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b data-i18n="ach.title"></b><small class="mono" data-i18n="menu.achSub"></small></button>
+          <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="dock__n mono">03</span><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b data-i18n="mis.title"></b><small class="mono" data-i18n="menu.misSub"></small><i class="dock__badge mono" data-mis-badge hidden></i></button>
           <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="dock__n mono">04</span><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b><small class="mono" data-i18n="menu.archiveSub"></small></button>
-          <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="dock__n mono">05</span><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b>Ranking</b><small class="mono">Global</small></button>
-          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="dock__n mono">06</span><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono">Guía</small></button>
+          <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="dock__n mono">05</span><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b data-i18n="rk.title"></b><small class="mono" data-i18n="menu.rkSub"></small></button>
+          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="dock__n mono">06</span><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono" data-i18n="menu.howtoSub"></small></button>
         </nav>
       </div>
     </div>
@@ -249,14 +253,14 @@
       <ul class="ach-grid" data-ach="grid"></ul>
     </div>
   </section>
-  <section class="screen" data-screen="missions">
-    <div class="panel panel--narrow">
+  <section class="screen screen--section" data-screen="missions">
+    <div class="panel panel--wide mis-panel">
       <header class="panel__head">
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
-        <h2 class="panel__title">Misiones</h2>
+        <div class="panel__titles"><span class="label mono" data-i18n="mis.kicker"></span><h2 class="panel__title" data-i18n="mis.title"></h2></div>
+        <span class="chip mono panel__count" data-mis="chip">0 XP</span>
       </header>
-      <ul class="list" data-list="missions"></ul>
-      <div class="empty" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><p>Las misiones semanales se activan en la próxima actualización.</p></div>
+      <div class="mis-body" data-mis="body"></div>
     </div>
   </section>
   <section class="screen" data-screen="archive">
@@ -268,49 +272,79 @@
       <ul class="catalog" data-list="archive"></ul>
     </div>
   </section>
-  <section class="screen" data-screen="ranking">
-    <div class="panel panel--narrow">
+  <section class="screen screen--section" data-screen="ranking">
+    <div class="panel panel--wide rk-panel">
       <header class="panel__head">
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
-        <h2 class="panel__title">Ranking</h2>
+        <div class="panel__titles"><span class="label mono" data-i18n="rk.kicker"></span><h2 class="panel__title" data-i18n="rk.title"></h2></div>
+        <span class="chip mono panel__count" data-i18n="rk.local"></span>
       </header>
-      <ol class="list" data-list="ranking"></ol>
-      <div class="empty" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><p>El ranking global se conecta en la próxima actualización.</p></div>
+      <div class="rk-body" data-rk="body"></div>
     </div>
   </section>
 
   <!-- ============ AJUSTES ============ -->
-  <section class="screen" data-screen="settings">
-    <div class="panel panel--narrow">
+  <section class="screen screen--section" data-screen="settings">
+    <div class="panel panel--wide set-panel">
       <header class="panel__head">
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
-        <h2 class="panel__title" data-i18n="settings.title"></h2>
+        <div class="panel__titles"><span class="label mono" data-i18n="set.kicker"></span><h2 class="panel__title" data-i18n="settings.title"></h2></div>
       </header>
-      <div class="field">
-        <span class="label mono" data-i18n="settings.lang"></span>
-        <div class="seg seg--4">
-          <button class="seg__btn" data-action="lang" data-lang="es">Español</button>
-          <button class="seg__btn" data-action="lang" data-lang="en">English</button>
-          <button class="seg__btn" data-action="lang" data-lang="pt">Português</button>
-          <button class="seg__btn" data-action="lang" data-lang="ja">日本語</button>
-        </div>
+      <div class="set-grid">
+        <section class="set-card" style="--c:var(--accent)">
+          <h3 class="set-card__h"><span class="ht-num mono">01</span><span data-i18n="set.general"></span></h3>
+          <span class="label mono" data-i18n="settings.lang"></span>
+          <div class="seg seg--4 set-seg">
+            <button class="seg__btn" data-action="lang" data-lang="es">Español</button>
+            <button class="seg__btn" data-action="lang" data-lang="en">English</button>
+            <button class="seg__btn" data-action="lang" data-lang="pt">Português</button>
+            <button class="seg__btn" data-action="lang" data-lang="ja">日本語</button>
+          </div>
+          <div class="set-row set-row--link"><span class="set-row__ico"><svg class="i"><use href="#i-help"/></svg></span><span class="set-row__lab" data-i18n="set.manual"></span><button class="chip mono" data-action="open" data-target="howto"><span data-i18n="set.open"></span><svg class="i"><use href="#i-arrow"/></svg></button></div>
+        </section>
+        <section class="set-card" style="--c:#c084fc">
+          <h3 class="set-card__h"><span class="ht-num mono">02</span><span data-i18n="set.audio"></span></h3>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-music"/></svg></span><span class="set-row__lab" data-i18n="settings.music"></span><button class="toggle" data-action="music"><i></i><span></span></button></div>
+          <label class="set-range"><span class="mono" data-i18n="set.vol"></span><input type="range" min="0" max="100" step="5" data-range="musicVol"><b class="mono" data-range-v="musicVol">80%</b></label>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-sound"/></svg></span><span class="set-row__lab" data-i18n="settings.sound"></span><button class="toggle" data-action="sound"><i></i><span></span></button></div>
+          <label class="set-range"><span class="mono" data-i18n="set.vol"></span><input type="range" min="0" max="100" step="5" data-range="sfxVol"><b class="mono" data-range-v="sfxVol">90%</b></label>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-flame"/></svg></span><span class="set-row__lab" data-i18n="set.engine"></span><button class="toggle" data-action="opt" data-key="engine"><i></i><span></span></button></div>
+        </section>
+        <section class="set-card" style="--c:#38bdf8">
+          <h3 class="set-card__h"><span class="ht-num mono">03</span><span data-i18n="set.visual"></span></h3>
+          <span class="label mono" data-i18n="settings.quality"></span>
+          <div class="seg set-seg">
+            <button class="seg__btn" data-action="quality" data-q="auto" data-i18n="q.auto"></button>
+            <button class="seg__btn" data-action="quality" data-q="high" data-i18n="q.high"></button>
+            <button class="seg__btn" data-action="quality" data-q="low" data-i18n="q.low"></button>
+          </div>
+          <span class="label mono" data-i18n="set.shake"></span>
+          <div class="seg set-seg">
+            <button class="seg__btn" data-action="opt" data-key="shake" data-val="off" data-i18n="set.shake.off"></button>
+            <button class="seg__btn" data-action="opt" data-key="shake" data-val="soft" data-i18n="set.shake.soft"></button>
+            <button class="seg__btn" data-action="opt" data-key="shake" data-val="normal" data-i18n="set.shake.normal"></button>
+          </div>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-bolt"/></svg></span><span class="set-row__lab" data-i18n="set.flashes"></span><button class="toggle" data-action="opt" data-key="flashes"><i></i><span></span></button></div>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-target"/></svg></span><span class="set-row__lab" data-i18n="set.popups"></span><button class="toggle" data-action="opt" data-key="popups"><i></i><span></span></button></div>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-orbit"/></svg></span><span class="set-row__lab" data-i18n="set.bgAnim"></span><button class="toggle" data-action="opt" data-key="bgAnim"><i></i><span></span></button></div>
+          <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-rank"/></svg></span><span class="set-row__lab" data-i18n="set.fps"></span><button class="toggle" data-action="opt" data-key="fps"><i></i><span></span></button></div>
+        </section>
+        <section class="set-card" style="--c:#34d399">
+          <h3 class="set-card__h"><span class="ht-num mono">04</span><span data-i18n="set.game"></span></h3>
+          <div class="set-row set-row--touch"><span class="set-row__ico"><svg class="i"><use href="#i-pulse"/></svg></span><span class="set-row__lab" data-i18n="set.vibrate"></span><button class="toggle" data-action="opt" data-key="vibrate"><i></i><span></span></button></div>
+          <span class="label mono" data-i18n="set.hand"></span>
+          <div class="seg set-seg">
+            <button class="seg__btn" data-action="opt" data-key="hand" data-val="left" data-i18n="set.hand.left"></button>
+            <button class="seg__btn" data-action="opt" data-key="hand" data-val="right" data-i18n="set.hand.right"></button>
+          </div>
+          <p class="set-note" data-i18n="set.handNote"></p>
+          <div class="set-danger">
+            <div><b data-i18n="set.reset"></b><p data-i18n="set.resetD"></p></div>
+            <button class="btn set-danger__btn" data-action="wipe"><svg class="i"><use href="#i-trash"/></svg><span data-wipe-label data-i18n="set.resetBtn"></span></button>
+          </div>
+        </section>
       </div>
-      <div class="field">
-        <span class="label mono" data-i18n="settings.music"></span>
-        <button class="toggle" data-action="music"><i></i><span></span></button>
-      </div>
-      <div class="field">
-        <span class="label mono" data-i18n="settings.sound"></span>
-        <button class="toggle" data-action="sound"><i></i><span></span></button>
-      </div>
-      <div class="field">
-        <span class="label mono" data-i18n="settings.quality"></span>
-        <div class="seg">
-          <button class="seg__btn" data-action="quality" data-q="auto" data-i18n="q.auto"></button>
-          <button class="seg__btn" data-action="quality" data-q="high" data-i18n="q.high"></button>
-          <button class="seg__btn" data-action="quality" data-q="low" data-i18n="q.low"></button>
-        </div>
-      </div>
+      <p class="set-foot mono">Debris Surge 2.0 · O.R.B.I.T.</p>
     </div>
   </section>
 
@@ -479,6 +513,7 @@
         <div><dt data-i18n="over.absorbed"></dt><dd data-over="absorbed"></dd></div>
       </dl>
       <p class="over__unlock" data-over="unlocked" hidden></p>
+      <p class="over__xp mono" data-over="xp" hidden></p>
       <div class="over__ach" data-over="ach" hidden></div>
       <button class="btn btn--primary btn--xl" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="over.retry"></span></button>
       <button class="btn" data-action="quit"><span data-i18n="over.menu"></span></button>

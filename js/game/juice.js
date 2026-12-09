@@ -10,7 +10,14 @@ const J = {
   flashColor: '#ffffff',
   kick: 0, // pulso de zoom (positivo = acerca)
   enabled: true,
+  shakeK: 1, // ajuste del jugador: 0 · 0.5 · 1
+  flashOn: true,
 };
+
+export function setJuiceOpts({ shake, flashes }) {
+  J.shakeK = shake === 'off' ? 0 : shake === 'soft' ? 0.45 : 1;
+  J.flashOn = flashes;
+}
 
 const MAX_SHAKE = 16; // px CSS
 const MAX_ROLL = 0.025; // rad
@@ -54,17 +61,17 @@ export const timeScale = () => (J.freeze > 0 ? 0.06 : 1);
 
 // Desplazamiento de cámara en px CSS y giro en rad. Ruido suave con senos de distinta frecuencia.
 export function shake(rt, out) {
-  const s = J.enabled ? J.trauma * J.trauma : 0;
+  const s = J.enabled ? J.trauma * J.trauma * J.shakeK : 0;
   out.x = MAX_SHAKE * s * (Math.sin(rt * 53.1) * 0.6 + Math.sin(rt * 31.7 + 1.3) * 0.4);
   out.y = MAX_SHAKE * s * (Math.sin(rt * 47.3 + 2.1) * 0.6 + Math.sin(rt * 27.9) * 0.4);
   out.r = MAX_ROLL * s * Math.sin(rt * 39.5 + 0.7);
-  out.z = J.enabled ? J.kick : 0;
+  out.z = J.enabled ? J.kick * (J.shakeK ? 1 : 0.3) : 0;
   return out;
 }
 
 // Destello de pantalla completa (píxeles de dispositivo).
 export function drawFlash(ctx, w, h) {
-  if (J.flash < 0.01 || !J.enabled) return;
+  if (J.flash < 0.01 || !J.enabled || !J.flashOn) return;
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = J.flash * 0.55;
   ctx.fillStyle = J.flashColor;

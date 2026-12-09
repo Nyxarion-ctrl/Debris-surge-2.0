@@ -61,6 +61,7 @@ const PAL = {
   dune: ramp([[0, '#3b120a'], [0.3, '#7c2d12'], [0.55, '#b45309'], [0.78, '#d97706'], [1, '#fcd9a8']]),
   icegiant: ramp([[0, '#062c3f'], [0.3, '#0e5f7a'], [0.55, '#1aa3b8'], [0.78, '#7ee0e6'], [1, '#e6fbff']]),
   ringIce: ramp([[0, '#7dd3fc'], [0.4, '#e0f2fe'], [0.7, '#bae6fd'], [1, '#38bdf8']]),
+  tempest: ramp([[0, '#3a1430'], [0.2, '#7a2e4f'], [0.4, '#c25a6b'], [0.58, '#ec9b7a'], [0.74, '#f8c99b'], [0.88, '#fde7c4'], [1, '#fffaf0']]),
 };
 
 // Óvalo de tormenta con remolino (sobre la textura, sin costura)
@@ -595,7 +596,7 @@ const TYPES = {
   // Aurelia (solo en partida): gigante de hielo turquesa con bandas suaves, una mancha
   // oscura y un anillo fino de hielo
   icegiant: {
-    atm: '#67e8f9', shadow: 0.94, spec: 0.12, spin: 0.009, cloudSpin: 0.013, tilt: 0.45,
+    atm: '#67e8f9', shadow: 0.8, nightRim: 0.55, spec: 0.12, spin: 0.009, cloudSpin: 0.013, tilt: 0.45,
     // aurora polar turquesa
     fx(ctx, x, y, r, rt, seed, alpha) {
       clipDisc(ctx, x, y, r);
@@ -616,10 +617,86 @@ const TYPES = {
       return { surface, clouds };
     },
     decorate(g, W, H) {
-      storm(g, W, H, W * 0.7, H * 0.4, W * 0.035, H * 0.04, [[0, 'rgba(4,30,50,.9)'], [0.6, 'rgba(8,60,90,.5)'], [1, 'rgba(8,60,90,0)']], 2);
+      storm(g, W, H, W * 0.7, H * 0.4, W * 0.035, H * 0.04, [[0, 'rgba(14,95,122,.75)'], [0.6, 'rgba(26,130,160,.4)'], [1, 'rgba(26,130,160,0)']], 2);
+    },
+  },
+
+  // Zéfira (solo en partida): gigante de tormentas en tonos coral y crema. Bandas
+  // anchas, un huracán enorme que gira con el planeta, relámpagos dentro de las nubes y
+  // dos lunas pastoreras que lo orbitan (pasan por delante y se esconden detrás).
+  tempest: {
+    atm: '#fdba74', shadow: 0.84, nightRim: 0.45, spec: 0.1, spin: 0.012, cloudSpin: 0.019, tilt: -0.28, ext: 2.1,
+    moons: [
+      { orbit: 1.62, tilt: 0.3, angle: -0.28, period: 34, size: 0.12, col: ['#f5f5f4', '#78716c'], ph: 0.4 },
+      { orbit: 1.95, tilt: 0.24, angle: -0.22, period: 52, size: 0.08, col: ['#fde68a', '#92400e'], ph: 2.6 },
+    ],
+    fx(ctx, x, y, r, rt, seed, alpha) {
+      ctx.save();
+      clipDisc(ctx, x, y, r);
+      flashes(ctx, x, y, r, rt, seed, alpha, 1.3, 'rgba(255,228,196,.95)', 0.1, 1, 3);
+      ctx.restore();
+    },
+    gen(N, w, h) {
+      const surface = paint(w, h, (i, u, v) => {
+        const turb = N.cyl(N.fbm, u, v, 4, 5);
+        const fine = N.cyl(N.fbm, u, v, 12, 3);
+        const b1 = 0.5 + 0.5 * Math.sin(v * 24 + turb * 5);
+        const b2 = 0.5 + 0.5 * Math.sin(v * 62 + fine * 4 + turb * 2);
+        const k = (b1 * 0.62 + b2 * 0.22 + fine * 0.16) * (0.55 + 0.45 * Math.sin(v * Math.PI));
+        return at(PAL.tempest, k * 1.05 + 0.05);
+      });
+      const clouds = paint(w, h, (i, u, v) => {
+        const c = N.cyl(N.fbm, u, v, 9, 4);
+        const streak = 0.5 + 0.5 * Math.sin(v * 52 + c * 7);
+        return pack(255, 244, 230, (smooth(0.56, 0.82, c) * streak * 150) | 0);
+      });
+      return { surface, clouds };
+    },
+    decorate(g, W, H, rnd) {
+      // huracán principal: ojo claro, paredes coral y brazos en espiral
+      storm(g, W, H, W * 0.42, H * 0.58, W * 0.06, H * 0.075, [[0, 'rgba(255,250,240,1)'], [0.18, 'rgba(253,230,200,.95)'], [0.45, 'rgba(236,155,122,.85)'], [0.75, 'rgba(194,90,107,.5)'], [1, 'rgba(122,46,79,0)']], 5);
+      for (let k = 0; k < 5; k++) {
+        const r = W * (0.007 + rnd() * 0.009);
+        storm(g, W, H, rnd() * W, H * (0.28 + rnd() * 0.44), r, r * 0.65, [[0, 'rgba(255,247,237,.9)'], [0.6, 'rgba(253,230,200,.45)'], [1, 'rgba(253,230,200,0)']], 1);
+      }
     },
   },
 };
+
+// Lunitas que orbitan un planeta: delante del disco se ven enteras; detrás, solo fuera de él
+function drawMoons(ctx, moons, x, y, r, rt, alpha) {
+  for (const m of moons) {
+    const a = (rt / m.period) * TAU + m.ph;
+    const ex = Math.cos(a) * r * m.orbit;
+    const ey = Math.sin(a) * r * m.orbit * m.tilt;
+    const ca = Math.cos(m.angle);
+    const sa = Math.sin(m.angle);
+    const mx = x + ex * ca - ey * sa;
+    const my = y + ex * sa + ey * ca;
+    const mr = r * m.size * (1 + Math.sin(a) * 0.08);
+    const behind = Math.sin(a) < 0;
+    ctx.save();
+    if (behind) {
+      if (Math.hypot(mx - x, my - y) < r - mr) { ctx.restore(); continue; }
+      ctx.beginPath();
+      ctx.rect(x - r * 4, y - r * 4, r * 8, r * 8);
+      ctx.arc(x, y, r * 0.995, 0, TAU, true);
+      ctx.clip();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = alpha * (behind ? 0.85 : 1);
+    // esfera con la misma luz que la escena (arriba-izquierda)
+    const gr = ctx.createRadialGradient(mx - mr * 0.45, my - mr * 0.45, mr * 0.1, mx, my, mr);
+    gr.addColorStop(0, m.col[0]);
+    gr.addColorStop(0.65, m.col[1]);
+    gr.addColorStop(1, '#0c0a09');
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+}
 
 // =====================================================================================
 //  Catálogo de planetas. Las ESCENAS (menú y partida) deciden dónde y a qué tamaño
@@ -635,6 +712,7 @@ const DEFS = {
   // Exclusivos de la partida (no aparecen en el menú)
   aurelia: { type: 'icegiant', seed: 13 },
   kora: { type: 'desert', seed: 31 },
+  zefira: { type: 'tempest', seed: 57 },
 };
 
 const textures = new Map(); // tipo+semilla+calidad → capas (se conservan al redimensionar)
@@ -800,7 +878,7 @@ function buildGlow(cfg, S) {
         const nz = Math.sqrt(1 - dist * dist);
         const lam = nx * L[0] + ny * L[1] + nz * L[2];
         const spec = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]) ** 48 * cfg.spec;
-        const rim = atm ? (1 - nz) ** 3 * smooth(-0.35, 0.6, lam) * 0.95 : 0;
+        const rim = atm ? (1 - nz) ** 3 * (smooth(-0.35, 0.6, lam) * 0.95 + (1 - smooth(-0.35, 0.6, lam)) * (cfg.nightRim ?? 0)) : 0;
         a = Math.min(1, rim + spec);
         if (a > 0.003) {
           r = atm ? (atm[0] * rim + 255 * spec) / a : 255;
@@ -809,7 +887,7 @@ function buildGlow(cfg, S) {
         }
       } else if (atm && dist < GLOW_PAD) {
         const lam = (nx / dist) * L[0] + (ny / dist) * L[1];
-        a = (1 - (dist - 1) / halo) ** 2.4 * 0.55 * smooth(-0.7, 0.5, lam);
+        a = (1 - (dist - 1) / halo) ** 2.4 * 0.55 * Math.max(smooth(-0.7, 0.5, lam), (cfg.nightRim ?? 0) * 0.5);
         [r, gg, b] = atm;
       }
       if (a > 0.003) d[y * G + x] = pack(Math.min(255, r) | 0, Math.min(255, gg) | 0, Math.min(255, b) | 0, (a * 255) | 0);
@@ -991,7 +1069,7 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
     drawBodyRaw(ctx, body, x, y, r, 1, rt, frozen);
     return;
   }
-  const ext = r * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0);
+  const ext = r * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
   const size = Math.ceil(ext * 2) + 4;
   let C = body.comp;
   if (!C || C.width < size || C.width > size * 1.6) C = body.comp = canvas(Math.ceil(size * 1.15));
@@ -1027,6 +1105,11 @@ function drawBodyRaw(ctx, body, x, y, r, alpha, rt, frozen = false) {
     ctx.restore();
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = 'source-over';
+  }
+  if (body.cfg.moons) {
+    ctx.save();
+    drawMoons(ctx, body.cfg.moons, x, y, r, frozen ? 20 : rt, alpha);
+    ctx.restore();
   }
   if (body.ringC) drawRing(ctx, body, x, y, r, true);
   if (!frozen && body.cfg.ringFx) {

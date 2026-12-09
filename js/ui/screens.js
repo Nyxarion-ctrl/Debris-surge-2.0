@@ -6,6 +6,9 @@ import { buildCatalog } from './catalog.js';
 import { createAchievementsScreen } from './achievements.js';
 import { medal } from './achIcons.js';
 import { createHowto } from './howto.js';
+import { createMissions } from './missions.js';
+import { createRanking } from './ranking.js';
+import { pendingClaims } from '../game/missions.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -19,6 +22,9 @@ export function createScreens(cb, G) {
   });
   const ach = createAchievementsScreen(screens.achievements);
   const howto = createHowto(screens.howto, () => G.skin);
+  const missions = createMissions(screens.missions);
+  const ranking = createRanking(screens.ranking, cb.getSave);
+  let wipeArmed = 0;
   let current = null;
   let back = 'menu';
   let mode = 'normal';
@@ -31,6 +37,10 @@ export function createScreens(cb, G) {
     else hangar.close();
     if (name === 'achievements') ach.open();
     if (name === 'howto') howto.open();
+    if (name === 'missions') missions.open();
+    if (name === 'ranking') ranking.open(mode);
+    if (name === 'settings') screens.settings.scrollTop = 0;
+    if (name === 'menu') badge();
     if (name === 'archive') buildCatalog($('[data-list="archive"]'), $('[data-count="archive"]'), cb.getSave());
   }
 
@@ -47,6 +57,23 @@ export function createScreens(cb, G) {
     sound: () => { cb.toggleSound(); refresh(); },
     music: () => { cb.toggleMusic(); refresh(); },
     quality: (b) => { cb.setQuality(b.dataset.q); refresh(); },
+    opt: (b) => {
+      const k = b.dataset.key;
+      cb.setOpt(k, b.dataset.val ?? !cb.getSave()[k]);
+      refresh();
+    },
+    playMode: (b) => { setMode(b.dataset.mode); cb.play(mode); },
+    wipe: (b) => {
+      // Dos toques: el primero arma, el segundo (antes de 4 s) borra
+      if (Date.now() - wipeArmed < 4000) return cb.wipe();
+      wipeArmed = Date.now();
+      b.classList.add('is-armed');
+      b.querySelector('[data-wipe-label]').textContent = t('set.resetConfirm');
+      setTimeout(() => {
+        b.classList.remove('is-armed');
+        b.querySelector('[data-wipe-label]').textContent = t('set.resetBtn');
+      }, 4000);
+    },
     howtoDone: () => { cb.howtoDone(); show(back); },
     pick: (b) => hangar.select(b.dataset.id),
     hview: (b) => hangar.view(b.dataset.view),
@@ -74,13 +101,40 @@ export function createScreens(cb, G) {
     const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b.dataset[attr] === val));
     mark('[data-action="lang"]', 'lang', getLang());
     mark('[data-action="quality"]', 'q', save.quality);
-    for (const k of ['sound', 'music']) {
-      const b = $(`[data-action="${k}"]`);
-      b.setAttribute('aria-pressed', save[k]);
-      b.querySelector('span').textContent = t(save[k] ? 'on' : 'off');
-    }
-    $('[data-lang-chip]').textContent = getLang().toUpperCase();
+    const tog = (b, on) => {
+      b.setAttribute('aria-pressed', on);
+      b.querySelector('span').textContent = t(on ? 'on' : 'off');
+    };
+    for (const k of ['sound', 'music']) tog($(`[data-action="${k}"]`), save[k]);
+    document.querySelectorAll('[data-action="opt"]').forEach((b) => {
+      if (b.dataset.val) b.setAttribute('aria-pressed', String(save[b.dataset.key]) === b.dataset.val);
+      else tog(b, !!save[b.dataset.key]);
+    });
+    document.querySelectorAll('[data-range]').forEach((r) => {
+      const v = Math.round(save[r.dataset.range] * 100);
+      r.value = v;
+      r.style.setProperty('--v', `${v}%`);
+      $(`[data-range-v="${r.dataset.range}"]`).textContent = `${v}%`;
+    });
+    badge();
   }
+
+  // Aviso en el botón de Misiones: recompensas por reclamar
+  function badge() {
+    const n = pendingClaims();
+    const el = $('[data-mis-badge]');
+    if (!el) return;
+    el.hidden = !n;
+    el.textContent = n;
+  }
+
+  document.addEventListener('input', (e) => {
+    const r = e.target.closest?.('[data-range]');
+    if (!r) return;
+    cb.setOpt(r.dataset.range, r.value / 100);
+    r.style.setProperty('--v', `${r.value}%`);
+    $(`[data-range-v="${r.dataset.range}"]`).textContent = `${r.value}%`;
+  });
 
   function showOver(r) {
     const o = screens.over;
@@ -103,6 +157,9 @@ export function createScreens(cb, G) {
       const L = getLang();
       ac.innerHTML = `<span class="mono">${t('ach.runNew', { n: r.ach.length })}</span><ul>${r.ach.slice(0, 6).map((a) => `<li>${medal(a, 1, true)}<b>${a.name[L] ?? a.name.en}</b></li>`).join('')}</ul>${r.ach.length > 6 ? `<small class="mono">+${r.ach.length - 6}</small>` : ''}`;
     }
+    const xp = o.querySelector('[data-over="xp"]');
+    xp.hidden = !r.xp;
+    xp.textContent = t('mis.xpRun', { n: r.xp });
     show('over');
   }
 

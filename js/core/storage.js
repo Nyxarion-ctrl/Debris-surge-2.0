@@ -13,6 +13,19 @@ const DEFAULTS = {
   unlocked: [], // unidades del hangar ganadas (persistente)
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
   ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
+  mis: { xp: 0, s: {} }, // misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
+  runs: [], // mejores partidas por modo: "modo|puntaje|oleada|combo|skin|fecha"
+  // Ajustes
+  musicVol: 0.8,
+  sfxVol: 0.9,
+  engine: true, // sonido del motor de la nave
+  shake: 'normal', // sacudida de cámara: off · soft · normal
+  flashes: true, // destellos de pantalla
+  popups: true, // números de puntos flotantes
+  bgAnim: true, // planetas del fondo animados
+  fps: false, // contador de FPS
+  vibrate: true, // vibración en móvil
+  hand: 'right', // lado del botón de habilidad en móvil
 };
 
 let data = structuredClone(DEFAULTS);
@@ -41,6 +54,8 @@ export function load() {
       // Medidas de logros: claves libres, solo valores numéricos válidos
       const s = src?.ach?.s;
       if (isObj(s)) for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && Number.isFinite(v)) data.ach.s[k] = v;
+      const ms = src?.mis?.s;
+      if (isObj(ms)) for (const [k, v] of Object.entries(ms)) if (typeof v === 'number' && Number.isFinite(v)) data.mis.s[k] = v;
     }
   } catch { /* almacenamiento bloqueado o JSON inválido: se usan los valores por defecto */ }
   return data;
@@ -53,4 +68,9 @@ export function save() {
 export function set(key, value) {
   data[key] = value;
   save();
+}
+
+// Borra todo el progreso (ajustes incluidos)
+export function wipe() {
+  try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
 }

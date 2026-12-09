@@ -24,6 +24,9 @@ import { resetTrail } from './game/trail.js';
 import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks } from './game/achievements.js';
+import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './game/missions.js';
+import { setVolumes } from './audio/engine.js';
+import { setJuiceOpts } from './game/juice.js';
 
 const save = store.load();
 migrateUnlocks(save);
@@ -48,7 +51,25 @@ const ui = createScreens({
   toggleMusic: () => { store.set('music', !save.music); setMusic(save.music); },
   setQuality: (q) => { store.set('quality', q); applyQuality(); },
   howtoDone: () => store.set('tutorial', true),
+  setOpt: (k, v) => { store.set(k, v); applyOpts(); },
+  wipe: () => { store.wipe(); location.reload(); },
 }, G);
+
+// Ajustes de comodidad: volumen, sacudida, destellos, números, fondo, FPS, vibración, mano
+const fpsEl = document.getElementById('fps');
+function applyOpts() {
+  setVolumes(save.musicVol, save.sfxVol);
+  setJuiceOpts({ shake: save.shake, flashes: save.flashes });
+  G.opt = { popups: save.popups, bgAnim: save.bgAnim, engine: save.engine, flashes: save.flashes };
+  fpsEl.hidden = !save.fps;
+  document.body.dataset.hand = save.hand;
+  document.body.classList.toggle('no-flash', !save.flashes);
+  if (G.phase === 'playing') (save.engine ? startEngine(G.skin) : stopEngine());
+}
+const buzz = (ms) => save.vibrate && isTouch && navigator.vibrate?.(ms);
+on('hit', () => buzz(70));
+on('shipGone', () => buzz([60, 40, 160]));
+on('ability', () => buzz(25));
 
 function applyQuality() {
   const q = save.quality === 'auto' ? (isTouch ? 'low' : 'high') : save.quality;
@@ -80,6 +101,7 @@ function startRun(mode) {
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
   beginRun(mode, G.skin);
+  beginRunMissions();
   flush();
   hud.reset();
   hud.setBest(save.best[mode] ?? 0);
@@ -89,7 +111,7 @@ function startRun(mode) {
   resetMusicState();
   muffleMusic(false);
   playMusic(mode);
-  startEngine(G.skin);
+  if (save.engine) startEngine(G.skin);
 }
 
 function pause() {
@@ -108,7 +130,7 @@ function resume() {
   loop.setPaused(false);
   ui.show(null);
   muffleMusic(false);
-  startEngine(G.skin);
+  if (save.engine) startEngine(G.skin);
 }
 
 function toMenu() {
@@ -151,6 +173,7 @@ on('gameover', () => {
   const result = finalize();
   achEndRun(result);
   result.ach = [...runUnlocks()];
+  result.xp = endRunMissions(result);
   // Si la nave se destruye, el informe final espera a que termine su secuencia
   setTimeout(() => {
     hud.show(false);
@@ -189,12 +212,22 @@ function update(rawDt) {
   }
   tickShipFx(G, dt);
   tickAchievements(dt);
+  tickMissions(rawDt);
   sweep(G);
   updateParticles(dt);
 }
 
+let fpsT = 0;
+let fpsN = 0;
 function render(dt) {
   rt += dt;
+  if (save.fps) {
+    fpsN++;
+    if ((fpsT += dt) >= 0.5) {
+      fpsEl.textContent = `${Math.round(fpsN / fpsT)} FPS`;
+      fpsT = fpsN = 0;
+    }
+  }
   renderer.draw(rt, dt);
   if (G.phase === 'playing') hud.update();
   ui.tick(rt);
@@ -213,7 +246,9 @@ initParticles();
 initFx();
 initShipFx(G);
 initAchievements(G, save, () => store.save());
+initMissions(G, save, () => store.save());
 initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
+applyOpts();
 initMilestones(document.getElementById('hud'));
 initInput(canvas);
 ui.refresh();

@@ -4,7 +4,7 @@ import { on } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
 import { lifeIcon } from './lifeIcons.js';
 import { getLang } from '../core/i18n.js';
-import { medal } from './achIcons.js';
+import { medal, achIcon } from './achIcons.js';
 
 const BREAK = [
   { transform: 'scale(1.35)', filter: 'brightness(2.2)' },
@@ -123,10 +123,10 @@ export function createHud(root, G) {
   on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
   on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));
   // Logro desbloqueado: aviso con su medalla, en la esquina (no tapa la acción)
-  on('achievement', (a) => {
+  function toast(html, cls = '') {
     const n = document.createElement('div');
-    n.className = 'ach-toast';
-    n.innerHTML = `${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${a.name[getLang()] ?? a.name.en}</b></div>`;
+    n.className = `ach-toast ${cls}`;
+    n.innerHTML = html;
     el.achs.append(n);
     n.animate([
       { opacity: 0, transform: 'translateX(24px)' },
@@ -134,8 +134,11 @@ export function createHud(root, G) {
       { opacity: 1, transform: 'none', offset: 0.88 },
       { opacity: 0, transform: 'translateX(24px)' },
     ], { duration: 3600, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => n.remove();
-  });
-  on('hit', () => el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
+  }
+  on('achievement', (a) => toast(`${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${a.name[getLang()] ?? a.name.en}</b></div>`));
+  // Misión cumplida (la recompensa se reclama en el centro de misiones)
+  on('missionDone', (m) => toast(`<span class="mis-toast__ico"><svg viewBox="0 0 24 24">${achIcon(m.t.icon)}</svg></span><div><span class="mono">${t('mis.toast')} · +${m.xp} XP</span><b>${(m.t.d[getLang()] ?? m.t.d.en).replace('{n}', m.goal.toLocaleString())}</b></div>`, 'is-mission'));
+  on('hit', () => G.opt?.flashes !== false && el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
   on('lang', () => { prev = {}; });
 
   return {

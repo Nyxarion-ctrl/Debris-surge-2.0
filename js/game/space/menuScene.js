@@ -183,6 +183,7 @@ function updateDebris(G, dt) {
 
 // Píxeles de dispositivo. alpha: visibilidad de la escena (fundido con la partida).
 export function drawMenuScene(ctx, G, rt, dt, alpha) {
+  const fz = G.opt?.bgAnim === false; // ajuste: fondo quieto
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
@@ -207,8 +208,8 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
     const y = (p.y * G.H + py * p.depth + Math.sin(rt * 0.3 + i * 1.7) * p.bob * G.H) * d;
     const r = p.r * m * d;
     pos[id] = { x, y, r };
-    if (id === MOON.host) drawMoonAndHost(ctx, x, y, r, rt, alpha);
-    else drawPlanetBody(ctx, id, x, y, r, alpha, rt);
+    if (id === MOON.host) drawMoonAndHost(ctx, x, y, r, fz ? 14 : rt, alpha, fz);
+    else drawPlanetBody(ctx, id, x, y, r, alpha, rt, fz);
   });
 
   // Debris cercano (delante de los planetas)
@@ -229,7 +230,7 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
 }
 
 // La luna recorre su elipse: detrás del planeta en la mitad lejana, delante en la cercana
-function drawMoonAndHost(ctx, x, y, r, rt, alpha) {
+function drawMoonAndHost(ctx, x, y, r, rt, alpha, fz = false) {
   const a = (rt / MOON.period) * TAU + 0.6;
   const ex = Math.cos(a) * r * MOON.orbit;
   const ey = Math.sin(a) * r * MOON.orbit * MOON.tilt;
@@ -239,7 +240,7 @@ function drawMoonAndHost(ctx, x, y, r, rt, alpha) {
   const my = y + ex * sa + ey * ca;
   const behind = Math.sin(a) < 0;
   const mr = r * MOON.size * (1 + Math.sin(a) * 0.1); // algo más grande cuando se acerca
-  if (behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha * 0.9, rt);
-  drawPlanetBody(ctx, MOON.host, x, y, r, alpha, rt);
-  if (!behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha, rt);
+  if (behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha * 0.9, rt, fz);
+  drawPlanetBody(ctx, MOON.host, x, y, r, alpha, rt, fz);
+  if (!behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha, rt, fz);
 }
