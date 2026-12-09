@@ -12,6 +12,7 @@ const DEFAULTS = {
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
   unlocked: [], // unidades del hangar ganadas (persistente)
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
+  ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
 };
 
 let data = structuredClone(DEFAULTS);
@@ -34,7 +35,13 @@ function merge(base, src) {
 export function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) data = merge(structuredClone(DEFAULTS), JSON.parse(raw));
+    if (raw) {
+      const src = JSON.parse(raw);
+      data = merge(structuredClone(DEFAULTS), src);
+      // Medidas de logros: claves libres, solo valores numéricos válidos
+      const s = src?.ach?.s;
+      if (isObj(s)) for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && Number.isFinite(v)) data.ach.s[k] = v;
+    }
   } catch { /* almacenamiento bloqueado o JSON inválido: se usan los valores por defecto */ }
   return data;
 }

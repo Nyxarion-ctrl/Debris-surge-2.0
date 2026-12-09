@@ -17,7 +17,8 @@ export function detectLang() {
 }
 
 export function t(key, vars) {
-  let s = DICT[cur][key] ?? DICT.es[key] ?? key;
+  // Respaldo: idioma actual → inglés → español
+  let s = DICT[cur][key] ?? DICT.en[key] ?? DICT.es[key] ?? key;
   if (vars) for (const k in vars) s = s.replaceAll(`{${k}}`, vars[k]);
   return s;
 }

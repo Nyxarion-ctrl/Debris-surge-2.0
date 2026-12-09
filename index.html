@@ -19,6 +19,7 @@
   <!-- Iconos (un solo sprite SVG reutilizado con <use>) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-sat" viewBox="0 0 24 24"><rect x="9" y="8" width="6" height="8" rx="1.5" fill="currentColor" opacity=".35"/><rect x="9" y="8" width="6" height="8" rx="1.5"/><rect x="1.5" y="9.5" width="6" height="5" rx=".5"/><rect x="16.5" y="9.5" width="6" height="5" rx=".5"/><path d="M12 8V4.5M7.5 12H9m6 0h1.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
@@ -71,6 +72,7 @@
     </div>
     <div class="ms" data-ms><i class="ms__rays"></i><i class="ms__ring"></i><span class="ms__mult mono" data-ms-mult></span><b class="ms__word" data-ms-word></b></div>
     <div class="hud-toasts" data-hud="toasts"></div>
+    <div class="hud-achs" data-hud="achs"></div>
     <div class="hud__bottom">
       <div class="energy">
         <div class="energy__head"><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd>Space</kbd></span></div>
@@ -151,7 +153,7 @@
 
         <nav class="dock">
           <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="dock__n mono">01</span><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono">Skins</small></button>
-          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b>Logros</b><small class="mono">Trofeos</small></button>
+          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b data-i18n="ach.title"></b><small class="mono">Trofeos</small></button>
           <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="dock__n mono">03</span><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b>Misiones</b><small class="mono">Semanal</small></button>
           <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="dock__n mono">04</span><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b><small class="mono" data-i18n="menu.archiveSub"></small></button>
           <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="dock__n mono">05</span><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b>Ranking</b><small class="mono">Global</small></button>
@@ -211,14 +213,40 @@
   </section>
 
   <!-- ============ LOGROS / MISIONES / ARCHIVO / RANKING (contenido en Etapa 6) ============ -->
-  <section class="screen" data-screen="achievements">
-    <div class="panel panel--wide">
+  <section class="screen screen--section" data-screen="achievements">
+    <div class="panel panel--wide ach-panel">
       <header class="panel__head">
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
-        <h2 class="panel__title">Logros</h2><span class="chip mono panel__count" data-count="achievements">0 / 0</span>
+        <div class="panel__titles"><span class="label mono" data-i18n="ach.kicker"></span><h2 class="panel__title" data-i18n="ach.title"></h2></div>
+        <span class="chip mono panel__count" data-count="achievements">0 / 120</span>
       </header>
-      <ul class="list" data-list="achievements"></ul>
-      <div class="empty" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><p>Los logros se activan en la próxima actualización.</p></div>
+      <div class="ach-sum">
+        <div class="ach-ring">
+          <svg viewBox="0 0 110 110"><defs><linearGradient id="achRingG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".5" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs>
+            <circle cx="55" cy="55" r="46" fill="none" stroke="rgba(148,163,184,.12)" stroke-width="7"/>
+            <circle data-ach="ring" cx="55" cy="55" r="46" fill="none" stroke="url(#achRingG)" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 289" transform="rotate(-90 55 55)"/>
+            <circle cx="55" cy="55" r="36" fill="none" stroke="rgba(148,163,184,.1)" stroke-dasharray="1 4"/>
+          </svg>
+          <b class="mono" data-ach="pct">0%</b>
+        </div>
+        <div class="ach-sum__info">
+          <div class="ach-sum__nums">
+            <div><span class="label mono" data-i18n="ach.unlocked"></span><b class="mono" data-ach="count">0 / 120</b></div>
+            <div><span class="label mono" data-i18n="ach.points"></span><b class="mono" data-ach="pts">0</b></div>
+          </div>
+          <ul class="ach-tiers" data-ach="tiers"></ul>
+        </div>
+        <div class="ach-next" data-ach="next"></div>
+      </div>
+      <div class="ach-filters">
+        <div class="ach-tabs" data-ach="cats"></div>
+        <div class="seg ach-state">
+          <button class="seg__btn" data-achs="all" data-i18n="ach.s.all"></button>
+          <button class="seg__btn" data-achs="todo" data-i18n="ach.s.todo"></button>
+          <button class="seg__btn" data-achs="done" data-i18n="ach.s.done"></button>
+        </div>
+      </div>
+      <ul class="ach-grid" data-ach="grid"></ul>
     </div>
   </section>
   <section class="screen" data-screen="missions">
@@ -286,18 +314,140 @@
     </div>
   </section>
 
-  <!-- ============ CÓMO JUGAR ============ -->
-  <section class="screen screen--modal" data-screen="howto">
-    <div class="panel panel--narrow panel--glow howto">
-      <h2 class="panel__title" data-i18n="howto.title"></h2>
-      <ol class="howto__steps">
-        <li style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><div><b data-i18n="howto.absorb"></b><p data-i18n="howto.absorb.d"></p></div></li>
-        <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-pulse"/></svg></span><div><b data-i18n="howto.expel"></b><p data-i18n="howto.expel.d"></p></div></li>
-        <li style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><div><b data-i18n="howto.protect"></b><p data-i18n="howto.protect.d"></p></div></li>
-      </ol>
-      <p class="howto__ctrl mono only-desktop" data-i18n="howto.pc"></p>
-      <p class="howto__ctrl mono only-touch" data-i18n="howto.touch"></p>
-      <button class="btn btn--primary btn--xl" data-action="howtoDone"><span data-i18n="howto.ok"></span><svg class="i btn__end"><use href="#i-arrow"/></svg></button>
+  <!-- ============ CÓMO JUGAR (manual de vuelo) ============ -->
+  <section class="screen screen--section" data-screen="howto">
+    <div class="panel panel--wide howto">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="howtoDone" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <div class="panel__titles"><span class="label mono" data-i18n="ht.kicker"></span><h2 class="panel__title" data-i18n="howto.title"></h2></div>
+      </header>
+
+      <div class="ht-hero">
+        <div class="ht-hero__txt">
+          <p class="pill mono"><i></i><span data-i18n="ht.brief"></span></p>
+          <h3 class="ht-hero__title">DEBRIS <em>SURGE</em></h3>
+          <p data-i18n="ht.intro"></p>
+          <ul class="ht-stats mono">
+            <li><b>6</b><span data-i18n="ht.s.cats"></span></li>
+            <li><b>40</b><span data-i18n="ht.s.designs"></span></li>
+            <li><b>16</b><span data-i18n="ht.s.hazards"></span></li>
+            <li><b>10</b><span data-i18n="ht.s.units"></span></li>
+            <li><b>3</b><span data-i18n="ht.s.modes"></span></li>
+            <li><b>x25</b><span data-i18n="ht.s.combo"></span></li>
+          </ul>
+        </div>
+        <!-- Esquema de la órbita -->
+        <figure class="ht-orbit">
+          <svg viewBox="0 0 240 240" aria-hidden="true">
+            <defs><radialGradient id="htPl" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#67e8f9"/><stop offset=".6" stop-color="#0e7490"/><stop offset="1" stop-color="#042f3a"/></radialGradient></defs>
+            <circle class="ht-o__esc" cx="120" cy="120" r="108"/>
+            <circle class="ht-o__ring" cx="120" cy="120" r="76"/>
+            <circle class="ht-o__in" cx="120" cy="120" r="38"/>
+            <circle cx="120" cy="120" r="17" fill="url(#htPl)"/>
+            <g class="ht-o__ship"><circle r="15" class="ht-o__field"/><path d="M0-7 5 5 0 2-5 5z" class="ht-o__sat"/></g>
+            <g class="ht-o__deb"><rect x="-3" y="-3" width="6" height="6" rx="1"/></g>
+            <g class="ht-o__haz"><circle r="5"/></g>
+          </svg>
+          <figcaption>
+            <span style="--c:var(--accent)"><i></i><b data-i18n="ht.o.field"></b></span>
+            <span style="--c:#fbbf24"><i></i><b data-i18n="ht.o.ring"></b></span>
+            <span style="--c:#c084fc"><i></i><b data-i18n="ht.o.escape"></b></span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">01</span><b data-i18n="ht.goal"></b></h3>
+        <ol class="ht-steps">
+          <li style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><div><b data-i18n="howto.absorb"></b><p data-i18n="howto.absorb.d"></p></div></li>
+          <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-pulse"/></svg></span><div><b data-i18n="howto.expel"></b><p data-i18n="howto.expel.d"></p></div></li>
+          <li style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><div><b data-i18n="howto.protect"></b><p data-i18n="howto.protect.d"></p></div></li>
+        </ol>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">02</span><b data-i18n="ht.controls"></b></h3>
+        <div class="ht-ctrl">
+          <div class="ht-ctrl__col">
+            <span class="label mono" data-i18n="ht.pc"></span>
+            <ul>
+              <li><kbd data-i18n="ht.k.mouse"></kbd><kbd>W A S D</kbd><span data-i18n="ht.c.move"></span></li>
+              <li><kbd data-i18n="ht.k.click"></kbd><kbd data-i18n="ht.k.space"></kbd><span data-i18n="ht.c.pulse"></span></li>
+              <li><kbd>E</kbd><kbd data-i18n="ht.k.rclick"></kbd><span data-i18n="ht.c.ability"></span></li>
+              <li><kbd>Esc</kbd><kbd>P</kbd><span data-i18n="ht.c.pause"></span></li>
+            </ul>
+          </div>
+          <div class="ht-ctrl__col">
+            <span class="label mono" data-i18n="ht.touch"></span>
+            <ul>
+              <li><kbd data-i18n="ht.t.drag"></kbd><span data-i18n="ht.c.move"></span></li>
+              <li><kbd data-i18n="ht.t.tap"></kbd><span data-i18n="ht.c.pulse"></span></li>
+              <li><kbd data-i18n="ht.t.btn"></kbd><span data-i18n="ht.c.ability"></span></li>
+              <li><kbd>II</kbd><span data-i18n="ht.c.pause"></span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">03</span><b data-i18n="ht.debris"></b><small class="mono" data-i18n="ht.debris.s"></small></h3>
+        <ul class="ht-cards" data-ht="cats"></ul>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h ht-h--danger"><span class="mono">04</span><b data-i18n="ht.hazards"></b><small class="mono" data-i18n="ht.hazards.s"></small></h3>
+        <ul class="ht-cards ht-cards--haz" data-ht="haz"></ul>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">05</span><b data-i18n="ht.combo"></b></h3>
+        <div class="ht-combo">
+          <p data-i18n="ht.combo.d"></p>
+          <ol class="ht-ms mono">
+            <li style="--c:#67e8f9"><b>x5</b><span data-i18n="ms.0"></span></li>
+            <li style="--c:#34d399"><b>x10</b><span data-i18n="ms.1"></span></li>
+            <li style="--c:#fbbf24"><b>x15</b><span data-i18n="ms.2"></span></li>
+            <li style="--c:#f472b6"><b>x20</b><span data-i18n="ms.3"></span></li>
+            <li style="--c:#a855f7"><b>x25</b><span data-i18n="ms.4"></span></li>
+          </ol>
+          <p class="ht-note" data-i18n="ht.carom"></p>
+        </div>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">06</span><b data-i18n="ht.ability"></b></h3>
+        <div class="ht-ability">
+          <span class="ht-ability__btn"><svg class="i"><use href="#i-bolt"/></svg></span>
+          <div><p data-i18n="ht.ability.d"></p><p class="ht-note"><span data-i18n="ht.ability.yours"></span> <b data-ht="ability"></b></p></div>
+        </div>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">07</span><b data-i18n="ht.pu"></b><small class="mono" data-i18n="ht.pu.s"></small></h3>
+        <ul class="ht-cards ht-cards--pu" data-ht="pu"></ul>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">08</span><b data-i18n="ht.modes"></b></h3>
+        <ul class="ht-modes">
+          <li style="--c:#a78bfa"><b data-i18n="mode.normal"></b><p data-i18n="mode.normal.d"></p></li>
+          <li style="--c:#f43f5e"><b data-i18n="mode.caos"></b><p data-i18n="mode.caos.d"></p></li>
+          <li style="--c:#fbbf24"><b data-i18n="mode.blitz"></b><p data-i18n="mode.blitz.d"></p></li>
+        </ul>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">09</span><b data-i18n="ht.tips"></b></h3>
+        <ul class="ht-tips">
+          <li data-i18n="ht.tip1"></li>
+          <li data-i18n="ht.tip2"></li>
+          <li data-i18n="ht.tip3"></li>
+          <li data-i18n="ht.tip4"></li>
+          <li data-i18n="ht.tip5"></li>
+        </ul>
+      </section>
+
+      <button class="btn btn--primary btn--xl ht-go" data-action="howtoDone"><span data-i18n="howto.ok"></span><svg class="i btn__end"><use href="#i-arrow"/></svg></button>
     </div>
   </section>
 
@@ -329,6 +479,7 @@
         <div><dt data-i18n="over.absorbed"></dt><dd data-over="absorbed"></dd></div>
       </dl>
       <p class="over__unlock" data-over="unlocked" hidden></p>
+      <div class="over__ach" data-over="ach" hidden></div>
       <button class="btn btn--primary btn--xl" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="over.retry"></span></button>
       <button class="btn" data-action="quit"><span data-i18n="over.menu"></span></button>
     </div>

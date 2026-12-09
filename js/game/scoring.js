@@ -66,7 +66,7 @@ export function onAbsorb(G, d, fromAbility = false) {
     addMod(G, `pu:${pu}`, POWERUPS[pu].mods, POWERUPS[pu].dur);
     emit('powerup', { id: pu, x: d.x, y: d.y, color: d.type.color });
   }
-  emit('absorb', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), pts, color: d.type.color, combo: G.combo.n });
+  emit('absorb', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, pts, color: d.type.color, combo: G.combo.n });
 }
 
 // Devuelve true si la expulsión puntuó (la pieza se destruye en el borde de la órbita).

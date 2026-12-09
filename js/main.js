@@ -23,6 +23,7 @@ import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
 import { resetTrail } from './game/trail.js';
 import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
+import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks } from './game/achievements.js';
 
 const save = store.load();
 migrateUnlocks(save);
@@ -78,6 +79,7 @@ function startRun(mode) {
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
+  beginRun(mode, G.skin);
   flush();
   hud.reset();
   hud.setBest(save.best[mode] ?? 0);
@@ -147,6 +149,8 @@ function finalize() {
 on('gameover', () => {
   stopAbility(G);
   const result = finalize();
+  achEndRun(result);
+  result.ach = [...runUnlocks()];
   // Si la nave se destruye, el informe final espera a que termine su secuencia
   setTimeout(() => {
     hud.show(false);
@@ -184,6 +188,7 @@ function update(rawDt) {
     updateOrbits(G, dt); // el campo sigue moviéndose detrás del informe final
   }
   tickShipFx(G, dt);
+  tickAchievements(dt);
   sweep(G);
   updateParticles(dt);
 }
@@ -207,6 +212,7 @@ playMusic('menu');
 initParticles();
 initFx();
 initShipFx(G);
+initAchievements(G, save, () => store.save());
 initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
 initMilestones(document.getElementById('hud'));
 initInput(canvas);

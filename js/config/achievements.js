@@ -1,0 +1,276 @@
+// 120 logros. Datos puros: el progreso lo lleva js/game/achievements.js y la pantalla
+// js/ui/achievements.js.
+//
+// Cada logro: id · cat (categoría) · tier 1 bronce · 2 plata · 3 oro · 4 órbita (platino)
+// stat (qué se mide) · scope 'life' (acumulado) o 'run' (en una sola partida) · goal
+// icon (js/ui/achIcons.js) · name {es, en, pt} (ja usa el inglés) · desc: plantilla de DESC.
+//
+// Puntos por nivel (para el total del panel)
+export const TIER_PTS = [0, 10, 25, 50, 100];
+
+export const CATS = ['clean', 'expel', 'combo', 'survive', 'score', 'tech', 'collect', 'units', 'feats'];
+
+// Descripciones por medida. {n} = meta.
+export const DESC = {
+  absorbed: { es: 'Absorbe {n} fragmentos en total.', en: 'Absorb {n} pieces in total.', pt: 'Absorva {n} fragmentos no total.', ja: '合計{n}個の破片を吸収する。' },
+  expelled: { es: 'Expulsa {n} piezas de la órbita en total.', en: 'Expel {n} pieces from orbit in total.', pt: 'Expulse {n} peças da órbita no total.', ja: '合計{n}個を軌道外へ排出する。' },
+  rAbsorbed: { es: 'Absorbe {n} fragmentos en una sola partida.', en: 'Absorb {n} pieces in a single run.', pt: 'Absorva {n} fragmentos em uma só partida.', ja: '1回のプレイで{n}個吸収する。' },
+  rExpelled: { es: 'Expulsa {n} piezas en una sola partida.', en: 'Expel {n} pieces in a single run.', pt: 'Expulse {n} peças em uma só partida.', ja: '1回のプレイで{n}個排出する。' },
+  combo: { es: 'Encadena un combo de x{n}.', en: 'Chain a x{n} combo.', pt: 'Encadeie um combo de x{n}.', ja: 'x{n}コンボをつなぐ。' },
+  wave: { es: 'Llega a la oleada {n}.', en: 'Reach wave {n}.', pt: 'Chegue à onda {n}.', ja: 'ウェーブ{n}に到達する。' },
+  score: { es: 'Consigue {n} puntos en una partida.', en: 'Score {n} points in one run.', pt: 'Faça {n} pontos em uma partida.', ja: '1回のプレイで{n}点獲得する。' },
+  scoreTotal: { es: 'Acumula {n} puntos entre todas tus partidas.', en: 'Earn {n} points across all your runs.', pt: 'Acumule {n} pontos somando suas partidas.', ja: '累計{n}点を獲得する。' },
+  games: { es: 'Juega {n} partidas.', en: 'Play {n} runs.', pt: 'Jogue {n} partidas.', ja: '{n}回プレイする。' },
+  caroms: { es: 'Logra {n} carambolas (piezas que golpean a otras al salir).', en: 'Land {n} caroms (expelled pieces that knock out others).', pt: 'Faça {n} carambolas (peças que derrubam outras ao sair).', ja: 'キャロムを{n}回決める。' },
+  pulses: { es: 'Lanza {n} pulsos.', en: 'Fire {n} pulses.', pt: 'Dispare {n} pulsos.', ja: 'パルスを{n}回放つ。' },
+  abilities: { es: 'Usa {n} veces la habilidad especial.', en: 'Use your special ability {n} times.', pt: 'Use a habilidade especial {n} vezes.', ja: '特殊能力を{n}回使う。' },
+  powerups: { es: 'Recoge {n} mejoras.', en: 'Collect {n} power-ups.', pt: 'Colete {n} melhorias.', ja: 'パワーアップを{n}個集める。' },
+  km: { es: 'Recorre {n} km de órbita.', en: 'Travel {n} km of orbit.', pt: 'Percorra {n} km de órbita.', ja: '軌道を{n}km移動する。' },
+  minutes: { es: 'Juega {n} minutos en total.', en: 'Play {n} minutes in total.', pt: 'Jogue {n} minutos no total.', ja: '合計{n}分プレイする。' },
+  cat_normal: { es: 'Absorbe {n} piezas de chatarra común.', en: 'Absorb {n} common scrap pieces.', pt: 'Absorva {n} peças de sucata comum.', ja: '一般スクラップを{n}個吸収する。' },
+  cat_satellite: { es: 'Absorbe {n} restos de satélite.', en: 'Absorb {n} satellite remains.', pt: 'Absorva {n} restos de satélite.', ja: '衛星の残骸を{n}個吸収する。' },
+  cat_military: { es: 'Absorbe {n} piezas militares.', en: 'Absorb {n} military pieces.', pt: 'Absorva {n} peças militares.', ja: '軍事パーツを{n}個吸収する。' },
+  cat_special: { es: 'Absorbe {n} piezas especiales.', en: 'Absorb {n} special pieces.', pt: 'Absorva {n} peças especiais.', ja: '特殊パーツを{n}個吸収する。' },
+  cat_ancient: { es: 'Absorbe {n} reliquias ancestrales.', en: 'Absorb {n} ancient relics.', pt: 'Absorva {n} relíquias ancestrais.', ja: '古代の遺物を{n}個吸収する。' },
+  cat_legendary: { es: 'Absorbe {n} piezas legendarias.', en: 'Absorb {n} legendary pieces.', pt: 'Absorva {n} peças lendárias.', ja: '伝説のパーツを{n}個吸収する。' },
+  toxic: { es: 'Expulsa {n} residuos tóxicos.', en: 'Expel {n} toxic hazards.', pt: 'Expulse {n} resíduos tóxicos.', ja: '有毒物を{n}個排出する。' },
+  meteor: { es: 'Expulsa {n} meteoros.', en: 'Expel {n} meteors.', pt: 'Expulse {n} meteoros.', ja: '隕石を{n}個排出する。' },
+  hulk: { es: 'Expulsa {n} cascos pesados.', en: 'Expel {n} heavy hulks.', pt: 'Expulse {n} cascos pesados.', ja: '重い残骸を{n}個排出する。' },
+  unstable: { es: 'Expulsa {n} núcleos inestables antes de que estallen.', en: 'Expel {n} unstable cores before they blow.', pt: 'Expulse {n} núcleos instáveis antes que explodam.', ja: '不安定コアを爆発前に{n}個排出する。' },
+  clean: { es: 'Deja la órbita limpia en {n} oleadas.', en: 'Leave the orbit clean in {n} waves.', pt: 'Deixe a órbita limpa em {n} ondas.', ja: '{n}回ウェーブで軌道をクリーンにする。' },
+  caosWave: { es: 'Llega a la oleada {n} en modo Caos.', en: 'Reach wave {n} in Chaos mode.', pt: 'Chegue à onda {n} no modo Caos.', ja: 'カオスモードでウェーブ{n}に到達する。' },
+  blitzScore: { es: 'Consigue {n} puntos en Blitz.', en: 'Score {n} points in Blitz.', pt: 'Faça {n} pontos no Blitz.', ja: 'ブリッツで{n}点獲得する。' },
+  units: { es: 'Desbloquea {n} unidades del hangar.', en: 'Unlock {n} hangar units.', pt: 'Desbloqueie {n} unidades do hangar.', ja: 'ハンガーのユニットを{n}機解放する。' },
+  shields: { es: 'Bloquea {n} golpes con el escudo.', en: 'Block {n} hits with the shield.', pt: 'Bloqueie {n} golpes com o escudo.', ja: 'シールドで{n}回ダメージを防ぐ。' },
+  // Hazañas (una sola meta)
+  record: { es: 'Supera tu mejor puntaje en cualquier modo.', en: 'Beat your best score in any mode.', pt: 'Supere seu melhor placar em qualquer modo.', ja: 'いずれかのモードで自己ベストを更新する。' },
+  caromMax: { es: 'Logra una cadena de {n} expulsiones con un solo pulso.', en: 'Chain {n} expulsions from a single pulse.', pt: 'Faça uma cadeia de {n} expulsões com um só pulso.', ja: '1回のパルスで{n}連続排出する。' },
+  pulseHits: { es: 'Golpea {n} piezas con un solo pulso.', en: 'Hit {n} pieces with a single pulse.', pt: 'Acerte {n} peças com um só pulso.', ja: '1回のパルスで{n}個に当てる。' },
+  abilityKills: { es: 'Destruye {n} piezas con una sola habilidad.', en: 'Destroy {n} pieces with a single ability.', pt: 'Destrua {n} peças com uma só habilidade.', ja: '1回の能力で{n}個破壊する。' },
+  shieldSave: { es: 'Deja que el escudo te salve de un golpe.', en: 'Let the shield save you from a hit.', pt: 'Deixe o escudo salvar você de um golpe.', ja: 'シールドで被弾を防ぐ。' },
+  lastLife: { es: 'Sobrevive una oleada completa con tu última vida.', en: 'Survive a full wave on your last life.', pt: 'Sobreviva a uma onda inteira com sua última vida.', ja: '残り1機でウェーブを1つ生き延びる。' },
+  hitless: { es: 'Llega a la oleada {n} sin perder ninguna vida.', en: 'Reach wave {n} without losing a life.', pt: 'Chegue à onda {n} sem perder nenhuma vida.', ja: 'ノーミスでウェーブ{n}に到達する。' },
+  legendFirst: { es: 'Absorbe tu primera pieza legendaria.', en: 'Absorb your first legendary piece.', pt: 'Absorva sua primeira peça lendária.', ja: '初めて伝説のパーツを吸収する。' },
+  legendAll: { es: 'Absorbe las 3 piezas legendarias distintas.', en: 'Absorb all 3 different legendary pieces.', pt: 'Absorva as 3 peças lendárias diferentes.', ja: '3種の伝説パーツをすべて吸収する。' },
+  surgeX25: { es: 'Desata el combo SURGE x25.', en: 'Unleash the x25 SURGE combo.', pt: 'Libere o combo SURGE x25.', ja: 'x25 SURGEコンボを発動する。' },
+  overloadSurvive: { es: 'Sobrevive a una sobrecarga orbital y sigue jugando.', en: 'Survive an orbital overload and keep going.', pt: 'Sobreviva a uma sobrecarga orbital e continue.', ja: '軌道オーバーロードを生き延びる。' },
+  zeroSat: { es: 'Termina una oleada con la saturación por debajo del 10 %.', en: 'Finish a wave with saturation under 10%.', pt: 'Termine uma onda com saturação abaixo de 10%.', ja: '飽和度10%未満でウェーブを終える。' },
+  speedrun: { es: 'Llega a la oleada 5 en menos de 3 minutos.', en: 'Reach wave 5 in under 3 minutes.', pt: 'Chegue à onda 5 em menos de 3 minutos.', ja: '3分以内にウェーブ5へ到達する。' },
+  marathon: { es: 'Aguanta 10 minutos en una sola partida.', en: 'Last 10 minutes in a single run.', pt: 'Resista 10 minutos em uma só partida.', ja: '1回のプレイで10分間生き残る。' },
+  allModes: { es: 'Juega los 3 modos: Normal, Caos y Blitz.', en: 'Play all 3 modes: Normal, Chaos and Blitz.', pt: 'Jogue os 3 modos: Normal, Caos e Blitz.', ja: 'ノーマル・カオス・ブリッツの3モードを遊ぶ。' },
+  allAbilities: { es: 'Usa la habilidad de las 10 unidades.', en: 'Use the ability of all 10 units.', pt: 'Use a habilidade das 10 unidades.', ja: '10機すべての能力を使う。' },
+  allUnits: { es: 'Juega una partida con cada una de las 10 unidades.', en: 'Play a run with each of the 10 units.', pt: 'Jogue uma partida com cada uma das 10 unidades.', ja: '10機すべてで1回ずつプレイする。' },
+  runCats: { es: 'Absorbe piezas de las 6 categorías en una misma partida.', en: 'Absorb pieces of all 6 categories in one run.', pt: 'Absorva peças das 6 categorias na mesma partida.', ja: '1回のプレイで6カテゴリすべてを吸収する。' },
+  multMax: { es: 'Alcanza el multiplicador máximo de puntos (×6).', en: 'Reach the maximum score multiplier (×6).', pt: 'Alcance o multiplicador máximo de pontos (×6).', ja: '最大倍率（×6）に到達する。' },
+  puTrio: { es: 'Recoge 3 mejoras distintas en una misma partida.', en: 'Collect 3 different power-ups in one run.', pt: 'Colete 3 melhorias diferentes na mesma partida.', ja: '1回のプレイで3種のパワーアップを取る。' },
+  rAbilities: { es: 'Usa la habilidad {n} veces en una misma partida.', en: 'Use your ability {n} times in one run.', pt: 'Use a habilidade {n} vezes na mesma partida.', ja: '1回のプレイで能力を{n}回使う。' },
+  pacifist: { es: 'Llega a la oleada 3 sin lanzar ni un pulso.', en: 'Reach wave 3 without firing a single pulse.', pt: 'Chegue à onda 3 sem disparar nenhum pulso.', ja: 'パルスを撃たずにウェーブ3へ到達する。' },
+  caosClean: { es: 'Deja la órbita limpia en modo Caos.', en: 'Leave the orbit clean in Chaos mode.', pt: 'Deixe a órbita limpa no modo Caos.', ja: 'カオスモードで軌道をクリーンにする。' },
+  rHazards: { es: 'Expulsa {n} peligros en una misma partida.', en: 'Expel {n} hazards in a single run.', pt: 'Expulse {n} perigos na mesma partida.', ja: '1回のプレイで危険物を{n}個排出する。' },
+  meta: { es: 'Consigue todos los demás logros.', en: 'Earn every other achievement.', pt: 'Conquiste todas as outras conquistas.', ja: '他のすべての実績を獲得する。' },
+};
+
+const L = [];
+// Serie: varias metas de la misma medida, cada una con su propio nombre
+function series(cat, stat, scope, icon, list) {
+  list.forEach(([goal, tier, es, en, pt]) => L.push({ id: `${stat}_${goal}`, cat, stat, scope, goal, tier, icon, name: { es, en, pt }, desc: stat }));
+}
+// Hazaña: una sola meta
+function feat(cat, id, stat, scope, goal, tier, icon, es, en, pt) {
+  L.push({ id, cat, stat, scope, goal, tier, icon, name: { es, en, pt }, desc: id in DESC ? id : stat });
+}
+
+// ─── LIMPIEZA ────────────────────────────────────────────────────────────────────
+series('clean', 'absorbed', 'life', 'absorb', [
+  [100, 1, 'Barrendero orbital', 'Orbital Sweeper', 'Varredor orbital'],
+  [1000, 1, 'Recolector constante', 'Steady Collector', 'Coletor constante'],
+  [5000, 2, 'Aspiradora estelar', 'Stellar Vacuum', 'Aspirador estelar'],
+  [25000, 3, 'Cielo despejado', 'Clear Skies', 'Céu limpo'],
+  [100000, 4, 'Guardián del vacío', 'Keeper of the Void', 'Guardião do vácuo'],
+]);
+series('clean', 'rAbsorbed', 'run', 'absorb', [
+  [50, 1, 'Buena jornada', 'Good Shift', 'Bom turno'],
+  [150, 2, 'Turno doble', 'Double Shift', 'Turno duplo'],
+  [300, 3, 'Sin descanso', 'No Rest', 'Sem descanso'],
+  [600, 4, 'Agujero de gusano', 'Wormhole', 'Buraco de minhoca'],
+]);
+series('clean', 'clean', 'life', 'clean', [
+  [1, 1, 'Órbita impecable', 'Spotless Orbit', 'Órbita impecável'],
+  [25, 2, 'Perfeccionista', 'Perfectionist', 'Perfeccionista'],
+  [100, 3, 'Silencio absoluto', 'Absolute Silence', 'Silêncio absoluto'],
+]);
+
+// ─── EXPULSIÓN ───────────────────────────────────────────────────────────────────
+series('expel', 'expelled', 'life', 'expel', [
+  [50, 1, 'Primer empujón', 'First Push', 'Primeiro empurrão'],
+  [500, 1, 'Fuera de aquí', 'Get Out', 'Fora daqui'],
+  [2500, 2, 'Portero orbital', 'Orbital Bouncer', 'Porteiro orbital'],
+  [10000, 3, 'Velocidad de escape', 'Escape Velocity', 'Velocidade de escape'],
+  [50000, 4, 'Horizonte de sucesos', 'Event Horizon', 'Horizonte de eventos'],
+]);
+series('expel', 'rExpelled', 'run', 'expel', [
+  [25, 1, 'Limpieza rápida', 'Quick Sweep', 'Limpeza rápida'],
+  [75, 2, 'Desalojo', 'Eviction', 'Despejo'],
+  [150, 3, 'Onda expansiva', 'Shockfront', 'Onda de choque'],
+  [300, 4, 'Supernova', 'Supernova', 'Supernova'],
+]);
+series('expel', 'toxic', 'life', 'toxic', [
+  [25, 1, 'Descontaminador', 'Decontaminator', 'Descontaminador'],
+  [250, 3, 'Traje NBQ', 'Hazmat Suit', 'Traje antirrisco'],
+]);
+series('expel', 'meteor', 'life', 'meteor', [
+  [25, 1, 'Desviador de rocas', 'Rock Deflector', 'Desviador de rochas'],
+  [250, 3, 'Escudo planetario', 'Planetary Shield', 'Escudo planetário'],
+]);
+series('expel', 'hulk', 'life', 'hulk', [
+  [10, 1, 'Remolcador', 'Tugboat', 'Rebocador'],
+  [100, 3, 'Desguace pesado', 'Heavy Salvage', 'Desmanche pesado'],
+]);
+series('expel', 'unstable', 'life', 'unstable', [
+  [10, 2, 'Artificiero', 'Bomb Tech', 'Artífice'],
+  [50, 3, 'Nervios de acero', 'Nerves of Steel', 'Nervos de aço'],
+]);
+
+// ─── COMBO ───────────────────────────────────────────────────────────────────────
+series('combo', 'combo', 'run', 'combo', [
+  [10, 1, 'En racha', 'On a Roll', 'Na sequência'],
+  [25, 2, 'Reacción en cadena', 'Chain Reaction', 'Reação em cadeia'],
+  [50, 3, 'Imparable', 'Unstoppable', 'Imparável'],
+  [100, 3, 'Fuera de serie', 'Off the Charts', 'Fora de série'],
+  [200, 4, 'Singularidad', 'Singularity', 'Singularidade'],
+]);
+series('combo', 'caroms', 'life', 'carom', [
+  [10, 1, 'Billar espacial', 'Space Billiards', 'Bilhar espacial'],
+  [100, 2, 'Banda y carambola', 'Bank Shot', 'Tabela perfeita'],
+  [500, 3, 'Maestro del rebote', 'Rebound Master', 'Mestre do rebote'],
+  [2000, 4, 'Mesa de Newton', "Newton's Table", 'Mesa de Newton'],
+]);
+feat('combo', 'surgeX25', 'surgeX25', 'run', 1, 3, 'surge', 'Desatado', 'Unleashed', 'Libertado');
+feat('combo', 'multMax', 'multMax', 'run', 1, 2, 'mult', 'Seis veces', 'Sixfold', 'Seis vezes');
+feat('combo', 'caromMax_3', 'caromMax', 'run', 3, 2, 'carom', 'Triple banda', 'Triple Bank', 'Tripla tabela');
+feat('combo', 'caromMax_5', 'caromMax', 'run', 5, 3, 'carom', 'Efecto dominó', 'Domino Effect', 'Efeito dominó');
+
+// ─── SUPERVIVENCIA ───────────────────────────────────────────────────────────────
+series('survive', 'wave', 'run', 'wave', [
+  [3, 1, 'Calentando motores', 'Warming Up', 'Aquecendo os motores'],
+  [5, 1, 'Órbita estable', 'Stable Orbit', 'Órbita estável'],
+  [8, 2, 'Veterano', 'Veteran', 'Veterano'],
+  [12, 3, 'Muro de contención', 'Containment Wall', 'Muralha de contenção'],
+  [16, 3, 'Última línea', 'Last Line', 'Última linha'],
+  [20, 4, 'Inquebrantable', 'Unbreakable', 'Inquebrável'],
+]);
+series('survive', 'caosWave', 'run', 'chaos', [
+  [5, 2, 'Domador del caos', 'Chaos Tamer', 'Domador do caos'],
+  [10, 3, 'Ojo del huracán', 'Eye of the Storm', 'Olho do furacão'],
+  [15, 4, 'Señor de la entropía', 'Lord of Entropy', 'Senhor da entropia'],
+]);
+series('survive', 'hitless', 'run', 'shield', [
+  [5, 2, 'Intocable', 'Untouchable', 'Intocável'],
+  [10, 4, 'Fantasma orbital', 'Orbital Ghost', 'Fantasma orbital'],
+]);
+feat('survive', 'lastLife', 'lastLife', 'run', 1, 2, 'heart', 'Al filo', 'On the Edge', 'Por um fio');
+feat('survive', 'overloadSurvive', 'overloadSurvive', 'run', 1, 2, 'overload', 'Reinicio de emergencia', 'Emergency Reboot', 'Reinício de emergência');
+feat('survive', 'marathon', 'runMinutes', 'run', 10, 3, 'time', 'Maratón orbital', 'Orbital Marathon', 'Maratona orbital');
+series('survive', 'minutes', 'life', 'time', [
+  [30, 1, 'Horas de vuelo', 'Flight Hours', 'Horas de voo'],
+  [120, 2, 'Piloto de carrera', 'Career Pilot', 'Piloto de carreira'],
+  [600, 3, 'Vida en órbita', 'Life in Orbit', 'Vida em órbita'],
+]);
+series('survive', 'shields', 'life', 'shield', [
+  [10, 1, 'Placas reforzadas', 'Reinforced Plating', 'Placas reforçadas'],
+  [100, 3, 'Fortaleza', 'Fortress', 'Fortaleza'],
+]);
+feat('survive', 'shieldSave', 'shieldSave', 'run', 1, 1, 'shield', 'Salvado por la campana', 'Saved by the Bell', 'Salvo pelo gongo');
+
+// ─── PUNTAJE ─────────────────────────────────────────────────────────────────────
+series('score', 'score', 'run', 'score', [
+  [5000, 1, 'Primeros créditos', 'First Credits', 'Primeiros créditos'],
+  [25000, 1, 'Contrato rentable', 'Profitable Contract', 'Contrato rentável'],
+  [75000, 2, 'Prima de riesgo', 'Hazard Pay', 'Adicional de risco'],
+  [150000, 3, 'Gran botín', 'Big Haul', 'Grande espólio'],
+  [300000, 3, 'Fortuna estelar', 'Stellar Fortune', 'Fortuna estelar'],
+  [600000, 4, 'Leyenda de O.R.B.I.T.', 'O.R.B.I.T. Legend', 'Lenda da O.R.B.I.T.'],
+]);
+series('score', 'scoreTotal', 'life', 'score', [
+  [100000, 1, 'Ahorros orbitales', 'Orbital Savings', 'Poupança orbital'],
+  [1000000, 3, 'Millonario', 'Millionaire', 'Milionário'],
+  [10000000, 4, 'Imperio orbital', 'Orbital Empire', 'Império orbital'],
+]);
+series('score', 'blitzScore', 'run', 'blitz', [
+  [20000, 1, 'Relámpago', 'Lightning', 'Relâmpago'],
+  [60000, 2, 'Contrarreloj', 'Time Attack', 'Contra o relógio'],
+  [120000, 4, 'Noventa segundos de gloria', 'Ninety Seconds of Glory', 'Noventa segundos de glória'],
+]);
+feat('score', 'record', 'record', 'run', 1, 1, 'record', 'Nuevo récord', 'New Record', 'Novo recorde');
+series('score', 'games', 'life', 'games', [
+  [1, 1, 'Despegue', 'Liftoff', 'Decolagem'],
+  [10, 1, 'Recluta', 'Recruit', 'Recruta'],
+  [50, 2, 'Piloto de turno', 'Duty Pilot', 'Piloto de plantão'],
+  [150, 3, 'Comandante', 'Commander', 'Comandante'],
+  [500, 4, 'Leyenda viva', 'Living Legend', 'Lenda viva'],
+]);
+
+// ─── TÉCNICA (pulso, habilidad, mejoras) ─────────────────────────────────────────
+series('tech', 'pulses', 'life', 'pulse', [
+  [100, 1, 'Dedo en el gatillo', 'Trigger Finger', 'Dedo no gatilho'],
+  [1000, 2, 'Pulso firme', 'Steady Pulse', 'Pulso firme'],
+  [5000, 3, 'Ondas de choque', 'Shockwaves', 'Ondas de choque'],
+]);
+feat('tech', 'pulseHits_5', 'pulseHits', 'run', 5, 2, 'pulse', 'Barrido amplio', 'Wide Sweep', 'Varredura ampla');
+feat('tech', 'pulseHits_8', 'pulseHits', 'run', 8, 3, 'pulse', 'Detonador', 'Detonator', 'Detonador');
+feat('tech', 'pacifist', 'pacifist', 'run', 1, 2, 'peace', 'Pacifista', 'Pacifist', 'Pacifista');
+series('tech', 'abilities', 'life', 'ability', [
+  [1, 1, 'Primer despliegue', 'First Deployment', 'Primeiro desdobramento'],
+  [25, 1, 'Especialista', 'Specialist', 'Especialista'],
+  [150, 2, 'Táctico', 'Tactician', 'Tático'],
+  [500, 3, 'Arsenal vivo', 'Living Arsenal', 'Arsenal vivo'],
+]);
+feat('tech', 'abilityKills_10', 'abilityKills', 'run', 10, 2, 'ability', 'Golpe maestro', 'Master Stroke', 'Golpe de mestre');
+feat('tech', 'abilityKills_25', 'abilityKills', 'run', 25, 3, 'ability', 'Arma definitiva', 'Ultimate Weapon', 'Arma definitiva');
+feat('tech', 'rAbilities_5', 'rAbilities', 'run', 5, 3, 'ability', 'Recarga infinita', 'Endless Recharge', 'Recarga infinita');
+series('tech', 'powerups', 'life', 'power', [
+  [10, 1, 'Mejora en marcha', 'Upgrade Online', 'Melhoria ativa'],
+  [100, 2, 'Cazador de mejoras', 'Power Hunter', 'Caçador de melhorias'],
+  [500, 3, 'Sobrealimentado', 'Overcharged', 'Sobrecarregado'],
+]);
+feat('tech', 'puTrio', 'puTrio', 'run', 3, 2, 'power', 'Trío perfecto', 'Perfect Trio', 'Trio perfeito');
+series('tech', 'km', 'life', 'distance', [
+  [10000, 1, 'Vuelta al mundo', 'Around the World', 'Volta ao mundo'],
+  [100000, 2, 'Navegante', 'Navigator', 'Navegador'],
+  [1000000, 3, 'Viajero interestelar', 'Interstellar Voyager', 'Viajante interestelar'],
+]);
+feat('tech', 'speedrun', 'speedrun', 'run', 1, 3, 'speed', 'Contrarreloj orbital', 'Orbital Speedrun', 'Corrida orbital');
+
+// ─── COLECCIÓN ───────────────────────────────────────────────────────────────────
+feat('collect', 'cat_normal', 'cat_normal', 'life', 1000, 1, 'c_normal', 'Chatarrero', 'Scrapper', 'Sucateiro');
+feat('collect', 'cat_satellite', 'cat_satellite', 'life', 500, 2, 'c_satellite', 'Cementerio de satélites', 'Satellite Graveyard', 'Cemitério de satélites');
+feat('collect', 'cat_military', 'cat_military', 'life', 300, 2, 'c_military', 'Desarme orbital', 'Orbital Disarmament', 'Desarmamento orbital');
+feat('collect', 'cat_special', 'cat_special', 'life', 150, 3, 'c_special', 'Tecnología rara', 'Rare Tech', 'Tecnologia rara');
+feat('collect', 'cat_ancient', 'cat_ancient', 'life', 75, 3, 'c_ancient', 'Arqueólogo estelar', 'Star Archaeologist', 'Arqueólogo estelar');
+feat('collect', 'cat_legendary', 'cat_legendary', 'life', 10, 4, 'c_legendary', 'Coleccionista de leyendas', 'Legend Collector', 'Colecionador de lendas');
+feat('collect', 'legendFirst', 'cat_legendary', 'life', 1, 2, 'c_legendary', 'Hallazgo legendario', 'Legendary Find', 'Achado lendário');
+feat('collect', 'legendAll', 'legendAll', 'life', 3, 4, 'c_legendary', 'Trinidad', 'Trinity', 'Trindade');
+feat('collect', 'runCats', 'runCats', 'run', 6, 3, 'collection', 'Muestrario completo', 'Full Sample', 'Mostruário completo');
+feat('collect', 'rHazards_10', 'rHazards', 'run', 10, 2, 'toxic', 'Zona de exclusión', 'Exclusion Zone', 'Zona de exclusão');
+feat('collect', 'zeroSat', 'zeroSat', 'run', 1, 2, 'clean', 'Cristalino', 'Crystal Clear', 'Cristalino');
+feat('collect', 'caosClean', 'caosClean', 'run', 1, 3, 'chaos', 'Orden en el caos', 'Order in Chaos', 'Ordem no caos');
+
+// ─── UNIDADES ────────────────────────────────────────────────────────────────────
+series('units', 'units', 'life', 'unit', [
+  [3, 1, 'Flota creciente', 'Growing Fleet', 'Frota crescente'],
+  [6, 2, 'Escuadrón', 'Squadron', 'Esquadrão'],
+  [10, 4, 'Almirante', 'Admiral', 'Almirante'],
+]);
+feat('units', 'allUnits', 'allUnits', 'life', 10, 3, 'unit', 'Piloto todoterreno', 'All-Rounder', 'Piloto versátil');
+feat('units', 'allAbilities', 'allAbilities', 'life', 10, 4, 'ability', 'Arsenal completo', 'Full Arsenal', 'Arsenal completo');
+feat('units', 'allModes', 'allModes', 'life', 3, 1, 'modes', 'Tres caminos', 'Three Paths', 'Três caminhos');
+
+// ─── META ────────────────────────────────────────────────────────────────────────
+feat('feats', 'meta', 'meta', 'life', 0, 4, 'crown', 'Leyenda orbital', 'Orbital Legend', 'Lenda orbital');
+
+export const ACHIEVEMENTS = L;
+// La meta del logro final es completar todos los demás
+L.find((a) => a.id === 'meta').goal = L.length - 1;
+// Índice por medida: al cambiar una, solo se revisan sus logros
+export const BY_STAT = {};
+for (const a of L) (BY_STAT[a.stat] ??= []).push(a);

@@ -12,15 +12,19 @@ import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
 import { buildPlayScene, drawPlayScene } from './space/playScene.js';
 import { tickPointer } from './space/pointer.js';
+import { drawSection, SECTION_SCENES, resetSections } from './space/sections.js';
 
 const GEO = B.geo;
 let menuMix = 1; // 1 = escena de menú visible · 0 = escena de partida
+// Cada sección del menú (hangar, logros, misiones…) tiene su propio fondo; se funden al cambiar
+const secMix = Object.fromEntries(SECTION_SCENES.map((k) => [k, 0]));
 
 export function buildBackdrop(G) {
   buildStarfield(G);
   buildMenuScene(G);
   buildPlayScene(G);
   buildPlanets(G);
+  resetSections(G);
 }
 
 export const getMenuMix = () => menuMix;
@@ -32,9 +36,22 @@ export function drawSky(ctx, G, rt, dt) {
   const target = G.phase === 'menu' ? 1 : 0;
   menuMix += (target - menuMix) * (1 - Math.exp(-4 * dt));
   if (Math.abs(target - menuMix) < 0.003) menuMix = target;
-  drawStarfield(ctx, G, rt, dt, menuMix);
-  if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix);
-  if (menuMix > 0) drawMenuScene(ctx, G, rt, dt, menuMix);
+  const screen = G.phase === 'menu' ? document.body.dataset.screen : '';
+  let cover = 0; // cuánto tapa el fondo de sección (1 = opaco)
+  const k = 1 - Math.exp(-6 * dt);
+  for (const id of SECTION_SCENES) {
+    const tgt = id === screen ? 1 : 0;
+    secMix[id] += (tgt - secMix[id]) * k;
+    if (Math.abs(tgt - secMix[id]) < 0.003) secMix[id] = tgt;
+    cover = Math.max(cover, secMix[id]);
+  }
+  // Con una sección del todo visible no se pinta el cielo del menú (ahorra trabajo)
+  if (cover < 1) {
+    drawStarfield(ctx, G, rt, dt, menuMix);
+    if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix);
+    if (menuMix > 0) drawMenuScene(ctx, G, rt, dt, menuMix);
+  }
+  for (const id of SECTION_SCENES) if (secMix[id] > 0) drawSection(ctx, G, rt, id, secMix[id]);
 }
 
 // Coordenadas de mundo (la transformación de cámara ya está aplicada).

@@ -3,6 +3,9 @@ import { t, getLang } from '../core/i18n.js';
 import { emit } from '../core/events.js';
 import { createHangar, drawPreview } from './hangar.js';
 import { buildCatalog } from './catalog.js';
+import { createAchievementsScreen } from './achievements.js';
+import { medal } from './achIcons.js';
+import { createHowto } from './howto.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -14,6 +17,8 @@ export function createScreens(cb, G) {
     getSave: cb.getSave,
     getEquipped: () => G.skin.id,
   });
+  const ach = createAchievementsScreen(screens.achievements);
+  const howto = createHowto(screens.howto, () => G.skin);
   let current = null;
   let back = 'menu';
   let mode = 'normal';
@@ -24,6 +29,8 @@ export function createScreens(cb, G) {
     document.body.dataset.screen = name ?? 'game';
     if (name === 'hangar') hangar.open();
     else hangar.close();
+    if (name === 'achievements') ach.open();
+    if (name === 'howto') howto.open();
     if (name === 'archive') buildCatalog($('[data-list="archive"]'), $('[data-count="archive"]'), cb.getSave());
   }
 
@@ -89,6 +96,13 @@ export function createScreens(cb, G) {
     const un = o.querySelector('[data-over="unlocked"]');
     un.hidden = !r.unlocked.length;
     un.textContent = r.unlocked.map((s) => t('over.unlocked', { name: s.name })).join(' · ');
+    // Logros conseguidos en esta partida
+    const ac = o.querySelector('[data-over="ach"]');
+    ac.hidden = !r.ach?.length;
+    if (r.ach?.length) {
+      const L = getLang();
+      ac.innerHTML = `<span class="mono">${t('ach.runNew', { n: r.ach.length })}</span><ul>${r.ach.slice(0, 6).map((a) => `<li>${medal(a, 1, true)}<b>${a.name[L] ?? a.name.en}</b></li>`).join('')}</ul>${r.ach.length > 6 ? `<small class="mono">+${r.ach.length - 6}</small>` : ''}`;
+    }
     show('over');
   }
 
