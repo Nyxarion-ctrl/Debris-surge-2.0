@@ -2,7 +2,13 @@
 import { t } from '../core/i18n.js';
 import { on } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
+import { lifeIcon } from './lifeIcons.js';
 
+const BREAK = [
+  { transform: 'scale(1.35)', filter: 'brightness(2.2)' },
+  { transform: 'scale(.86) rotate(-8deg)', offset: 0.45 },
+  { transform: 'scale(1)' },
+];
 const POP = [{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }];
 const TOAST = [
   { opacity: 0, transform: 'translateY(12px) scale(.96)' },
@@ -27,13 +33,30 @@ export function createHud(root, G) {
     fn(val);
   };
 
-  function renderLives(n, max) {
-    el.lives.replaceChildren(...Array.from({ length: max }, (_, i) => {
-      const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      s.setAttribute('class', `life${i < n ? '' : ' is-lost'}`);
-      s.innerHTML = '<use href="#i-sat"/>';
-      return s;
-    }));
+  // Vidas: miniatura de la skin en uso. Al perder una, solo esa se agrieta y se apaga.
+  let livesModel = '';
+  let livesShown = -1;
+  function renderLives(n, max, model) {
+    if (model !== livesModel || el.lives.children.length !== max) {
+      livesModel = model;
+      livesShown = -1;
+      const icon = lifeIcon(model);
+      el.lives.replaceChildren(...Array.from({ length: max }, () => {
+        const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        s.setAttribute('viewBox', '0 0 24 24');
+        s.setAttribute('class', 'life');
+        s.innerHTML = icon;
+        return s;
+      }));
+    }
+    [...el.lives.children].forEach((s, i) => {
+      const lost = i >= n;
+      const wasLost = s.classList.contains('is-lost');
+      s.classList.toggle('is-lost', lost);
+      // animación de rotura solo cuando se pierde durante la partida
+      if (lost && !wasLost && livesShown > n) s.animate(BREAK, { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+    livesShown = n;
   }
 
   function update() {
@@ -54,7 +77,7 @@ export function createHud(root, G) {
         el.time.classList.toggle('is-low', v <= 10);
       });
     } else {
-      put('lives', G.lives, (v) => renderLives(Math.max(0, v), G.modeCfg.lives));
+      put('lives', `${G.lives}:${G.skin.model}`, () => renderLives(Math.max(0, G.lives), G.modeCfg.lives, G.skin.model));
     }
     put('energy', Math.round(G.sat.energy * 50), (v) => {
       el.energy.style.transform = `scaleX(${v / 50})`;

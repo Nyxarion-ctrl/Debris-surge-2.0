@@ -8,6 +8,14 @@ const STEP = 1 / 60; // muestreo fijo: la estela no depende de los FPS
 const xs = new Float32Array(N);
 const ys = new Float32Array(N);
 const sp = new Float32Array(N); // velocidad en ese punto (para el grosor/brillo)
+// Orientación de la nave al soltar cada punto: eje lateral (para separar los motores
+// gemelos) y dirección de escape (hacia atrás). hd = 0 → entidad sin motores.
+const lx = new Float32Array(N);
+const ly = new Float32Array(N);
+const hd = new Uint8Array(N);
+// El escape sale despedido hacia atrás desde la tobera: la estela nace alineada con el
+// eje de la nave y se curva al ritmo real de su giro (lento en el Titan, ágil en el Phantom).
+const EJECT = 0.16; // unidades de mundo por segundo
 let head = 0;
 let count = 0;
 let acc = 0;
@@ -15,16 +23,21 @@ let acc = 0;
 let AX = 0;
 let AY = 0;
 let SPREAD = 0;
+let CLX = 0; // eje lateral actual de la nave
+let CLY = 0;
+let CHD = 0;
 
 export function resetTrail(x, y) {
   xs.fill(x);
   ys.fill(y);
   sp.fill(0);
+  hd.fill(0);
   count = 0;
   head = 0;
 }
 
-export function pushTrail(x, y, speed, dt) {
+// rot: rumbo de la nave (null en entidades sin motores, cuya estela sigue su trayectoria)
+export function pushTrail(x, y, speed, dt, rot = null) {
   acc += dt;
   while (acc >= STEP) {
     acc -= STEP;
@@ -32,6 +45,12 @@ export function pushTrail(x, y, speed, dt) {
     xs[head] = x;
     ys[head] = y;
     sp[head] = speed;
+    if (rot === null) hd[head] = 0;
+    else {
+      lx[head] = Math.cos(rot);
+      ly[head] = Math.sin(rot);
+      hd[head] = 1;
+    }
     if (count < N) count++;
   }
 }
@@ -44,6 +63,8 @@ const PX = new Float32Array(N + 1);
 const PY = new Float32Array(N + 1);
 const NX = new Float32Array(N + 1);
 const NY = new Float32Array(N + 1);
+const LX = new Float32Array(N + 1); // dirección en la que se separan los motores gemelos
+const LY = new Float32Array(N + 1);
 const T = new Float32Array(N + 1); // 1 en la nave → 0 al final
 const F = new Float32Array(N + 1); // 0..1 según la velocidad
 let M = 0; // puntos usados
@@ -51,12 +72,18 @@ let M = 0; // puntos usados
 function build() {
   PX[0] = AX;
   PY[0] = AY;
+  LX[0] = CLX;
+  LY[0] = CLY;
   F[0] = Math.min(1, sp[head] * 2.2);
   M = 1;
   for (let i = 1; i < count; i++) {
     const k = (head - i + N) % N;
-    PX[M] = xs[k];
-    PY[M] = ys[k];
+    // Cada punto se aleja hacia atrás según el rumbo que tenía la nave al soltarlo
+    const e = hd[k] ? EJECT * i * STEP : 0;
+    PX[M] = xs[k] - ly[k] * e;
+    PY[M] = ys[k] + lx[k] * e;
+    LX[M] = hd[k] ? lx[k] : 0;
+    LY[M] = hd[k] ? ly[k] : 0;
     F[M] = Math.min(1, sp[k] * 2.2);
     M++;
   }
@@ -69,15 +96,24 @@ function build() {
     const L = Math.hypot(dx, dy) || 1;
     NX[i] = -dy / L;
     NY[i] = dx / L;
+    // Entidades (o puntos sin rumbo): los motores gemelos se separan sobre la normal
+    if (!CHD || (!LX[i] && !LY[i])) {
+      LX[i] = NX[i];
+      LY[i] = NY[i];
+    } else if (LX[i] * NX[i] + LY[i] * NY[i] < 0) {
+      // misma orientación que la normal para que el ancho no se cruce
+      LX[i] = -LX[i];
+      LY[i] = -LY[i];
+    }
   }
 }
 // Tramo de cinta entre el punto i-1 e i, desplazado `off` sobre la normal, con anchos w0 → w1
 function band(ctx, i, off, w0, w1, col) {
   const j = i - 1;
-  const ax = PX[j] + NX[j] * off;
-  const ay = PY[j] + NY[j] * off;
-  const bx = PX[i] + NX[i] * off;
-  const by = PY[i] + NY[i] * off;
+  const ax = PX[j] + LX[j] * off;
+  const ay = PY[j] + LY[j] * off;
+  const bx = PX[i] + LX[i] * off;
+  const by = PY[i] + LY[i] * off;
   ctx.fillStyle = col;
   ctx.beginPath();
   ctx.moveTo(ax + NX[j] * w0, ay + NY[j] * w0);
@@ -138,7 +174,7 @@ const STYLES = {
       const o = (SPREAD || w * 1.3) * s;
       ribbon(ctx, () => o, (i) => w * (0.7 * T[i] + 0.1), (i) => rgba(i < 4 ? '#fff7ed' : c.flame, T[i] * (0.35 + F[i] * 0.55)), 1, hot);
       ctx.globalCompositeOperation = 'source-over';
-      for (let i = hot; i < M; i += 2) dot(ctx, '#57534e', PX[i] + NX[i] * o, PY[i] + NY[i] * o, w * (2.2 - T[i] * 2), T[i] * 0.8 * F[i] + 0.04);
+      for (let i = hot; i < M; i += 2) dot(ctx, '#57534e', PX[i] + LX[i] * o, PY[i] + LY[i] * o, w * (2.2 - T[i] * 2), T[i] * 0.8 * F[i] + 0.04);
       ctx.globalCompositeOperation = 'lighter';
     }
   },
@@ -222,11 +258,14 @@ const STYLES = {
 };
 
 // ax, ay: punto de salida actual · spread: separación de los motores gemelos (0 = uno solo)
-export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head], spread = 0) {
+export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head], spread = 0, rot = null) {
   if (count < 3) return;
   AX = ax;
   AY = ay;
   SPREAD = spread;
+  CHD = rot === null ? 0 : 1;
+  CLX = CHD ? Math.cos(rot) : 0;
+  CLY = CHD ? Math.sin(rot) : 0;
   build();
   ctx.globalCompositeOperation = 'lighter';
   (STYLES[skin.trail] ?? STYLES.ion)(ctx, skin.colors, width, rt);

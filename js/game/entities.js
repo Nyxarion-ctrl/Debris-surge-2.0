@@ -5,11 +5,13 @@ import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js';
 
-// Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js)
+// Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js).
+// vs: los diseños finos (cables, varillas, viales…) se agrandan para verse bien; su masa
+// (saturación del anillo) sigue saliendo del tamaño base r.
 const COLLECTIBLES = {};
 for (const d of DESIGNS) {
   COLLECTIBLES[d.id] = {
-    id: d.id, cat: d.cat, r: d.r, mass: massOf(d), pts: d.pts, w: d.w,
+    id: d.id, cat: d.cat, r: d.r * (d.vs ?? 1), mass: massOf(d), pts: d.pts, w: d.w,
     absorb: true, color: CATEGORIES[d.cat].color, anim: d.anim,
   };
 }
@@ -22,7 +24,7 @@ const BY_GROUP = {};
 for (const d of HAZARD_DESIGNS) {
   const grp = HAZARD_GROUPS[d.group];
   const t = {
-    id: d.id, group: d.group, r: d.r, mass: hazardMass(d), pts: d.pts, w: d.w,
+    id: d.id, group: d.group, r: d.r * (d.vs ?? 1), mass: hazardMass(d), pts: d.pts, w: d.w,
     hazard: grp.hazard, ballistic: grp.ballistic, color: grp.color,
     speed: d.speed ?? 1, tail: d.tail, anim: d.anim,
   };

@@ -78,7 +78,7 @@ export function createRenderer(canvas, G) {
       if (G.phase === 'playing' || G.phase === 'paused') {
         if (G.phase === 'playing') {
           const [tx, ty] = nozzle();
-          pushTrail(tx, ty, Math.hypot(G.sat.vx, G.sat.vy), dt);
+          pushTrail(tx, ty, Math.hypot(G.sat.vx, G.sat.vy), dt, modelOf(G.skin).engines.length ? G.sat.rot : null);
         }
         world();
         drawPlayer(ctx, rt);
@@ -272,7 +272,7 @@ export function createRenderer(canvas, G) {
 
     // Estela de iones (debajo de la nave)
     const [ax, ay, spread] = nozzle();
-    drawTrail(ctx, sk, B.sat.r * G.ES * 0.55, rt, ax, ay, spread);
+    drawTrail(ctx, sk, B.sat.r * G.ES * 0.55, rt, ax, ay, spread, modelOf(sk).engines.length ? s.rot : null);
 
     if (hasMod(G, 'shield')) {
       ctx.strokeStyle = rgba('#34d399', 0.55 + 0.25 * Math.sin(rt * 6));
