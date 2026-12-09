@@ -225,10 +225,12 @@ const START = {
     voice(WET, t + 0.2, { wave: 'noise', flt: ['bandpass', 1100, 0, 0, 0.8], a: 0.2, d: 0.3, s: 0.8, dur: d - 0.4, r: 0.4, vol: 0.06 });
     voice(WET, t + 0.2, { wave: 'sawtooth', f: 73, flt: ['lowpass', 500], a: 0.2, d: 0.3, s: 0.8, dur: d - 0.4, r: 0.4, vol: 0.03, vib: [6, 20] });
   },
-  railbeam(t, d) {
-    tone(DRY, t, 'square', 80, 1400, 0.35, 0.06, { flt: ['lowpass', 600, 5000, 0.35] });
-    boom(t + 0.3, 90, 0.4, 0.4);
-    voice(WET, t + 0.3, { wave: 'sawtooth', f: 220, uni: [3, 25], flt: ['bandpass', 1400, 0, 0, 2], a: 0.03, d: 0.2, s: 0.8, dur: d - 0.5, r: 0.3, vol: 0.06 });
+  // Titan: compuertas que se abren (chasquidos metálicos) y alarma corta de armado
+  barrage(t) {
+    for (let i = 0; i < 3; i++) noise(DRY, t + i * 0.05, 'bandpass', 900 + i * 300, 0, 0.05, 0.22, 4);
+    tone(DRY, t, 'square', 660, 660, 0.07, 0.04, { flt: ['lowpass', 2000] });
+    tone(DRY, t + 0.09, 'square', 880, 880, 0.07, 0.04, { flt: ['lowpass', 2000] });
+    boom(t + 0.05, 70, 0.3, 0.25);
   },
   contain(t, d) {
     [76, 83, 88, 95].forEach((n, i) => bell(t + i * 0.05, n, 0.9, 0.06));
@@ -264,7 +266,8 @@ const FX = {
   zap: (t) => { noise(DRY, t, 'highpass', 2500, 0, 0.08, 0.3); tone(DRY, t, 'square', R(900, 1500), 300, 0.08, 0.04); },
   phaseCut: (t) => { noise(WET, t, 'bandpass', 2600, 900, 0.12, 0.12, 2); tone(WET, t, 'sine', 1200, 600, 0.1, 0.04); },
   burn: (t) => { noise(DRY, t, 'bandpass', 2000, 600, 0.25, 0.16, 1.2); tone(DRY, t, 'sine', 300, 120, 0.15, 0.06); },
-  beamHit: (t) => voice(WET, t, { wave: 'sine', f: R(1400, 2200), fm: [2.76, 1.4, 0.1], d: 0.2, vol: 0.07 }),
+  launch: (t) => { noise(DRY, t, 'bandpass', R(1800, 2600), 600, 0.18, 0.1, 1.5); tone(DRY, t, 'sawtooth', R(300, 380), 900, 0.14, 0.025, { flt: ['bandpass', 1200, 0, 0, 2] }); },
+  blast: (t) => { boom(t, R(95, 125), 0.32, 0.22); noise(WET, t, 'lowpass', 2600, 200, 0.3, 0.16); },
   trap: (t) => bell(t, 88 + ((Math.random() * 4) | 0) * 2, 0.4, 0.035, WET),
   release: (t) => { noise(HALL, t, 'highpass', 5000, 0, 0.5, 0.12); [76, 81, 88].forEach((n, i) => bell(t + i * 0.04, n, 0.8, 0.05)); },
   ram: (t) => { tone(DRY, t, 'triangle', 220, 80, 0.08, 0.12); noise(DRY, t, 'bandpass', 2500, 0, 0.03, 0.15, 3); },
@@ -278,7 +281,6 @@ const END = {
   phase: (t) => { noise(WET, t, 'bandpass', 400, 3500, 0.4, 0.12, 2); tone(WET, t, 'sine', 220, 880, 0.35, 0.05); },
   emp: (t) => { for (let i = 0; i < 3; i++) noise(DRY, t + i * 0.07, 'bandpass', 5000, 0, 0.02, 0.08, 4); },
   plasma: (t) => noise(WET, t, 'lowpass', 2500, 200, 0.6, 0.12),
-  railbeam: (t) => tone(WET, t, 'sawtooth', 880, 60, 0.6, 0.06, { flt: ['lowpass', 3000, 200, 0.6] }),
   drones: (t) => { for (let i = 0; i < 4; i++) noise(DRY, t + i * 0.08, 'bandpass', 2200, 0, 0.03, 0.15, 4); },
   stasis: (t) => tone(WET, t, 'sawtooth', 70, 420, 0.6, 0.06, { flt: ['lowpass', 200, 2000, 0.6] }),
 };

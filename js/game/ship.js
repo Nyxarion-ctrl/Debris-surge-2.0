@@ -8,7 +8,7 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
-import { MODELS, WARDEN_BAYS, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -214,10 +214,25 @@ const LIVE = {
     g.globalCompositeOperation = 'source-over';
   },
   // Reactor del Titan que late detrás de la ventana
-  titan(g, c, t) {
+  titan(g, c, t, o) {
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 0.4 + 0.15 * Math.sin(t * 5);
     g.drawImage(glowDot(c.b), -0.17, 0.55, 0.34, 0.34);
+    // Andanada: las celdas lanzamisiles de las alas se abren y destellan en secuencia
+    if (o.boost) {
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 9; i++) {
+          const x = s * (0.92 + (i % 3) * 0.15);
+          const y = -0.125 + Math.floor(i / 3) * 0.16;
+          const f = (t * 6 + i * 0.37 + (s > 0 ? 0.5 : 0)) % 1;
+          g.globalAlpha = 0.35 + 0.65 * (1 - f) ** 2;
+          g.fillStyle = f < 0.3 ? '#fff7ed' : c.flame;
+          g.fillRect(x - 0.045, y - 0.045, 0.09, 0.09);
+          g.globalAlpha *= 0.8;
+          g.drawImage(glowDot(c.flame), x - 0.14, y - 0.14, 0.28, 0.28);
+        }
+      }
+    }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
@@ -416,52 +431,37 @@ const LIVE = {
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = rgba(c.a, 0.22);
     g.beginPath();
-    g.moveTo(0, 0.5);
-    g.arc(0, 0.5, 0.42, a0, a0 + 0.8);
+    g.moveTo(0, 0.62);
+    g.arc(0, 0.62, 0.38, a0, a0 + 0.8);
     g.closePath();
     g.fill();
     g.globalCompositeOperation = 'source-over';
     g.save();
-    g.translate(0, 0.5);
+    g.translate(0, 0.62);
     g.rotate(a0 + 0.8);
     g.fillStyle = '#e5e7eb';
-    g.fillRect(-0.03, -0.2, 0.06, 0.4);
+    g.fillRect(-0.028, -0.17, 0.056, 0.34);
     g.fillStyle = c.a;
-    g.fillRect(0.03, -0.18, 0.05, 0.36);
+    g.fillRect(0.028, -0.15, 0.045, 0.3);
     g.restore();
-    // Luces de pista que corren hacia la proa en las cubiertas
+    // El ojo del núcleo de IA mira alrededor y late
     g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.55 + 0.25 * Math.sin(t * 3.1);
+    g.drawImage(glowDot(c.a), Math.cos(t * 0.9) * 0.05 - 0.2, -0.2 + Math.sin(t * 1.3) * 0.04 - 0.2, 0.4, 0.4);
+    // Luces de pista que corren hacia la proa en las cubiertas
     for (const s of [-1, 1]) {
       for (let k = 0; k < 8; k++) {
         const on = (t * 1.6 - k / 8 + 8) % 1;
         if (on > 0.25) continue;
         g.globalAlpha = 1 - on * 4;
-        g.drawImage(glowDot(c.b), s * 1.05 - 0.09, 0.78 - k * 0.22 - 0.05, 0.18, 0.18);
+        g.drawImage(glowDot(c.b), s * WARDEN_PX - 0.09, 0.78 - k * 0.22 - 0.05, 0.18, 0.18);
       }
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     if (o.deployed) return;
     // Drones acoplados en sus raíles (desaparecen mientras están desplegados)
-    for (const [i, [x, y, a]] of WARDEN_BAYS.entries()) {
-      g.save();
-      g.translate(x, y + Math.sin(t * 3 + i) * 0.012);
-      g.rotate(a + Math.PI / 2);
-      g.beginPath();
-      g.moveTo(0, -0.2);
-      g.lineTo(0.17, 0.12);
-      g.lineTo(0, 0.05);
-      g.lineTo(-0.17, 0.12);
-      g.closePath();
-      g.fillStyle = c.a;
-      g.fill();
-      g.strokeStyle = '#1a2e05';
-      g.lineWidth = 0.02;
-      g.stroke();
-      g.fillStyle = c.b;
-      g.fillRect(-0.025, 0.0, 0.05, 0.05);
-      g.restore();
-    }
+    for (const [i, [x, y]] of WARDEN_BAYS.entries()) hiveDrone(g, c, t + i, x, y + Math.sin(t * 3 + i) * 0.012, -Math.PI / 2, 0.2, 0);
   },
   // Manecillas del reloj y pulsos de energía que viajan por las líneas radiales
   chrono(g, c, t) {
@@ -613,6 +613,117 @@ const LIVE = {
 };
 
 // Rayo en zigzag (arcos eléctricos)
+// Dron interceptor del Warden: cuerpo blindado hexagonal, alas en flecha con luces de
+// navegación, dos mandíbulas de embestida ámbar, ojo sensor y tobera. Apunta hacia `a`
+// (radianes, 0 = +x). s = medio largo. thrust 0..1 = llama del motor.
+export function hiveDrone(g, c, t, x, y, a, s, thrust = 1) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(a + Math.PI / 2); // el dibujo mira a -y
+  g.scale(s, s);
+  // llama del motor
+  if (thrust > 0) {
+    g.globalCompositeOperation = 'lighter';
+    const L = 0.6 + thrust * (0.7 + 0.2 * Math.sin(t * 40));
+    const fl = g.createLinearGradient(0, 0.55, 0, 0.55 + L);
+    fl.addColorStop(0, '#ffffff');
+    fl.addColorStop(0.3, c.b);
+    fl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fl;
+    g.beginPath();
+    g.moveTo(-0.13, 0.58);
+    g.quadraticCurveTo(0, 0.6 + L * 1.15, 0.13, 0.58);
+    g.closePath();
+    g.fill();
+    g.globalAlpha = 0.6 * thrust;
+    g.drawImage(glowDot(c.b), -0.5, 0.25, 1, 1);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+  // alas en flecha
+  for (const k of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(k * 0.16, -0.18);
+    g.lineTo(k * 0.86, 0.38);
+    g.lineTo(k * 0.8, 0.56);
+    g.lineTo(k * 0.18, 0.36);
+    g.closePath();
+    const wg = g.createLinearGradient(0, -0.2, k * 0.86, 0.5);
+    wg.addColorStop(0, '#4b5563');
+    wg.addColorStop(0.55, '#1f2937');
+    wg.addColorStop(1, '#0b1209');
+    g.fillStyle = wg;
+    g.fill();
+    g.strokeStyle = c.a;
+    g.lineWidth = 0.06;
+    g.stroke();
+    // franja lima del ala
+    g.beginPath();
+    g.moveTo(k * 0.3, 0.02);
+    g.lineTo(k * 0.74, 0.4);
+    g.strokeStyle = rgba(c.a, 0.75);
+    g.lineWidth = 0.07;
+    g.stroke();
+  }
+  // mandíbulas de embestida
+  for (const k of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(k * 0.08, -0.5);
+    g.lineTo(k * 0.3, -1.02);
+    g.lineTo(k * 0.25, -0.46);
+    g.closePath();
+    g.fillStyle = c.b;
+    g.fill();
+    g.strokeStyle = '#451a03';
+    g.lineWidth = 0.035;
+    g.stroke();
+  }
+  // cuerpo hexagonal blindado
+  g.beginPath();
+  g.moveTo(0, -0.82);
+  g.lineTo(0.24, -0.56);
+  g.lineTo(0.28, 0.2);
+  g.lineTo(0.15, 0.62);
+  g.lineTo(-0.15, 0.62);
+  g.lineTo(-0.28, 0.2);
+  g.lineTo(-0.24, -0.56);
+  g.closePath();
+  const bg = g.createLinearGradient(-0.28, 0, 0.28, 0);
+  bg.addColorStop(0, '#1f2937');
+  bg.addColorStop(0.45, '#9ca3af');
+  bg.addColorStop(1, '#111827');
+  g.fillStyle = bg;
+  g.fill();
+  g.strokeStyle = c.a;
+  g.lineWidth = 0.06;
+  g.stroke();
+  // lomo lima y tobera
+  g.fillStyle = c.a;
+  g.fillRect(-0.04, -0.05, 0.08, 0.5);
+  g.fillStyle = '#111827';
+  g.fillRect(-0.13, 0.5, 0.26, 0.13);
+  // ojo sensor ámbar
+  g.beginPath();
+  g.arc(0, -0.3, 0.13, 0, TAU);
+  g.fillStyle = '#1c1917';
+  g.fill();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 9);
+  g.drawImage(glowDot(c.b), -0.32, -0.62, 0.64, 0.64);
+  g.globalAlpha = 1;
+  g.beginPath();
+  g.arc(0, -0.3, 0.06, 0, TAU);
+  g.fillStyle = '#fff7ed';
+  g.fill();
+  // luces de navegación en las puntas de las alas (parpadean)
+  if (Math.sin(t * 7) > 0) {
+    g.drawImage(glowDot('#f43f5e'), -0.83 - 0.18, 0.47 - 0.18, 0.36, 0.36);
+    g.drawImage(glowDot('#34d399'), 0.83 - 0.18, 0.47 - 0.18, 0.36, 0.36);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.restore();
+}
+
 export function zigzag(g, x0, y0, x1, y1, col, w, seed, n = 7, amp = 0.18) {
   const dx = x1 - x0;
   const dy = y1 - y0;

@@ -12,7 +12,8 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
-import { zigzag } from './ship.js';
+import { zigzag, hiveDrone } from './ship.js';
+import { MODELS, WARDEN_BAYS } from './art/ships.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -30,6 +31,15 @@ function outward(d, f) {
   const r = Math.hypot(d.x, d.y) || 1e-6;
   d.vx += (d.x / r) * (f / d.mass);
   d.vy += (d.y / r) * (f / d.mass);
+}
+
+// Punto del dibujo de la nave (unidades de modelo) llevado al mundo: sigue su giro y escala
+function shipPoint(W, model, px, py) {
+  const u = (W.shipU ?? 0.02) * (MODELS[model]?.scale ?? 1);
+  const r = W.sat.rot ?? 0;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return { x: W.sat.x + (px * c - py * s) * u, y: W.sat.y + (px * s + py * c) * u, rot: r };
 }
 
 function glow(ctx, color, x, y, r, a = 1) {
@@ -227,51 +237,201 @@ export const ABILITIES = {
     },
   },
 
-  // ─── GOLDEN TITAN · Rayo de riel: haz giratorio que barre la órbita hacia fuera ───
-  railbeam: {
-    start: (W) => ({ t: 0, a0: Math.atan2(W.sat.y, W.sat.x), hit: new Map() }),
-    angle: (st, ab) => st.a0 + ab.turns * TAU * (st.t / ab.dur),
+  // ─── GOLDEN TITAN · Andanada: abre las 18 celdas lanzamisiles de sus alas blindadas y
+  //     dispara micromisiles teledirigidos; cada uno estalla y expulsa todo lo que alcanza ───
+  barrage: {
+    start(W, ab) {
+      const ms = [];
+      for (let i = 0; i < ab.count; i++) {
+        const side = i % 2 ? 1 : -1;
+        const cell = Math.floor(i / 2) % 9;
+        // celdas de la rejilla 3×3 de cada ala (mismo orden que el dibujo del Titan)
+        ms.push({ side, px: side * (0.92 + (cell % 3) * 0.15), py: -0.125 + Math.floor(cell / 3) * 0.16, at: i * ab.gap, on: false, dead: false, trail: [] });
+      }
+      return { t: 0, ms, booms: [], claimed: new Set() };
+    },
     update(W, st, ab, dt) {
       st.t += dt;
-      const a = ABILITIES.railbeam.angle(st, ab);
-      const x1 = W.sat.x + Math.cos(a) * ab.length;
-      const y1 = W.sat.y + Math.sin(a) * ab.length;
-      for (const d of W.debris) {
-        if (!W.active(d)) continue;
-        if (st.t - (st.hit.get(d) ?? -9) < 0.5) continue;
-        if (segDist(d.x, d.y, W.sat.x, W.sat.y, x1, y1) < ab.width + d.r) {
-          st.hit.set(d, st.t);
-          outward(d, ab.force);
-          d.vx += Math.cos(a) * 0.25;
-          d.vy += Math.sin(a) * 0.25;
-          W.launch(d);
-          W.fx('beamHit', d.x, d.y);
+      for (const m of st.ms) {
+        if (m.dead) continue;
+        if (!m.on) {
+          if (st.t < m.at) continue;
+          // sale disparado de su celda hacia el costado (y algo a proa)
+          const p = shipPoint(W, 'titan', m.px, m.py);
+          const c = Math.cos(p.rot);
+          const s = Math.sin(p.rot);
+          const ex = m.side * 0.42;
+          const ey = -0.22;
+          Object.assign(m, { on: true, x: p.x, y: p.y, vx: ex * c - ey * s, vy: ex * s + ey * c, age: 0, target: null });
+          W.fx('launch', p.x, p.y);
+        }
+        m.age += dt;
+        // objetivo: la pieza libre más cercana al misil
+        if (m.target && !W.active(m.target)) m.target = null;
+        if (!m.target && m.age > 0.12) {
+          let best = null;
+          let bd = ab.range;
+          for (const d of W.debris) {
+            if (!W.active(d) || st.claimed.has(d)) continue;
+            const k = Math.hypot(d.x - m.x, d.y - m.y);
+            if (k < bd) { bd = k; best = d; }
+          }
+          if (best) { m.target = best; st.claimed.add(best); }
+        }
+        // primero planea (expulsión de la celda), luego enciende y persigue con giro limitado
+        const ign = m.age > 0.16;
+        if (ign) {
+          let dx = m.target ? m.target.x - m.x : m.vx;
+          let dy = m.target ? m.target.y - m.y : m.vy;
+          const L = Math.hypot(dx, dy) || 1e-6;
+          dx /= L;
+          dy /= L;
+          const v = Math.hypot(m.vx, m.vy) || 1e-6;
+          const sp = Math.min(ab.speed, v + ab.accel * dt);
+          const k = Math.min(1, dt * ab.agility);
+          const nx = m.vx / v + (dx - m.vx / v) * k;
+          const ny = m.vy / v + (dy - m.vy / v) * k;
+          const nl = Math.hypot(nx, ny) || 1;
+          m.vx = (nx / nl) * sp;
+          m.vy = (ny / nl) * sp;
+        } else {
+          m.vx *= 1 - dt * 3;
+          m.vy *= 1 - dt * 3;
+        }
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (ign) {
+          m.trail.unshift(m.x, m.y);
+          if (m.trail.length > 28) m.trail.length = 28;
+        }
+        const d = m.target;
+        const hit = d && Math.hypot(d.x - m.x, d.y - m.y) < d.r + 0.01;
+        if (hit || m.age > ab.life || Math.hypot(m.x, m.y) > 1.6) {
+          m.dead = true;
+          if (d) st.claimed.delete(d);
+          ABILITIES.barrage.boom(W, st, ab, m.x, m.y);
         }
       }
-      return st.t < ab.dur;
+      for (const b of st.booms) b.t += dt;
+      st.booms = st.booms.filter((b) => b.t < 0.55);
+      return st.t < ab.dur || st.ms.some((m) => !m.dead) || st.booms.length > 0;
+    },
+    // Detonación: onda que expulsa hacia fuera lo que alcanza
+    boom(W, st, ab, x, y) {
+      st.booms.push({ x, y, t: 0 });
+      W.fx('blast', x, y);
+      for (const d of W.debris) {
+        if (!W.active(d)) continue;
+        const dx = d.x - x;
+        const dy = d.y - y;
+        const L = Math.hypot(dx, dy);
+        const R = ab.blast + d.r;
+        if (L > R) continue;
+        const k = 1 - L / R;
+        outward(d, ab.force * (0.55 + 0.45 * k));
+        d.vx += (dx / (L || 1)) * 0.35 * k;
+        d.vy += (dy / (L || 1)) * 0.35 * k;
+        W.launch(d);
+      }
     },
     draw(ctx, W, st, ab, rt, lw, c) {
-      const a = ABILITIES.railbeam.angle(st, ab);
-      const on = Math.min(1, st.t * 8) * Math.min(1, (ab.dur - st.t) * 6);
-      const { x, y } = W.sat;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(a);
+      ctx.lineCap = 'round';
+      for (const m of st.ms) {
+        if (!m.on) continue;
+        // estela de humo cálido que se desvanece
+        const tr = m.trail;
+        for (let i = 2; i < tr.length; i += 2) {
+          const k = 1 - i / tr.length;
+          ctx.globalAlpha = 0.45 * k;
+          ctx.strokeStyle = i < 8 ? c.flame : 'rgba(214,211,209,1)';
+          ctx.lineWidth = lw * (1 + (1 - k) * 3.5);
+          ctx.beginPath();
+          ctx.moveTo(tr[i - 2], tr[i - 1]);
+          ctx.lineTo(tr[i], tr[i + 1]);
+          ctx.stroke();
+        }
+        if (m.dead) continue;
+        // micromisil: cuerpo dorado, ojiva roja, aletas y llama
+        const a = Math.atan2(m.vy, m.vx);
+        const s = 0.009;
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(a);
+        if (m.age > 0.16) {
+          ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, c.flame, -s * 1.9, 0, s * 2.4, 0.9);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#fff7ed';
+          ctx.beginPath();
+          ctx.moveTo(-s * 1.1, -s * 0.28);
+          ctx.lineTo(-s * (2.4 + Math.sin(rt * 50 + m.px * 9) * 0.4), 0);
+          ctx.lineTo(-s * 1.1, s * 0.28);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.9, 0);
+        ctx.lineTo(-s * 1.3, -s * 0.62);
+        ctx.lineTo(-s * 0.5, -s * 0.3);
+        ctx.lineTo(-s * 0.5, s * 0.3);
+        ctx.lineTo(-s * 1.3, s * 0.62);
+        ctx.closePath();
+        ctx.fill();
+        const bg = ctx.createLinearGradient(0, -s * 0.32, 0, s * 0.32);
+        bg.addColorStop(0, '#fef3c7');
+        bg.addColorStop(0.5, c.a);
+        bg.addColorStop(1, '#92400e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(-s * 1.1, -s * 0.3, s * 1.7, s * 0.6);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(s * 0.6, -s * 0.3);
+        ctx.quadraticCurveTo(s * 1.25, 0, s * 0.6, s * 0.3);
+        ctx.fill();
+        ctx.restore();
+        // marca de fijación sobre el objetivo
+        const d = m.target;
+        if (d && W.active(d)) {
+          const r = d.r * 1.9;
+          const sp = rt * 4;
+          ctx.globalAlpha = 0.55;
+          ctx.strokeStyle = c.a;
+          ctx.lineWidth = lw;
+          for (let k = 0; k < 4; k++) {
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, r, sp + (k * TAU) / 4, sp + (k * TAU) / 4 + 0.55);
+            ctx.stroke();
+          }
+        }
+      }
+      // explosiones: destello, onda y esquirlas
       ctx.globalCompositeOperation = 'lighter';
-      const L = ab.length * on;
-      const gr = ctx.createLinearGradient(0, 0, L, 0);
-      gr.addColorStop(0, rgba(c.a, 0.9));
-      gr.addColorStop(0.8, rgba(c.b, 0.6));
-      gr.addColorStop(1, rgba(c.b, 0));
-      ctx.fillStyle = gr;
-      const w = ab.width * (1 + 0.15 * Math.sin(rt * 60));
-      ctx.fillRect(0, -w, L, w * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.85)';
-      ctx.fillRect(0, -w * 0.3, L * 0.95, w * 0.6);
-      glow(ctx, c.a, 0, 0, 0.05, on);
-      ctx.restore();
+      for (const b of st.booms) {
+        const k = b.t / 0.55;
+        glow(ctx, c.flame, b.x, b.y, ab.blast * (0.6 + k * 0.6), (1 - k) * 0.9);
+        glow(ctx, '#ffffff', b.x, b.y, ab.blast * 0.35 * (1 - k), 1 - k);
+        ctx.globalAlpha = (1 - k) * 0.85;
+        ctx.strokeStyle = c.a;
+        ctx.lineWidth = lw * (2.4 - k * 1.6);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, ab.blast * (0.25 + k * 0.85), 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = c.flame;
+        ctx.lineWidth = lw * 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < 7; i++) {
+          const a = i * 0.9 + b.x * 40;
+          const r0 = ab.blast * (0.2 + k * 0.7);
+          ctx.moveTo(b.x + Math.cos(a) * r0, b.y + Math.sin(a) * r0);
+          ctx.lineTo(b.x + Math.cos(a) * r0 * 1.35, b.y + Math.sin(a) * r0 * 1.35);
+        }
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
+      ctx.lineCap = 'butt';
     },
   },
 
@@ -351,12 +511,19 @@ export const ABILITIES = {
   // ─── WARDEN HIVE · Drones interceptores autónomos que embisten el debris ───
   drones: {
     start(W, ab) {
+      // cada dron sale de su ranura en las cubiertas, por la puerta de proa
       const drones = [];
       for (let i = 0; i < ab.count; i++) {
-        const a = (i / ab.count) * TAU;
-        drones.push({ x: W.sat.x, y: W.sat.y, vx: Math.cos(a) * 0.5, vy: Math.sin(a) * 0.5, target: null, cool: 0.2 + i * 0.08, trail: [] });
+        const [bx, by] = WARDEN_BAYS[i % WARDEN_BAYS.length];
+        const p = shipPoint(W, 'warden', bx, by);
+        const side = Math.sign(bx);
+        const c = Math.cos(p.rot);
+        const s = Math.sin(p.rot);
+        const ex = side * 0.25;
+        const ey = -0.45;
+        drones.push({ x: p.x, y: p.y, vx: ex * c - ey * s, vy: ex * s + ey * c, target: null, cool: 0.25 + i * 0.07, trail: [] });
       }
-      return { t: 0, drones, claimed: new Set() };
+      return { t: 0, drones, claimed: new Set(), hits: [] };
     },
     update(W, st, ab, dt) {
       st.t += dt;
@@ -408,7 +575,7 @@ export const ABILITIES = {
         dr.x += dr.vx * dt;
         dr.y += dr.vy * dt;
         dr.trail.unshift(dr.x, dr.y);
-        if (dr.trail.length > 12) dr.trail.length = 12;
+        if (dr.trail.length > 16) dr.trail.length = 16;
         const d = dr.target;
         if (d && Math.hypot(d.x - dr.x, d.y - dr.y) < d.r + 0.012) {
           outward(d, 0.7);
@@ -416,6 +583,7 @@ export const ABILITIES = {
           d.vy += dr.vy * 0.25;
           W.launch(d);
           W.fx('ram', d.x, d.y);
+          st.hits.push({ x: d.x, y: d.y, t: 0 });
           st.claimed.delete(d);
           dr.target = null;
           dr.cool = 0.25;
@@ -423,47 +591,59 @@ export const ABILITIES = {
           dr.vy *= -0.4;
         }
       }
+      for (const h of st.hits) h.t += dt;
+      st.hits = st.hits.filter((h) => h.t < 0.4);
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
       const fade = st.t > ab.dur - 0.25 ? (ab.dur - st.t) / 0.25 : 1;
-      for (const dr of st.drones) {
-        ctx.globalAlpha = 0.5 * fade;
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 1.4;
+      // impactos: anillo hexagonal que se abre
+      ctx.globalCompositeOperation = 'lighter';
+      for (const h of st.hits) {
+        const k = h.t / 0.4;
+        ctx.globalAlpha = (1 - k) * 0.9;
+        ctx.strokeStyle = c.b;
+        ctx.lineWidth = lw * (2 - k);
         ctx.beginPath();
-        for (let i = 0; i < dr.trail.length; i += 2) ctx.lineTo(dr.trail[i], dr.trail[i + 1]);
+        const r = 0.012 + k * 0.045;
+        for (let i = 0; i <= 6; i++) ctx.lineTo(h.x + Math.cos((i / 6) * TAU) * r, h.y + Math.sin((i / 6) * TAU) * r);
         ctx.stroke();
-        const a = Math.atan2(dr.vy, dr.vx);
-        const s = 0.011;
-        ctx.globalAlpha = fade;
-        ctx.save();
-        ctx.translate(dr.x, dr.y);
-        ctx.rotate(a);
-        ctx.beginPath();
-        ctx.moveTo(s * 1.6, 0);
-        ctx.lineTo(-s, s);
-        ctx.lineTo(-s * 0.5, 0);
-        ctx.lineTo(-s, -s);
-        ctx.closePath();
-        ctx.fillStyle = c.a;
-        ctx.fill();
-        ctx.restore();
-        ctx.globalCompositeOperation = 'lighter';
-        glow(ctx, c.b, dr.x - Math.cos(a) * s, dr.y - Math.sin(a) * s, 0.01, fade);
-        ctx.globalCompositeOperation = 'source-over';
-        if (dr.target && W.active(dr.target)) {
-          ctx.globalAlpha = 0.35 * fade;
-          ctx.setLineDash([0.004, 0.006]);
-          ctx.strokeStyle = c.b;
-          ctx.lineWidth = lw;
-          ctx.beginPath();
-          ctx.moveTo(dr.x, dr.y);
-          ctx.lineTo(dr.target.x, dr.target.y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
+        glow(ctx, c.a, h.x, h.y, 0.03 * (1 - k), 1 - k);
       }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineCap = 'round';
+      for (const dr of st.drones) {
+        // estela de iones que se afina
+        const tr = dr.trail;
+        ctx.strokeStyle = c.a;
+        for (let i = 2; i < tr.length; i += 2) {
+          const k = 1 - i / tr.length;
+          ctx.globalAlpha = 0.55 * k * fade;
+          ctx.lineWidth = lw * (0.6 + k * 2.2);
+          ctx.beginPath();
+          ctx.moveTo(tr[i - 2], tr[i - 1]);
+          ctx.lineTo(tr[i], tr[i + 1]);
+          ctx.stroke();
+        }
+        // fijación de objetivo: corchetes que giran alrededor de la pieza
+        const d = dr.target;
+        if (d && W.active(d)) {
+          const r = d.r * 1.8;
+          const sp = -rt * 3;
+          ctx.globalAlpha = 0.6 * fade;
+          ctx.strokeStyle = c.b;
+          ctx.lineWidth = lw * 1.1;
+          for (let k = 0; k < 3; k++) {
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, r, sp + (k * TAU) / 3, sp + (k * TAU) / 3 + 0.7);
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = fade;
+        const sp = Math.hypot(dr.vx, dr.vy);
+        hiveDrone(ctx, c, rt + st.drones.indexOf(dr), dr.x, dr.y, Math.atan2(dr.vy, dr.vx), 0.014, Math.min(1, sp / ab.speed));
+      }
+      ctx.lineCap = 'butt';
       ctx.globalAlpha = 1;
     },
   },

@@ -26,6 +26,7 @@ export function createDemo(canvas) {
   const W = {
     sat,
     debris,
+    shipU: B.sat.r * 0.9 * 1.35,
     timeScale: 1,
     active: (d) => !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
     kill(d) {

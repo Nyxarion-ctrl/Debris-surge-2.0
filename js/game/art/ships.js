@@ -1165,22 +1165,26 @@ function aurora(g, c) {
 // =====================================================================================
 // Ranuras de los drones acoplados: [x, y, rumbo] (en las dos cubiertas, mirando a proa)
 export const WARDEN_BAYS = [];
-for (const s of [-1, 1]) for (const y of [-0.62, -0.02, 0.58]) WARDEN_BAYS.push([s * 1.05, y, -Math.PI / 2]);
+export const WARDEN_PX = 1.32; // centro de las cubiertas laterales
+for (const s of [-1, 1]) for (const y of [-0.62, -0.02, 0.58]) WARDEN_BAYS.push([s * WARDEN_PX, y, -Math.PI / 2]);
 
 function warden(g, c) {
-  const HULL = mirrorX([0, -1.55, 0.2, -1.38, 0.42, -0.9, 0.48, 0.5, 0.36, 1.12, 0, 1.2]);
+  // Casco central ancho (nodriza): núcleo de IA grande, cabina, radar y torretas
+  const HULL = mirrorX([0, -1.62, 0.28, -1.44, 0.6, -0.92, 0.7, -0.1, 0.68, 0.55, 0.52, 1.14, 0.2, 1.26, 0, 1.26]);
+  const PX = WARDEN_PX;
   // Pilones que unen el casco con las cubiertas
   for (const s of [-1, 1]) {
     for (const y of [-0.45, 0.55]) {
-      path(g, [s * 0.4, y - 0.12, s * 0.85, y - 0.08, s * 0.85, y + 0.12, s * 0.4, y + 0.14]);
-      g.fillStyle = lin(g, 0, y - 0.12, 0, y + 0.14, [[0, '#9ca3af'], [0.5, '#374151'], [1, '#111827']]);
+      path(g, [s * 0.6, y - 0.13, s * (PX - 0.22), y - 0.09, s * (PX - 0.22), y + 0.12, s * 0.6, y + 0.15]);
+      g.fillStyle = lin(g, 0, y - 0.13, 0, y + 0.15, [[0, '#9ca3af'], [0.5, '#374151'], [1, '#111827']]);
       g.fill();
-      seam(g, [s * 0.45, y, s * 0.82, y], rgba(c.b, 0.7), 0.025);
+      seam(g, [s * 0.64, y, s * (PX - 0.25), y], rgba(c.b, 0.7), 0.025);
+      for (let k = 0; k < 3; k++) disc(g, s * (0.72 + k * 0.12), y + 0.08, 0.014, 'rgba(17,24,39,.8)');
     }
   }
   // ── Cubiertas de lanzamiento (góndolas laterales) ──
   for (const s of [-1, 1]) {
-    const x = s * 1.05;
+    const x = s * PX;
     const pod = [x - 0.3, -0.95, x + 0.3, -0.95, x + 0.33, 0.9, x + 0.22, 1.08, x - 0.22, 1.08, x - 0.33, 0.9];
     path(g, pod);
     g.fillStyle = hull(g, c, x - 0.35, -1, x + 0.35, 1.1);
@@ -1238,54 +1242,68 @@ function warden(g, c) {
   }
   // ── Casco central ──
   path(g, HULL);
-  g.fillStyle = hull(g, c, -0.5, -1.5, 0.5, 1.2);
+  g.fillStyle = hull(g, c, -0.7, -1.6, 0.7, 1.26);
   g.fill();
   path(g, HULL);
-  bevel(g, 0.06);
-  // Placas de blindaje gris metal a los lados del núcleo y en la proa
+  bevel(g, 0.07);
+  // Placas de blindaje gris metal: proa, flancos del núcleo y popa
   for (const sg of [-1, 1]) {
-    path(g, [sg * 0.08, -1.3, sg * 0.3, -1.12, sg * 0.36, -0.72, sg * 0.08, -0.82]);
-    g.fillStyle = lin(g, 0, -1.3, sg * 0.36, -0.72, [[0, '#e5e7eb'], [0.5, '#6b7280'], [1, '#1f2937']]);
+    path(g, [sg * 0.1, -1.36, sg * 0.4, -1.14, sg * 0.5, -0.74, sg * 0.1, -0.84]);
+    g.fillStyle = lin(g, 0, -1.36, sg * 0.5, -0.74, [[0, '#e5e7eb'], [0.5, '#6b7280'], [1, '#1f2937']]);
     g.fill();
-    path(g, [sg * 0.38, 0.0, sg * 0.44, 0.34, sg * 0.26, 0.38, sg * 0.22, 0.04]);
+    path(g, [sg * 0.56, -0.52, sg * 0.66, -0.1, sg * 0.64, 0.3, sg * 0.5, 0.26, sg * 0.5, -0.46]);
+    g.fillStyle = lin(g, sg * 0.5, 0, sg * 0.66, 0, [[0, '#374151'], [0.5, '#d1d5db'], [1, '#4b5563']]);
+    g.fill();
+    for (let k = 0; k < 4; k++) disc(g, sg * 0.59, -0.4 + k * 0.2, 0.016, 'rgba(17,24,39,.85)');
+    path(g, [sg * 0.5, 0.42, sg * 0.62, 0.6, sg * 0.46, 1.02, sg * 0.3, 0.98]);
+    g.fillStyle = lin(g, 0, 0.42, sg * 0.62, 1, [[0, '#9ca3af'], [1, '#1f2937']]);
     g.fill();
   }
-  // Placas de blindaje en V y rejillas de ventilación
-  for (const y of [-1.0, -0.62, 0.3, 0.7]) seam(g, [-0.38, y + 0.1, 0, y - 0.04, 0.38, y + 0.1], rgba(c.a, 0.45), 0.025);
-  grille(g, -0.3, 0.82, 0.6, 0.2, 4, 'rgba(132,204,22,.55)');
-  seam(g, [0, -1.55, 0, 1.18], 'rgba(255,255,255,.12)', 0.02);
-  // Franja de mando: cubierta elevada a lo largo del casco con ventanillas iluminadas
-  path(g, [-0.16, -0.7, 0.16, -0.7, 0.2, 0.92, -0.2, 0.92]);
-  g.fillStyle = 'rgba(255,255,255,.05)';
-  g.fill();
-  for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) disc(g, sg * 0.34, -0.55 + k * 0.2, 0.018, k % 3 ? '#fef3c7' : c.a);
-  // Torretas de defensa puntual a los lados del radar
-  turret(g, c, -0.3, 0.2, 0.09);
-  turret(g, c, 0.3, 0.2, 0.09);
+  // Placas en V y rejillas de ventilación
+  for (const y of [-1.02, 0.36, 0.74]) seam(g, [-0.5, y + 0.12, 0, y - 0.04, 0.5, y + 0.12], rgba(c.a, 0.45), 0.025);
+  grille(g, -0.32, 0.86, 0.64, 0.2, 5, 'rgba(132,204,22,.55)');
+  seam(g, [0, -1.62, 0, -0.72], 'rgba(255,255,255,.12)', 0.02);
+  // Ventanillas iluminadas de las cubiertas de la tripulación
+  for (const sg of [-1, 1]) for (let k = 0; k < 6; k++) disc(g, sg * 0.43, 0.42 + k * 0.1, 0.016, k % 3 ? '#fef3c7' : c.a);
+  for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) disc(g, sg * 0.3, -0.78 + k * 0.12, 0.016, k % 2 ? '#fef3c7' : c.a);
+  // Torretas de defensa puntual
+  turret(g, c, -0.36, 0.5, 0.1);
+  turret(g, c, 0.36, 0.5, 0.1);
   // Cabina de mando de la tripulación (cúpula de vidrio con dos pilotos)
-  cockpit(g, c, 0, -1.03, 0.17, 0.27, 1);
-  seam(g, [-0.24, -0.72, 0.24, -0.72], rgba(c.a, 0.7), 0.025);
+  cockpit(g, c, 0, -1.08, 0.19, 0.29, 1);
+  seam(g, [-0.32, -0.74, 0.32, -0.74], rgba(c.a, 0.7), 0.025);
   // Mástil de sensores en la proa
-  seam(g, [0, -1.55, 0, -1.78], '#9ca3af', 0.03);
-  seam(g, [-0.1, -1.68, 0.1, -1.68], '#9ca3af', 0.025);
-  // Núcleo de IA: anillo de control con iris segmentado
-  disc(g, 0, -0.25, 0.34, '#05080a');
+  seam(g, [0, -1.62, 0, -1.84], '#9ca3af', 0.03);
+  seam(g, [-0.11, -1.73, 0.11, -1.73], '#9ca3af', 0.025);
+  // Núcleo de IA grande: anillo exterior con marcas, iris segmentado y ojo
+  const CY = -0.2;
+  disc(g, 0, CY, 0.5, '#05080a');
   g.strokeStyle = rgba(c.a, 0.9);
-  g.lineWidth = 0.04;
+  g.lineWidth = 0.045;
   g.stroke();
+  g.strokeStyle = rgba(c.b, 0.6);
+  g.lineWidth = 0.02;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU;
+    const r0 = i % 6 ? 0.44 : 0.4;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * r0, CY + Math.sin(a) * r0);
+    g.lineTo(Math.cos(a) * 0.47, CY + Math.sin(a) * 0.47);
+    g.stroke();
+  }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU;
-    path(g, [Math.cos(a) * 0.14, -0.25 + Math.sin(a) * 0.14, Math.cos(a + 0.5) * 0.28, -0.25 + Math.sin(a + 0.5) * 0.28, Math.cos(a + 0.75) * 0.27, -0.25 + Math.sin(a + 0.75) * 0.27]);
+    path(g, [Math.cos(a) * 0.18, CY + Math.sin(a) * 0.18, Math.cos(a + 0.5) * 0.37, CY + Math.sin(a + 0.5) * 0.37, Math.cos(a + 0.75) * 0.36, CY + Math.sin(a + 0.75) * 0.36]);
     g.fillStyle = i % 2 ? '#1a2e05' : '#365314';
     g.fill();
   }
-  disc(g, 0, -0.25, 0.13, rad(g, -0.03, -0.28, 0.15, [[0, '#ffffff'], [0.4, c.a], [1, '#1a2e05']]));
+  disc(g, 0, CY, 0.17, rad(g, -0.04, CY - 0.04, 0.2, [[0, '#ffffff'], [0.4, c.a], [1, '#1a2e05']]));
   // Base del radar (la antena gira en ship.js)
-  disc(g, 0, 0.5, 0.2, lin(g, -0.2, 0.3, 0.2, 0.7, [[0, '#d1d5db'], [1, '#1f2937']]));
-  disc(g, 0, 0.5, 0.06, '#111827');
+  disc(g, 0, 0.62, 0.17, lin(g, -0.17, 0.45, 0.17, 0.8, [[0, '#d1d5db'], [1, '#1f2937']]));
+  disc(g, 0, 0.62, 0.05, '#111827');
   path(g, HULL);
   g.strokeStyle = rgba(c.a, 0.85);
-  g.lineWidth = 0.045;
+  g.lineWidth = 0.05;
   g.stroke();
 }
 
@@ -1611,12 +1629,12 @@ export const MODELS = {
     dmg: [[0.95, 0.3], [-1.0, -0.1], [0.15, 0.55]],
   },
   warden: {
-    ext: [1.45, 1.85], dmgStyle: 'metal', draw: warden, scale: 1.12, glowA: 1.1,
-    engines: [[-1.05, 1.1, 0.17, 0.75], [1.05, 1.1, 0.17, 0.75]],
-    lights: [[-1.05, -1.0, '#f43f5e', 1.2, 0, 0.45], [1.05, -1.0, '#34d399', 1.2, 0.5, 0.45], [0, -1.78, 'b', 0.8, 0, 0.45],
+    ext: [1.72, 1.92], dmgStyle: 'metal', draw: warden, scale: 1.16, glowA: 1.1,
+    engines: [[-WARDEN_PX, 1.1, 0.17, 0.75], [WARDEN_PX, 1.1, 0.17, 0.75]],
+    lights: [[-WARDEN_PX, -1.0, '#f43f5e', 1.2, 0, 0.45], [WARDEN_PX, -1.0, '#34d399', 1.2, 0.5, 0.45], [0, -1.84, 'b', 0.8, 0, 0.45],
       ...WARDEN_BAYS.map(([x, y], i) => [x + Math.sign(x) * 0.26, y, 'b', 0.9, i / 6, 0.3])],
-    core: [0, -0.25, 0.7],
-    dmg: [[1.1, 0.25], [-1.0, -0.35], [0.15, 0.65]],
+    core: [0, -0.2, 0.85],
+    dmg: [[1.35, 0.25], [-1.3, -0.35], [0.4, 0.2]],
   },
   chrono: {
     ext: [2.15, 2.15], dmgStyle: 'gear', draw: chrono, scale: 1.05, glowA: 1.1,

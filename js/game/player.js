@@ -170,6 +170,8 @@ export function firePulse(G, opts = {}) {
 // Adaptador del juego para js/game/abilities.js (la demo del hangar usa otro con la misma forma)
 const W = {
   G: null, sat: null, debris: null, chain: 0,
+  // tamaño de 1 unidad del dibujo de la nave en el mundo (para lanzar desde sus piezas)
+  get shipU() { return B.sat.r * W.G.ES * 0.9; },
   // type nulo = pieza ya devuelta al pool (una referencia guardada por la habilidad)
   active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
   kill(d) {
