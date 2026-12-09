@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 // x, y en fracción de pantalla · r en fracción de min(ancho, alto) · depth: parallax
 const LAYOUT = {
   land: {
-    aurelia: { x: 0.085, y: 0.56, r: 0.1, depth: 0.4 },
+    aurelia: { x: 0.12, y: 0.57, r: 0.085, depth: 0.4 }, // anillo entero dentro de la pantalla
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
     zefira: { x: 0.3, y: 0.165, r: 0.048, depth: 0.22 },
     station: { x: 0.885, y: 0.64, s: 0.022, depth: 0.5 },
@@ -25,7 +25,7 @@ const LAYOUT = {
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
   port: {
-    aurelia: { x: 0.12, y: 0.84, r: 0.11, depth: 0.4 },
+    aurelia: { x: 0.25, y: 0.84, r: 0.09, depth: 0.4 },
     kora: { x: 0.86, y: 0.275, r: 0.04, depth: 0.28 },
     zefira: { x: 0.84, y: 0.58, r: 0.038, depth: 0.22 },
     station: { x: 0.85, y: 0.8, s: 0.03, depth: 0.5 },

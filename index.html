@@ -487,11 +487,25 @@
 
   <!-- ============ PAUSA ============ -->
   <section class="screen screen--modal" data-screen="pause">
-    <div class="panel panel--narrow panel--glow stack">
-      <h2 class="panel__title panel__title--center" data-i18n="pause.title"></h2>
-      <button class="btn btn--primary btn--xl" data-action="resume"><svg class="i"><use href="#i-play"/></svg><span data-i18n="pause.resume"></span></button>
-      <button class="btn" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="pause.restart"></span></button>
-      <button class="btn" data-action="quit"><svg class="i"><use href="#i-back"/></svg><span data-i18n="pause.quit"></span></button>
+    <div class="panel panel--glow pz">
+      <header class="pz-head">
+        <div class="panel__titles"><span class="label mono pz-kicker"><i></i><span data-i18n="pz.kicker"></span></span><h2 class="panel__title" data-i18n="pause.title"></h2></div>
+        <div class="pz-quick">
+          <span class="chip mono pz-mode" data-pz="mode"></span>
+          <button class="pz-q" data-action="music" data-i18n-aria="settings.music"><svg class="i"><use href="#i-music"/></svg></button>
+          <button class="pz-q" data-action="sound" data-i18n-aria="settings.sound"><svg class="i"><use href="#i-sound"/></svg></button>
+        </div>
+      </header>
+      <div class="pz-body" data-pz="body"></div>
+      <div class="pz-actions">
+        <button class="btn btn--primary btn--xl pz-resume" data-action="resume"><svg class="i"><use href="#i-play"/></svg><span data-i18n="pause.resume"></span></button>
+        <div class="pz-row">
+          <button class="btn" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="pause.restart"></span></button>
+          <button class="btn" data-action="open" data-target="settings"><svg class="i"><use href="#i-gear"/></svg><span data-i18n="settings.title"></span></button>
+          <button class="btn" data-action="quit"><svg class="i"><use href="#i-back"/></svg><span data-i18n="pz.menu"></span></button>
+        </div>
+        <p class="pz-hint mono" data-i18n="pz.hint"></p>
+      </div>
     </div>
   </section>
 

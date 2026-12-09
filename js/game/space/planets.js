@@ -602,7 +602,49 @@ const TYPES = {
       clipDisc(ctx, x, y, r);
       aurora(ctx, x, y, r, rt, alpha, -2.4, -1.4, ['rgba(103,232,249,.9)', 'rgba(167,243,208,.8)']);
     },
-    ring: { inner: 1.55, outer: 2.05, tilt: 0.22, angle: 0.5, pal: 'ringIce', thin: true },
+    ring: { inner: 1.5, outer: 2.05, tilt: 0.26, angle: 0.42, pal: 'ringIce', thin: true, shadow: 0.35 },
+    // el anillo gira: grumos de hielo que lo recorren (se esconden tras el planeta) y
+    // un brillo que barre las bandas
+    ringFx(ctx, x, y, r, rt, body, alpha) {
+      const { inner, outer, tilt, angle } = body.cfg.ring;
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalCompositeOperation = 'lighter';
+      // barrido de luz que da la vuelta al anillo
+      const sw = rt * 0.35;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 2; k++) {
+        const a0 = sw + k * Math.PI;
+        const front = Math.sin(a0 + 0.19) > 0;
+        ctx.save();
+        if (!front) {
+          // por detrás: el planeta lo tapa
+          ctx.beginPath();
+          ctx.rect(-r * 3, -r * 3, r * 6, r * 6);
+          ctx.arc(0, 0, r * 0.99, 0, TAU, true);
+          ctx.clip();
+        }
+        ctx.scale(1, tilt);
+        ctx.globalAlpha = alpha * (front ? 0.5 : 0.25);
+        ctx.strokeStyle = 'rgba(224,242,254,.55)';
+        ctx.lineWidth = r * (outer - inner) * 0.55;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (inner + outer) / 2, a0, a0 + 0.38);
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (let i = 0; i < 16; i++) {
+        const rr = r * (inner + 0.05 + (outer - inner - 0.1) * hash(i * 1.7 + 4));
+        const a = rt * (0.55 - (rr / r - inner) * 0.12) + hash(i * 5.3) * TAU; // interior más rápido
+        const sx = Math.cos(a) * rr;
+        const sy = Math.sin(a) * rr * tilt;
+        if (Math.sin(a) < 0 && Math.abs(sx) < r) continue; // detrás del planeta
+        const tw = 0.55 + 0.45 * Math.sin(rt * 2.4 + i * 1.9);
+        const s = r * 0.04 * (0.6 + tw * 0.7);
+        ctx.globalAlpha = alpha * tw * (Math.sin(a) < 0 ? 0.55 : 0.95);
+        ctx.drawImage(glowDisc('rgba(186,230,253,.95)'), sx - s, sy - s, s * 2, s * 2);
+      }
+    },
     gen(N, w, h) {
       const surface = paint(w, h, (i, u, v) => {
         const turb = N.cyl(N.fbm, u, v, 3, 4);
@@ -937,7 +979,7 @@ function buildRing(cfg, S, seed) {
       const s0 = -(X * lx + Y * ly + Z * lz); // avance del rayo hasta el punto más cercano al planeta
       if (s0 > 0) {
         const dist = Math.sqrt(Math.max(0, X * X + Y * Y + Z * Z - s0 * s0));
-        a *= 1 - 0.8 * smooth(1.08, 0.9, dist) * smooth(0, 0.25, s0);
+        a *= 1 - (cfg.ring.shadow ?? 0.8) * smooth(1.08, 0.9, dist) * smooth(0, 0.25, s0);
       }
       // cara iluminada un poco más brillante hacia la luz, la opuesta más apagada
       a *= 0.82 + 0.18 * smooth(-2.4, 2.4, px * lx + py * ly);

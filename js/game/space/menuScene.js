@@ -1,7 +1,7 @@
 // Escena del MENÚ: composición propia, independiente de la partida.
 //  · Planetas colocados para lucirse (no tapados por la interfaz), con flotación suave
 //    y parallax según el puntero.
-//  · Selene orbita a Nyx en una órbita propia, inclinada y por fuera del anillo.
+//  · Selene, la luna, queda fija junto a la Tierra.
 //  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
 //    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
 import { wantPlanet, drawPlanetBody } from './planets.js';
@@ -17,14 +17,15 @@ const TAU = Math.PI * 2;
 // x, y en fracción de pantalla · r en fracción de min(ancho, alto)
 // depth: cuánto se mueve con el parallax · bob: amplitud de flotación
 // Cada planeta va en un hueco libre de la interfaz (título, holograma y consola), entero
-// o casi entero a la vista para que se luzca su diseño. Selene es independiente: flota
-// sola cerca de Nyx, sin orbitar su anillo.
+// o casi entero a la vista para que se luzca su diseño. Selene es la luna de la Tierra:
+// queda fija a su lado (solo flota levemente), siempre entera a la vista.
 const LAYOUT = {
   land: {
     glacia: { x: 0.79, y: 0.095, r: 0.04, depth: 0.7, bob: 0.006 },
     vex: { x: 0.535, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
     nyx: { x: 0.5, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
     ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },
+    selene: { x: 0.205, y: 0.13, r: 0.026, depth: 0.32, bob: 0.003 },
     home: { x: 0.07, y: 0.19, r: 0.115, depth: 0.3, bob: 0.004 },
   },
   // En vertical la consola ocupa desde ~40 % de la altura: todo va en la franja superior
@@ -33,13 +34,11 @@ const LAYOUT = {
     vex: { x: 0.925, y: 0.37, r: 0.035, depth: 0.8, bob: 0.006 },
     nyx: { x: 0.86, y: 0.2, r: 0.09, depth: 0.35, bob: 0.004 },
     ignis: { x: 0.085, y: 0.335, r: 0.07, depth: 0.5, bob: 0.005 },
+    selene: { x: 0.275, y: 0.185, r: 0.024, depth: 0.27, bob: 0.003 },
     home: { x: 0.13, y: 0.19, r: 0.1, depth: 0.25, bob: 0.004 },
   },
 };
-const ORDER = ['glacia', 'vex', 'nyx', 'ignis', 'home']; // de lejos a cerca
-// Selene orbita a Nyx en su PROPIA órbita: más amplia que el anillo e inclinada al revés,
-// así se ve claramente separada de él; pasa por detrás del planeta y por delante.
-const MOON = { host: 'nyx', id: 'selene', orbit: 2.9, tilt: 0.4, angle: 0.42, period: 60, size: 0.24 };
+const ORDER = ['glacia', 'vex', 'nyx', 'ignis', 'selene', 'home']; // de lejos a cerca
 const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 
 // Debris que flota en el menú
@@ -114,7 +113,6 @@ export function buildMenuScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const m = Math.min(G.W, G.H);
   for (const [id, p] of Object.entries(LAYOUT[orient])) wantPlanet(id, p.r * m * 2 * G.dpr * 1.05);
-  wantPlanet(MOON.id, LAYOUT[orient][MOON.host].r * MOON.size * m * 2 * G.dpr * 1.2);
 
   const n = G.quality === 'low' ? 9 : 16;
   items.length = 0;
@@ -208,8 +206,7 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
     const y = (p.y * G.H + py * p.depth + Math.sin(rt * 0.3 + i * 1.7) * p.bob * G.H) * d;
     const r = p.r * m * d;
     pos[id] = { x, y, r };
-    if (id === MOON.host) drawMoonAndHost(ctx, x, y, r, fz ? 14 : rt, alpha, fz);
-    else drawPlanetBody(ctx, id, x, y, r, alpha, rt, fz);
+    drawPlanetBody(ctx, id, x, y, r, alpha, rt, fz);
   });
 
   // Debris cercano (delante de los planetas)
@@ -227,20 +224,4 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-}
-
-// La luna recorre su elipse: detrás del planeta en la mitad lejana, delante en la cercana
-function drawMoonAndHost(ctx, x, y, r, rt, alpha, fz = false) {
-  const a = (rt / MOON.period) * TAU + 0.6;
-  const ex = Math.cos(a) * r * MOON.orbit;
-  const ey = Math.sin(a) * r * MOON.orbit * MOON.tilt;
-  const ca = Math.cos(MOON.angle);
-  const sa = Math.sin(MOON.angle);
-  const mx = x + ex * ca - ey * sa;
-  const my = y + ex * sa + ey * ca;
-  const behind = Math.sin(a) < 0;
-  const mr = r * MOON.size * (1 + Math.sin(a) * 0.1); // algo más grande cuando se acerca
-  if (behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha * 0.9, rt, fz);
-  drawPlanetBody(ctx, MOON.host, x, y, r, alpha, rt, fz);
-  if (!behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha, rt, fz);
 }

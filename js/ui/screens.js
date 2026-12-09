@@ -8,6 +8,7 @@ import { medal } from './achIcons.js';
 import { createHowto } from './howto.js';
 import { createMissions } from './missions.js';
 import { createRanking } from './ranking.js';
+import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
 
 export function createScreens(cb, G) {
@@ -24,6 +25,7 @@ export function createScreens(cb, G) {
   const howto = createHowto(screens.howto, () => G.skin);
   const missions = createMissions(screens.missions);
   const ranking = createRanking(screens.ranking, cb.getSave);
+  const pauseUi = createPause(screens.pause, G, cb.getSave);
   let wipeArmed = 0;
   let current = null;
   let back = 'menu';
@@ -37,6 +39,7 @@ export function createScreens(cb, G) {
     else hangar.close();
     if (name === 'achievements') ach.open();
     if (name === 'howto') howto.open();
+    if (name === 'pause') pauseUi.open();
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
     if (name === 'settings') screens.settings.scrollTop = 0;
@@ -103,9 +106,10 @@ export function createScreens(cb, G) {
     mark('[data-action="quality"]', 'q', save.quality);
     const tog = (b, on) => {
       b.setAttribute('aria-pressed', on);
-      b.querySelector('span').textContent = t(on ? 'on' : 'off');
+      const sp = b.querySelector('span');
+      if (sp) sp.textContent = t(on ? 'on' : 'off');
     };
-    for (const k of ['sound', 'music']) tog($(`[data-action="${k}"]`), save[k]);
+    for (const k of ['sound', 'music']) document.querySelectorAll(`[data-action="${k}"]`).forEach((b) => tog(b, save[k]));
     document.querySelectorAll('[data-action="opt"]').forEach((b) => {
       if (b.dataset.val) b.setAttribute('aria-pressed', String(save[b.dataset.key]) === b.dataset.val);
       else tog(b, !!save[b.dataset.key]);
