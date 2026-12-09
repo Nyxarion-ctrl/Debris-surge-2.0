@@ -17,12 +17,14 @@ const ICONS = {
     <path class="g" d="M12 6.2 13.4 10h-2.8z"/>
     <path class="a" d="M10.4 19.6h1.2v1.2h-1.2zM12.4 19.6h1.2v1.2h-1.2z"/>
     <circle class="a" cx="3.4" cy="16.9" r=".8"/><circle class="a" cx="20.6" cy="16.9" r=".8"/>`,
-  // Arc Tempest: núcleo hexagonal con rayo y dos góndolas de rotor
+  // Arc Tempest: fuselaje-lanza, alas en rayo y arco entre los dos electrodos de la proa
   volt: `
-    <rect class="b" x="2.5" y="7.5" width="4" height="9" rx="2"/><rect class="b" x="17.5" y="7.5" width="4" height="9" rx="2"/>
-    <path class="l" d="M6.5 12H8m8 0h1.5M2.5 10h4M17.5 10h4"/>
-    <path class="b" d="M12 5.5l4 2.3v4.6L12 18.5l-4-6.1V7.8z"/>
-    <path class="a-l" d="M12.8 7.8 10.9 11.4h2.4l-1.8 3.6"/>`,
+    <path class="b" d="M12.2 8.8 15.6 11.2l4.9 3.4-.6 1.2-2.6-1.2-.9 1.6-2-1.3-.7 1.8-1.3-.9zM11.8 8.8 8.4 11.2l-4.9 3.4.6 1.2 2.6-1.2.9 1.6 2-1.3.7 1.8 1.3-.9z"/>
+    <path class="l" d="M9.4 4v5.2M14.6 4v5.2M10.6 8.6h-1.2M13.4 8.6h1.2"/>
+    <path class="b" d="M12 3.6l.9 1.6.5 4.4.5 5.8-.5 2.9h-2.8l-.5-2.9.5-5.8.5-4.4z"/>
+    <path class="a-l" d="M9.4 3.2l1.1.9 1-.7 1 .7 1-.7 1.1.8"/>
+    <circle class="a" cx="9.4" cy="3.3" r=".8"/><circle class="a" cx="14.6" cy="3.3" r=".8"/>
+    <path class="a" d="M10.8 17.9h1v1.2h-1zM12.2 17.9h1v1.2h-1z"/>`,
   // Solar Nova: disco solar con ocho rayos y núcleo de plasma
   nova: `
     <path class="b" d="M17.5 10.8L22.5 12L17.5 13.2ZM16.7 15L19.4 19.4L15 16.7ZM13.2 17.5L12 22.5L10.8 17.5ZM9 16.7L4.6 19.4L7.3 15ZM6.5 13.2L1.5 12L6.5 10.8ZM7.3 9L4.6 4.6L9 7.3ZM10.8 6.5L12 1.5L13.2 6.5ZM15 7.3L19.4 4.6L16.7 9Z"/>

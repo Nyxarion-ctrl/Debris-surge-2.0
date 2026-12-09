@@ -128,7 +128,10 @@ export const ABILITIES = {
         from = list.splice(bi, 1)[0];
         chain.push(from);
       }
-      return { t: 0, chain, next: 0, bolts: [], px: W.sat.x, py: W.sat.y };
+      // El primer rayo nace del arco entre los electrodos, delante de la proa
+      const r = W.sat.rot ?? 0;
+      const u = 0.04;
+      return { t: 0, chain, next: 0, bolts: [], px: W.sat.x + Math.sin(r) * u, py: W.sat.y - Math.cos(r) * u };
     },
     update(W, st, ab, dt) {
       st.t += dt;
@@ -164,6 +167,13 @@ export const ABILITIES = {
         zigzag(ctx, b.x0, b.y0, b.x1, b.y1, c.a, lw * 5, seed, 8, 0.35);
         ctx.globalAlpha = a;
         zigzag(ctx, b.x0, b.y0, b.x1, b.y1, '#ffffff', lw * 1.6, seed, 8, 0.35);
+        // Rama secundaria que se abre desde la mitad del rayo (tormenta, no un solo hilo)
+        const mx = (b.x0 + b.x1) / 2;
+        const my = (b.y0 + b.y1) / 2;
+        const bx = b.x1 - b.x0;
+        const by = b.y1 - b.y0;
+        ctx.globalAlpha = a * 0.7;
+        zigzag(ctx, mx, my, mx + bx * 0.35 - by * 0.3, my + by * 0.35 + bx * 0.3, c.b, lw * 1.1, seed + 3, 5, 0.4);
         glow(ctx, c.b, b.x1, b.y1, 0.03, a);
       }
       ctx.globalAlpha = 1;

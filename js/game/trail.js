@@ -160,6 +160,38 @@ const STYLES = {
     ribbon(ctx, jit, (i) => w * 0.16 * (0.5 + T[i] * 0.5), (i) => rgba(i % 3 ? c.a : '#ffffff', T[i] * (0.35 + F[i] * 0.6)));
     for (let i = 2; i < M; i++) if (F[i] > 0.35 && hash(i * 7 + f) > 0.82) dot(ctx, c.b, PX[i], PY[i], w * 1.3, T[i]);
   },
+  // Arc Tempest: dos chorros iónicos (uno por tobera) y arcos eléctricos que saltan entre
+  // ellos a ratos, con chispas que se apagan al final
+  storm(ctx, c, w, rt) {
+    const o = SPREAD || w * 0.8;
+    for (const s of [-1, 1]) {
+      ribbon(ctx, () => o * s, (i) => w * (0.32 * T[i] + 0.05), (i) => rgba(i < 3 ? '#ffffff' : c.a, T[i] * (0.3 + F[i] * 0.6)));
+      ribbon(ctx, () => o * s, (i) => w * 0.08 * T[i], (i) => rgba('#e0f2fe', T[i] * 0.7 * F[i]), 1, M * 0.55);
+    }
+    const f = Math.floor(rt * 18);
+    ctx.lineCap = 'round';
+    for (let i = 3; i < M - 2; i += 3) {
+      if (F[i] < 0.3 || hash(i * 3 + f) < 0.55) continue;
+      // arco entre los dos chorros (en zigzag de 4 tramos)
+      const ax = PX[i] - LX[i] * o;
+      const ay = PY[i] - LY[i] * o;
+      const bx = PX[i] + LX[i] * o;
+      const by = PY[i] + LY[i] * o;
+      ctx.globalAlpha = T[i] * 0.9;
+      ctx.strokeStyle = i % 2 ? c.b : '#e0f2fe';
+      ctx.lineWidth = w * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      for (let k = 1; k < 4; k++) {
+        const j = (hash(i * 13 + k + f) - 0.5) * w * 1.4;
+        ctx.lineTo(ax + ((bx - ax) * k) / 4 + NX[i] * j, ay + ((by - ay) * k) / 4 + NY[i] * j);
+      }
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 4; i < M; i += 4) if (F[i] > 0.4 && hash(i + f * 7) > 0.7) dot(ctx, c.b, PX[i] + LX[i] * o * (hash(i + f) * 2 - 1), PY[i] + LY[i] * o * (hash(i + f) * 2 - 1), w * 1.1, T[i]);
+  },
   // Solar Nova: llamarada de plasma ancha con núcleo blanco y brasas que titilan
   flare(ctx, c, w, rt) {
     ribbon(ctx, ZERO, (i) => w * 0.7 * T[i] * (1 + F[i] * 0.9), (i) => rgba(c.b, T[i] * (0.2 + F[i] * 0.4)));

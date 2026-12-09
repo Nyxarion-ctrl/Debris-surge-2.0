@@ -42,20 +42,36 @@ const pad = (t, notes, dur, vol, wave = 'sine', dest = HALL) =>
   notes.forEach((n) => voice(dest, t, { wave, n, vib: [5, 10], a: Math.min(0.5, dur * 0.3), d: 0.3, s: 0.8, dur, r: 0.6, vol }));
 
 // ═══ MOTOR EN MARCHA (bucle continuo, responde a la velocidad y al daño) ═════════════
-// osc: [forma, Hz, volumen, desafinación] · flt: [tipo, Hz, Q] · lfo: [Hz, profundidad]
+// Cada motor es sobre todo "aire" (ruido filtrado que se abre con la velocidad, como un
+// chorro real) más un cuerpo tonal grave y discreto: nada de acordes sostenidos que
+// choquen con la música. osc: [forma, Hz, vol, desafinación] · noise: [[tipo, Hz, Q, vol]]
+// flt: filtro general [tipo, Hz, Q] · open: cuánto se abre con la velocidad · bend: subida de
+// tono con la velocidad · lfo: [Hz, profundidad] · drive: saturación · tic: detalles
+// sueltos ('zap' chispas, 'tick' mecanismo, 'chime' destellos) · gain: nivel relativo
+// (igualado por sonoridad percibida: los graves pesan menos al oído, los agudos más)
 const ENGINES = {
-  recon: { osc: [['sawtooth', 55, 0.5, 0], ['sine', 110, 0.4, 0]], flt: ['lowpass', 320, 1.5] },
-  phantom: { osc: [['sine', 70, 0.6, 0]], noise: ['bandpass', 900, 3, 0.5], flt: ['lowpass', 1400, 0.7] },
-  volt: { osc: [['square', 120, 0.25, 0], ['sawtooth', 200, 0.3, 7]], flt: ['bandpass', 1300, 1.2], lfo: [28, 0.5] },
-  nova: { osc: [['sine', 82, 0.5, 0], ['triangle', 164, 0.35, 6], ['sine', 246, 0.15, -6]], flt: ['lowpass', 900, 0.7], lfo: [0.4, 0.2] },
-  titan: { osc: [['sawtooth', 41, 0.7, 0], ['sawtooth', 41.6, 0.5, 0]], noise: ['lowpass', 220, 0.8, 0.6], flt: ['lowpass', 190, 2], drive: 3 },
-  aurora: { osc: [['sine', 220, 0.35, 0], ['sine', 330, 0.25, 4], ['sine', 440, 0.12, -4]], flt: ['lowpass', 2400, 0.7], lfo: [3.2, 0.25] },
-  warden: { osc: [['sawtooth', 96, 0.4, 0], ['sawtooth', 97.5, 0.4, 0]], flt: ['bandpass', 600, 1.6], lfo: [9, 0.35] },
-  chrono: { osc: [['sine', 98, 0.5, 0], ['triangle', 196, 0.2, 0]], flt: ['lowpass', 700, 0.7] },
-  quantum: { osc: [['sine', 36, 0.55, 0], ['sine', 37.3, 0.5, 0]], noise: ['lowpass', 400, 1, 0.3], flt: ['lowpass', 500, 1], lfo: [0.25, 0.3] },
-  seraph: { osc: [['sine', 261.6, 0.3, 0], ['sine', 329.6, 0.22, 5], ['sine', 392, 0.2, -5]], flt: ['lowpass', 3000, 0.7], lfo: [5, 0.08] },
+  // Satélite: siseo suave de propulsores de gas frío y zumbido de reacción
+  recon: { osc: [['sine', 58, 0.35, 0], ['triangle', 116, 0.12, 0]], noise: [['bandpass', 900, 0.8, 0.55]], flt: ['lowpass', 900, 0.7], open: 1.4, bend: 0.06 },
+  // Furtivo: susurro aireado y casi sin tono
+  phantom: { osc: [['sine', 46, 0.3, 0]], noise: [['bandpass', 2400, 1.1, 0.45], ['lowpass', 500, 0.7, 0.3]], flt: ['lowpass', 2200, 0.6], open: 1.2, bend: 0.04 },
+  // Tormenta: zumbido iónico de red eléctrica (60/120 Hz) + crepitar del arco
+  volt: { osc: [['sine', 60, 0.4, 0], ['sine', 120, 0.22, 0], ['triangle', 180, 0.06, 0]], noise: [['highpass', 3200, 0.7, 0.16]], flt: ['lowpass', 1400, 0.8], open: 1.1, bend: 0.05, lfo: [0.9, 0.12], tic: 'zap' },
+  // Plasma: rugido cálido que respira
+  nova: { osc: [['sine', 70, 0.35, 0]], noise: [['lowpass', 700, 0.9, 0.7], ['bandpass', 1600, 1.4, 0.15]], flt: ['lowpass', 1100, 0.7], open: 1.3, bend: 0.05, lfo: [0.35, 0.18] },
+  // Acorazado: retumbar profundo de dos motores de fusión
+  titan: { gain: 0.75, osc: [['sawtooth', 38, 0.45, 0], ['sawtooth', 38.4, 0.35, 0], ['sine', 57, 0.3, 0]], noise: [['lowpass', 260, 0.8, 0.8]], flt: ['lowpass', 260, 0.9], open: 1.2, bend: 0.05, drive: 2 },
+  // Cristal: silbido vítreo muy suave, como una copa frotada
+  aurora: { gain: 2.2, osc: [['sine', 880, 0.05, 0], ['sine', 1318, 0.025, 6]], noise: [['bandpass', 3800, 9, 0.5], ['lowpass', 400, 0.7, 0.25]], flt: ['lowpass', 5000, 0.6], open: 0.6, bend: 0.03, lfo: [2.6, 0.2], tic: 'chime' },
+  // Portadrones: turbinas gemelas con el zumbido de los drones acoplados
+  warden: { gain: 1.3, osc: [['triangle', 92, 0.2, 0], ['triangle', 93.2, 0.2, 0]], noise: [['bandpass', 1100, 2, 0.55], ['lowpass', 300, 0.8, 0.35]], flt: ['lowpass', 1600, 0.7], open: 1.3, bend: 0.07, lfo: [13, 0.08] },
+  // Reloj: zumbido grave de estación y mecanismo que hace tic-tac
+  chrono: { osc: [['sine', 66, 0.35, 0], ['sine', 99, 0.1, 0]], noise: [['lowpass', 420, 0.7, 0.4]], flt: ['lowpass', 800, 0.7], open: 1, bend: 0.04, tic: 'tick' },
+  // Vacío: batido subgrave (dos senos casi iguales) y viento oscuro
+  quantum: { osc: [['sine', 34, 0.55, 0], ['sine', 35.2, 0.5, 0]], noise: [['lowpass', 280, 1.2, 0.45]], flt: ['lowpass', 420, 0.8], open: 1.2, bend: 0.03, lfo: [0.22, 0.25] },
+  // Astral: aliento coral (ruido resonante) y una sola nota pura con vibrato lento
+  seraph: { gain: 2.4, osc: [['sine', 392, 0.07, 0]], noise: [['bandpass', 1500, 10, 0.5], ['bandpass', 2250, 10, 0.3]], flt: ['lowpass', 4000, 0.6], open: 0.5, bend: 0.02, lfo: [0.5, 0.15], tic: 'chime' },
 };
-const ENGINE_VOL = 0.07;
+const ENGINE_VOL = 0.065;
 
 let eng = null;
 
@@ -67,7 +83,7 @@ export function startEngine(skin) {
     const E = ENGINES[skin.voice] ?? ENGINES.recon;
     const out = ctx.createGain();
     out.gain.value = 0.0001;
-    out.gain.setTargetAtTime(ENGINE_VOL, ctx.currentTime, 0.4);
+    out.gain.setTargetAtTime(ENGINE_VOL * (E.gain ?? 1), ctx.currentTime, 0.4);
     out.connect(A.sfx);
     const trem = ctx.createGain();
     trem.connect(out);
@@ -77,7 +93,7 @@ export function startEngine(skin) {
     if (E.drive) {
       const ws = ctx.createWaveShaper();
       const c = new Float32Array(256);
-      for (let i = 0; i < 256; i++) c[i] = Math.tanh(((i / 255) * 2 - 1) * E.drive);
+      for (let i = 0; i < 256; i++) c[i] = Math.tanh(((i / 255) * 2 - 1) * E.drive) / Math.tanh(E.drive);
       ws.curve = c;
       flt.connect(ws);
       head = ws;
@@ -96,17 +112,23 @@ export function startEngine(skin) {
       nodes.push(o, g);
       return o;
     });
-    if (E.noise) {
+    // Capas de aire: cada una con su filtro, que se abre con la velocidad
+    const air = (E.noise ?? []).map(([type, f, q, vol], i) => {
       const src = ctx.createBufferSource();
       src.buffer = A.noise;
       src.loop = true;
+      src.loopStart = i * 0.37; // capas desfasadas: sin patrón repetido audible
       const nf = ctx.createBiquadFilter();
       const ng = ctx.createGain();
-      [nf.type, nf.frequency.value, nf.Q.value, ng.gain.value] = E.noise;
+      nf.type = type;
+      nf.frequency.value = f;
+      nf.Q.value = q;
+      ng.gain.value = vol;
       src.connect(nf).connect(ng).connect(flt);
-      src.start();
+      src.start(0, i * 0.37);
       nodes.push(src, nf, ng);
-    }
+      return { nf, f, ng, vol };
+    });
     if (E.lfo) {
       const l = ctx.createOscillator();
       const lg = ctx.createGain();
@@ -117,7 +139,7 @@ export function startEngine(skin) {
       l.start();
       nodes.push(l, lg);
     }
-    eng = { out, flt, oscs, base: E.osc.map((o) => o[1]), f0: E.flt[1], nodes, voice: skin.voice, crackT: 0 };
+    eng = { out, flt, oscs, air, E, base: E.osc.map((o) => o[1]), f0: E.flt[1], nodes, voice: skin.voice, crackT: 0, ticT: 0, thrust: 0 };
   });
 }
 
@@ -136,18 +158,49 @@ export function stopEngine(fade = 0.25) {
   }, fade * 1000 + 300);
 }
 
+// Detalles sueltos propios de cada motor (suenan por DRY, muy bajos)
+const TICS = {
+  zap(t, k) {
+    noise(DRY, t, 'bandpass', R(3500, 7000), 0, 0.015, 0.05 + k * 0.05, 6);
+    if (Math.random() < 0.35) noise(DRY, t + 0.03, 'bandpass', R(2500, 5000), 0, 0.012, 0.04, 6);
+  },
+  tick(t) {
+    tone(DRY, t, 'sine', 2600, 2400, 0.025, 0.018);
+    noise(DRY, t, 'highpass', 6000, 0, 0.01, 0.03);
+  },
+  chime(t) {
+    voice(HALL, t, { wave: 'sine', f: R(1800, 3200), fm: [2.01, 0.6, 0.4], d: 0.6, vol: 0.008 });
+  },
+};
+
 // Se llama varias veces por segundo: propulsión (velocidad) y averías (daño)
 export function tickEngine(thrust, dmg, dt) {
   if (!eng || !A.ctx || A.ctx.state !== 'running') return;
   const t = now();
-  const wob = dmg >= 2 ? 1 + (Math.random() - 0.5) * 0.06 : 1;
-  eng.oscs.forEach((o, i) => o.frequency.setTargetAtTime(eng.base[i] * (1 + thrust * 0.18) * wob, t, 0.08));
-  eng.flt.frequency.setTargetAtTime(eng.f0 * (1 + thrust * 1.6), t, 0.1);
+  const E = eng.E;
+  // Suavizado propio: el motor no salta con cada corrección del puntero
+  eng.thrust += (thrust - eng.thrust) * 0.35;
+  const th = eng.thrust;
+  const wob = dmg >= 2 ? 1 + (Math.random() - 0.5) * 0.04 : 1;
+  eng.oscs.forEach((o, i) => o.frequency.setTargetAtTime(eng.base[i] * (1 + th * (E.bend ?? 0.05)) * wob, t, 0.15));
+  eng.flt.frequency.setTargetAtTime(eng.f0 * (1 + th * (E.open ?? 1)), t, 0.15);
+  for (const a of eng.air) {
+    a.nf.frequency.setTargetAtTime(a.f * (1 + th * (E.open ?? 1) * 0.6), t, 0.15);
+    a.ng.gain.setTargetAtTime(a.vol * (0.45 + th * 0.9), t, 0.12);
+  }
   // Motor dañado: baja de potencia y "tose" a ratos
-  const drop = dmg >= 2 && Math.random() < 0.12 ? 0.25 : 1;
-  eng.out.gain.setTargetAtTime(ENGINE_VOL * (1 - dmg * 0.12) * drop * (0.85 + thrust * 0.35), t, 0.06);
+  const drop = dmg >= 2 && Math.random() < 0.1 ? 0.3 : 1;
+  eng.out.gain.setTargetAtTime(ENGINE_VOL * (E.gain ?? 1) * (1 - dmg * 0.12) * drop * (0.75 + th * 0.4), t, 0.08);
+  if (!A.sfxOn) return;
+  // Detalles del motor: chispas (más con velocidad), tic-tac regular, destellos cristalinos
+  if (E.tic && (eng.ticT -= dt) <= 0) {
+    if (E.tic === 'tick') eng.ticT = 0.5;
+    else if (E.tic === 'zap') eng.ticT = R(0.25, 0.9) / (0.5 + th);
+    else eng.ticT = R(1.2, 3);
+    TICS[E.tic](t, th);
+  }
   // Averías: chasquidos eléctricos desde el primer daño, más con cada vida perdida
-  if (dmg && A.sfxOn && (eng.crackT -= dt) <= 0) {
+  if (dmg && (eng.crackT -= dt) <= 0) {
     eng.crackT = R(0.7, 1.8) / dmg;
     for (let i = 0; i < 1 + dmg; i++) noise(DRY, t + R(0, 0.12), 'bandpass', R(2500, 6000), 0, 0.02, 0.05 * dmg, 4);
   }

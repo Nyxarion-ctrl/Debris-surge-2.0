@@ -8,16 +8,24 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
-import { MODELS, WARDEN_BAYS, PHANTOM_HULL, phantomSchematic } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 export const modelOf = (skin) => MODELS[skin.model] ?? MODELS.recon;
+function disc(g, x, y, r, fill) {
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  g.fillStyle = fill;
+  g.fill();
+}
 
-function staticSprite(skin, ppu) {
+// full: incluye las partes que normalmente se animan por debajo (alas de Seraph) en su
+// pose de reposo; se usa para siluetas, no para el juego.
+function staticSprite(skin, ppu, full = false) {
   const M = modelOf(skin);
   const bucket = Math.max(6, Math.ceil(ppu / 4) * 4);
-  const key = `${skin.id}:${bucket}`;
+  const key = `${skin.id}:${bucket}${full && M.under ? ':full' : ''}`;
   let spr = cache.get(key);
   if (spr) return spr;
   const w = Math.ceil(M.ext[0] * 2 * bucket);
@@ -26,6 +34,7 @@ function staticSprite(skin, ppu) {
   const g = spr.getContext('2d');
   g.translate(w / 2, h / 2);
   g.scale(bucket, bucket);
+  if (full) M.under?.(g, skin.colors, null);
   M.draw(g, skin.colors, skin);
   if (cache.size > 60) cache.clear();
   cache.set(key, spr);
@@ -212,45 +221,142 @@ const LIVE = {
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
-  // Partículas de acreción alrededor del núcleo de vacío
-  quantum(g, c, t) {
+  // Quantum Void: el toroide gira de verdad (bobinas y abrazaderas que lo recorren con
+  // profundidad: pasan por detrás del núcleo), pulsos de energía que corren por el anillo,
+  // anillo de fotones alrededor del horizonte y chorros polares que titilan
+  quantum(g, c, t, o) {
+    const B = o.boost ? 1 : 0;
+    const spin = t * (0.55 + B * 1.4);
+    // Visible si está delante (sin > 0) o si, estando detrás, no lo tapa el núcleo
+    const seen = (a, x, y) => Math.sin(a) > 0 || Math.hypot(x, y) > 0.92;
+    // Bobinas (marcas transversales) que circulan por el toroide
+    g.lineCap = 'round';
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + spin;
+      const [x, y] = torusPoint(a);
+      if (!seen(a, x, y)) continue;
+      const front = Math.sin(a) > 0;
+      g.strokeStyle = front ? 'rgba(15,5,35,.75)' : 'rgba(2,2,10,.45)';
+      g.lineWidth = front ? 0.04 : 0.03;
+      g.beginPath();
+      g.moveTo(x * 0.92, y * 0.85);
+      g.lineTo(x * 1.08, y * 1.15);
+      g.stroke();
+    }
+    // Abrazaderas magnéticas: cuatro emisores que orbitan con el anillo
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + spin * 0.6 + 0.35;
+      const [x, y] = torusPoint(a);
+      if (!seen(a, x, y)) continue;
+      const d = 0.78 + 0.22 * Math.max(0, Math.sin(a)); // más chicas al pasar por detrás
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.atan2(y, x));
+      g.scale(d, d);
+      g.globalAlpha = Math.sin(a) > 0 ? 1 : 0.6;
+      g.fillStyle = '#1e1b4b';
+      g.fillRect(-0.13, -0.27, 0.26, 0.54);
+      g.fillStyle = '#c4b5fd';
+      g.fillRect(-0.04, -0.27, 0.08, 0.54);
+      g.strokeStyle = rgba(c.a, 0.9);
+      g.lineWidth = 0.025;
+      g.strokeRect(-0.13, -0.27, 0.26, 0.54);
+      g.restore();
+      g.globalAlpha = 1;
+      disc(g, x, y, 0.055 * d, i % 2 ? c.b : '#f5d0fe');
+    }
     g.globalCompositeOperation = 'lighter';
+    // Pulsos de energía que corren por el toroide con estela
+    for (let k = 0; k < 2; k++) {
+      for (let j = 0; j < 5; j++) {
+        const a = t * (2.2 + B * 3) + k * Math.PI - j * 0.09;
+        const [x, y] = torusPoint(a);
+        if (!seen(a, x, y)) continue;
+        const s = (0.34 - j * 0.05) * (Math.sin(a) > 0 ? 1 : 0.7);
+        g.globalAlpha = (1 - j / 5) * (Math.sin(a) > 0 ? 0.95 : 0.45);
+        g.drawImage(glowDot(k ? c.b : '#ffffff'), x - s / 2, y - s / 2, s, s);
+      }
+    }
+    // Anillo de fotones: arcos que giran rápido justo fuera del horizonte
+    g.lineWidth = 0.035;
+    for (let k = 0; k < 3; k++) {
+      const a0 = -t * (2.4 + k * 0.7) + k * 2.1;
+      g.globalAlpha = 0.55 + 0.25 * Math.sin(t * 3 + k);
+      g.strokeStyle = k === 1 ? c.b : c.a;
+      g.beginPath();
+      g.arc(0, 0, 0.62 + k * 0.05, a0, a0 + 1.4);
+      g.stroke();
+    }
+    // Partículas de acreción que caen en espiral hacia el núcleo
     for (let i = 0; i < 10; i++) {
-      const a = t * (1.6 + (i % 3) * 0.4) + i * 0.63;
-      const r = 0.66 + (i % 4) * 0.06;
-      g.globalAlpha = 0.5 + 0.5 * Math.sin(a * 2);
+      const p = (t * (0.35 + (i % 3) * 0.08) + i * 0.1) % 1;
+      const a = t * 2.4 + i * 0.63 + p * 4;
+      const r = 0.88 - p * 0.3;
+      g.globalAlpha = 0.8 * Math.sin(p * Math.PI);
       const s = 0.1;
       g.drawImage(glowDot(i % 2 ? c.b : c.a), Math.cos(a) * r - s / 2, Math.sin(a) * r * 0.9 - s / 2, s, s);
+    }
+    // Chorros polares (relativistas) que titilan
+    for (const s of [-1, 1]) {
+      const L = 0.5 + 0.18 * Math.sin(t * 7 + s) + B * 0.4;
+      g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 11 + s);
+      const gr = g.createLinearGradient(0, s * 1.3, 0, s * (1.3 + L));
+      gr.addColorStop(0, rgba(c.a, 0.9));
+      gr.addColorStop(1, rgba(c.a, 0));
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(-0.07, s * 1.3);
+      g.lineTo(0.07, s * 1.3);
+      g.lineTo(0.02, s * (1.3 + L));
+      g.lineTo(-0.02, s * (1.3 + L));
+      g.fill();
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
-  // Rotores de las cuatro góndolas (disco borroso que gira) y arcos entre bobinas
+  // Arc Tempest: el arco crepita entre los electrodos, la carga sube por las bobinas,
+  // las celdas del lomo se llenan en secuencia y a ratos salta una chispa a las alas
   volt(g, c, t, o) {
+    const B = o.boost ? 1 : 0;
+    const [[lx, ly], [rx, ry]] = VOLT_TIPS;
     g.globalCompositeOperation = 'lighter';
-    for (const [i, [x, y]] of [[-1.45, -1.05], [1.45, -1.05], [-1.45, 1.05], [1.45, 1.05]].entries()) {
-      g.globalAlpha = 0.22;
-      g.beginPath();
-      g.ellipse(x, y, 0.55, 0.55, 0, 0, TAU);
-      g.fillStyle = rgba(c.a, 0.4);
-      g.fill();
-      g.globalAlpha = 0.55;
-      const a = t * 38 + i;
-      g.strokeStyle = '#e2e8f0';
-      g.lineWidth = 0.05;
-      g.beginPath();
-      g.moveTo(x + Math.cos(a) * 0.52, y + Math.sin(a) * 0.52);
-      g.lineTo(x - Math.cos(a) * 0.52, y - Math.sin(a) * 0.52);
-      g.stroke();
+    // Pulsos de carga que suben por cada electrodo hacia la punta
+    for (const x of [lx, rx]) {
+      for (let k = 0; k < 2; k++) {
+        const p = (t * (1.4 + B * 2) + k * 0.5) % 1;
+        g.globalAlpha = 0.85 * Math.sin(p * Math.PI);
+        g.drawImage(glowDot(c.a), x - 0.16, -0.5 - p * 1.25 - 0.16, 0.32, 0.32);
+      }
     }
-    // Chispa entre bobinas cada cierto tiempo (más frecuente con la habilidad)
-    const k = (t * (o.boost ? 6 : 1.3)) % 1;
-    if (k < 0.18) {
-      g.globalAlpha = 1 - k / 0.18;
-      zigzag(g, -1.45, -1.23, 1.45, -1.23, c.b, 0.04, t);
+    // Esferas de los electrodos cargadas
+    const q = 0.65 + 0.35 * Math.sin(t * 9);
+    for (const [x, y] of VOLT_TIPS) {
+      g.globalAlpha = q;
+      g.drawImage(glowDot(c.glow), x - 0.3, y - 0.3, 0.6, 0.6);
+    }
+    // Arco principal entre las puntas: siempre vivo, más grueso y doble con la habilidad
+    const f = Math.floor(t * 20);
+    g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 31);
+    zigzag(g, lx, ly, rx, ry, '#e0f2fe', 0.035 + B * 0.03, f, 8, 0.16);
+    g.globalAlpha = 0.6;
+    zigzag(g, lx, ly, rx, ry, c.a, 0.02, f + 7, 6, 0.24 + B * 0.1);
+    if (B) zigzag(g, lx, ly, rx, ry, c.b, 0.025, f + 3, 9, 0.3);
+    // Chispa ocasional de un electrodo a la punta de ala
+    const k = (t * (B ? 5 : 0.9)) % 1;
+    if (k < 0.14) {
+      const s = Math.floor(t * (B ? 5 : 0.9)) % 2 ? 1 : -1;
+      g.globalAlpha = 1 - k / 0.14;
+      zigzag(g, s * 0.62, -1.2, s * 1.68, 0.69, c.b, 0.025, f, 7, 0.2);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
+    // Celdas del banco de condensadores: se llenan una tras otra y se vacían de golpe
+    const cyc = (t * (0.7 + B * 2)) % 1;
+    VOLT_CELLS.forEach((y, i) => {
+      const lvl = Math.max(0, Math.min(1, cyc * 3 - i));
+      g.fillStyle = rgba(i === 2 && lvl >= 1 ? c.b : c.a, 0.9);
+      g.fillRect(-0.11, y + 0.1 - 0.2 * lvl, 0.22, 0.2 * lvl);
+    });
   },
   // Esquirlas que orbitan el prisma y el núcleo de luz que late con destellos de colores
   aurora(g, c, t) {
@@ -352,21 +458,98 @@ const LIVE = {
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
-    const tick = Math.floor(t * 2) + Math.min(1, ((t * 2) % 1) * 6);
-    for (const [len, w, sp, col] of [[0.55, 0.06, TAU / 60, c.a], [0.38, 0.09, TAU / 720, c.b]]) {
-      const a = tick * sp * 30 - Math.PI / 2;
-      g.strokeStyle = col;
-      g.lineWidth = w;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
-      g.stroke();
-    }
-    g.fillStyle = '#e0f2fe';
+    // Engranajes interiores girando y encajados (recortados fuera de la esfera)
+    g.save();
     g.beginPath();
-    g.arc(0, 0, 0.07, 0, TAU);
-    g.fill();
+    g.arc(0, 0, 1.2, 0, TAU);
+    g.arc(0, 0, 0.67, 0, TAU, true);
+    g.clip('evenodd');
+    for (const [x, y, r, n, dir, col] of [[-0.62, 0.55, 0.32, 10, 1, '#0e7490'], [0.7, -0.5, 0.26, 8, -1.25, '#155e75'], [0.55, 0.68, 0.2, 7, 1.6, '#0891b2']]) {
+      const rot = t * 0.6 * dir;
+      g.beginPath();
+      for (let i = 0; i < n * 2; i++) {
+        const a = rot + (i / (n * 2)) * TAU;
+        const rr = i % 2 ? r : r * 0.82;
+        g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.closePath();
+      g.fillStyle = col;
+      g.fill();
+      g.strokeStyle = 'rgba(165,243,252,.35)';
+      g.lineWidth = 0.015;
+      g.stroke();
+      // radios del engranaje para que se note el giro
+      g.strokeStyle = 'rgba(2,6,23,.7)';
+      g.lineWidth = 0.03;
+      g.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = rot + (k / 3) * TAU;
+        g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7);
+      }
+      g.stroke();
+      disc(g, x, y, r * 0.3, '#031018');
+    }
+    g.restore();
+    // Manecillas: segundero de cuarzo (salta cada medio segundo con un leve rebote),
+    // minutero continuo y horario lento. Forma afilada, contrapeso y punta luminosa.
+    const step = t * 2;
+    const f = step % 1;
+    const e = f < 0.16 ? 1 + 0.18 * Math.sin((f / 0.16) * Math.PI) * (1 - f / 0.16) - (1 - f / 0.16) ** 3 : 1;
+    const aS = ((Math.floor(step) + e) / 60) * TAU - Math.PI / 2;
+    const aM = (t / 45) * TAU - Math.PI / 2;
+    const aH = (t / 360) * TAU - Math.PI / 2 + 1.1;
+    const hand = (a, len, w, tail, col, tip) => {
+      g.save();
+      g.rotate(a + Math.PI / 2);
+      g.beginPath();
+      g.moveTo(-w * 0.5, tail);
+      g.lineTo(-w, 0);
+      g.lineTo(-w * 0.35, -len * 0.85);
+      g.lineTo(0, -len);
+      g.lineTo(w * 0.35, -len * 0.85);
+      g.lineTo(w, 0);
+      g.lineTo(w * 0.5, tail);
+      g.closePath();
+      g.fillStyle = col;
+      g.fill();
+      g.strokeStyle = 'rgba(2,6,23,.6)';
+      g.lineWidth = 0.012;
+      g.stroke();
+      if (tip) {
+        g.globalCompositeOperation = 'lighter';
+        g.drawImage(glowDot(tip), -0.09, -len - 0.09, 0.18, 0.18);
+        g.globalCompositeOperation = 'source-over';
+      }
+      g.restore();
+    };
+    hand(aH, 0.33, 0.065, 0.07, '#e0f2fe', null);
+    hand(aM, 0.5, 0.046, 0.09, '#7dd3fc', c.a);
+    const SEC = '#fbbf24'; // segundero ámbar: se lee al instante sobre la esfera azul
+    // segundero: aguja fina con contrapeso circular
+    g.save();
+    g.rotate(aS + Math.PI / 2);
+    g.strokeStyle = SEC;
+    g.lineWidth = 0.018;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, 0.14);
+    g.lineTo(0, -0.56);
+    g.stroke();
+    disc(g, 0, 0.12, 0.035, SEC);
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(glowDot(SEC), -0.08, -0.64, 0.16, 0.16);
+    g.globalCompositeOperation = 'source-over';
+    g.restore();
+    // Rastro tenue del segundero (arco del último salto)
+    g.strokeStyle = rgba(SEC, 0.25);
+    g.lineWidth = 0.05;
+    g.beginPath();
+    g.arc(0, 0, 0.5, aS - 0.35, aS);
+    g.stroke();
+    // Tapa central con joya
+    disc(g, 0, 0, 0.075, '#e0f2fe');
+    disc(g, 0, 0, 0.035, SEC);
   },
   // Alas que "respiran" con un brillo que las recorre, polvo estelar y gema que late
   seraph(g, c, t) {
@@ -383,6 +566,30 @@ const LIVE = {
     g.drawImage(glowDot(c.b), -0.2, -0.32, 0.4, 0.4);
     g.globalAlpha = 0.5 * Math.sin(k * Math.PI);
     for (const s of [-1, 1]) g.drawImage(glowDot(c.a), s * (0.4 + k * 1.6) - 0.35, -0.6 - k * 0.3, 0.7, 0.7);
+    // Onda de gracia: un anillo de luz nace de la gema cada pocos segundos y se expande
+    const w = (t * 0.4) % 1;
+    g.globalAlpha = 0.55 * (1 - w) * (1 - w);
+    g.strokeStyle = c.a;
+    g.lineWidth = 0.05 * (1 - w) + 0.01;
+    g.beginPath();
+    g.ellipse(0, -0.12, 0.3 + w * 2.2, 0.2 + w * 1.5, 0, 0, TAU);
+    g.stroke();
+    // Tres motas de luz que trazan un ocho alrededor del cuerpo
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.1 + (i * TAU) / 3;
+      const x = Math.sin(a) * 0.55;
+      const y = Math.sin(a * 2) * 0.32 + 0.25;
+      g.globalAlpha = 0.85;
+      g.drawImage(glowDot(i === 1 ? c.b : '#fffbeb'), x - 0.11, y - 0.11, 0.22, 0.22);
+    }
+    // Corona: las púas superiores titilan una tras otra
+    for (let k2 = -2; k2 <= 2; k2++) {
+      const p = Math.max(0, Math.sin(t * 3 - k2 * 0.8));
+      const a = k2 * 0.28;
+      g.globalAlpha = p * 0.8;
+      const L = 0.36 - Math.abs(k2) * 0.08;
+      g.drawImage(glowDot('#fffbeb'), Math.sin(a) * L - 0.09, -1.0 - Math.cos(a) * L - 0.09, 0.18, 0.18);
+    }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
@@ -468,25 +675,35 @@ function lights(g, M, c, t, flicker) {
 }
 
 // Destello que barre la nave cada pocos segundos (recortado a su silueta)
-function glint(g, M, skin, t) {
+// Destello que barre la nave: recortado a la silueta real del sprite (no a una elipse,
+// que en modelos con huecos —toroide, alas, aros— dejaba un óvalo gris visible).
+let GL = null;
+function glint(g, M, skin, t, spr) {
   const p = (t * 0.35) % 1;
   if (p > 0.35) return;
   const W = M.ext[0];
+  const H = M.ext[1];
+  if (!GL || GL.width < spr.width || GL.height < spr.height) GL = canvas(spr.width, spr.height);
+  const gg = GL.getContext('2d');
+  const sx = spr.width / (W * 2);
+  const sy = spr.height / (H * 2);
+  gg.setTransform(1, 0, 0, 1, 0, 0);
+  gg.globalCompositeOperation = 'source-over';
+  gg.clearRect(0, 0, GL.width, GL.height);
+  gg.setTransform(sx, 0, 0, sy, spr.width / 2, spr.height / 2);
   const x = -W + (p / 0.35) * W * 2;
-  const gr = g.createLinearGradient(x - 0.5, -1, x + 0.5, 1);
+  const gr = gg.createLinearGradient(x - 0.5, -1, x + 0.5, 1);
   gr.addColorStop(0, 'rgba(255,255,255,0)');
   gr.addColorStop(0.5, 'rgba(255,255,255,.35)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gg.fillStyle = gr;
+  gg.fillRect(-W, -H, W * 2, H * 2);
+  gg.setTransform(1, 0, 0, 1, 0, 0);
+  gg.globalCompositeOperation = 'destination-in';
+  gg.drawImage(spr, 0, 0);
   g.save();
-  if (M.glint) g.clip(M.glint(skin));
-  else {
-    g.beginPath();
-    g.ellipse(0, 0, W * 0.8, M.ext[1] * 0.8, 0, 0, TAU);
-    g.clip();
-  }
   g.globalCompositeOperation = 'lighter';
-  g.fillStyle = gr;
-  g.fillRect(-W, -M.ext[1], W * 2, M.ext[1] * 2);
+  g.drawImage(GL, 0, 0, spr.width, spr.height, -W, -H, W * 2, H * 2);
   g.restore();
 }
 
@@ -814,11 +1031,15 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   const spin = skin.motion?.idle === 'spin';
   g.save();
   if (spin) g.rotate(t * 0.25);
+  M.under?.(g, c, t, boost);
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   if (dmg) g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   g.restore();
   LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed });
-  glint(g, M, skin, t + skin.id.length);
+  g.save();
+  if (spin) g.rotate(t * 0.25);
+  glint(g, M, skin, t + skin.id.length, spr);
+  g.restore();
   lights(g, M, c, t, dmg >= 2);
   g.restore();
 }
@@ -828,7 +1049,7 @@ export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,18
   const M = modelOf(skin);
   const m = g.getTransform();
   const ppu = Math.hypot(m.a, m.b);
-  const spr = staticSprite(skin, ppu);
+  const spr = staticSprite(skin, ppu, true);
   const tmp = canvas(spr.width, spr.height);
   const tg = tmp.getContext('2d');
   tg.drawImage(spr, 0, 0);

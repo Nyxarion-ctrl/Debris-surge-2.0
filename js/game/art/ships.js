@@ -630,85 +630,93 @@ export function phantomSchematic(g) {
 }
 
 // =====================================================================================
-//  ARC TEMPEST · dron de cuatro bobinas Tesla alrededor de un núcleo de condensadores
+//  ARC TEMPEST · interceptor de tormenta: fuselaje-lanza, dos electrodos en horquilla que
+//  cargan un arco delante de la proa, alas en forma de rayo y banco de condensadores
 // =====================================================================================
-const VOLT_PODS = [[-1.45, -1.05], [1.45, -1.05], [-1.45, 1.05], [1.45, 1.05]];
+export const VOLT_HULL = mirrorX([0, -1.5, 0.15, -1.28, 0.24, -0.72, 0.3, 0.15, 0.42, 0.82, 0.36, 1.18, 0, 1.04]);
+// Ala derecha con el borde de salida quebrado como un relámpago
+const VOLT_WING = [0.26, -0.3, 0.92, 0.02, 1.72, 0.58, 1.64, 0.8, 1.2, 0.6, 1.06, 0.9, 0.72, 0.6, 0.6, 0.94, 0.36, 0.74];
+// Electrodos: punta de cada horquilla (donde salta el arco)
+export const VOLT_TIPS = [[-0.62, -1.8], [0.62, -1.8]];
+// Celdas del banco de condensadores sobre el lomo
+export const VOLT_CELLS = [-0.22, 0.14, 0.5];
 function volt(g, c) {
-  // Brazos estructurales con cableado
-  for (const [x, y] of VOLT_PODS) {
-    g.save();
-    g.rotate(Math.atan2(y, x));
-    const L = Math.hypot(x, y);
-    g.fillStyle = lin(g, 0, -0.13, 0, 0.13, [[0, '#cbd5e1'], [0.45, '#334155'], [1, '#0f172a']]);
-    g.fillRect(0.45, -0.12, L - 0.6, 0.24);
-    // Aligeramientos (agujeros del brazo)
-    for (let k = 0; k < 3; k++) disc(g, 0.75 + k * 0.28, 0, 0.055, '#050816');
-    // Cables por encima del brazo
-    g.strokeStyle = '#f59e0b';
-    g.lineWidth = 0.03;
-    g.beginPath();
-    g.moveTo(0.5, -0.16);
-    g.quadraticCurveTo(L * 0.6, -0.28, L - 0.3, -0.14);
+  // Alas en rayo con nervaduras y franja de carga amarilla
+  for (const s of [-1, 1]) {
+    const w = VOLT_WING.map((v, i) => (i % 2 ? v : v * s));
+    path(g, w);
+    g.fillStyle = lin(g, 0, -0.3, s * 1.7, 0.8, [[0, '#cbd5e1'], [0.25, '#334155'], [0.7, '#0f172a'], [1, '#020617']]);
+    g.fill();
+    path(g, w);
+    g.strokeStyle = rgba(c.a, 0.9);
+    g.lineWidth = 0.035;
     g.stroke();
-    g.strokeStyle = '#38bdf8';
-    g.beginPath();
-    g.moveTo(0.5, 0.16);
-    g.quadraticCurveTo(L * 0.6, 0.28, L - 0.3, 0.14);
-    g.stroke();
-    g.restore();
+    // Franja de rayo sobre el ala
+    path(g, [s * 0.5, -0.06, s * 1.12, 0.26, s * 0.98, 0.34, s * 1.42, 0.6, s * 0.9, 0.42, s * 1.0, 0.36, s * 0.46, 0.08]);
+    g.fillStyle = rgba(c.b, 0.9);
+    g.fill();
+    seam(g, [s * 0.4, 0.3, s * 0.86, 0.5, s * 0.7, 0.56], 'rgba(148,163,184,.35)', 0.02);
+    // Emisor de punta de ala
+    disc(g, s * 1.68, 0.69, 0.08, rad(g, s * 1.66, 0.67, 0.1, [[0, '#ffffff'], [0.5, c.a], [1, '#0c1630']]));
   }
-  // Góndolas con bobinas Tesla de cobre (espiras visibles) y toroide superior
-  for (const [x, y] of VOLT_PODS) {
-    disc(g, x, y, 0.44, rad(g, x - 0.14, y - 0.14, 0.55, [[0, '#94a3b8'], [0.55, '#1e293b'], [1, '#020617']]));
-    g.strokeStyle = c.a;
-    g.lineWidth = 0.05;
+  // Horquilla de electrodos (dos largueros con bobinas de cobre) unida al fuselaje
+  for (const s of [-1, 1]) {
+    const x = s * 0.62;
+    seam(g, [s * 0.22, -0.42, x, -0.5], '#64748b', 0.09);
+    path(g, [x - 0.1, -0.3, x - 0.08, -1.55, x, -1.78, x + 0.08, -1.55, x + 0.1, -0.3]);
+    g.fillStyle = lin(g, x - 0.1, 0, x + 0.1, 0, [[0, '#0f172a'], [0.45, '#94a3b8'], [0.6, '#e2e8f0'], [1, '#1e293b']]);
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.8);
+    g.lineWidth = 0.025;
     g.stroke();
-    g.fillStyle = lin(g, x - 0.16, 0, x + 0.16, 0, [[0, '#7c2d12'], [0.5, '#fb923c'], [1, '#7c2d12']]);
-    g.fillRect(x - 0.15, y - 0.3, 0.3, 0.36);
-    g.strokeStyle = 'rgba(67,20,7,.9)';
-    g.lineWidth = 0.018;
-    g.beginPath();
-    for (let k = 0; k < 9; k++) {
-      g.moveTo(x - 0.15, y - 0.28 + k * 0.04);
-      g.lineTo(x + 0.15, y - 0.26 + k * 0.04);
+    // Bobinas de cobre a lo largo del electrodo
+    for (let k = 0; k < 5; k++) {
+      const y = -0.62 - k * 0.2;
+      g.fillStyle = lin(g, x - 0.12, 0, x + 0.12, 0, [[0, '#7c2d12'], [0.5, '#fdba74'], [1, '#7c2d12']]);
+      g.fillRect(x - 0.12, y - 0.045, 0.24, 0.09);
     }
-    g.stroke();
-    g.beginPath();
-    g.ellipse(x, y - 0.32, 0.24, 0.09, 0, 0, TAU);
-    g.strokeStyle = lin(g, x - 0.24, 0, x + 0.24, 0, [[0, '#64748b'], [0.5, '#f1f5f9'], [1, '#475569']]);
-    g.lineWidth = 0.08;
-    g.stroke();
+    // Esfera del electrodo
+    disc(g, x, -1.8, 0.09, rad(g, x - 0.03, -1.83, 0.11, [[0, '#ffffff'], [0.45, '#bfdbfe'], [1, c.a]]));
   }
-  // Núcleo hexagonal con bisel
-  const hex = [];
-  for (let i = 0; i < 6; i++) hex.push(Math.cos(i * (TAU / 6) + TAU / 12) * 0.74, Math.sin(i * (TAU / 6) + TAU / 12) * 0.74);
-  path(g, hex);
-  g.fillStyle = hull(g, c, -0.7, -0.7, 0.7, 0.7);
+  // Fuselaje-lanza
+  path(g, VOLT_HULL);
+  g.fillStyle = hull(g, c, -0.4, -1.5, 0.4, 1.2);
   g.fill();
-  path(g, hex);
+  path(g, VOLT_HULL);
   bevel(g, 0.05);
-  path(g, hex);
+  path(g, VOLT_HULL);
   g.strokeStyle = c.a;
-  g.lineWidth = 0.07;
-  g.stroke();
-  // Banco de condensadores (con indicadores)
-  for (let i = 0; i < 6; i++) {
-    g.save();
-    g.rotate(i * (TAU / 6));
-    g.fillStyle = lin(g, -0.08, 0, 0.08, 0, [[0, '#1e3a8a'], [0.5, '#60a5fa'], [1, '#1e3a8a']]);
-    g.fillRect(-0.08, -0.64, 0.16, 0.22);
-    disc(g, 0, -0.6, 0.025, i % 2 ? '#facc15' : '#22d3ee');
-    g.restore();
-  }
-  // Ojo-sensor central
-  disc(g, 0, 0, 0.34, '#050816');
-  g.strokeStyle = rgba(c.b, 0.9);
   g.lineWidth = 0.05;
   g.stroke();
-  disc(g, 0, 0, 0.2, rad(g, -0.05, -0.05, 0.22, [[0, '#ffffff'], [0.35, c.a], [1, '#0c1630']]));
-  g.beginPath();
-  g.arc(0, 0, 0.2, 0, TAU);
-  gloss(g, -0.2, -0.2, 0.1, 0.1, 0.6);
+  seam(g, [0, -1.45, 0, -0.95], 'rgba(191,219,254,.5)', 0.02);
+  // Líneas de panel, tomas de aire laterales y luces del borde de ataque
+  for (const s of [-1, 1]) {
+    seam(g, [s * 0.17, -0.55, s * 0.22, 0.1, s * 0.33, 0.8], 'rgba(148,163,184,.35)', 0.02);
+    path(g, [s * 0.24, -0.05, s * 0.36, 0.12, s * 0.36, 0.42, s * 0.27, 0.3]);
+    g.fillStyle = '#020617';
+    g.fill();
+    leds(g, [s * 0.7, 0.13, s * 1.0, 0.31, s * 1.3, 0.48], c.a, 0.025);
+  }
+  // Banco de condensadores (las celdas se cargan en vivo)
+  for (const y of VOLT_CELLS) {
+    roundRect(g, -0.15, y - 0.13, 0.3, 0.26, 0.05);
+    g.fillStyle = '#020617';
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.85);
+    g.lineWidth = 0.025;
+    g.stroke();
+  }
+  // Toberas iónicas gemelas
+  for (const s of [-1, 1]) {
+    path(g, [s * 0.2, 0.86, s * 0.42, 0.86, s * 0.45, 1.16, s * 0.17, 1.16]);
+    g.fillStyle = lin(g, s * 0.17, 0, s * 0.45, 0, [[0, '#0f172a'], [0.5, '#94a3b8'], [1, '#0f172a']]);
+    g.fill();
+    g.beginPath();
+    g.ellipse(s * 0.31, 1.16, 0.14, 0.035, 0, 0, TAU);
+    g.fillStyle = '#dbeafe';
+    g.fill();
+  }
+  cockpit(g, c, 0, -0.98, 0.13, 0.26, 1);
 }
 
 // =====================================================================================
@@ -1376,27 +1384,19 @@ function torusHalf(g, c, back) {
   g.strokeStyle = back ? rgba(c.a, 0.45) : c.a;
   g.lineWidth = 0.34;
   g.stroke();
-  // Segmentos del anillo (bobinas)
-  g.strokeStyle = back ? 'rgba(2,2,10,.5)' : 'rgba(13,4,32,.7)';
-  g.lineWidth = 0.025;
-  for (let i = 0; i < 14; i++) {
-    const t = a0 + (i / 14) * Math.PI;
-    const ca = Math.cos(t);
-    const sa = Math.sin(t);
-    const x = ca * rx * Math.cos(rot) - sa * ry * Math.sin(rot);
-    const y = ca * rx * Math.sin(rot) + sa * ry * Math.cos(rot);
-    g.beginPath();
-    g.moveTo(x * 0.92, y * 0.85);
-    g.lineTo(x * 1.08, y * 1.15);
-    g.stroke();
-  }
+  // Canal interior del toroide (las bobinas y emisores giran en vivo: ship.js → LIVE.quantum)
+  g.beginPath();
+  g.ellipse(0, 0, rx, ry, rot, a0, a0 + Math.PI);
+  g.strokeStyle = back ? 'rgba(2,2,10,.35)' : 'rgba(13,4,32,.45)';
+  g.lineWidth = 0.12;
+  g.stroke();
   g.beginPath();
   g.ellipse(0, 0, rx, ry, rot, a0, a0 + Math.PI);
   g.strokeStyle = back ? 'rgba(2,2,10,.6)' : 'rgba(255,255,255,.35)';
   g.lineWidth = 0.05;
   g.stroke();
 }
-function torusPoint(t) {
+export function torusPoint(t) {
   const [rx, ry, rot] = TORUS;
   const ca = Math.cos(t);
   const sa = Math.sin(t);
@@ -1422,25 +1422,14 @@ function quantum(g, c) {
     seam(g, [-0.3, s * 1.0, 0.3, s * 1.0], rgba(c.a, 0.8), 0.04);
   }
   torusHalf(g, c, false);
-  // Emisores (abrazaderas magnéticas) sobre el toroide
-  for (const t of [0.35, 1.25, 2.0, 2.8]) {
-    const [x, y] = torusPoint(t);
-    g.save();
-    g.translate(x, y);
-    g.rotate(Math.atan2(y, x));
-    g.fillStyle = lin(g, -0.12, 0, 0.12, 0, [[0, '#1e1b4b'], [0.5, '#c4b5fd'], [1, '#1e1b4b']]);
-    g.fillRect(-0.12, -0.26, 0.24, 0.52);
-    g.restore();
-    disc(g, x, y, 0.06, '#f5d0fe');
-  }
 }
 
 // =====================================================================================
 //  SERAPH ASCENDANT · entidad astral: núcleo-gema, armadura, seis alas de plumas y halo
 // =====================================================================================
 // Ala: hoja curva de luz con plumas primarias en abanico que caen desde su borde
-function wing(g, c, s, i) {
-  const a = -0.6 + i * 0.48;
+function wing(g, c, s, i, flap = 0, shine = -1) {
+  const a = -0.6 + i * 0.48 + flap;
   const L = 2.2 - i * 0.38;
   g.save();
   g.scale(s, 1);
@@ -1478,10 +1467,48 @@ function wing(g, c, s, i) {
   g.moveTo(0.35, 0.04);
   g.quadraticCurveTo(L * 0.5, -0.34, L * 0.97, -0.1);
   g.stroke();
+  // Destello que recorre el borde de ataque (solo en vivo)
+  if (shine >= 0 && shine <= 1) {
+    const u = shine;
+    const x = (1 - u) ** 2 * 0.35 + 2 * (1 - u) * u * L * 0.5 + u * u * L * 0.97;
+    const y = (1 - u) ** 2 * 0.04 + 2 * (1 - u) * u * -0.34 + u * u * -0.1;
+    const gr = g.createRadialGradient(x, y, 0, x, y, 0.28);
+    gr.addColorStop(0, 'rgba(255,255,255,.95)');
+    gr.addColorStop(0.4, rgba(c.b, 0.45));
+    gr.addColorStop(1, rgba(c.b, 0));
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = gr;
+    g.fillRect(x - 0.28, y - 0.28, 0.56, 0.56);
+    g.globalCompositeOperation = 'source-over';
+  }
   g.restore();
 }
+// Alas de Seraph en vivo: aletean despacio, en ola de la interior a la exterior, y un
+// destello de luz recorre el borde de cada una. t = null → pose estática (silueta/catálogo)
+export function seraphWings(g, c, t = null, boost = 0) {
+  for (let i = 0; i < 3; i++) {
+    for (const s of [-1, 1]) {
+      if (t === null) {
+        wing(g, c, s, i);
+        continue;
+      }
+      const flap = Math.sin(t * (1.6 + boost * 2) - i * 0.55) * (0.05 + i * 0.025) * (1 + boost);
+      const sh = ((t * 0.45 + i * 0.22) % 1.6) - 0.1;
+      wing(g, c, s, i, flap, sh);
+    }
+  }
+}
 function seraph(g, c) {
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) wing(g, c, s, i);
+  // Las alas se dibujan en vivo por debajo del cuerpo (seraphWings, desde ship.js)
+  // Hombreras de cristal donde nacen las alas
+  for (const s of [-1, 1]) {
+    path(g, [s * 0.18, -0.55, s * 0.52, -0.42, s * 0.46, -0.12, s * 0.2, -0.05]);
+    g.fillStyle = lin(g, s * 0.2, -0.55, s * 0.5, -0.1, [[0, '#fffbeb'], [0.5, '#fcd34d'], [1, '#92400e']]);
+    g.fill();
+    g.strokeStyle = 'rgba(255,251,235,.8)';
+    g.lineWidth = 0.02;
+    g.stroke();
+  }
   // Cuerpo: lanza con placas de armadura dorada
   path(g, [0, -1.25, 0.3, -0.2, 0.12, 0.6, 0, 1.25, -0.12, 0.6, -0.3, -0.2]);
   g.fillStyle = lin(g, -0.3, -1.25, 0.3, 1.25, [[0, '#fffbeb'], [0.35, '#d97706'], [0.7, '#78350f'], [1, rgba(c.b, 0.7)]]);
@@ -1507,6 +1534,22 @@ function seraph(g, c) {
   g.lineWidth = 0.035;
   g.stroke();
   disc(g, 0, -0.12, 0.05, '#ffffff');
+  // Filigrana a ambos lados del cuerpo y gemas menores sobre la espina
+  for (const s of [-1, 1]) {
+    g.strokeStyle = 'rgba(254,243,199,.65)';
+    g.lineWidth = 0.018;
+    g.beginPath();
+    g.moveTo(s * 0.06, 0.2);
+    g.bezierCurveTo(s * 0.26, 0.28, s * 0.22, 0.5, s * 0.06, 0.62);
+    g.moveTo(s * 0.04, 0.72);
+    g.quadraticCurveTo(s * 0.14, 0.86, s * 0.03, 1.02);
+    g.stroke();
+  }
+  for (const [y, r] of [[0.42, 0.06], [0.78, 0.045]]) {
+    path(g, [0, y - r * 1.4, r, y, 0, y + r * 1.4, -r, y]);
+    g.fillStyle = lin(g, 0, y - r, 0, y + r, [[0, '#fdf4ff'], [1, c.b]]);
+    g.fill();
+  }
 }
 
 // =====================================================================================
@@ -1534,11 +1577,11 @@ export const MODELS = {
     dmg: [[1.1, 0.45], [-0.7, 0.25], [0.1, -0.6]],
   },
   volt: {
-    ext: [2, 1.75], dmgStyle: 'electric', draw: volt, scale: 1, glowA: 1,
-    engines: VOLT_PODS.map(([x, y]) => [x, y + 0.35, 0.12, 0.35]),
-    lights: VOLT_PODS.map(([x, y], i) => [x, y - 0.18, 'b', 2.2, i * 0.25, 0.5]),
-    core: [0, 0, 0.7],
-    dmg: [[1.45, 1.05], [-1.45, -1.05], [0.3, 0.3]],
+    ext: [1.85, 1.95], dmgStyle: 'electric', draw: volt, scale: 1.05, glowA: 0.6,
+    engines: [[-0.31, 1.17, 0.11, 0.75], [0.31, 1.17, 0.11, 0.75]],
+    lights: [[-1.68, 0.69, 'a', 2.2, 0, 0.5], [1.68, 0.69, 'a', 2.2, 0.5, 0.5], [0, -1.5, 'b', 1.4, 0.2, 0.35]],
+    core: [0, 0.14, 0.45],
+    dmg: [[0.95, 0.4], [-0.62, -1.0], [0.05, 0.35]],
   },
   nova: {
     ext: [2.35, 2.35], dmgStyle: 'solar', draw: nova, scale: 0.92, glowA: 1.1,
@@ -1586,10 +1629,10 @@ export const MODELS = {
     dmg: [[1.82, -0.11], [-1.29, 0.73], [0.45, 0.64]], // sobre la mitad frontal del toroide
   },
   seraph: {
-    ext: [2.25, 1.75], dmgStyle: 'astral', draw: seraph, scale: 1.1, glowA: 0.45,
+    ext: [2.25, 1.75], dmgStyle: 'astral', draw: seraph, under: seraphWings, scale: 1.1, glowA: 0.45,
     engines: [], // entidad astral: vuela sin propulsión
     lights: [[-1.9, -0.75, 'a', 0.7, 0, 0.6], [1.9, -0.75, 'a', 0.7, 0.5, 0.6], [0, -1.4, 'b', 1.4, 0, 0.5]],
     core: [0, -0.1, 1.2],
-    dmg: [[0.74, -0.69], [-0.74, -0.69], [0, 0.45]], // hojas de las alas y lanza central
+    dmg: [[0.16, -0.55], [-0.12, 0.25], [0.04, 0.85]], // hojas de las alas y lanza central
   },
 };
