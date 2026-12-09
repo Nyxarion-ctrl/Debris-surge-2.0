@@ -23,10 +23,10 @@ const LAYOUT = {
   land: {
     glacia: { x: 0.79, y: 0.095, r: 0.04, depth: 0.7, bob: 0.006 },
     selene: { x: 0.335, y: 0.3, r: 0.03, depth: 0.75, bob: 0.01 },
-    vex: { x: 0.535, y: 0.5, r: 0.045, depth: 0.8, bob: 0.01 },
+    vex: { x: 0.535, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
     nyx: { x: 0.5, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
-    ignis: { x: 0.045, y: 0.215, r: 0.115, depth: 0.5, bob: 0.006 },
-    home: { x: 0.53, y: 1.1, r: 0.24, depth: 0.15, bob: 0.003 },
+    ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },
+    home: { x: 0.07, y: 0.19, r: 0.115, depth: 0.3, bob: 0.004 },
   },
   // En vertical la consola ocupa desde ~40 % de la altura: todo va en la franja superior
   port: {
