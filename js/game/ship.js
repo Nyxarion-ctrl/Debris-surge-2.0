@@ -490,9 +490,16 @@ const LIVE = {
         g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
       }
       g.closePath();
-      g.fillStyle = col;
+      // engranajes de latón y acero (metal real, reflejo fijo arriba-izquierda)
+      const brass = col !== '#155e75';
+      const mg = g.createLinearGradient(x - r, y - r, x + r, y + r);
+      mg.addColorStop(0, brass ? '#fef3c7' : '#f1f5f9');
+      mg.addColorStop(0.35, brass ? '#d4a24c' : '#94a3b8');
+      mg.addColorStop(0.6, brass ? '#8a5a1c' : '#475569');
+      mg.addColorStop(1, brass ? '#2b1a07' : '#0f172a');
+      g.fillStyle = mg;
       g.fill();
-      g.strokeStyle = 'rgba(165,243,252,.35)';
+      g.strokeStyle = 'rgba(2,6,23,.5)';
       g.lineWidth = 0.015;
       g.stroke();
       // radios del engranaje para que se note el giro

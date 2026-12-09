@@ -57,6 +57,7 @@ export function createHowto(root, getSkin) {
     }
     const sk = getSkin();
     $('[data-ht="ability"]').textContent = `${sk.name} · ${t(`ab.${sk.ability.id}`)}`;
+    $('[data-ht="cargo"]').textContent = `${t(`cargo.${sk.model}`)} — ${t(`cargo.${sk.model}.d`)}`;
     root.scrollTop = 0;
   }
 

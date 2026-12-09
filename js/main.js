@@ -26,6 +26,7 @@ import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './game/missions.js';
 import { setVolumes } from './audio/engine.js';
+import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { setJuiceOpts } from './game/juice.js';
 
 const save = store.load();
@@ -100,6 +101,7 @@ function startRun(mode) {
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
+  resetCargo();
   beginRun(mode, G.skin);
   beginRunMissions();
   flush();
@@ -137,6 +139,7 @@ function toMenu() {
   stopAbility(G);
   stopEngine();
   G.death = null;
+  resetCargo();
   clearAll(G);
   clearParticles();
   G.phase = 'menu';
@@ -204,6 +207,7 @@ function update(rawDt) {
     G.t += dt;
     tickMods(G, dt);
     updatePlayer(G, inp, dt);
+    updateCargo(dt);
     updateWaves(G, dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
@@ -235,22 +239,34 @@ function render(dt) {
 
 const loop = createLoop({ update, render, dtMax: B.view.dtMax });
 
-// Inicio
-document.body.classList.toggle('is-touch', isTouch);
-setLang(save.lang || detectLang());
-equip(isUnlocked(getSkin(save.skin), save) ? save.skin : 'recon');
-applyQuality();
-initAudio(save.sound, save.music);
-playMusic('menu');
-initParticles();
-initFx();
-initShipFx(G);
-initAchievements(G, save, () => store.save());
-initMissions(G, save, () => store.save());
-initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
-applyOpts();
-initMilestones(document.getElementById('hud'));
-initInput(canvas);
-ui.refresh();
-ui.show(save.tutorial ? 'menu' : 'howto');
-loop.start();
+// Inicio (cada etapa avisa a la pantalla de carga)
+const boot = window.__boot;
+const step = (v, k) => boot?.step(v, k) ?? Promise.resolve();
+async function start() {
+  await step(0.6, 's2');
+  document.body.classList.toggle('is-touch', isTouch);
+  setLang(save.lang || detectLang());
+  equip(isUnlocked(getSkin(save.skin), save) ? save.skin : 'recon');
+  await step(0.68, 's3');
+  applyQuality(); // genera los planetas y el fondo
+  await step(0.82, 's4');
+  initAudio(save.sound, save.music);
+  initParticles();
+  initFx();
+  initShipFx(G);
+  initCargo(G);
+  await step(0.92, 's5');
+  initAchievements(G, save, () => store.save());
+  initMissions(G, save, () => store.save());
+  initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  applyOpts();
+  initMilestones(document.getElementById('hud'));
+  initInput(canvas);
+  ui.refresh();
+  ui.show(save.tutorial ? 'menu' : 'howto');
+  loop.start();
+  // Bienvenida: el toque/tecla desbloquea el audio y arranca la música del menú
+  if (boot) boot.ready(() => playMusic('menu'));
+  else playMusic('menu');
+}
+start();

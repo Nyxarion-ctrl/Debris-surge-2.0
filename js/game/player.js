@@ -7,6 +7,7 @@ import { mod, hasMod, addMod } from './modifiers.js';
 import { onAbsorb, onDestroy, damage, newChain } from './scoring.js';
 import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
+import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 
 const S = B.sat;
 const F = B.field;
@@ -30,14 +31,16 @@ function move(G, inp, dt) {
   const mo = G.skin.motion;
   s.px = s.x;
   s.py = s.y;
+  // La carga pesa: la nave responde más lento cuanto más lleva
+  const heavy = 1 - cargoWeight();
   if (inp.axisX || inp.axisY) {
-    s.x += inp.axisX * S.keySpeed * mo.speed * dt;
-    s.y += inp.axisY * S.keySpeed * mo.speed * dt;
+    s.x += inp.axisX * S.keySpeed * mo.speed * heavy * dt;
+    s.y += inp.axisY * S.keySpeed * mo.speed * heavy * dt;
   } else if (inp.dragX || inp.dragY) {
     s.x += (inp.dragX / G.S) * S.touchGain;
     s.y += (inp.dragY / G.S) * S.touchGain;
   } else if (inp.mode === 'mouse' && inp.hasPointer) {
-    const k = 1 - Math.exp(-S.follow * mo.follow * dt);
+    const k = 1 - Math.exp(-S.follow * mo.follow * heavy * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;
     s.y += ((inp.y - G.oy) / G.S - s.y) * k;
   }
@@ -95,7 +98,10 @@ function interact(G, dt) {
       const k = Math.min(1, d.at) ** 2;
       d.x = d.sx + (s.x - d.sx) * k;
       d.y = d.sy + (s.y - d.sy) * k;
-      if (d.at >= 1) d.dead = true;
+      if (d.at >= 1) {
+        d.dead = true;
+        cargoAdd(d); // llega a la nave: pasa a la carga
+      }
       continue;
     }
 
@@ -164,6 +170,7 @@ export function firePulse(G, opts = {}) {
     }
   }
   emit('pulse', { x: s.x, y: s.y, r: R, hits, color: G.skin.colors.a });
+  if (!opts.free) cargoRelease(); // cada unidad usa su carga a su manera
 }
 
 // ─── Habilidad especial ──────────────────────────────────────────────────────────

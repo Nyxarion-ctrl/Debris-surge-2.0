@@ -2,7 +2,7 @@
 // Unidad: 1 = radio de colisión de la nave (igual para todas: el juego es justo), pero cada
 // modelo tiene su propia silueta, proporciones, motores, luces y puntos de daño.
 // Las partes animadas (llamas, luces, auras, rotores…) se dibujan en js/game/ship.js.
-import { rgba } from '../color.js';
+import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 
 // =====================================================================================
@@ -94,6 +94,80 @@ function cells(g, pts, color, cols, rows) {
   g.stroke();
 }
 
+// Ala solar realista (Recon): tres segmentos plegables con marco de aluminio, celdas
+// fotovoltaicas azul oscuro con colectores finos, bisagras y un reflejo del color de la
+// skin. side: -1 izquierda · 1 derecha
+function solarWing(g, color, side) {
+  const xa = side * 1.02;
+  const xb = side * 2.62;
+  const y0 = -0.52;
+  const y1 = 0.52;
+  const gap = 0.06;
+  const W = (Math.abs(xb - xa) - gap * 2) / 3;
+  for (let k = 0; k < 3; k++) {
+    const x0 = Math.min(xa, xb) + k * (W + gap);
+    // marco
+    roundRect(g, x0, y0, W, y1 - y0, 0.03);
+    g.fillStyle = metalGrad(g, '#94a3b8', x0, y0, x0 + W, y1);
+    g.fill();
+    // celdas: 4 × 4 con borde fino y degradado propio
+    const pad = 0.04;
+    const cw = (W - pad * 2) / 4;
+    const ch = (y1 - y0 - pad * 2) / 4;
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        const cx = x0 + pad + i * cw;
+        const cy = y0 + pad + j * ch;
+        const cg = g.createLinearGradient(cx, cy, cx + cw, cy + ch);
+        cg.addColorStop(0, '#1e3a8a');
+        cg.addColorStop(0.55, '#0b1a45');
+        cg.addColorStop(1, '#060d26');
+        g.fillStyle = cg;
+        g.fillRect(cx + 0.008, cy + 0.008, cw - 0.016, ch - 0.016);
+        // colectores (líneas finas plateadas)
+        g.fillStyle = 'rgba(203,213,225,.28)';
+        g.fillRect(cx + cw * 0.33, cy + 0.01, 0.008, ch - 0.02);
+        g.fillRect(cx + cw * 0.66, cy + 0.01, 0.008, ch - 0.02);
+      }
+    }
+    // reflejo del cielo con el color de la skin
+    g.save();
+    g.beginPath();
+    g.rect(x0 + pad, y0 + pad, W - pad * 2, y1 - y0 - pad * 2);
+    g.clip();
+    const sh = g.createLinearGradient(x0, y0, x0 + W, y1);
+    sh.addColorStop(0, rgba(color, 0.5));
+    sh.addColorStop(0.35, rgba(color, 0.08));
+    sh.addColorStop(0.62, 'rgba(255,255,255,0)');
+    sh.addColorStop(0.78, rgba(color, 0.22));
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh;
+    g.fillRect(x0, y0, W, y1 - y0);
+    g.restore();
+    roundRect(g, x0, y0, W, y1 - y0, 0.03);
+    g.strokeStyle = 'rgba(15,23,42,.9)';
+    g.lineWidth = 0.02;
+    g.stroke();
+    // bisagra hacia el siguiente segmento
+    if (k < 2) {
+      for (const hy of [-0.3, 0.3]) {
+        g.fillStyle = '#cbd5e1';
+        g.fillRect(x0 + W - 0.01, hy - 0.05, gap + 0.02, 0.1);
+        g.fillStyle = '#475569';
+        g.fillRect(x0 + W + gap / 2 - 0.008, hy - 0.05, 0.016, 0.1);
+      }
+    }
+  }
+  // listón exterior con luz de estado del color de la skin
+  const xe = side > 0 ? xb : xb;
+  g.fillStyle = rgba(color, 0.95);
+  g.fillRect(xe - (side > 0 ? 0.035 : 0), y0 + 0.08, 0.035, y1 - y0 - 0.16);
+  // raíz del ala (mecanismo de giro)
+  roundRect(g, xa - (side > 0 ? 0 : 0.1), -0.14, 0.1, 0.28, 0.03);
+  g.fillStyle = metalGrad(g, '#64748b', xa - 0.1, -0.14, xa + 0.1, 0.14);
+  g.fill();
+}
+
 function truss(g, xa, xb) {
   // Brazo de armazón: dos largueros con arriostrado en zigzag
   g.strokeStyle = '#7b8798';
@@ -157,9 +231,14 @@ function reconDraw(g, c0, skin) {
   if (shapes) {
     const cols = style === 'heavy' ? 7 : style === 'split' ? 5 : 6;
     const rows = style === 'split' ? 2 : 3;
-    for (const s of shapes) {
-      cells(g, s, c.a, cols, rows);
-      cells(g, mirror(s), c.b, cols, rows);
+    if (style === 'wide') {
+      solarWing(g, c.a, -1);
+      solarWing(g, c.b, 1);
+    } else {
+      for (const s of shapes) {
+        cells(g, s, c.a, cols, rows);
+        cells(g, mirror(s), c.b, cols, rows);
+      }
     }
   } else {
     // Paneles anulares (Quantum)
@@ -215,24 +294,41 @@ function reconDraw(g, c0, skin) {
   }
 
   // ── Bus principal (centro): lámina térmica, pantallas de misión y franja de servicio ──
+  // Mismo aluminio que la cabina y el módulo de propulsión: el satélite es una sola pieza
   roundRect(g, -0.66, -0.5, 1.32, 1.06, 0.18);
   const body = g.createLinearGradient(-0.66, -0.5, 0.66, 0.56);
-  body.addColorStop(0, '#cbd5e1');
-  body.addColorStop(0.12, c.body);
-  body.addColorStop(0.72, c.body);
-  body.addColorStop(1, '#03050c');
+  body.addColorStop(0, '#e2e8f0');
+  body.addColorStop(0.3, '#94a3b8');
+  body.addColorStop(0.7, '#475569');
+  body.addColorStop(1, '#1e293b');
   g.fillStyle = body;
   g.fill();
   g.save();
   g.clip();
-  g.fillStyle = 'rgba(255,255,255,.07)';
-  for (const f of [[-0.6, -0.4, -0.1, -0.5, 0.05, -0.1], [0.1, 0.1, 0.6, -0.1, 0.5, 0.4]]) {
-    g.beginPath();
-    g.moveTo(f[0], f[1]);
-    g.lineTo(f[2], f[3]);
-    g.lineTo(f[4], f[5]);
+  // Paneles de servicio laterales con juntas y rejillas de ventilación
+  for (const sx of [-1, 1]) {
+    roundRect(g, sx > 0 ? 0.54 : -0.64, -0.44, 0.1, 0.9, 0.03);
+    g.fillStyle = '#334155';
     g.fill();
+    for (let k = 0; k < 6; k++) {
+      g.fillStyle = '#0f172a';
+      g.fillRect(sx > 0 ? 0.565 : -0.615, -0.38 + k * 0.08, 0.05, 0.03);
+    }
   }
+  // Placa de instrumentos hundida (donde van las pantallas)
+  roundRect(g, -0.56, -0.43, 1.12, 0.37, 0.06);
+  g.fillStyle = '#111827';
+  g.fill();
+  g.strokeStyle = 'rgba(226,232,240,.35)';
+  g.lineWidth = 0.02;
+  g.stroke();
+  // Brillo del metal
+  g.fillStyle = 'rgba(255,255,255,.1)';
+  g.beginPath();
+  g.moveTo(-0.66, -0.5);
+  g.lineTo(-0.2, -0.5);
+  g.lineTo(-0.66, 0.1);
+  g.fill();
   // Pantallas de misión (verde: telemetría, violeta: barras de energía)
   g.fillStyle = '#04140c';
   g.fillRect(-0.52, -0.38, 0.44, 0.26);
@@ -261,10 +357,15 @@ function reconDraw(g, c0, skin) {
     g.lineTo(x + 0.04, 0.07);
     g.fill();
   }
-  // Escotilla central (lente de la cámara de limpieza)
   g.restore();
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.07;
+  // Marco: aluminio con un filo fino del color de la skin
+  roundRect(g, -0.66, -0.5, 1.32, 1.06, 0.18);
+  g.strokeStyle = '#cbd5e1';
+  g.lineWidth = 0.06;
+  g.stroke();
+  roundRect(g, -0.61, -0.45, 1.22, 0.96, 0.14);
+  g.strokeStyle = rgba(c.a, 0.85);
+  g.lineWidth = 0.022;
   g.stroke();
 
   // Lámina térmica dorada (MLI) en la parte baja del bus
@@ -288,8 +389,8 @@ function reconDraw(g, c0, skin) {
   g.stroke();
   g.restore();
   // Remaches del bus
-  g.fillStyle = 'rgba(226,232,240,.75)';
-  for (const [x, y] of [[-0.56, -0.42], [0.56, -0.42], [-0.56, 0.48], [0.56, 0.48]]) {
+  g.fillStyle = 'rgba(15,23,42,.7)';
+  for (const [x, y] of [[-0.47, 0.5], [-0.2, 0.5], [0.2, 0.5], [0.47, 0.5], [-0.47, -0.47], [0.47, -0.47]]) {
     g.beginPath();
     g.arc(x, y, 0.03, 0, TAU);
     g.fill();
@@ -429,8 +530,80 @@ function rad(g, x, y, r, stops) {
   stops.forEach(([o, c]) => gr.addColorStop(o, c));
   return gr;
 }
-const hull = (g, c, x0 = -1, y0 = -1, x1 = 1, y1 = 1) =>
-  lin(g, x0, y0, x1, y1, [[0, '#94a3b8'], [0.14, c.body], [0.72, c.body], [1, '#02040a']]);
+// Casco de metal anodizado: aluminio teñido con el color de la skin, con brillo
+// especular en la arista iluminada, banda de reflejo y caída a sombra (como metal real)
+const hull = (g, c, x0 = -1, y0 = -1, x1 = 1, y1 = 1) => {
+  const t = c.hullTint ?? c.body;
+  return lin(g, x0, y0, x1, y1, [
+    [0, '#f1f5f9'], [0.1, mix('#94a3b8', t, 0.35)], [0.3, mix('#64748b', t, 0.5)],
+    [0.42, mix('#94a3b8', t, 0.4)], [0.5, mix('#475569', t, 0.6)], [0.78, mix('#1e293b', t, 0.7)], [1, '#02040a'],
+  ]);
+};
+// Metales con nombre (oro pulido, latón, cobre, acero, titanio, metal de cañón)
+const METAL = {
+  gold: [[0, '#fffbeb'], [0.18, '#fde68a'], [0.38, '#ca8a04'], [0.5, '#fef08a'], [0.62, '#a16207'], [0.85, '#713f12'], [1, '#1c1005']],
+  brass: [[0, '#fef3c7'], [0.25, '#d4a24c'], [0.5, '#8a5a1c'], [0.62, '#e5b86a'], [1, '#2b1a07']],
+  copper: [[0, '#fed7aa'], [0.3, '#c2410c'], [0.5, '#fdba74'], [0.7, '#7c2d12'], [1, '#2a0e04']],
+  steel: [[0, '#f8fafc'], [0.25, '#cbd5e1'], [0.45, '#64748b'], [0.55, '#e2e8f0'], [0.8, '#334155'], [1, '#0f172a']],
+  titanium: [[0, '#e5e7eb'], [0.3, '#9ca3af'], [0.5, '#4b5563'], [0.6, '#d1d5db'], [1, '#111827']],
+  gun: [[0, '#94a3b8'], [0.25, '#334155'], [0.5, '#1e293b'], [0.6, '#475569'], [1, '#020617']],
+};
+const metal = (g, kind, x0, y0, x1, y1) => lin(g, x0, y0, x1, y1, METAL[kind]);
+// Metal torneado (piezas redondas): reflejos en abanico alrededor del centro, como el
+// acero mecanizado real. tint tiñe el metal con el color de la skin.
+function turned(g, x, y, kind = 'steel', tint = null, k = 0.3) {
+  if (!g.createConicGradient) return metal(g, kind, x - 1, y - 1, x + 1, y + 1);
+  const st = METAL[kind];
+  const gr = g.createConicGradient(-0.6, x, y);
+  const seq = [st[0][1], st[2][1], st[4][1], st[1][1], st[5]?.[1] ?? st[3][1], st[0][1], st[3][1], st[2][1], st[0][1]];
+  seq.forEach((col, i) => gr.addColorStop(i / (seq.length - 1), tint ? mix(col, tint, k) : col));
+  return gr;
+}
+// Detalle de nave real sobre la forma actual (ya trazada con path): líneas de panel finas,
+// cepillado del metal y remaches en las juntas. Se recorta a la forma.
+function plating(g, x0, y0, x1, y1, { rows = 4, cols = 3, rivet = true, brush = 0.05, line = 'rgba(2,6,23,.45)' } = {}) {
+  g.save();
+  g.clip();
+  // cepillado: rayas finísimas alternas
+  g.fillStyle = `rgba(255,255,255,${brush})`;
+  for (let y = y0; y < y1; y += 0.035) g.fillRect(x0, y, x1 - x0, 0.008);
+  // líneas de panel
+  g.strokeStyle = line;
+  g.lineWidth = 0.014;
+  g.beginPath();
+  for (let i = 1; i < rows; i++) {
+    const y = y0 + ((y1 - y0) * i) / rows;
+    g.moveTo(x0, y);
+    g.lineTo(x1, y);
+  }
+  for (let j = 1; j < cols; j++) {
+    const x = x0 + ((x1 - x0) * j) / cols;
+    g.moveTo(x, y0);
+    g.lineTo(x, y1);
+  }
+  g.stroke();
+  // luz en el borde superior de cada junta (relieve)
+  g.strokeStyle = 'rgba(255,255,255,.12)';
+  g.beginPath();
+  for (let i = 1; i < rows; i++) {
+    const y = y0 + ((y1 - y0) * i) / rows + 0.014;
+    g.moveTo(x0, y);
+    g.lineTo(x1, y);
+  }
+  g.stroke();
+  if (rivet) {
+    g.fillStyle = 'rgba(2,6,23,.55)';
+    for (let i = 1; i < rows; i++) {
+      const y = y0 + ((y1 - y0) * i) / rows;
+      for (let x = x0 + 0.05; x < x1; x += 0.11) {
+        g.beginPath();
+        g.arc(x, y - 0.03, 0.011, 0, TAU);
+        g.fill();
+      }
+    }
+  }
+  g.restore();
+}
 function seam(g, pts, color, w) {
   g.beginPath();
   g.moveTo(pts[0], pts[1]);
@@ -525,8 +698,11 @@ function gloss(g, x0, y0, x1, y1, a = 0.35) {
 export const PHANTOM_HULL = mirrorX([0, -1.7, 0.42, -0.55, 1.95, 0.75, 1.05, 0.62, 0.55, 1.02, 0, 0.72]);
 function phantom(g, c) {
   path(g, PHANTOM_HULL);
-  g.fillStyle = lin(g, -1.5, -1.5, 1.5, 1.2, [[0, '#64748b'], [0.22, '#1e293b'], [0.7, '#0b1220'], [1, '#020409']]);
+  g.fillStyle = lin(g, -1.5, -1.5, 1.5, 1.2, [[0, '#94a3b8'], [0.16, '#334155'], [0.34, '#1e293b'], [0.42, '#3b4a60'], [0.52, '#172032'], [0.75, '#0b1220'], [1, '#020409']]);
   g.fill();
+  // Recubrimiento absorbente: textura cepillada y paneles con juntas en sierra
+  path(g, PHANTOM_HULL);
+  plating(g, -2, -1.7, 2, 1.05, { rows: 7, cols: 8, rivet: false, brush: 0.03, line: 'rgba(2,6,23,.5)' });
   // Facetas con tonos distintos (lectura de superficies angulosas)
   const facets = [
     [[0, -1.7, 0.42, -0.55, 0, -0.2], 'rgba(255,255,255,.1)'],
@@ -584,14 +760,51 @@ function phantom(g, c) {
     g.fill();
     seam(g, [s * 0.22, -0.25, s * 0.5, -0.05], rgba(c.b, 0.6), 0.02);
   }
-  // Bordes de ataque iluminados
-  seam(g, [-1.95, 0.75, -0.42, -0.55, 0, -1.7, 0.42, -0.55, 1.95, 0.75], c.b, 0.06);
-  // Cabina tripulada: cúpula de burbuja con marco, piloto y HUD encendido
+  // Superficies de control: alerones y flaps con línea de bisagra y carenados de actuador
+  for (const s of [-1, 1]) {
+    for (const [a0, a1] of [[0.62, 1.02], [1.08, 1.6]]) {
+      const ya = 0.62 + (a0 - 0.6) * 0.12;
+      const yb = 0.62 + (a1 - 0.6) * 0.12;
+      path(g, [s * a0, ya - 0.13, s * a1, yb - 0.13, s * a1, yb, s * a0, ya]);
+      g.fillStyle = 'rgba(148,163,184,.08)';
+      g.fill();
+      seam(g, [s * a0, ya - 0.13, s * a1, yb - 0.13], 'rgba(2,6,23,.8)', 0.02);
+      seam(g, [s * a0, ya - 0.115, s * a1, yb - 0.115], 'rgba(203,213,225,.18)', 0.01);
+      for (const k of [0.3, 0.7]) {
+        const x = a0 + (a1 - a0) * k;
+        roundRect(g, s * x - 0.025, 0.62 + (x - 0.6) * 0.12 - 0.17, 0.05, 0.12, 0.02);
+        g.fillStyle = metal(g, 'gun', s * x - 0.03, 0, s * x + 0.03, 0);
+        g.fill();
+      }
+    }
+  }
+  // Bordes de ataque: listón de titanio con el filo iluminado de la skin
+  seam(g, [-1.95, 0.75, -0.42, -0.55, 0, -1.7, 0.42, -0.55, 1.95, 0.75], '#94a3b8', 0.075);
+  seam(g, [-1.95, 0.75, -0.42, -0.55, 0, -1.7, 0.42, -0.55, 1.95, 0.75], c.b, 0.03);
+  // Cabina tripulada con tratamiento dorado furtivo (el vidrio refleja oro)
   cockpit(g, c, 0, -0.85, 0.21, 0.5, 1);
+  g.save();
+  g.beginPath();
+  g.ellipse(0, -0.85, 0.21, 0.5, 0, 0, TAU);
+  g.clip();
+  g.globalCompositeOperation = 'overlay';
+  g.fillStyle = lin(g, -0.2, -1.3, 0.2, -0.4, [[0, 'rgba(253,230,138,.85)'], [0.5, 'rgba(202,138,4,.35)'], [1, 'rgba(120,53,15,.6)']]);
+  g.fillRect(-0.25, -1.4, 0.5, 1.1);
+  g.restore();
+  // Marco del cristal en titanio con remaches
+  g.beginPath();
+  g.ellipse(0, -0.85, 0.24, 0.54, 0, 0, TAU);
+  g.strokeStyle = metal(g, 'titanium', -0.24, -1.4, 0.24, -0.3);
+  g.lineWidth = 0.045;
+  g.stroke();
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * TAU;
+    disc(g, Math.cos(a) * 0.24, -0.85 + Math.sin(a) * 0.54, 0.012, 'rgba(15,23,42,.9)');
+  }
   // Toberas planas con anillos de refrigeración
   for (const s of [-1, 1]) {
     path(g, [s * 0.14, 0.76, s * 0.48, 0.9, s * 0.46, 1.04, s * 0.14, 0.94]);
-    g.fillStyle = lin(g, 0, 0.76, 0, 1.04, [[0, '#475569'], [1, '#0f172a']]);
+    g.fillStyle = lin(g, 0, 0.76, 0, 1.04, [[0, '#9ca3af'], [0.35, '#6b7280'], [0.6, '#7c6aa8'], [0.8, '#3b5b8a'], [1, '#a16207']]);
     g.fill();
     for (let k = 0; k < 3; k++) seam(g, [s * (0.2 + k * 0.09), 0.8 + k * 0.03, s * (0.2 + k * 0.09), 0.96 + k * 0.02], 'rgba(0,0,0,.6)', 0.02);
   }
@@ -645,8 +858,12 @@ function volt(g, c) {
   for (const s of [-1, 1]) {
     const w = VOLT_WING.map((v, i) => (i % 2 ? v : v * s));
     path(g, w);
-    g.fillStyle = lin(g, 0, -0.3, s * 1.7, 0.8, [[0, '#cbd5e1'], [0.25, '#334155'], [0.7, '#0f172a'], [1, '#020617']]);
+    g.fillStyle = lin(g, 0, -0.3, s * 1.7, 0.8, [[0, '#e0f2fe'], [0.15, '#7b93b8'], [0.32, '#2d4369'], [0.42, '#8aa6cf'], [0.55, '#1b2b4a'], [0.8, '#0c1630'], [1, '#020617']]);
     g.fill();
+    path(g, w);
+    plating(g, s > 0 ? 0.2 : -1.75, -0.35, s > 0 ? 1.75 : -0.2, 0.95, { rows: 5, cols: 6, brush: 0.04 });
+    // largueros del ala (nervaduras estructurales)
+    for (const k of [0.45, 0.85, 1.25]) seam(g, [s * k, -0.05 + (k - 0.45) * 0.38, s * (k + 0.12), 0.72], 'rgba(2,6,23,.55)', 0.03);
     path(g, w);
     g.strokeStyle = rgba(c.a, 0.9);
     g.lineWidth = 0.035;
@@ -680,10 +897,21 @@ function volt(g, c) {
   }
   // Fuselaje-lanza
   path(g, VOLT_HULL);
-  g.fillStyle = hull(g, c, -0.4, -1.5, 0.4, 1.2);
+  g.fillStyle = hull(g, c, -0.42, -0.2, 0.42, 0.2);
   g.fill();
   path(g, VOLT_HULL);
   bevel(g, 0.05);
+  path(g, VOLT_HULL);
+  plating(g, -0.45, -1.5, 0.45, 1.2, { rows: 9, cols: 2, brush: 0.05 });
+  // losetas cerámicas del morro (escudo térmico)
+  g.save();
+  path(g, VOLT_HULL);
+  g.clip();
+  for (let k = 0; k < 5; k++) {
+    const y = -1.42 + k * 0.09;
+    for (let i = -2; i <= 2; i++) rr2(g, i * 0.07 - 0.03, y, 0.06, 0.075, 0.01, k % 2 ? '#111827' : '#1f2937');
+  }
+  g.restore();
   path(g, VOLT_HULL);
   g.strokeStyle = c.a;
   g.lineWidth = 0.05;
@@ -699,18 +927,23 @@ function volt(g, c) {
   }
   // Banco de condensadores (las celdas se cargan en vivo)
   for (const y of VOLT_CELLS) {
-    roundRect(g, -0.15, y - 0.13, 0.3, 0.26, 0.05);
+    roundRect(g, -0.17, y - 0.15, 0.34, 0.3, 0.06);
+    g.fillStyle = metal(g, 'steel', -0.17, y, 0.17, y);
+    g.fill();
+    roundRect(g, -0.14, y - 0.12, 0.28, 0.24, 0.05);
     g.fillStyle = '#020617';
     g.fill();
     g.strokeStyle = rgba(c.a, 0.85);
-    g.lineWidth = 0.025;
+    g.lineWidth = 0.02;
     g.stroke();
+    for (const sx of [-1, 1]) disc(g, sx * 0.145, y - 0.125, 0.012, 'rgba(15,23,42,.9)');
   }
   // Toberas iónicas gemelas
   for (const s of [-1, 1]) {
     path(g, [s * 0.2, 0.86, s * 0.42, 0.86, s * 0.45, 1.16, s * 0.17, 1.16]);
-    g.fillStyle = lin(g, s * 0.17, 0, s * 0.45, 0, [[0, '#0f172a'], [0.5, '#94a3b8'], [1, '#0f172a']]);
+    g.fillStyle = lin(g, s * 0.17, 0, s * 0.45, 0, [[0, '#1e293b'], [0.35, '#cbd5e1'], [0.55, '#8b7bb5'], [0.8, '#3b5b8a'], [1, '#0f172a']]);
     g.fill();
+    for (let k = 0; k < 3; k++) seam(g, [s * 0.19, 0.92 + k * 0.08, s * 0.44, 0.92 + k * 0.08], 'rgba(2,6,23,.6)', 0.015);
     g.beginPath();
     g.ellipse(s * 0.31, 1.16, 0.14, 0.035, 0, 0, TAU);
     g.fillStyle = '#dbeafe';
@@ -728,8 +961,9 @@ function nova(g, c) {
     g.save();
     g.rotate((i / 8) * TAU);
     path(g, [-0.07, -0.8, 0.07, -0.8, 0.05, -1.35, -0.05, -1.35]);
-    g.fillStyle = '#57534e';
+    g.fillStyle = metal(g, 'steel', -0.07, 0, 0.07, 0);
     g.fill();
+    g.fillStyle = metal(g, 'titanium', -0.12, 0, 0.12, 0);
     for (let k = 0; k < 4; k++) g.fillRect(-0.12, -0.9 - k * 0.12, 0.24, 0.03);
     g.restore();
   }
@@ -744,35 +978,57 @@ function nova(g, c) {
     g.stroke();
     // Pétalo-espejo con celdas y reflejo
     const pet = [0, -0.78, 0.36, -1.15, 0.24, -2.05, 0, -2.25, -0.24, -2.05, -0.36, -1.15];
-    path(g, pet);
     const col = i % 2 ? c.b : c.a;
-    g.fillStyle = lin(g, -0.3, -0.8, 0.3, -2.2, [[0, rgba(col, 0.6)], [0.5, '#1a0f05'], [1, rgba(col, 0.8)]]);
+    // marco de latón pulido
+    path(g, pet);
+    g.fillStyle = metal(g, 'brass', -0.36, -1.5, 0.36, -1.5);
     g.fill();
-    path(g, pet);
-    gloss(g, -0.3, -1.2, 0.2, -1.8, 0.3);
-    path(g, pet);
-    g.strokeStyle = col;
-    g.lineWidth = 0.05;
-    g.stroke();
-    g.strokeStyle = 'rgba(0,0,0,.55)';
-    g.lineWidth = 0.025;
-    g.beginPath();
-    for (const y of [-1.2, -1.45, -1.7, -1.95]) {
-      g.moveTo(-0.3, y);
-      g.lineTo(0.3, y);
+    // espejo interior: celdas hexagonales de vidrio solar con reflejo cálido
+    const inner = [0, -0.88, 0.29, -1.18, 0.19, -2.0, 0, -2.15, -0.19, -2.0, -0.29, -1.18];
+    path(g, inner);
+    g.fillStyle = lin(g, -0.3, -0.9, 0.3, -2.1, [[0, '#2a1505'], [0.4, rgba(col, 0.55)], [0.6, '#120803'], [1, rgba(col, 0.75)]]);
+    g.fill();
+    g.save();
+    path(g, inner);
+    g.clip();
+    g.strokeStyle = 'rgba(254,243,199,.32)';
+    g.lineWidth = 0.012;
+    const hr = 0.075;
+    for (let row = 0; row < 18; row++) {
+      for (let q = -3; q <= 3; q++) {
+        const hx = q * hr * 1.73 + (row % 2) * hr * 0.865;
+        const hy = -0.85 - row * hr * 1.5 * 0.5 * 1.2;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * TAU + Math.PI / 6;
+          g.lineTo(hx + Math.cos(a) * hr * 0.92, hy + Math.sin(a) * hr * 0.92);
+        }
+        g.closePath();
+        g.stroke();
+      }
     }
-    g.moveTo(0, -0.8);
-    g.lineTo(0, -2.2);
+    g.fillStyle = lin(g, -0.3, -1.1, 0.25, -1.9, [[0, 'rgba(255,255,255,.4)'], [0.35, 'rgba(255,255,255,0)'], [0.7, 'rgba(255,255,255,.12)'], [1, 'rgba(255,255,255,0)']]);
+    g.fillRect(-0.4, -2.3, 0.8, 1.5);
+    g.restore();
+    path(g, pet);
+    g.strokeStyle = rgba(col, 0.9);
+    g.lineWidth = 0.03;
     g.stroke();
+    seam(g, [0, -0.88, 0, -2.15], 'rgba(120,53,15,.8)', 0.03);
     disc(g, 0, -2.2, 0.04, '#fef3c7');
     g.restore();
   }
   // Anillo mecánico de montaje con pernos
   g.beginPath();
   g.arc(0, 0, 0.8, 0, TAU);
-  g.strokeStyle = lin(g, -0.8, -0.8, 0.8, 0.8, [[0, '#fef3c7'], [0.5, '#b45309'], [1, '#451a03']]);
-  g.lineWidth = 0.18;
+  g.strokeStyle = turned(g, 0, 0, 'brass');
+  g.lineWidth = 0.2;
   g.stroke();
+  // ranuras del anillo de montaje
+  for (let k = 0; k < 32; k++) {
+    const a = (k / 32) * TAU;
+    seam(g, [Math.cos(a) * 0.72, Math.sin(a) * 0.72, Math.cos(a) * 0.76, Math.sin(a) * 0.76], 'rgba(43,26,7,.7)', 0.014);
+  }
   bolts(g, 16, 0.8, 0.028, 0, 'rgba(69,26,3,.9)');
   // Esfera de fusión con bandas de plasma
   disc(g, 0, 0, 0.6, rad(g, -0.18, -0.2, 0.72, [[0, '#fffbeb'], [0.3, c.a], [0.75, c.b], [1, '#431407']]));
@@ -824,7 +1080,13 @@ function titan(g, c) {
   for (const s of [-1, 1]) {
     const sp = [s * 0.6, -0.62, s * 1.22, -0.4, s * 1.5, -0.04, s * 1.48, 0.5, s * 1.08, 0.72, s * 0.6, 0.62];
     path(g, sp);
-    g.fillStyle = lin(g, s * 0.6, -0.6, s * 1.5, 0.7, [[0, '#57534e'], [0.3, c.body], [1, '#0c0a09']]);
+    g.fillStyle = lin(g, s * 0.6, -0.6, s * 1.5, 0.7, [[0, '#d6d3d1'], [0.2, '#78716c'], [0.42, '#44403c'], [0.5, '#a8a29e'], [0.62, '#292524'], [1, '#0c0a09']]);
+    g.fill();
+    path(g, sp);
+    plating(g, s > 0 ? 0.6 : -1.5, -0.62, s > 0 ? 1.5 : -0.6, 0.72, { rows: 5, cols: 4, brush: 0.05 });
+    // placa de oro en el borde delantero del ala
+    path(g, [s * 0.6, -0.62, s * 1.22, -0.4, s * 1.5, -0.04, s * 1.4, -0.02, s * 1.14, -0.32, s * 0.6, -0.5]);
+    g.fillStyle = metal(g, 'gold', s * 0.6, -0.62, s * 1.5, 0);
     g.fill();
     // Celdas de misiles (rejilla de compuertas)
     for (let r = 0; r < 3; r++) {
@@ -850,9 +1112,15 @@ function titan(g, c) {
     g.stroke();
   }
   // ── Casco principal ──
+  // blindaje de oro pulido (sombreado de cilindro: brillo central y bordes en sombra)
   path(g, TITAN_HULL);
-  g.fillStyle = hull(g, c, -1.0, -1.8, 1.0, 1.3);
+  g.fillStyle = metal(g, 'gold', -0.72, 0, 0.72, 0);
   g.fill();
+  path(g, TITAN_HULL);
+  g.fillStyle = lin(g, 0, -1.8, 0, 1.1, [[0, 'rgba(255,255,255,.18)'], [0.4, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.45)']]);
+  g.fill();
+  path(g, TITAN_HULL);
+  plating(g, -0.75, -1.82, 0.75, 1.1, { rows: 10, cols: 4, brush: 0.06, line: 'rgba(66,32,6,.55)' });
   g.save();
   path(g, TITAN_HULL);
   g.clip();
@@ -860,7 +1128,7 @@ function titan(g, c) {
   for (let k = 0; k < 4; k++) {
     const y = -1.55 + k * 0.22;
     path(g, [0, y, 0.44, y + 0.3, 0.44, y + 0.38, 0, y + 0.1, -0.44, y + 0.38, -0.44, y + 0.3]);
-    g.fillStyle = k % 2 ? 'rgba(250,204,21,.32)' : 'rgba(255,255,255,.1)';
+    g.fillStyle = k % 2 ? 'rgba(68,64,60,.55)' : 'rgba(255,255,255,.16)';
     g.fill();
     g.strokeStyle = 'rgba(0,0,0,.45)';
     g.lineWidth = 0.014;
@@ -1135,24 +1403,54 @@ function auroraShard(g, c, x, y, w, h, t) {
   g.fillStyle = 'rgba(0,0,0,.25)';
   path(g, [x, y + h * 0.1, x + w * 0.6, y + h * 0.75, x, y + h]);
   g.fill();
+  // Tallado: aristas de las facetas desde la punta y la base (como una gema real)
+  g.strokeStyle = 'rgba(255,255,255,.4)';
+  g.lineWidth = 0.014;
+  g.beginPath();
+  for (const [px, py] of [[x + w, y - h * 0.15], [x - w, y - h * 0.15], [x + w * 0.6, y + h * 0.75], [x - w * 0.6, y + h * 0.75]]) {
+    g.moveTo(x, y - h * 0.35);
+    g.lineTo(px, py);
+  }
+  g.moveTo(x - w * 0.45, y - h * 0.62);
+  g.lineTo(x, y - h * 0.35);
+  g.lineTo(x + w * 0.45, y - h * 0.62);
+  g.stroke();
   path(g, pts);
   g.strokeStyle = 'rgba(240,253,250,.9)';
   g.lineWidth = 0.04;
   g.stroke();
   seam(g, [x, y - h, x, y + h], 'rgba(255,255,255,.35)', 0.02);
+  // Engaste de platino en la cintura del cristal, con gemas emisoras
+  const bw = w * 1.08;
+  const by = y - h * 0.15;
+  path(g, [x - bw, by - 0.05, x + bw, by - 0.05, x + bw * 0.93, by + 0.08, x - bw * 0.93, by + 0.08]);
+  g.fillStyle = metal(g, 'steel', x - bw, by, x + bw, by);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.7)';
+  g.lineWidth = 0.012;
+  g.stroke();
+  for (let k = -1; k <= 1; k++) {
+    disc(g, x + k * bw * 0.55, by + 0.015, 0.03, k ? c.b : c.a);
+    disc(g, x + k * bw * 0.55 - 0.008, by + 0.006, 0.01, '#ffffff');
+  }
 }
 function aurora(g, c) {
   auroraShard(g, c, -1.05, 0.15, 0.32, 0.75, 0.7);
   auroraShard(g, c, 1.05, 0.15, 0.32, 0.75, 0.7);
-  // Puentes de energía con nodos
+  // Brazos de platino que sostienen los cristales laterales, con conducto de luz
   for (const s of [-1, 1]) {
-    g.strokeStyle = rgba(s > 0 ? c.b : c.a, 0.6);
-    g.lineWidth = 0.05;
+    g.lineCap = 'round';
+    g.strokeStyle = metal(g, 'steel', 0, -0.05, 0, 0.75);
+    g.lineWidth = 0.1;
     g.beginPath();
-    g.moveTo(s * 0.75, 0.1);
+    g.moveTo(s * 0.75, 0.04);
     g.quadraticCurveTo(s * 0.45, 0.6, 0, 0.75);
     g.stroke();
-    leds(g, [s * 0.75, 0.1, s * 0.42, 0.52], s > 0 ? c.b : c.a, 0.03);
+    g.strokeStyle = rgba(s > 0 ? c.b : c.a, 0.85);
+    g.lineWidth = 0.03;
+    g.stroke();
+    g.lineCap = 'butt';
+    leds(g, [s * 0.75, 0.04, s * 0.42, 0.52], s > 0 ? c.b : c.a, 0.035);
   }
   auroraShard(g, c, 0, -0.05, 0.62, 1.45, 1);
   // Núcleo de luz dentro del prisma
@@ -1187,7 +1485,7 @@ function warden(g, c) {
     const x = s * PX;
     const pod = [x - 0.3, -0.95, x + 0.3, -0.95, x + 0.33, 0.9, x + 0.22, 1.08, x - 0.22, 1.08, x - 0.33, 0.9];
     path(g, pod);
-    g.fillStyle = hull(g, c, x - 0.35, -1, x + 0.35, 1.1);
+    g.fillStyle = hull(g, c, x - 0.36, -0.1, x + 0.36, 0.1);
     g.fill();
     path(g, pod);
     bevel(g, 0.05);
@@ -1242,7 +1540,7 @@ function warden(g, c) {
   }
   // ── Casco central ──
   path(g, HULL);
-  g.fillStyle = hull(g, c, -0.7, -1.6, 0.7, 1.26);
+  g.fillStyle = hull(g, c, -0.72, -0.25, 0.72, 0.25);
   g.fill();
   path(g, HULL);
   bevel(g, 0.07);
@@ -1318,9 +1616,14 @@ function gear(g, x, y, r, teeth, col, rot = 0) {
     g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
   }
   g.closePath();
-  g.fillStyle = col;
+  g.fillStyle = col === 'brass' || col === 'steel' ? turned(g, x, y, col) : col;
   g.fill();
+  g.strokeStyle = 'rgba(2,6,23,.6)';
+  g.lineWidth = 0.015;
+  g.stroke();
+  disc(g, x, y, r * 0.55, 'rgba(2,6,23,.35)');
   disc(g, x, y, r * 0.3, '#031018');
+  disc(g, x, y, r * 0.12, turned(g, x, y, 'steel'));
 }
 function chrono(g, c) {
   // Líneas de energía radiales (como en la v1)
@@ -1342,25 +1645,43 @@ function chrono(g, c) {
   }
   g.closePath();
   g.arc(0, 0, 1.22, 0, TAU, true);
-  g.fillStyle = lin(g, -1.6, -1.6, 1.6, 1.6, [[0, '#e0f2fe'], [0.35, '#0e7490'], [1, '#031018']]);
+  g.fillStyle = turned(g, 0, 0, 'steel', '#0e7490', 0.35);
   g.fill('evenodd');
-  bolts(g, 24, 1.35, 0.025, 0, 'rgba(224,242,254,.6)');
+  // bisel interior, canal con incrustación de energía y pernos
+  g.beginPath();
+  g.arc(0, 0, 1.25, 0, TAU);
+  g.strokeStyle = 'rgba(2,6,23,.7)';
+  g.lineWidth = 0.05;
+  g.stroke();
+  g.beginPath();
+  g.arc(0, 0, 1.4, 0, TAU);
+  g.strokeStyle = 'rgba(2,6,23,.6)';
+  g.lineWidth = 0.06;
+  g.stroke();
+  g.strokeStyle = rgba(c.a, 0.75);
+  g.lineWidth = 0.02;
+  g.stroke();
+  bolts(g, 24, 1.32, 0.022, TAU / 48, 'rgba(15,23,42,.85)');
   // Radios
   for (let i = 0; i < 4; i++) {
     g.save();
     g.rotate(i * (TAU / 4) + TAU / 8);
-    g.fillStyle = lin(g, -0.08, 0, 0.08, 0, [[0, '#164e63'], [0.5, '#a5f3fc'], [1, '#083344']]);
+    g.fillStyle = metal(g, 'steel', -0.08, 0, 0.08, 0);
     g.fillRect(-0.07, -1.24, 0.14, 0.62);
+    g.fillStyle = rgba(c.a, 0.7);
+    g.fillRect(-0.012, -1.2, 0.024, 0.54);
     g.restore();
   }
   // Engranajes interiores encajados (visibles tras la esfera)
-  gear(g, -0.62, 0.55, 0.32, 10, '#0e7490', 0.2);
-  gear(g, 0.7, -0.5, 0.26, 8, '#155e75', 0.5);
-  gear(g, 0.55, 0.68, 0.2, 7, '#0891b2', 0.1);
+  gear(g, -0.62, 0.55, 0.32, 10, 'brass', 0.2);
+  gear(g, 0.7, -0.5, 0.26, 8, 'steel', 0.5);
+  gear(g, 0.55, 0.68, 0.2, 7, 'brass', 0.1);
   // Esfera horaria con números romanos simplificados (marcas)
+  // bisel de acero pulido de la esfera
+  disc(g, 0, 0, 0.76, turned(g, 0, 0, 'steel'));
   disc(g, 0, 0, 0.66, rad(g, -0.2, -0.2, 0.8, [[0, '#f0f9ff'], [0.25, c.body], [1, '#020617']]));
   g.strokeStyle = c.a;
-  g.lineWidth = 0.07;
+  g.lineWidth = 0.04;
   g.stroke();
   g.strokeStyle = rgba(c.b, 0.85);
   g.lineWidth = 0.035;
@@ -1380,12 +1701,17 @@ function chrono(g, c) {
   for (let i = 0; i < 4; i++) {
     g.save();
     g.rotate(i * (TAU / 4));
-    g.fillStyle = '#0f172a';
-    g.fillRect(-0.2, -1.5, 0.4, 0.28);
+    roundRect(g, -0.24, -1.54, 0.48, 0.36, 0.05);
+    g.fillStyle = metal(g, 'steel', -0.24, -1.5, 0.24, -1.2);
+    g.fill();
+    roundRect(g, -0.18, -1.48, 0.36, 0.22, 0.03);
+    g.fillStyle = '#020617';
+    g.fill();
     g.strokeStyle = c.b;
-    g.lineWidth = 0.035;
-    g.strokeRect(-0.2, -1.5, 0.4, 0.28);
-    leds(g, [-0.1, -1.36, 0, -1.36, 0.1, -1.36], '#e0f2fe', 0.02);
+    g.lineWidth = 0.025;
+    g.stroke();
+    leds(g, [-0.1, -1.37, 0, -1.37, 0.1, -1.37], '#e0f2fe', 0.02);
+    for (const sx of [-1, 1]) disc(g, sx * 0.2, -1.5, 0.014, 'rgba(15,23,42,.9)');
     g.restore();
   }
 }
@@ -1397,21 +1723,34 @@ const TORUS = [1.9, 0.72, -0.18];
 export function torusHalf(g, c, back) {
   const [rx, ry, rot] = TORUS;
   const a0 = back ? Math.PI : 0;
+  const arc = (w, col, dy = 0) => {
+    g.beginPath();
+    g.ellipse(0, dy, rx, ry, rot, a0, a0 + Math.PI);
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.stroke();
+  };
+  // Tubo de confinamiento de titanio anodizado: sombreado cilíndrico en capas
+  g.save();
+  if (back) g.globalAlpha = 0.6;
+  arc(0.38, '#120a24');
+  arc(0.32, mix('#475569', c.b, 0.45));
+  arc(0.22, mix('#94a3b8', c.b, 0.35), -0.02);
+  arc(0.1, mix('#e2e8f0', c.a, 0.25), -0.05);
+  arc(0.035, 'rgba(255,255,255,.75)', -0.07);
+  // ranura de energía y juntas segmentadas del tubo
+  arc(0.05, rgba(c.a, back ? 0.5 : 0.95), 0.06);
+  g.restore();
+  g.strokeStyle = back ? 'rgba(2,2,10,.45)' : 'rgba(2,2,10,.75)';
+  g.lineWidth = 0.025;
   g.beginPath();
-  g.ellipse(0, 0, rx, ry, rot, a0, a0 + Math.PI);
-  g.strokeStyle = back ? rgba(c.a, 0.45) : c.a;
-  g.lineWidth = 0.34;
-  g.stroke();
-  // Canal interior del toroide (las bobinas y emisores giran en vivo: ship.js → LIVE.quantum)
-  g.beginPath();
-  g.ellipse(0, 0, rx, ry, rot, a0, a0 + Math.PI);
-  g.strokeStyle = back ? 'rgba(2,2,10,.35)' : 'rgba(13,4,32,.45)';
-  g.lineWidth = 0.12;
-  g.stroke();
-  g.beginPath();
-  g.ellipse(0, 0, rx, ry, rot, a0, a0 + Math.PI);
-  g.strokeStyle = back ? 'rgba(2,2,10,.6)' : 'rgba(255,255,255,.35)';
-  g.lineWidth = 0.05;
+  for (let k = 0; k < 24; k++) {
+    const t = a0 + ((k + 0.5) / 24) * Math.PI;
+    const [x, y] = torusPoint(t);
+    const L = Math.hypot(x, y) || 1;
+    g.moveTo(x - (x / L) * 0.17, y - (y / L) * 0.17);
+    g.lineTo(x + (x / L) * 0.17, y + (y / L) * 0.17);
+  }
   g.stroke();
 }
 export function torusPoint(t) {
@@ -1440,9 +1779,13 @@ export function quantumCore(g, c) {
   // Polos del confinamiento con estabilizadores
   for (const s of [-1, 1]) {
     path(g, [0, s * 0.62, 0.2, s * 1.0, 0, s * 1.34, -0.2, s * 1.0]);
-    g.fillStyle = lin(g, 0, s * 0.6, 0, s * 1.3, [[0, '#4c1d95'], [1, c.a]]);
+    g.fillStyle = lin(g, -0.2, 0, 0.2, 0, [[0, '#1e1035'], [0.4, mix('#cbd5e1', c.b, 0.3)], [0.55, '#f8fafc'], [1, '#2e1065']]);
     g.fill();
-    seam(g, [-0.3, s * 1.0, 0.3, s * 1.0], rgba(c.a, 0.8), 0.04);
+    seam(g, [0, s * 0.66, 0, s * 1.3], rgba(c.a, 0.9), 0.025);
+    path(g, [-0.32, s * 0.97, 0.32, s * 0.97, 0.28, s * 1.05, -0.28, s * 1.05]);
+    g.fillStyle = metal(g, 'titanium', -0.32, 0, 0.32, 0);
+    g.fill();
+    leds(g, [-0.2, s * 1.01, 0.2, s * 1.01], c.a, 0.02);
   }
 }
 

@@ -14,8 +14,275 @@
   <link rel="stylesheet" href="css/screens.css">
   <link rel="stylesheet" href="css/themes.css">
   <script type="module" src="js/main.js"></script>
+  <style>
+    /* Pantalla de carga + bienvenida (en línea: se ve antes de que cargue todo lo demás) */
+    .boot { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; color: #e2e8f0;
+      font-family: 'Space Grotesk', system-ui, sans-serif; background: radial-gradient(120% 90% at 50% 40%, #0c1433 0%, #060a1d 55%, #02030a 100%);
+      transition: opacity .9s cubic-bezier(.2,.8,.2,1), visibility .9s; }
+    .boot.is-out { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot__sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    @keyframes boot-drift { to { transform: translate(-420px, -210px); } }
+    .boot__in { position: relative; z-index: 1; display: grid; justify-items: center; gap: 22px; width: min(440px, 86vw); text-align: center; }
+    .boot__emblem { width: 176px; height: 176px; }
+    .boot__emblem .o1 { transform-origin: 100px 100px; animation: boot-spin 14s linear infinite; }
+    .boot__emblem .o2 { transform-origin: 100px 100px; animation: boot-spin 22s linear infinite reverse; }
+    .boot__emblem .sat { offset-path: path('M 30 100 A 70 26 -20 1 1 170 100 A 70 26 -20 1 1 30 100'); animation: boot-orbit 3.6s linear infinite; }
+    .boot__emblem .scan { transform-origin: 100px 100px; animation: boot-spin 3s linear infinite; }
+    @keyframes boot-spin { to { transform: rotate(360deg); } }
+    @keyframes boot-orbit { to { offset-distance: 100%; } }
+    .boot__kicker { font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: .38em; text-transform: uppercase; color: #22d3ee; display: flex; align-items: center; gap: 10px; }
+    .boot__kicker i { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; animation: boot-blink 1.2s ease-in-out infinite; }
+    @keyframes boot-blink { 50% { opacity: .3; } }
+    .boot__title { position: relative; margin: -8px 0 0; font: 700 clamp(34px, 8vw, 52px)/.95 'Space Grotesk', sans-serif; letter-spacing: .14em;
+      background: linear-gradient(180deg, #ecfeff 0%, #67e8f9 45%, #a78bfa 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .boot__title small { position: absolute; top: -6px; right: -42px; font: 700 11px/1 'JetBrains Mono', monospace; letter-spacing: .05em; padding: 4px 6px; border-radius: 6px;
+      color: #fff; background: linear-gradient(90deg, #a78bfa, #ec4899); -webkit-text-fill-color: #fff; }
+    .boot__bar { width: 100%; display: grid; gap: 9px; transition: opacity .4s; }
+    .boot__track { position: relative; height: 4px; border-radius: 99px; background: rgba(148,163,184,.14); overflow: hidden; }
+    .boot__fill { position: absolute; inset: 0 auto 0 0; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #22d3ee, #a78bfa, #ec4899);
+      box-shadow: 0 0 14px #a78bfa; transition: width .35s cubic-bezier(.2,.8,.2,1); }
+    .boot__fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: boot-shine 1.2s linear infinite; }
+    @keyframes boot-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .boot__meta { display: flex; justify-content: space-between; font: 500 10px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: #64748b; }
+    .boot__meta b { color: #cbd5e1; font-weight: 700; }
+    .boot__start { display: none; align-items: center; gap: 12px; padding: 15px 30px; border-radius: 14px; cursor: pointer; border: 1px solid rgba(167,139,250,.5);
+      font: 700 12px/1 'JetBrains Mono', monospace; letter-spacing: .3em; text-transform: uppercase; color: #fff;
+      background: linear-gradient(90deg, rgba(167,139,250,.22), rgba(236,72,153,.22)); box-shadow: 0 0 28px -8px #a78bfa, inset 0 0 0 1px rgba(255,255,255,.05);
+      animation: boot-breath 2s ease-in-out infinite; }
+    .boot__start svg { width: 16px; height: 16px; }
+    @keyframes boot-breath { 50% { box-shadow: 0 0 44px -4px #a78bfa, inset 0 0 0 1px rgba(255,255,255,.1); transform: scale(1.03); } }
+    .boot__hint { display: none; font: 500 10px/1 'JetBrains Mono', monospace; letter-spacing: .18em; text-transform: uppercase; color: #64748b; margin-top: -8px; }
+    .boot.is-ready .boot__bar { display: none; }
+    .boot.is-ready .boot__start { display: inline-flex; }
+    .boot.is-ready .boot__hint { display: block; }
+    .boot__foot { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1; font: 500 9px/1 'JetBrains Mono', monospace; letter-spacing: .28em; text-transform: uppercase; color: #334155; }
+  </style>
 </head>
 <body data-screen="menu" data-mode="normal">
+  <!-- ============ CARGA + BIENVENIDA ============ -->
+  <div class="boot" id="boot">
+    <canvas class="boot__sky" id="boot-sky" aria-hidden="true"></canvas>
+    <div class="boot__in">
+      <svg class="boot__emblem" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="bp" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#e0f2fe"/><stop offset=".35" stop-color="#22d3ee"/><stop offset=".75" stop-color="#1e3a8a"/><stop offset="1" stop-color="#020617"/></radialGradient>
+          <radialGradient id="bg" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#22d3ee" stop-opacity=".35"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+          <linearGradient id="br" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+        </defs>
+        <circle cx="100" cy="100" r="46" fill="url(#bg)"/>
+        <g class="o1" fill="none" stroke="rgba(148,163,184,.28)" stroke-width="1"><circle cx="100" cy="100" r="88" stroke-dasharray="2 6"/></g>
+        <g class="o2" fill="none" stroke="url(#br)" stroke-width="1.2"><circle cx="100" cy="100" r="74" stroke-dasharray="40 12 4 12" opacity=".55"/></g>
+        <g class="scan"><path d="M100 100 L100 14 A86 86 0 0 1 160 38 Z" fill="url(#br)" opacity=".08"/></g>
+        <ellipse cx="100" cy="100" rx="70" ry="26" transform="rotate(-20 100 100)" fill="none" stroke="rgba(167,139,250,.45)" stroke-width="1.2"/>
+        <circle cx="100" cy="100" r="30" fill="url(#bp)"/>
+        <path d="M78 92c8-6 20-4 26 3s16 6 22 1" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2" stroke-linecap="round"/>
+        <g class="sat"><rect x="-3" y="-2.5" width="6" height="5" rx="1" fill="#e2e8f0"/><rect x="-11" y="-1.5" width="6" height="3" fill="#22d3ee"/><rect x="5" y="-1.5" width="6" height="3" fill="#a78bfa"/><circle r="9" fill="none" stroke="#22d3ee" stroke-opacity=".5" stroke-width=".8"/></g>
+        <g fill="#94a3b8"><rect x="150" y="58" width="4" height="3" transform="rotate(30 152 59)"/><rect x="40" y="132" width="3" height="3" transform="rotate(15 41 133)"/><circle cx="160" cy="140" r="1.6" fill="#f43f5e"/></g>
+      </svg>
+      <span class="boot__kicker"><i></i><span data-boot="kicker">O.R.B.I.T. · Sector 7</span></span>
+      <h1 class="boot__title">DEBRIS<br>SURGE<small>2.0</small></h1>
+      <div class="boot__bar">
+        <div class="boot__track"><i class="boot__fill" id="boot-fill"></i></div>
+        <div class="boot__meta"><span data-boot="status">Iniciando sistemas</span><b id="boot-pct">0%</b></div>
+      </div>
+      <button class="boot__start" id="boot-start"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span data-boot="start">Toca para comenzar</span></button>
+      <p class="boot__hint" data-boot="hint">o pulsa cualquier tecla</p>
+    </div>
+    <p class="boot__foot">Nyxarion · Debris Surge 2.0</p>
+  </div>
+  <script>
+    // Progreso de carga: avanza solo mientras se descargan los módulos y main.js
+    // marca cada etapa real con window.__boot.step(progreso, clave).
+    (function () {
+      var L = { es: { k: 'O.R.B.I.T. · Sector 7', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla' },
+        en: { k: 'O.R.B.I.T. · Sector 7', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key' },
+        pt: { k: 'O.R.B.I.T. · Setor 7', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla' },
+        ja: { k: 'O.R.B.I.T. · セクター7', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー' } };
+      var lang = 'es';
+      try { lang = (JSON.parse(localStorage.getItem('ds2:save') || '{}').lang) || (navigator.language || 'es').slice(0, 2); } catch (e) {}
+      var T = L[lang] || L.en;
+      var root = document.getElementById('boot');
+      var fill = document.getElementById('boot-fill');
+      var pct = document.getElementById('boot-pct');
+      var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
+      q('kicker').textContent = T.k; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
+      var p = 0;
+      var set = function (v) { p = Math.max(p, v); fill.style.width = (p * 100).toFixed(0) + '%'; pct.textContent = Math.round(p * 100) + '%'; };
+      // mientras llegan los archivos: avance asintótico hasta ~55 %
+      var auto = setInterval(function () { if (p < 0.55) set(p + (0.56 - p) * 0.06); }, 60);
+      setTimeout(function () { if (p < 0.2) q('status').textContent = T.s1; }, 300);
+      window.__boot = {
+        step: function (v, k) { set(v); if (T[k]) q('status').textContent = T[k]; return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 90); }); }); },
+        ready: function (onStart) {
+          clearInterval(auto);
+          if (!root.isConnected) { onStart && onStart(); return; }
+          set(1); q('status').textContent = T.ok;
+          setTimeout(function () {
+            if (!root.isConnected) { onStart && onStart(); return; }
+            root.classList.add('is-ready');
+            var go = function () {
+              removeEventListener('keydown', go);
+              root.classList.add('is-out');
+              setTimeout(function () { root.remove(); }, 1000);
+              onStart && onStart();
+            };
+            document.getElementById('boot-start').addEventListener('click', go, { once: true });
+            addEventListener('keydown', go);
+          }, 350);
+        },
+      };
+    })();
+  </script>
+  <script>
+    // Cielo de la pantalla de carga: el mismo estilo que el menú (nebulosa violeta,
+    // estrellas que centellean con halos y destellos, deriva lenta y estrellas fugaces
+    // con cola, cabeza incandescente y chispas). Funciona solo, antes de cargar el juego.
+    (function () {
+      var cv = document.getElementById('boot-sky');
+      if (!cv) return;
+      var g = cv.getContext('2d');
+      var TEMPS = ['#cfe3ff', '#ffffff', '#ffffff', '#e0f2fe', '#fff4d6', '#ffd8a8', '#f5c2ff'];
+      var W, H, D, neb, stars = [], meteors = [], nextM = 0.8, last = performance.now(), t = 0;
+      var sprites = {};
+      function sprite(col, flare) {
+        var k = col + (flare ? 'f' : 'g');
+        if (sprites[k]) return sprites[k];
+        var S = flare ? 64 : 32, h = S / 2, c = document.createElement('canvas');
+        c.width = c.height = S;
+        var x = c.getContext('2d');
+        var gr = x.createRadialGradient(h, h, 0, h, h, flare ? h * 0.45 : h);
+        gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = gr; x.fillRect(0, 0, S, S);
+        if (flare) {
+          x.globalCompositeOperation = 'lighter';
+          [[h, 1.3, 0, 0.95], [h, 1.3, Math.PI / 2, 0.95], [h * 0.45, 0.8, Math.PI / 4, 0.5], [h * 0.45, 0.8, -Math.PI / 4, 0.5]].forEach(function (p) {
+            x.save(); x.translate(h, h); x.rotate(p[2]);
+            var lg = x.createLinearGradient(-p[0], 0, p[0], 0);
+            lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,' + p[3] + ')'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+            x.fillStyle = lg; x.beginPath(); x.moveTo(-p[0], 0); x.lineTo(0, -p[1]); x.lineTo(p[0], 0); x.lineTo(0, p[1]); x.closePath(); x.fill(); x.restore();
+          });
+        }
+        return (sprites[k] = c);
+      }
+      function size() {
+        D = Math.min(devicePixelRatio || 1, 2);
+        W = innerWidth; H = innerHeight;
+        cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+        // Nebulosa horneada: gas violeta/magenta, nubes cian y banda galáctica en diagonal
+        neb = document.createElement('canvas');
+        neb.width = cv.width; neb.height = cv.height;
+        var n = neb.getContext('2d'), w = neb.width, h = neb.height, m = Math.max(w, h);
+        var bg = n.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, m * 0.8);
+        bg.addColorStop(0, '#0d1436'); bg.addColorStop(0.55, '#070b1f'); bg.addColorStop(1, '#02030a');
+        n.fillStyle = bg; n.fillRect(0, 0, w, h);
+        n.globalCompositeOperation = 'lighter';
+        [[0.18, 0.22, 0.55, 'rgba(124,58,237,.22)'], [0.82, 0.3, 0.45, 'rgba(219,39,119,.14)'], [0.7, 0.82, 0.5, 'rgba(34,211,238,.1)'],
+          [0.25, 0.78, 0.42, 'rgba(99,102,241,.14)'], [0.5, 0.45, 0.35, 'rgba(167,139,250,.08)']].forEach(function (c) {
+          var r = n.createRadialGradient(c[0] * w, c[1] * h, 0, c[0] * w, c[1] * h, c[2] * m);
+          r.addColorStop(0, c[3]); r.addColorStop(1, 'rgba(0,0,0,0)');
+          n.fillStyle = r; n.fillRect(0, 0, w, h);
+        });
+        n.save(); n.translate(w / 2, h / 2); n.rotate(-0.5);
+        var band = n.createLinearGradient(0, -m * 0.16, 0, m * 0.16);
+        band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, 'rgba(196,181,253,.07)'); band.addColorStop(1, 'rgba(0,0,0,0)');
+        n.fillStyle = band; n.fillRect(-m, -m * 0.16, m * 2, m * 0.32);
+        n.restore();
+        // polvo fino de la banda
+        n.globalCompositeOperation = 'source-over';
+        for (var i = 0; i < 900; i++) {
+          var u = Math.random() * 2 - 1, v = (Math.random() + Math.random() + Math.random() - 1.5) * 0.18;
+          var px = w / 2 + (u * Math.cos(-0.5) - v * Math.sin(-0.5)) * m, py = h / 2 + (u * Math.sin(-0.5) + v * Math.cos(-0.5)) * m;
+          n.globalAlpha = Math.random() * 0.35; n.fillStyle = '#e0e7ff'; n.fillRect(px, py, D * 0.7, D * 0.7);
+        }
+        // estrellas en 3 capas (lejanas pequeñas, cercanas grandes y con halo)
+        stars = [];
+        var count = Math.round(Math.min(380, (W * H) / 3200));
+        for (var j = 0; j < count; j++) {
+          var layer = Math.random() < 0.6 ? 0 : Math.random() < 0.7 ? 1 : 2;
+          stars.push({ x: Math.random() * W, y: Math.random() * H, l: layer, s: [0.7, 1.05, 1.6][layer] * (0.8 + Math.random() * 0.5),
+            c: TEMPS[(Math.random() * TEMPS.length) | 0], ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 2.2,
+            a: [0.5, 0.75, 0.95][layer] * (0.6 + Math.random() * 0.4), glow: layer === 2 && Math.random() < 0.45, flare: layer === 2 && Math.random() < 0.12 });
+        }
+      }
+      function launch(from) {
+        var fire = !from && Math.random() < 0.16;
+        var ltr = from ? from.vx > 0 : Math.random() < 0.5;
+        var ang = (ltr ? 0.42 : Math.PI - 0.42) + (Math.random() - 0.5) * 0.35;
+        var sp = fire ? 380 + Math.random() * 140 : 640 + Math.random() * 420;
+        var life = fire ? 1.9 : 0.75 + Math.random() * 0.5;
+        var m = { fire: fire, x: from ? from.x - 40 + Math.random() * 30 : Math.random() * W, y: from ? from.y + 26 + Math.random() * 20 : Math.random() * H * 0.45,
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, len: fire ? 320 : 150 + Math.random() * 130, w: fire ? 3.4 : 1.7 + Math.random() * 0.8,
+          life: life, max: life, col: fire ? '#fdba74' : ['#a5f3fc', '#e9d5ff', '#bae6fd', '#c7d2fe'][(Math.random() * 4) | 0], head: fire ? '#fff7ed' : '#ffffff', sparks: [], emit: 0 };
+        meteors.push(m);
+        return m;
+      }
+      function frame(now) {
+        if (!cv.isConnected) return;
+        var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+        g.drawImage(neb, 0, 0);
+        // estrellas: deriva lenta por capa + centelleo
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          var dx = (s.x - t * [1.2, 2.4, 4.2][s.l]) % W; if (dx < 0) dx += W;
+          var dy = (s.y - t * [0.6, 1.2, 2.1][s.l]) % H; if (dy < 0) dy += H;
+          var tw = s.a * (0.62 + 0.3 * Math.sin(t * s.sp + s.ph) + 0.08 * Math.sin(t * s.sp * 6.3 + s.ph * 3));
+          var px = dx * D, py = dy * D, sz = s.s * D;
+          g.globalCompositeOperation = 'source-over';
+          g.globalAlpha = tw; g.fillStyle = s.c; g.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+          if (s.glow || s.flare) {
+            g.globalCompositeOperation = 'lighter';
+            var b = 0.55 + 0.45 * Math.sin(t * s.sp * 0.8 + s.ph);
+            if (s.flare) {
+              var wave = Math.sin(t * s.sp * 0.6 + s.ph), spark = Math.max(0, wave - 0.92) / 0.08;
+              var fs = sz * (6.5 + wave * 1.5 + spark * 6);
+              g.globalAlpha = 0.55 + 0.3 * wave + spark * 0.15;
+              g.drawImage(sprite(s.c, true), px - fs, py - fs, fs * 2, fs * 2);
+            } else {
+              var gs = sz * (3.2 + b * 1.6);
+              g.globalAlpha = s.a * (0.35 + b * 0.45);
+              g.drawImage(sprite(s.c), px - gs, py - gs, gs * 2, gs * 2);
+            }
+          }
+        }
+        // estrellas fugaces
+        if ((nextM -= dt) <= 0) {
+          var m0 = launch();
+          if (!m0.fire && Math.random() < 0.22) launch(m0);
+          nextM = 1.6 + Math.random() * 2.6;
+        }
+        g.globalCompositeOperation = 'lighter';
+        for (var k = meteors.length - 1; k >= 0; k--) {
+          var m = meteors[k];
+          for (var q = m.sparks.length - 1; q >= 0; q--) {
+            var sk = m.sparks[q]; sk.l -= dt;
+            if (sk.l <= 0) { m.sparks.splice(q, 1); continue; }
+            var a = sk.l / 0.55, ss = (m.fire ? 3.2 : 2) * D * a;
+            g.globalAlpha = a * 0.8; g.drawImage(sprite(m.col), sk.x * D - ss, sk.y * D - ss, ss * 2, ss * 2);
+          }
+          if (m.life <= 0) { if (!m.sparks.length) meteors.splice(k, 1); continue; }
+          m.life -= dt; m.x += m.vx * dt; m.y += m.vy * dt;
+          if ((m.emit -= dt) <= 0) { m.emit = m.fire ? 0.02 : 0.035; m.sparks.push({ x: m.x + (Math.random() - 0.5) * 6, y: m.y + (Math.random() - 0.5) * 6, l: 0.55 }); }
+          var kk = m.life / m.max, env = Math.min(1, (1 - kk) / 0.12) * Math.min(1, kk / 0.3);
+          var spd = Math.hypot(m.vx, m.vy), ux = m.vx / spd, uy = m.vy / spd, nx = -uy, ny = ux;
+          var hx = m.x * D, hy = m.y * D, L = m.len * D * (0.5 + env * 0.5), tx = hx - ux * L, ty = hy - uy * L, w = m.w * D;
+          var gr = g.createLinearGradient(hx, hy, tx, ty);
+          gr.addColorStop(0, m.head); gr.addColorStop(0.15, m.col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.globalAlpha = env; g.fillStyle = gr;
+          g.beginPath(); g.moveTo(hx + nx * w, hy + ny * w); g.lineTo(tx, ty); g.lineTo(hx - nx * w, hy - ny * w);
+          g.arc(hx, hy, w, Math.atan2(-ny, -nx), Math.atan2(ny, nx)); g.fill();
+          var flick = m.fire ? 0.8 + 0.2 * Math.sin(m.life * 60) : 1, hs = (m.fire ? 16 : 9) * D * flick, cs = (m.fire ? 5 : 3) * D;
+          g.drawImage(sprite(m.col), hx - hs, hy - hs, hs * 2, hs * 2);
+          g.drawImage(sprite(m.head), hx - cs, hy - cs, cs * 2, cs * 2);
+        }
+        requestAnimationFrame(frame);
+      }
+      size();
+      addEventListener('resize', size);
+      requestAnimationFrame(frame);
+    })();
+  </script>
   <div class="fps mono" id="fps" hidden></div>
   <!-- Iconos (un solo sprite SVG reutilizado con <use>) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -206,6 +473,11 @@
             <h4 class="ability-card__name"><svg class="i"><use href="#i-bolt"/></svg><span data-hangar="abName"></span></h4>
             <p class="ability-card__desc" data-hangar="abDesc"></p>
             <p class="ability-card__chips" data-hangar="abChips"></p>
+          </section>
+          <section class="ability-card cargo-card">
+            <p class="ability-card__label mono" data-i18n="cargo.label"></p>
+            <h4 class="ability-card__name"><svg class="i"><use href="#i-orbit"/></svg><span data-hangar="cgName"></span></h4>
+            <p class="ability-card__desc" data-hangar="cgDesc"></p>
           </section>
           <dl class="stats" data-hangar="stats"></dl>
           <div class="req" data-hangar="req"></div>
@@ -453,6 +725,10 @@
         <div class="ht-ability">
           <span class="ht-ability__btn"><svg class="i"><use href="#i-bolt"/></svg></span>
           <div><p data-i18n="ht.ability.d"></p><p class="ht-note"><span data-i18n="ht.ability.yours"></span> <b data-ht="ability"></b></p></div>
+        </div>
+        <div class="ht-ability ht-cargo">
+          <span class="ht-ability__btn"><svg class="i"><use href="#i-orbit"/></svg></span>
+          <div><b class="ht-cargo__t" data-i18n="cargo.title"></b><p data-i18n="ht.cargo.d"></p><p class="ht-note"><span data-i18n="ht.ability.yours"></span> <b data-ht="cargo"></b></p></div>
         </div>
       </section>
 

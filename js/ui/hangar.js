@@ -202,6 +202,8 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     q('desc').textContent = t(`skin.${sk.id}.d`);
     q('abName').textContent = t(`ab.${sk.ability.id}`);
     q('abDesc').textContent = t(`ab.${sk.ability.id}.d`);
+    q('cgName').textContent = t(`cargo.${sk.model}`);
+    q('cgDesc').textContent = t(`cargo.${sk.model}.d`);
     q('abChips').innerHTML = abilityChips(sk).map(([k, v]) => `<span class="chip"><b>${k}</b> ${v}</span>`).join('');
     q('stats').innerHTML = STATS.map((k) => `<div class="stat"><dt>${t(`hangar.${k}`)}</dt>
       <dd><i style="transform:scaleX(${Math.min(1, statOf(sk, k) / 1.35).toFixed(3)})"></i></dd></div>`).join('');

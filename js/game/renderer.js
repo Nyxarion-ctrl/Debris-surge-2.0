@@ -10,6 +10,7 @@ import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
 import { drawAbility } from './abilities.js';
+import { drawCargo } from './cargo.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
@@ -83,6 +84,8 @@ export function createRenderer(canvas, G) {
         }
         world();
         drawPlayer(ctx, rt);
+        world();
+        drawCargo(ctx, rt, 1 / G.S, M.k);
       } else if (G.death) {
         world();
         drawDying(ctx, rt);
