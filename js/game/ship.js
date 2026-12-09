@@ -8,7 +8,7 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
-import { MODELS, WARDEN_BAYS, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -227,56 +227,73 @@ const LIVE = {
   quantum(g, c, t, o) {
     const B = o.boost ? 1 : 0;
     const spin = t * (0.55 + B * 1.4);
-    // Visible si está delante (sin > 0) o si, estando detrás, no lo tapa el núcleo
-    const seen = (a, x, y) => Math.sin(a) > 0 || Math.hypot(x, y) > 0.92;
-    // Bobinas (marcas transversales) que circulan por el toroide
-    g.lineCap = 'round';
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * TAU + spin;
-      const [x, y] = torusPoint(a);
-      if (!seen(a, x, y)) continue;
-      const front = Math.sin(a) > 0;
-      g.strokeStyle = front ? 'rgba(15,5,35,.75)' : 'rgba(2,2,10,.45)';
-      g.lineWidth = front ? 0.04 : 0.03;
-      g.beginPath();
-      g.moveTo(x * 0.92, y * 0.85);
-      g.lineTo(x * 1.08, y * 1.15);
-      g.stroke();
-    }
-    // Abrazaderas magnéticas: cuatro emisores que orbitan con el anillo
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + spin * 0.6 + 0.35;
-      const [x, y] = torusPoint(a);
-      if (!seen(a, x, y)) continue;
-      const d = 0.78 + 0.22 * Math.max(0, Math.sin(a)); // más chicas al pasar por detrás
-      g.save();
-      g.translate(x, y);
-      g.rotate(Math.atan2(y, x));
-      g.scale(d, d);
-      g.globalAlpha = Math.sin(a) > 0 ? 1 : 0.6;
-      g.fillStyle = '#1e1b4b';
-      g.fillRect(-0.13, -0.27, 0.26, 0.54);
-      g.fillStyle = '#c4b5fd';
-      g.fillRect(-0.04, -0.27, 0.08, 0.54);
-      g.strokeStyle = rgba(c.a, 0.9);
-      g.lineWidth = 0.025;
-      g.strokeRect(-0.13, -0.27, 0.26, 0.54);
-      g.restore();
-      g.globalAlpha = 1;
-      disc(g, x, y, 0.055 * d, i % 2 ? c.b : '#f5d0fe');
-    }
-    g.globalCompositeOperation = 'lighter';
-    // Pulsos de energía que corren por el toroide con estela
-    for (let k = 0; k < 2; k++) {
-      for (let j = 0; j < 5; j++) {
-        const a = t * (2.2 + B * 3) + k * Math.PI - j * 0.09;
+    // Todo lo que gira se dibuja en dos pasadas: primero lo que va por DETRÁS, luego el
+    // núcleo se vuelve a pintar encima (lo tapa de forma natural, sin desaparecer de golpe)
+    // y al final lo que va por DELANTE.
+    const smooth = (v) => v * v * (3 - 2 * v);
+    const pass = (front) => {
+      const isFront = (a) => Math.sin(a) >= 0 === front;
+      g.lineCap = 'round';
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * TAU + spin;
+        if (!isFront(a)) continue;
         const [x, y] = torusPoint(a);
-        if (!seen(a, x, y)) continue;
-        const s = (0.34 - j * 0.05) * (Math.sin(a) > 0 ? 1 : 0.7);
-        g.globalAlpha = (1 - j / 5) * (Math.sin(a) > 0 ? 0.95 : 0.45);
-        g.drawImage(glowDot(k ? c.b : '#ffffff'), x - s / 2, y - s / 2, s, s);
+        g.strokeStyle = front ? 'rgba(15,5,35,.75)' : 'rgba(2,2,10,.45)';
+        g.lineWidth = front ? 0.04 : 0.03;
+        g.beginPath();
+        g.moveTo(x * 0.92, y * 0.85);
+        g.lineTo(x * 1.08, y * 1.15);
+        g.stroke();
       }
-    }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU + spin * 0.6 + 0.35;
+        if (!isFront(a)) continue;
+        const [x, y] = torusPoint(a);
+        const z = smooth((Math.sin(a) + 1) / 2); // 0 = al fondo, 1 = al frente
+        const d = 0.78 + 0.22 * z;
+        g.save();
+        g.translate(x, y);
+        g.rotate(Math.atan2(y, x));
+        g.scale(d, d);
+        g.globalAlpha = 0.6 + 0.4 * z;
+        g.fillStyle = '#1e1b4b';
+        g.fillRect(-0.13, -0.27, 0.26, 0.54);
+        g.fillStyle = '#c4b5fd';
+        g.fillRect(-0.04, -0.27, 0.08, 0.54);
+        g.strokeStyle = rgba(c.a, 0.9);
+        g.lineWidth = 0.025;
+        g.strokeRect(-0.13, -0.27, 0.26, 0.54);
+        g.restore();
+        g.globalAlpha = 0.6 + 0.4 * z;
+        disc(g, x, y, 0.055 * d, i % 2 ? c.b : '#f5d0fe');
+        g.globalAlpha = 1;
+      }
+      g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 2; k++) {
+        for (let j = 0; j < 5; j++) {
+          const a = t * (2.2 + B * 3) + k * Math.PI - j * 0.09;
+          if (!isFront(a)) continue;
+          const [x, y] = torusPoint(a);
+          const z = smooth((Math.sin(a) + 1) / 2);
+          const s = (0.34 - j * 0.05) * (0.7 + 0.3 * z);
+          g.globalAlpha = (1 - j / 5) * (0.45 + 0.5 * z);
+          g.drawImage(glowDot(k ? c.b : '#ffffff'), x - s / 2, y - s / 2, s, s);
+        }
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
+    };
+    pass(false);
+    // El núcleo (y el tramo delantero del toroide que lo cruza) tapa lo de atrás
+    g.save();
+    g.beginPath();
+    g.arc(0, 0, 0.93, 0, TAU);
+    g.clip();
+    quantumCore(g, c);
+    torusHalf(g, c, false);
+    g.restore();
+    pass(true);
+    g.globalCompositeOperation = 'lighter';
     // Anillo de fotones: arcos que giran rápido justo fuera del horizonte
     g.lineWidth = 0.035;
     for (let k = 0; k < 3; k++) {
@@ -1038,11 +1055,14 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed });
   g.save();
   if (spin) g.rotate(t * 0.25);
-  glint(g, M, skin, t + skin.id.length, spr);
+  if (!M.noGlint) glint(g, M, skin, t + skin.id.length, spr);
   g.restore();
   lights(g, M, c, t, dmg >= 2);
   g.restore();
 }
+
+// Sprite completo del modelo (con alas en reposo) para los restos de la destrucción
+export const wreckSprite = (skin, ppu = 64) => staticSprite(skin, ppu, true);
 
 // Silueta (catálogo/hangar bloqueado): el modelo relleno de un solo color con borde.
 export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,184,.55)') {

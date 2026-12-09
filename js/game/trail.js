@@ -26,6 +26,7 @@ let SPREAD = 0;
 let CLX = 0; // eje lateral actual de la nave
 let CLY = 0;
 let CHD = 0;
+let LOCK = 0; // largo del tramo recto detrás de la cola (unidades de mundo)
 
 export function resetTrail(x, y) {
   xs.fill(x);
@@ -86,6 +87,25 @@ function build() {
     LY[M] = hd[k] ? ly[k] : 0;
     F[M] = Math.min(1, sp[k] * 2.2);
     M++;
+  }
+  // Naves que giran (con motores): el primer tramo de la estela sale RECTO desde la cola,
+  // alineado con la nave, y se funde poco a poco con el recorrido real. Así la estela gira
+  // exactamente al ritmo de la nave (lento en Titan/Warden, ágil en Phantom) y nunca se
+  // desvía hacia un lado mientras la proa todavía está girando.
+  if (CHD && LOCK > 0) {
+    const bx = -CLY;
+    const by = CLX;
+    let d = 0;
+    for (let i = 1; i < M; i++) {
+      d += Math.hypot(PX[i] - PX[i - 1], PY[i] - PY[i - 1]);
+      const w = Math.max(0, 1 - d / LOCK);
+      if (w <= 0) break;
+      const k = w * w * (3 - 2 * w); // suave
+      PX[i] += (AX + bx * d - PX[i]) * k;
+      PY[i] += (AY + by * d - PY[i]) * k;
+      LX[i] += (CLX - LX[i]) * k;
+      LY[i] += (CLY - LY[i]) * k;
+    }
   }
   for (let i = 0; i < M; i++) {
     T[i] = 1 - i / M;
@@ -296,6 +316,7 @@ export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head]
   AY = ay;
   SPREAD = spread;
   CHD = rot === null ? 0 : 1;
+  LOCK = width * (skin.motion?.turn ? 14 / Math.sqrt(skin.motion.turn) : 0);
   CLX = CHD ? Math.cos(rot) : 0;
   CLY = CHD ? Math.sin(rot) : 0;
   build();

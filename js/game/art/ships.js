@@ -1376,7 +1376,7 @@ function chrono(g, c) {
 //  QUANTUM VOID · toroide de confinamiento con emisores alrededor de un núcleo de vacío
 // =====================================================================================
 const TORUS = [1.9, 0.72, -0.18];
-function torusHalf(g, c, back) {
+export function torusHalf(g, c, back) {
   const [rx, ry, rot] = TORUS;
   const a0 = back ? Math.PI : 0;
   g.beginPath();
@@ -1404,6 +1404,11 @@ export function torusPoint(t) {
 }
 function quantum(g, c) {
   torusHalf(g, c, true);
+  quantumCore(g, c);
+  torusHalf(g, c, false);
+}
+// Núcleo de vacío con lente y polos: se redibuja en vivo para tapar lo que pasa por detrás
+export function quantumCore(g, c) {
   // Distorsión de luz alrededor del núcleo (anillos de lente)
   for (let k = 0; k < 3; k++) {
     g.beginPath();
@@ -1421,7 +1426,6 @@ function quantum(g, c) {
     g.fill();
     seam(g, [-0.3, s * 1.0, 0.3, s * 1.0], rgba(c.a, 0.8), 0.04);
   }
-  torusHalf(g, c, false);
 }
 
 // =====================================================================================
@@ -1622,6 +1626,7 @@ export const MODELS = {
     dmg: [[1.05, -0.95], [-1.2, 0.7], [0.35, 0.25]],
   },
   quantum: {
+    noGlint: true,
     ext: [2.15, 1.45], dmgStyle: 'void', draw: quantum, scale: 1.05, glowA: 1.1,
     engines: [], // entidad: se desplaza por el vacío
     lights: [[-1.9, 0.2, 'b', 1.3, 0, 0.55], [1.9, -0.2, 'b', 1.3, 0.5, 0.55]],

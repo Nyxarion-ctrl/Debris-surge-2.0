@@ -11,6 +11,7 @@ import { burst, ring, shard, cloud } from './particles.js';
 import { glowDot } from './sprites.js';
 import { rand, TAU } from './physics.js';
 import { modelOf, zigzag } from './ship.js';
+import { spawnWreck, updateWreck, clearWreck } from './wreck.js';
 
 const U = B.sat.r * 0.9; // radio del modelo en unidades de mundo
 const ENERGY = new Set(['crystal', 'void', 'astral']); // daños de energía, no de metal
@@ -48,7 +49,6 @@ export const DEATHS = {
       [0.95, (x, y, c) => {
         burst(x, y, '#ffffff', 1, 0.001, 0.09, 0.18);
         burst(x, y, '#fb923c', 22, 0.35, 0.02, 0.8);
-        spray(x, y, 10, 0.3, 0.012, [c.a, c.b, '#475569'], 'quad', 1.6);
         cloud(x, y, 0, 0, 0.01, 0.08, '#475569', 1.6, 0.4);
         ring(x, y, c.a, 0.01, 0.45, 0.6, 0.008);
       }],
@@ -60,7 +60,7 @@ export const DEATHS = {
     look: (k, t) => ({ a: Math.sin(t * 60) > 0 ? 0.9 : 0.25, s: 1 + Math.sin(t * 47) * 0.06 * k, j: k * 0.008, glitch: true }),
     at: [
       [0.8, (x, y, c) => {
-        spray(x, y, 26, 0.3, 0.006, [c.b, '#ecfeff', c.a], 'quad', 1.2, true);
+        spray(x, y, 14, 0.3, 0.005, [c.b, '#ecfeff', c.a], 'quad', 1, true);
         ring(x, y, c.b, 0.005, 0.5, 0.5, 0.004);
         ring(x, y, '#ffffff', 0.005, 0.25, 0.3, 0.003);
       }],
@@ -78,7 +78,6 @@ export const DEATHS = {
         ring(x, y, c.a, 0.01, 0.8, 0.5, 0.012);
         ring(x, y, c.b, 0.01, 0.5, 0.4, 0.006);
         burst(x, y, c.b, 24, 0.55, 0.008, 0.5);
-        spray(x, y, 8, 0.28, 0.01, ['#334155', '#1d4ed8', '#f59e0b'], 'tri', 1.4);
       }],
     ],
   },
@@ -109,7 +108,6 @@ export const DEATHS = {
       [1.15, (x, y, c) => {
         burst(x, y, '#ffffff', 1, 0.001, 0.14, 0.22);
         burst(x, y, '#f97316', 30, 0.4, 0.024, 1);
-        spray(x, y, 9, 0.3, 0.016, [c.a, c.b, '#44403c'], 'rock', 1.8);
         ring(x, y, c.a, 0.01, 0.7, 0.6, 0.014);
         cloud(x, y, 0, 0, 0.02, 0.12, '#44403c', 1.8, 0.45);
       }],
@@ -121,7 +119,7 @@ export const DEATHS = {
     look: (k) => ({ a: 1, s: 1 - k * 0.05, j: k * 0.004 }),
     at: [
       [0.9, (x, y, c) => {
-        spray(x, y, 24, 0.32, 0.01, [c.a, c.b, '#a5b4fc', '#ffffff', '#fde68a'], 'sliver', 1.5, true);
+        spray(x, y, 10, 0.32, 0.008, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 1.2, true);
         ring(x, y, c.a, 0.01, 0.4, 0.5, 0.006);
         ring(x, y, c.b, 0.01, 0.28, 0.6, 0.004);
         burst(x, y, '#ffffff', 10, 0.3, 0.008, 0.4);
@@ -137,7 +135,6 @@ export const DEATHS = {
       [1.0, (x, y, c) => {
         burst(x, y, '#ffffff', 1, 0.001, 0.1, 0.2);
         burst(x, y, c.b, 22, 0.35, 0.018, 0.8);
-        spray(x, y, 12, 0.28, 0.01, [c.a, '#1a2e05', c.b], 'quad', 1.5);
         ring(x, y, c.a, 0.01, 0.45, 0.55, 0.008);
       }],
     ],
@@ -149,7 +146,7 @@ export const DEATHS = {
     at: [
       [1.2, (x, y, c) => {
         for (let i = 0; i < 3; i++) ring(x, y, i ? c.b : c.a, 0.01, 0.05 + i * 0.04, 1.8, 0.006);
-        spray(x, y, 14, 0.1, 0.012, [c.a, c.b, '#e0f2fe'], 'rune', 2.2, true);
+        spray(x, y, 8, 0.1, 0.01, [c.a, c.b, '#e0f2fe'], 'rune', 2.2, true);
         burst(x, y, '#e0f2fe', 14, 0.15, 0.01, 1.4);
       }],
     ],
@@ -174,7 +171,7 @@ export const DEATHS = {
     at: [
       [1.3, (x, y, c) => {
         burst(x, y, '#ffffff', 1, 0.001, 0.16, 0.3);
-        spray(x, y, 18, 0.12, 0.012, [c.a, '#fffbeb', c.b], 'sliver', 2.4, true);
+        spray(x, y, 10, 0.12, 0.01, [c.a, '#fffbeb', c.b], 'sliver', 2.4, true);
         ring(x, y, c.a, 0.01, 0.7, 0.8, 0.01);
         ring(x, y, '#ffffff', 0.01, 0.35, 0.5, 0.005);
       }],
@@ -197,16 +194,23 @@ export function initShipFx(G) {
 }
 
 // Duración hasta que la nave desaparece (main.js espera esto antes del informe final)
-export const deathTime = (G) => (G.modeCfg.time || G.lives > 0 ? 0 : (DEATHS[G.skin.death] ?? DEATHS.breakup).gone);
+// (+0,7 s para ver los restos de la nave dispersarse antes del informe)
+export const deathTime = (G) => (G.modeCfg.time || G.lives > 0 ? 0 : (DEATHS[G.skin.death] ?? DEATHS.breakup).gone + 0.7);
 
 export function tickShipFx(G, dt) {
   const s = G.sat;
+  updateWreck(dt);
+  if (!G.death) clearWreck();
   if (G.death) {
     const D = DEATHS[G.death.type];
     G.death.t += dt;
     while (G.death.done < D.at.length && G.death.t >= D.at[G.death.done][0]) {
       D.at[G.death.done++][1](s.x, s.y, G.skin.colors, G);
-      if (G.death.done === D.at.length) emit('shipGone', { type: G.death.type });
+      if (G.death.done === D.at.length) {
+        // La nave se parte en pedazos reales de su diseño (js/game/wreck.js)
+        spawnWreck(G, G.death.type);
+        emit('shipGone', { type: G.death.type });
+      }
     }
     return;
   }

@@ -6,6 +6,7 @@ import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.j
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
 import { pushTrail, drawTrail } from './trail.js';
+import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
 import { drawAbility } from './abilities.js';
@@ -85,6 +86,11 @@ export function createRenderer(canvas, G) {
       } else if (G.death) {
         world();
         drawDying(ctx, rt);
+      }
+      if (G.death) {
+        drawWreck(ctx, place, rt);
+        world();
+        drawWreckWorld(ctx, rt, 1 / G.S);
       }
       world();
       drawParticles(ctx, G);
