@@ -18,6 +18,7 @@ const LAYER_DRIFT = [1.2, 2.4, 4.2]; // px/s de deriva en el menú
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 let nebula = null;
+let nebulaPlay = null;
 const flares = new Map();
 
 // ---------------------------------------------------------------------------------
@@ -92,9 +93,11 @@ function pickTemp() {
 // ---------------------------------------------------------------------------------
 //  Nebulosa horneada (una vez por tamaño de pantalla)
 // ---------------------------------------------------------------------------------
-function buildNebula(G) {
+// play = true: cielo propio de la partida (otro sector): gas azul profundo y verde azulado
+// con polvo ámbar y la banda galáctica en la otra diagonal. El menú usa el violeta/magenta.
+function buildNebula(G, play = false) {
   const low = G.quality === 'low';
-  const N = createNoise(2041);
+  const N = createNoise(play ? 7331 : 2041);
   // 1) Campo de ruido a baja resolución
   const gw = Math.ceil(G.W / (low ? 7 : 5));
   const gh = Math.ceil(G.H / (low ? 7 : 5));
@@ -105,9 +108,9 @@ function buildNebula(G) {
   const f = 3.2 / Math.max(gw, gh);
   // Banda galáctica: diagonal de abajo-izquierda a arriba-derecha
   const bx0 = 0;
-  const by0 = gh * 0.78;
+  const by0 = play ? gh * 0.12 : gh * 0.78;
   const bx1 = gw;
-  const by1 = gh * 0.18;
+  const by1 = play ? gh * 0.9 : gh * 0.18;
   const blen = Math.hypot(bx1 - bx0, by1 - by0);
   const bnx = -(by1 - by0) / blen;
   const bny = (bx1 - bx0) / blen;
@@ -131,9 +134,19 @@ function buildNebula(G) {
       const lane = smooth(0.5, 0.7, dust) * 0.55;
       const k = 1 - lane;
       // Fondo profundo + capas de gas coloreado (contenidas: el juego debe leerse encima)
-      let r = 3 + teal * 6 + violet * 44 + magenta * 62 + band * 22;
-      let g = 6 + teal * 46 + violet * 12 + magenta * 10 + band * 20;
-      let b = 16 + teal * 72 + violet * 92 + magenta * 62 + band * 40;
+      let r;
+      let g;
+      let b;
+      if (play) {
+        // azul profundo + verde azulado + polvo ámbar (más apagado: el juego se lee encima)
+        r = 2 + teal * 4 + violet * 10 + magenta * 46 + band * 16;
+        g = 5 + teal * 40 + violet * 26 + magenta * 26 + band * 18;
+        b = 14 + teal * 50 + violet * 78 + magenta * 10 + band * 30;
+      } else {
+        r = 3 + teal * 6 + violet * 44 + magenta * 62 + band * 22;
+        g = 6 + teal * 46 + violet * 12 + magenta * 10 + band * 20;
+        b = 16 + teal * 72 + violet * 92 + magenta * 62 + band * 40;
+      }
       r *= k;
       g *= k;
       b *= k;
@@ -227,6 +240,7 @@ function buildStars(G) {
 
 export function buildStarfield(G) {
   nebula = buildNebula(G);
+  nebulaPlay = buildNebula(G, true);
   buildStars(G);
 }
 
@@ -419,10 +433,16 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
   // Nebulosa: parallax mínimo
   const nx = -pointer.x * 8 * menuMix - G.sat.x * m * 0.012 * play;
   const ny = -pointer.y * 5 * menuMix - G.sat.y * m * 0.012 * play;
-  ctx.drawImage(nebula, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+  // Cada fase tiene su propio cielo; al cambiar de fase se funden
+  if (menuMix > 0.001) ctx.drawImage(nebula, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+  if (play > 0.001) {
+    ctx.globalAlpha = menuMix > 0.001 ? play : 1;
+    ctx.drawImage(nebulaPlay, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+    ctx.globalAlpha = 1;
+  }
 
   // En partida el cielo se atenúa: la acción manda
-  const dim = play * 0.4;
+  const dim = play * 0.25;
   if (dim > 0.01) {
     ctx.fillStyle = `rgba(3,5,14,${dim.toFixed(2)})`;
     ctx.fillRect(0, 0, W * dpr, H * dpr);

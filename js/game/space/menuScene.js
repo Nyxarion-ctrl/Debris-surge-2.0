@@ -1,7 +1,7 @@
 // Escena del MENÚ: composición propia, independiente de la partida.
 //  · Planetas colocados para lucirse (no tapados por la interfaz), con flotación suave
 //    y parallax según el puntero.
-//  · Selene orbita a Nyx en el plano de su anillo: pasa por detrás y por delante.
+//  · Selene flota por su cuenta cerca de Nyx (no orbita su anillo).
 //  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
 //    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
 import { wantPlanet, drawPlanetBody } from './planets.js';
@@ -16,25 +16,29 @@ const TAU = Math.PI * 2;
 
 // x, y en fracción de pantalla · r en fracción de min(ancho, alto)
 // depth: cuánto se mueve con el parallax · bob: amplitud de flotación
+// Cada planeta va en un hueco libre de la interfaz (título, holograma y consola), entero
+// o casi entero a la vista para que se luzca su diseño. Selene es independiente: flota
+// sola cerca de Nyx, sin orbitar su anillo.
 const LAYOUT = {
   land: {
-    glacia: { x: 0.4, y: 0.11, r: 0.045, depth: 0.7, bob: 0.01 },
-    vex: { x: 0.545, y: 0.3, r: 0.03, depth: 0.8, bob: 0.012 },
-    nyx: { x: 0.93, y: 0.1, r: 0.17, depth: 0.35, bob: 0.006 },
-    ignis: { x: 0.035, y: 0.8, r: 0.13, depth: 0.5, bob: 0.008 },
-    home: { x: 0.47, y: 1.13, r: 0.27, depth: 0.15, bob: 0.003 },
+    glacia: { x: 0.79, y: 0.095, r: 0.04, depth: 0.7, bob: 0.006 },
+    selene: { x: 0.335, y: 0.3, r: 0.03, depth: 0.75, bob: 0.01 },
+    vex: { x: 0.535, y: 0.5, r: 0.045, depth: 0.8, bob: 0.01 },
+    nyx: { x: 0.5, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
+    ignis: { x: 0.045, y: 0.215, r: 0.115, depth: 0.5, bob: 0.006 },
+    home: { x: 0.53, y: 1.1, r: 0.24, depth: 0.15, bob: 0.003 },
   },
+  // En vertical la consola ocupa desde ~40 % de la altura: todo va en la franja superior
   port: {
-    glacia: { x: 0.07, y: 0.17, r: 0.045, depth: 0.7, bob: 0.01 },
-    vex: { x: 0.86, y: 0.31, r: 0.035, depth: 0.8, bob: 0.012 },
-    nyx: { x: 1.0, y: 0.07, r: 0.2, depth: 0.35, bob: 0.006 },
-    ignis: { x: 1.07, y: 0.53, r: 0.14, depth: 0.5, bob: 0.008 },
-    home: { x: -0.1, y: 0.34, r: 0.22, depth: 0.2, bob: 0.004 },
+    glacia: { x: 0.3, y: 0.13, r: 0.03, depth: 0.7, bob: 0.006 },
+    selene: { x: 0.69, y: 0.115, r: 0.022, depth: 0.75, bob: 0.008 },
+    vex: { x: 0.925, y: 0.37, r: 0.035, depth: 0.8, bob: 0.006 },
+    nyx: { x: 0.86, y: 0.2, r: 0.09, depth: 0.35, bob: 0.004 },
+    ignis: { x: 0.085, y: 0.335, r: 0.07, depth: 0.5, bob: 0.005 },
+    home: { x: 0.13, y: 0.19, r: 0.1, depth: 0.25, bob: 0.004 },
   },
 };
-const ORDER = ['glacia', 'vex', 'nyx', 'ignis', 'home']; // de lejos a cerca
-// Órbita casi horizontal: la luna se asoma a la izquierda de Nyx, por encima de la consola
-const MOON = { host: 'nyx', id: 'selene', orbit: 1.75, tilt: 0.28, angle: 0.05, period: 48, size: 0.2 };
+const ORDER = ['glacia', 'selene', 'vex', 'nyx', 'ignis', 'home']; // de lejos a cerca
 const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 
 // Debris que flota en el menú
@@ -109,7 +113,6 @@ export function buildMenuScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const m = Math.min(G.W, G.H);
   for (const [id, p] of Object.entries(LAYOUT[orient])) wantPlanet(id, p.r * m * 2 * G.dpr * 1.05);
-  wantPlanet(MOON.id, LAYOUT[orient][MOON.host].r * MOON.size * m * 2 * G.dpr * 1.2);
 
   const n = G.quality === 'low' ? 9 : 16;
   items.length = 0;
@@ -202,8 +205,7 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
     const y = (p.y * G.H + py * p.depth + Math.sin(rt * 0.3 + i * 1.7) * p.bob * G.H) * d;
     const r = p.r * m * d;
     pos[id] = { x, y, r };
-    if (id === MOON.host) drawMoonAndHost(ctx, x, y, r, rt, alpha);
-    else drawPlanetBody(ctx, id, x, y, r, alpha, rt);
+    drawPlanetBody(ctx, id, x, y, r, alpha, rt);
   });
 
   // Debris cercano (delante de los planetas)
@@ -221,20 +223,4 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-}
-
-// La luna recorre una elipse en el plano del anillo: detrás del planeta en la mitad lejana.
-function drawMoonAndHost(ctx, x, y, r, rt, alpha) {
-  const a = (rt / MOON.period) * TAU;
-  const ex = Math.cos(a) * r * MOON.orbit;
-  const ey = Math.sin(a) * r * MOON.orbit * MOON.tilt;
-  const ca = Math.cos(MOON.angle);
-  const sa = Math.sin(MOON.angle);
-  const mx = x + ex * ca - ey * sa;
-  const my = y + ex * sa + ey * ca;
-  const behind = Math.sin(a) < 0;
-  const mr = r * MOON.size * (1 + Math.sin(a) * 0.12); // más grande cuando se acerca
-  if (behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha * 0.92, rt);
-  drawPlanetBody(ctx, MOON.host, x, y, r, alpha, rt);
-  if (!behind) drawPlanetBody(ctx, MOON.id, mx, my, mr, alpha, rt);
 }
