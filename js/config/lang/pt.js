@@ -104,7 +104,7 @@ export default {
   'skin.nova.d': 'Coletor solar com oito pétalas-espelho que giram seguindo o sol em volta de uma esfera de fusão.',
   'skin.titan.d': 'Cruzador pesado com blindagem dourada e dois motores de fusão. Lento para manobrar, imparável ao empurrar.',
   'skin.aurora.d': 'Entidade cristalina que refrata a luz; três estilhaços a orbitam e mantêm seu campo estável.',
-  'skin.warden.d': 'Nave-mãe hexagonal com colmeia de comando e seis baias de drones interceptores prontos para sair.',
+  'skin.warden.d': 'Matriarca de asas-convés: seu núcleo comanda o enxame e lança seis drones interceptores de duas pistas integradas.',
   'skin.chrono.d': 'Estação-relógio com anel de engrenagem. Seus ponteiros avançam aos saltos: controla o ritmo do tempo local.',
   'skin.quantum.d': 'Toroide de confinamento que encerra um núcleo de vácuo. A luz se curva ao seu redor.',
   'skin.seraph.d': 'Entidade astral de asas-lâmina e halo estelar. Só responde a quem dominou todas as outras unidades.',
@@ -128,7 +128,7 @@ export default {
   'ab.singularity': 'Singularidade',
   'ab.singularity.d': 'Abre um buraco negro que atrai e devora os detritos; ao colapsar, lança o resto.',
   'ab.constellation': 'Constelação',
-  'ab.constellation.d': 'Seis âncoras astrais giram sobre a órbita; suas linhas desintegram os detritos e uma onda final limpa tudo.',
+  'ab.constellation.d': 'Sete âncoras astrais giram sobre a órbita; suas linhas desintegram os detritos e uma onda final limpa tudo.',
 
   'req.score': 'Faça {n} pts no Normal',
   'req.blitz': 'Faça {n} pts no Blitz',
