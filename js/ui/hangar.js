@@ -21,9 +21,15 @@ const delta = (v) => {
 };
 
 // Prepara un <canvas> a su tamaño CSS y devuelve el contexto con el origen en el centro.
+// El tamaño CSS se vuelve a leer cada 30 llamadas (leerlo en cada fotograma obligaba al
+// navegador a recalcular el diseño de la página si había cambiado algo)
 function fit(canvas) {
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
+  if (!canvas.fitW || (canvas.fitN = (canvas.fitN ?? 0) + 1) % 30 === 0) {
+    canvas.fitW = canvas.clientWidth;
+    canvas.fitH = canvas.clientHeight;
+  }
+  const w = canvas.fitW;
+  const h = canvas.fitH;
   if (!w || !h) return null;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cw = Math.round(w * dpr);

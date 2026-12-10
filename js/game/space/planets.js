@@ -1278,12 +1278,24 @@ function drawRing(ctx, body, x, y, r, front) {
 // Con transparencia, el planeta se compone primero opaco en un lienzo propio y luego se
 // dibuja con su alpha. Dibujar sus capas una sobre otra ya transparentes hacía que la
 // opacidad oscilara con el giro (el "parpadeo" de los planetas en la partida).
+// SIEMPRE se compone en su lienzo (también opaco): así cada planeta cuesta UN drawImage por
+// fotograma en vez de 6-9 capas del tamaño del disco (superficie, nubes, sombra, luces,
+// brillo, anillo…). En móviles esa superposición era lo que más pesaba en la GPU.
+// El compuesto se rehace a ~20 Hz, escalonado entre planetas para no coincidir en el mismo
+// fotograma (la rotación es lentísima: no se nota).
+let compFrame = 0;
+let compRt = -1;
 function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
-  if (alpha >= 0.999) {
-    drawBodyRaw(ctx, body, x, y, r, 1, rt, frozen);
-    return;
+  if (rt !== compRt) {
+    compRt = rt;
+    compFrame++;
   }
-  const ext = r * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
+  // El compuesto se pinta en píxeles reales: la escala sale de la transformación actual
+  // (el planeta hogar se dibuja en unidades de mundo; los del fondo, en píxeles)
+  const m = ctx.getTransform();
+  const px = Math.hypot(m.a, m.b) || 1;
+  const rp = r * px;
+  const ext = rp * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
   const size = Math.ceil(ext * 2) + 4;
   let C = body.comp;
   if (!C || C.width < size || C.width > size * 1.6) {
@@ -1292,18 +1304,19 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   }
   // El lienzo compuesto solo se rehace cuando cambia: congelado (calidad baja) se pinta una
   // vez; girando, a ~20 Hz (la rotación de fondo es lentísima: no se nota y ahorra 2/3)
-  const key = `${size}:${Math.round(r * 4)}:${frozen ? 1 : 0}`;
-  body.compTick = ((body.compTick ?? 0) + 1) % 3;
-  const reuse = body.compKey === key && (frozen || body.compTick !== 0);
+  const key = `${size}:${Math.round(rp * 4)}:${frozen ? 1 : 0}`;
+  body.phase ??= [...body.id].reduce((h, c) => h + c.charCodeAt(0), 0) % 3;
+  const reuse = body.compKey === key && (frozen || (compFrame + body.phase) % 3 !== 0);
   if (!reuse) {
     const g = C.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, size, size);
-    drawBodyRaw(g, body, size / 2, size / 2, r, 1, rt, frozen);
+    drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, frozen);
     body.compKey = key;
   }
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(C, 0, 0, size, size, x - size / 2, y - size / 2, size, size);
+  const S = size / px;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(C, 0, 0, size, size, x - S / 2, y - S / 2, S, S);
   ctx.globalAlpha = 1;
 }
 
@@ -1371,8 +1384,11 @@ export function buildPlanets(G) {
     const S = Math.min(capFor(G, id === 'home'), Math.max(24, Math.round(d)));
     // En el arranque (G.lazyPlanets) todo va a la cola: la pantalla de carga la vacía
     // por partes con drainPlanets, sin congelar la animación
-    if (!G.lazyPlanets && (id === 'home' || !bodies.has(id))) makeBody(id, S, G.quality);
-    else queue.push({ id, S });
+    // Si el planeta ya existe (cambio de resolución), se sigue dibujando el actual y el nuevo
+    // tamaño se monta en la cola, uno por fotograma: antes el hogar se rehacía en el acto
+    // (tabla de proyección + halo de cientos de miles de píxeles) y daba un tirón
+    if (!G.lazyPlanets && !bodies.has(id)) makeBody(id, S, G.quality);
+    else if (bodies.get(id)?.S !== S) queue.push({ id, S });
   }
   wanted.clear();
 }

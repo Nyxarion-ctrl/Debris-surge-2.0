@@ -146,7 +146,10 @@ export function createRenderer(canvas, G) {
       const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
       ctx.globalAlpha = a;
       place(d.x, d.y, d.rot, d.r * DV);
-      ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+      // solo la parte visible del sprite (ver sprites.trimBox): mismo resultado, menos píxeles
+      const [tx, ty, tw] = img.trim;
+      const u = (hs * 2) / img.width;
+      ctx.drawImage(img, tx, ty, tw, tw, -hs + tx * u, -hs + ty * u, tw * u, tw * u);
       const an = d.type.animV?.[d.variant] ?? d.type.anim;
       if (an) drawAnim(ctx, an, rt, d.seed, a);
     }

@@ -155,11 +155,17 @@ function buildBelt(G, lay) {
     g.fillStyle = gr;
     g.fillRect(px - r, py - r, r * 2, r * 2);
   }
-  buildRocks(G, lay, N);
+  // las rocas solo se reparten de nuevo si cambia el tamaño, la orientación o el detalle
+  const rk = `${G.W}x${G.H}:${G.quality}`;
+  if (rk !== rocksKey || !rocks) {
+    rocksKey = rk;
+    buildRocks(G, lay, N);
+  }
   return c;
 }
 
 // Rocas vivas: coordenadas en px CSS (la banda cubre -4 %..104 % de la pantalla)
+let rocksKey = '';
 function buildRocks(G, lay, N) {
   const low = G.quality === 'low';
   const W = G.W * 1.08;
@@ -176,7 +182,9 @@ function buildRocks(G, lay, N) {
   const sprites = [];
   for (let i = 0; i < ROCK_N; i++) sprites.push(rockSprite(N, i * 3.7 + 1.3, TONES[i % TONES.length]));
   const items = [];
-  const want = low ? 110 : 200;
+  // cantidad según el área de pantalla (en un teléfono, la mitad que en un monitor)
+  const area = Math.min(1, (G.W * G.H) / (1280 * 800));
+  const want = Math.round((low ? 110 : 200) * Math.max(0.5, area));
   let guard = 0;
   while (items.length < want && guard++ < want * 6) {
     const t = Math.random();
@@ -199,7 +207,7 @@ function buildRocks(G, lay, N) {
     });
   }
   items.sort((p, q) => p.r - q.r); // las grandes, delante
-  const sand = new Float32Array((low ? 140 : 260) * 3);
+  const sand = new Float32Array(Math.round((low ? 140 : 260) * Math.max(0.5, area)) * 3);
   for (let i = 0; i < sand.length; i += 3) {
     sand[i] = Math.random();
     sand[i + 1] = (Math.random() + Math.random() - 1) / 1.2;

@@ -29,6 +29,12 @@ const cache = new Map();
 
 const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
+// Al cambiar de resolución se vacía la caché, pero el último sprite de cada pieza queda
+// como reserva (ver debrisSprite): así no se regeneran decenas de golpe en un fotograma.
+const last = new Map(); // tipo:variante → último sprite generado (cualquier tamaño)
+let budget = 0;
+let budgetAt = 0;
+const BUDGET = 3; // sprites nuevos como mucho por fotograma
 export function clearSpriteCache() {
   cache.clear();
 }
@@ -280,9 +286,21 @@ export function debrisSprite(type, variant, pxR) {
   const key = `${type.id}:${variant}:${bucket}`;
   let c = cache.get(key);
   if (c) return c;
+  // Presupuesto por fotograma: si ya se generaron varios en este fotograma y hay una versión
+  // de otro tamaño, se usa esa (el dibujo la escala) y se genera en un fotograma siguiente
+  const now = performance.now();
+  if (now - budgetAt > 6) {
+    budgetAt = now;
+    budget = BUDGET;
+  }
+  const lk = `${type.id}:${variant}`;
+  const old = last.get(lk);
+  if (budget <= 0 && old) return old;
+  budget--;
   const size = Math.ceil(bucket * PAD * 2);
   c = canvas(size);
-  const g = c.getContext('2d');
+  // en memoria (sin GPU): el recorte lee sus píxeles una vez sin frenar la tarjeta gráfica
+  const g = c.getContext('2d', { willReadFrequently: true });
   g.translate(size / 2, size / 2);
   g.scale(bucket, bucket);
   const seed = [...type.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + variant * 977;
@@ -292,8 +310,32 @@ export function debrisSprite(type, variant, pxR) {
   const art = fam ? fam[variant % fam.length] : ART[type.id];
   if (art) art(g, rng(seed), lw);
   else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
+  c.trim = trimBox(c);
   cache.set(key, c);
+  last.set(lk, c);
   return c;
+}
+
+// Recorte del sprite a su contenido visible (alfa > ~2 %), centrado para que el giro siga
+// siendo alrededor del centro. El margen del halo (PAD) dejaba hasta 4-5× de píxeles
+// transparentes que la GPU igualmente procesaba por cada pieza y fotograma.
+// Devuelve [x0, y0, lado] en px del sprite.
+function trimBox(c) {
+  const n = c.width;
+  try {
+    const d = c.getContext('2d').getImageData(0, 0, n, n).data;
+    const h = n / 2;
+    let m = 0;
+    for (let y = 0; y < n; y += 2) {
+      for (let x = 0; x < n; x += 2) {
+        if (d[(y * n + x) * 4 + 3] > 5) m = Math.max(m, Math.abs(x + 0.5 - h), Math.abs(y + 0.5 - h));
+      }
+    }
+    const half = Math.min(h, Math.ceil(m + 3));
+    return [h - half, h - half, half * 2];
+  } catch {
+    return [0, 0, n];
+  }
 }
 
 export const SPRITE_PAD = PAD;

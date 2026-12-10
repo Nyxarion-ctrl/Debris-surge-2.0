@@ -18,6 +18,7 @@ const clouds = [];
 const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, life: 0, max: 1, color: '', shape: null, glow: false }), null, 120);
 const cloudPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, r0: 0, r1: 0, life: 0, max: 1, color: '', a: 0.5 }), null, 24);
 let cap = 400;
+const FONTS = {}; // tamaño → cadena de fuente ya construida
 
 export const setParticleCap = (n) => { cap = n; };
 
@@ -157,10 +158,16 @@ export function drawParticles(ctx, G) {
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    let size = 0;
     for (const p of pops) {
       const a = p.life / p.max;
       ctx.globalAlpha = Math.min(1, a * 2);
-      ctx.font = `700 ${p.size}px "JetBrains Mono", monospace`;
+      // la fuente solo se asigna si cambia de tamaño (asignar ctx.font obliga a analizar la
+      // cadena y buscar la fuente: era lo más caro de los números flotantes)
+      if (p.size !== size) {
+        size = p.size;
+        ctx.font = FONTS[size] ??= `700 ${size}px "JetBrains Mono", monospace`;
+      }
       ctx.fillStyle = p.color;
       ctx.fillText(p.text, G.ox + p.x * G.S, G.oy + p.y * G.S);
     }

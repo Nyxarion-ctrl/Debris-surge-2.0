@@ -109,12 +109,17 @@ function respawn(it, G, edge) {
   }
 }
 
+let itemsKey = '';
 export function buildMenuScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const m = Math.min(G.W, G.H);
   for (const [id, p] of Object.entries(LAYOUT[orient])) wantPlanet(id, p.r * m * 2 * G.dpr * 1.05);
 
   const n = G.quality === 'low' ? 9 : 16;
+  // Mismo tamaño y detalle (solo cambió la resolución interna): el debris sigue donde está
+  const key = `${G.W}x${G.H}:${G.quality}`;
+  if (key === itemsKey && items.length === n) return;
+  itemsKey = key;
   items.length = 0;
   for (let i = 0; i < n; i++) {
     const it = {};
@@ -136,7 +141,10 @@ function drawDebrisItem(ctx, it, G, alpha, px, py, dt) {
   const s = Math.sin(it.rot);
   ctx.globalAlpha = alpha * it.alpha * it.fade;
   ctx.setTransform(c, s, -s, c, sx * d, sy * d);
-  ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+  // solo la parte visible del sprite (ver sprites.trimBox)
+  const [tx, ty, tw] = img.trim;
+  const u = (hs * 2) / img.width;
+  ctx.drawImage(img, tx, ty, tw, tw, -hs + tx * u, -hs + ty * u, tw * u, tw * u);
   if (it.type.anim) {
     // Las animaciones van en unidades de radio de la pieza
     const k = it.size * d;

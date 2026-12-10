@@ -11,6 +11,7 @@ export const G = {
   limits: { ...B.limits.high },
 
   // Vista (px CSS) y mundo (u)
+  touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, // pantalla táctil
   W: 0, H: 0, U: 1, ES: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
   planetR: B.geo.planetR, // radio del planeta hogar en u (se adapta al dispositivo)
   // Cámara: origen del mundo en pantalla (ox, oy en px CSS) y escala S (px por u)

@@ -102,6 +102,31 @@ function dotSprite(ci) {
   return c;
 }
 
+// Atlas: todos los sprites de estrella (destello 64 px, halo 32 px, punto 16 px por cada
+// temperatura) en UNA textura. Cada drawImage cambiaba de imagen en las estrellas con halo
+// (halo → punto → destello): la GPU no podía agruparlos. Con una sola fuente se agrupan.
+let ATLAS = null;
+const AT = { flare: [], glow: [], dot: [] }; // [sx, sy, lado] por temperatura
+function atlas() {
+  if (ATLAS) return ATLAS;
+  const n = STAR_TEMPS.length;
+  ATLAS = canvas(64 * n, 64 + 32 + 16);
+  const g = ATLAS.getContext('2d');
+  for (let i = 0; i < n; i++) {
+    const col = STAR_TEMPS[i][0];
+    g.drawImage(flareSprite(col), i * 64, 0);
+    g.drawImage(glowSprite(col), i * 32, 64);
+    g.drawImage(dotSprite(i), i * 16, 96);
+    AT.flare[i] = [i * 64, 0, 64];
+    AT.glow[i] = [i * 32, 64, 32];
+    AT.dot[i] = [i * 16, 96, 16];
+  }
+  return ATLAS;
+}
+function blit(ctx, A, r, x, y, w) {
+  ctx.drawImage(A, r[0], r[1], r[2], r[2], x, y, w, w);
+}
+
 function pickTemp() {
   let r = Math.random();
   for (let i = 0; i < STAR_TEMPS.length; i++) {
@@ -231,7 +256,10 @@ let flareIdx = null;
 
 function buildStars(G) {
   const low = G.quality === 'low';
-  const count = Math.round(Math.min(low ? 260 : 560, (G.W * G.H) / (low ? 2600 : 1500)));
+  // Densidad por área; en táctiles algo menor (pantalla pequeña y muy cerca del ojo: con
+  // menos estrellas se ve igual de poblado y son cientos de dibujos menos por fotograma)
+  const per = (low ? 2600 : 1500) * (G.touch ? 1.5 : 1);
+  const count = Math.round(Math.max(90, Math.min(low ? 260 : 560, (G.W * G.H) / per)));
   stars = new Float32Array(count * F);
   const dots = [];
   const glows = [];
@@ -299,8 +327,14 @@ export function buildStarfield(G) {
       if (nebKey === key) playNebula(G);
     }, { timeout: 2500 });
   }
-  buildStars(G);
+  // Las estrellas solo se reparten de nuevo si cambia el tamaño o el detalle: al cambiar
+  // únicamente la resolución interna (gobernador) no «saltan» de sitio
+  if (key !== starKey || !stars) {
+    starKey = key;
+    buildStars(G);
+  }
 }
+let starKey = '';
 
 // Posición en pantalla con deriva (menú) y parallax (puntero en menú / satélite en partida).
 function starPos(o, G, rt, menuMix, out) {
@@ -320,11 +354,15 @@ const P = { x: 0, y: 0 };
 
 function drawStars(ctx, G, rt, menuMix) {
   const d = G.dpr;
+  const A = atlas();
   // 1) Puntos redondos con centelleo realista: respiración lenta + titileo fino (la
   //    turbulencia del aire) y, de vez en cuando, un destello breve en el que la estrella
   //    crece y se aclara. Solo drawImage de un sprite de 16 px por estrella.
   ctx.globalCompositeOperation = 'lighter';
-  for (let j = 0; j < order.length; j++) {
+  // En partida en táctiles, los puntos tenues se dibujan uno de cada dos (el cielo de la
+  // partida va atenuado detrás de la acción; los de halo y destello se dibujan todos)
+  const step = G.touch && menuMix < 0.5 ? 2 : 1;
+  for (let j = 0; j < order.length; j += step) {
     const o = order[j] * F;
     starPos(o, G, rt, menuMix, P);
     const ph = stars[o + 3];
@@ -333,7 +371,7 @@ function drawStars(ctx, G, rt, menuMix) {
     const tw = stars[o + 8] * (0.6 + 0.26 * Math.sin(rt * sp + ph) + 0.1 * Math.sin(rt * sp * 6.3 + ph * 3) + flash * 0.35);
     const s = stars[o + 2] * d * (2.6 + flash * 1.6);
     ctx.globalAlpha = tw > 1 ? 1 : tw;
-    ctx.drawImage(dotSprite(stars[o + 6]), P.x - s / 2, P.y - s / 2, s, s);
+    blit(ctx, A, AT.dot[stars[o + 6]], P.x - s / 2, P.y - s / 2, s);
   }
 
   // 2) Estrellas con halo: núcleo nítido + resplandor que respira
@@ -344,19 +382,19 @@ function drawStars(ctx, G, rt, menuMix) {
     const ph = stars[o + 3];
     const sp = stars[o + 4];
     const tw = 0.55 + 0.45 * Math.sin(rt * sp * 0.8 + ph);
-    const col = STAR_TEMPS[stars[o + 6]][0];
+    const ci = stars[o + 6];
     const s = stars[o + 2] * d;
     const gs = s * (3.2 + tw * 1.6);
     ctx.globalAlpha = stars[o + 8] * (0.35 + tw * 0.45);
-    ctx.drawImage(glowSprite(col), P.x - gs, P.y - gs, gs * 2, gs * 2);
+    blit(ctx, A, AT.glow[ci], P.x - gs, P.y - gs, gs * 2);
     ctx.globalAlpha = stars[o + 8] * (0.7 + tw * 0.3);
     const cs = s * 2.2;
-    ctx.drawImage(dotSprite(stars[o + 6]), P.x - cs / 2, P.y - cs / 2, cs, cs);
+    blit(ctx, A, AT.dot[ci], P.x - cs / 2, P.y - cs / 2, cs);
     // las más brillantes muestran una cruz de difracción tenue que respira
     if (stars[o + 8] > 0.82) {
       const fs = s * (3.4 + tw * 1.2);
       ctx.globalAlpha = 0.25 + tw * 0.3;
-      ctx.drawImage(flareSprite(col), P.x - fs, P.y - fs, fs * 2, fs * 2);
+      blit(ctx, A, AT.flare[ci], P.x - fs, P.y - fs, fs * 2);
     }
   }
 
@@ -368,14 +406,14 @@ function drawStars(ctx, G, rt, menuMix) {
     const sp = stars[o + 4] * 0.6;
     const wave = Math.sin(rt * sp + ph);
     const spark = Math.max(0, wave - 0.92) / 0.08; // pico breve: la estrella "estalla"
-    const col = STAR_TEMPS[stars[o + 6]][0];
+    const ci = stars[o + 6];
     const fs = stars[o + 2] * d * (6.5 + wave * 1.5 + spark * 6);
     const rot = Math.sin(rt * 0.05 + ph) * 0.35;
     const c = Math.cos(rot);
     const sn = Math.sin(rot);
     ctx.globalAlpha = 0.55 + 0.3 * wave + spark * 0.15;
     ctx.setTransform(c, sn, -sn, c, P.x, P.y);
-    ctx.drawImage(flareSprite(col), -fs, -fs, fs * 2, fs * 2);
+    blit(ctx, A, AT.flare[ci], -fs, -fs, fs * 2);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'source-over';

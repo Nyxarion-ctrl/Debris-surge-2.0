@@ -2,15 +2,18 @@
 // y ajusta el coste de dibujo para mantener la fluidez sin renunciar al detalle.
 //   nivel 0  detalle alto, resolución completa
 //   nivel 1  detalle alto, resolución interna al 82 %
-//   nivel 2  detalle bajo (menos partículas y fondo más simple), resolución completa
-//   nivel 3  detalle bajo, resolución interna al 72 %
+//   nivel 2  detalle alto, resolución interna al 68 %
+//   nivel 3  detalle bajo (menos partículas y fondo más simple), resolución al 72 % de su tope
+// Los tres primeros niveles solo cambian la resolución interna (cambio instantáneo, sin
+// regenerar cielo ni texturas): antes el nivel 2 pasaba a detalle bajo con resolución
+// completa, regeneraba todo el fondo (tirón visible) y apenas ahorraba píxeles.
 // Baja enseguida si la media cae por debajo de ~49 FPS durante 2 s; sube solo tras un buen
 // rato estable y nunca vuelve a un nivel del que tuvo que bajar hace poco (sin vaivenes).
 // El nivel elegido se recuerda para la próxima sesión.
 export const PERF_LEVELS = [
   { q: 'high', scale: 1 },
   { q: 'high', scale: 0.82 },
-  { q: 'low', scale: 1 },
+  { q: 'high', scale: 0.68 },
   { q: 'low', scale: 0.72 },
 ];
 
@@ -55,7 +58,8 @@ export function createGovernor({ level = 0, onChange }) {
       ema += (ms - ema) * 0.08;
       if (ema > 20.5) {
         good = 0;
-        if ((slow += dt) > 2 && L < PERF_LEVELS.length - 1) {
+        // cambiar de resolución ya no regenera nada: se puede reaccionar antes (1.2 s)
+        if ((slow += dt) > (PERF_LEVELS[L + 1]?.q === PERF_LEVELS[L].q ? 1.2 : 2) && L < PERF_LEVELS.length - 1) {
           banned.set(L, now + 60);
           set(L + 1);
         }
