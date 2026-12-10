@@ -926,10 +926,11 @@ export function phantomSchematic(g) {
 }
 
 // =====================================================================================
-//  ARC TEMPEST · interceptor de tormenta: fuselaje-lanza, dos electrodos en horquilla que
-//  cargan un arco delante de la proa, alas en forma de rayo y banco de condensadores
+//  ARC TEMPEST · interceptor de tormenta: fuselaje-lanza con lomo conductor, dos electrodos
+//  montados en pilones blindados que cargan un arco delante de la proa, alas en rayo con
+//  rieles superconductores y emisores de punta, banco de condensadores y toberas iónicas
 // =====================================================================================
-export const VOLT_HULL = mirrorX([0, -1.5, 0.15, -1.28, 0.24, -0.72, 0.3, 0.15, 0.42, 0.82, 0.36, 1.18, 0, 1.04]);
+export const VOLT_HULL = mirrorX([0, -1.54, 0.12, -1.36, 0.22, -0.96, 0.3, -0.5, 0.38, -0.12, 0.46, 0.4, 0.5, 0.86, 0.42, 1.16, 0.2, 1.1, 0, 1.06]);
 // Ala derecha con el borde de salida quebrado como un relámpago
 const VOLT_WING = [0.26, -0.3, 0.92, 0.02, 1.72, 0.58, 1.64, 0.8, 1.2, 0.6, 1.06, 0.9, 0.72, 0.6, 0.6, 0.94, 0.36, 0.74];
 // Electrodos: punta de cada horquilla (donde salta el arco)
@@ -937,81 +938,189 @@ export const VOLT_TIPS = [[-0.62, -1.8], [0.62, -1.8]];
 // Celdas del banco de condensadores sobre el lomo
 export const VOLT_CELLS = [-0.22, 0.14, 0.5];
 function volt(g, c) {
-  // Alas en rayo con nervaduras y franja de carga amarilla
+  const STEEL = (x0, x1) => lin(g, x0, 0, x1, 0, [[0, '#0f172a'], [0.4, '#94a3b8'], [0.55, '#e2e8f0'], [1, '#1e293b']]);
+  // ── Alas en rayo ──
   for (const s of [-1, 1]) {
     const w = VOLT_WING.map((v, i) => (i % 2 ? v : v * s));
     path(g, w);
-    g.fillStyle = lin(g, 0, -0.3, s * 1.7, 0.8, [[0, '#e0f2fe'], [0.15, '#7b93b8'], [0.32, '#2d4369'], [0.42, '#8aa6cf'], [0.55, '#1b2b4a'], [0.8, '#0c1630'], [1, '#020617']]);
+    g.fillStyle = lin(g, 0, -0.3, s * 1.7, 0.8, [[0, '#cbd5e1'], [0.15, '#6b83a8'], [0.32, '#24385c'], [0.42, '#7f9bc4'], [0.55, '#17263f'], [0.8, '#0b1428'], [1, '#020617']]);
     g.fill();
     path(g, w);
     plating(g, s > 0 ? 0.2 : -1.75, -0.35, s > 0 ? 1.75 : -0.2, 0.95, { rows: 5, cols: 6, brush: 0.04 });
-    // largueros del ala (nervaduras estructurales)
-    for (const k of [0.45, 0.85, 1.25]) seam(g, [s * k, -0.05 + (k - 0.45) * 0.38, s * (k + 0.12), 0.72], 'rgba(2,6,23,.55)', 0.03);
+    g.save();
     path(g, w);
-    g.strokeStyle = rgba(c.a, 0.9);
-    g.lineWidth = 0.035;
-    g.stroke();
-    // Franja de rayo sobre el ala
-    path(g, [s * 0.5, -0.06, s * 1.12, 0.26, s * 0.98, 0.34, s * 1.42, 0.6, s * 0.9, 0.42, s * 1.0, 0.36, s * 0.46, 0.08]);
+    g.clip();
+    // borde de ataque blindado (acero claro) con remaches
+    path(g, [s * 0.26, -0.3, s * 0.92, 0.02, s * 1.72, 0.58, s * 1.66, 0.66, s * 0.9, 0.12, s * 0.26, -0.18]);
+    g.fillStyle = STEEL(s * 0.26, s * 1.72);
+    g.fill();
+    for (let k = 0; k < 6; k++) {
+      const f = k / 5;
+      disc(g, s * (0.4 + f * 1.18), -0.17 + f * 0.75, 0.014, 'rgba(15,23,42,.85)');
+    }
+    // aletas disipadoras en el borde de salida
+    for (let k = 0; k < 5; k++) {
+      const x = s * (0.48 + k * 0.1);
+      path(g, [x, 0.58, x + s * 0.05, 0.58, x + s * 0.05, 0.86, x, 0.86]);
+      g.fillStyle = k % 2 ? '#1e293b' : '#334155';
+      g.fill();
+    }
+    g.restore();
+    // largueros (nervaduras estructurales)
+    for (const k of [0.62, 1.02]) seam(g, [s * k, 0.02 + (k - 0.45) * 0.38, s * (k + 0.1), 0.66], 'rgba(2,6,23,.55)', 0.026);
+    // riel superconductor: del fuselaje al emisor de punta, con nodos de acople
+    seam(g, [s * 0.4, 0.2, s * 0.95, 0.4, s * 1.5, 0.62], '#020617', 0.07);
+    seam(g, [s * 0.4, 0.2, s * 0.95, 0.4, s * 1.5, 0.62], rgba(c.a, 0.85), 0.022);
+    for (const [x, y] of [[0.68, 0.3], [0.95, 0.4], [1.22, 0.51]]) {
+      roundRect(g, s * x - 0.045, y - 0.035, 0.09, 0.07, 0.015);
+      g.fillStyle = metal(g, 'steel', s * x - 0.045, y, s * x + 0.045, y);
+      g.fill();
+      disc(g, s * x, y, 0.016, c.b);
+    }
+    // franja de rayo (marca de unidad)
+    path(g, [s * 0.5, -0.02, s * 0.98, 0.18, s * 0.88, 0.23, s * 1.22, 0.36, s * 0.82, 0.29, s * 0.9, 0.25, s * 0.46, 0.08]);
     g.fillStyle = rgba(c.b, 0.9);
     g.fill();
-    seam(g, [s * 0.4, 0.3, s * 0.86, 0.5, s * 0.7, 0.56], 'rgba(148,163,184,.35)', 0.02);
-    // Emisor de punta de ala
-    disc(g, s * 1.68, 0.69, 0.08, rad(g, s * 1.66, 0.67, 0.1, [[0, '#ffffff'], [0.5, c.a], [1, '#0c1630']]));
+    // filo del ala
+    path(g, w);
+    g.strokeStyle = rgba(c.a, 0.85);
+    g.lineWidth = 0.032;
+    g.stroke();
+    // emisor de punta: horquilla de tres púas con esfera de descarga
+    const ex = s * 1.68;
+    // aguja de descarga hacia atrás y aleta estabilizadora
+    seam(g, [ex, 0.74, ex + s * 0.02, 1.0], '#94a3b8', 0.022);
+    disc(g, ex + s * 0.02, 1.0, 0.018, c.a);
+    path(g, [ex - s * 0.05, 0.72, ex - s * 0.16, 0.9, ex - s * 0.04, 0.82]);
+    g.fillStyle = '#334155';
+    g.fill();
+    roundRect(g, ex - 0.07, 0.6, 0.14, 0.16, 0.04);
+    g.fillStyle = STEEL(ex - 0.07, ex + 0.07);
+    g.fill();
+    disc(g, ex, 0.69, 0.065, rad(g, ex - 0.02, 0.67, 0.08, [[0, '#ffffff'], [0.5, c.a], [1, '#0c1630']]));
   }
-  // Horquilla de electrodos (dos largueros con bobinas de cobre) unida al fuselaje
+  // ── Pilones blindados que sostienen los electrodos (nacen de los hombros del fuselaje) ──
   for (const s of [-1, 1]) {
     const x = s * 0.62;
-    seam(g, [s * 0.22, -0.42, x, -0.5], '#64748b', 0.09);
-    path(g, [x - 0.1, -0.3, x - 0.08, -1.55, x, -1.78, x + 0.08, -1.55, x + 0.1, -0.3]);
-    g.fillStyle = lin(g, x - 0.1, 0, x + 0.1, 0, [[0, '#0f172a'], [0.45, '#94a3b8'], [0.6, '#e2e8f0'], [1, '#1e293b']]);
+    const pyl = [s * 0.26, -0.82, x - s * 0.08, -0.74, x + s * 0.13, -0.6, x + s * 0.12, -0.36, s * 0.38, -0.1, s * 0.32, -0.42];
+    path(g, pyl);
+    g.fillStyle = lin(g, s * 0.26, -0.8, x + s * 0.13, -0.1, [[0, '#cbd5e1'], [0.35, '#475569'], [0.7, '#1e293b'], [1, '#020617']]);
     g.fill();
-    g.strokeStyle = rgba(c.a, 0.8);
-    g.lineWidth = 0.025;
+    path(g, pyl);
+    g.strokeStyle = rgba(c.a, 0.6);
+    g.lineWidth = 0.018;
     g.stroke();
-    // Bobinas de cobre a lo largo del electrodo
-    for (let k = 0; k < 5; k++) {
-      const y = -0.62 - k * 0.2;
-      g.fillStyle = lin(g, x - 0.12, 0, x + 0.12, 0, [[0, '#7c2d12'], [0.5, '#fdba74'], [1, '#7c2d12']]);
-      g.fillRect(x - 0.12, y - 0.045, 0.24, 0.09);
-    }
-    // Esfera del electrodo
-    disc(g, x, -1.8, 0.09, rad(g, x - 0.03, -1.83, 0.11, [[0, '#ffffff'], [0.45, '#bfdbfe'], [1, c.a]]));
+    grille(g, x - 0.06, -0.52, 0.12, 0.12, 3, 'rgba(2,6,23,.75)');
+    disc(g, s * 0.42, -0.48, 0.02, 'rgba(15,23,42,.9)');
+    // conducto de potencia: del banco de condensadores al electrodo
+    seam(g, [s * 0.1, -0.22, s * 0.34, -0.5, x, -0.66], '#020617', 0.05);
+    seam(g, [s * 0.1, -0.22, s * 0.34, -0.5, x, -0.66], rgba(c.a, 0.9), 0.016);
   }
-  // Fuselaje-lanza
+  // ── Electrodos: aislador cerámico apilado, bobinas de cobre y cabezal de descarga ──
+  for (const s of [-1, 1]) {
+    const x = s * 0.62;
+    path(g, [x - 0.085, -0.62, x - 0.07, -1.58, x, -1.74, x + 0.07, -1.58, x + 0.085, -0.62]);
+    g.fillStyle = STEEL(x - 0.085, x + 0.085);
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.75);
+    g.lineWidth = 0.02;
+    g.stroke();
+    // discos aislantes (porcelana) en la base
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      g.ellipse(x, -0.7 - k * 0.07, 0.13 - k * 0.012, 0.03, 0, 0, TAU);
+      g.fillStyle = lin(g, x - 0.13, 0, x + 0.13, 0, [[0, '#64748b'], [0.5, '#f1f5f9'], [1, '#475569']]);
+      g.fill();
+      g.strokeStyle = 'rgba(15,23,42,.6)';
+      g.lineWidth = 0.01;
+      g.stroke();
+    }
+    // bobinas de cobre (espiras finas con separadores)
+    for (let k = 0; k < 4; k++) {
+      const y = -0.98 - k * 0.15;
+      g.fillStyle = lin(g, x - 0.115, 0, x + 0.115, 0, [[0, '#7c2d12'], [0.5, '#fdba74'], [1, '#7c2d12']]);
+      g.fillRect(x - 0.115, y - 0.05, 0.23, 0.1);
+      g.strokeStyle = 'rgba(67,20,7,.7)';
+      g.lineWidth = 0.008;
+      g.beginPath();
+      for (let j = 1; j < 4; j++) {
+        g.moveTo(x - 0.115, y - 0.05 + j * 0.025);
+        g.lineTo(x + 0.115, y - 0.05 + j * 0.025);
+      }
+      g.stroke();
+    }
+    // collar del cabezal y esfera de descarga
+    g.beginPath();
+    g.ellipse(x, -1.66, 0.12, 0.035, 0, 0, TAU);
+    g.fillStyle = '#334155';
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.9);
+    g.lineWidth = 0.014;
+    g.stroke();
+    disc(g, x, -1.8, 0.09, rad(g, x - 0.03, -1.83, 0.11, [[0, '#ffffff'], [0.45, '#bfdbfe'], [1, c.a]]));
+    g.strokeStyle = 'rgba(255,255,255,.6)';
+    g.lineWidth = 0.01;
+    g.beginPath();
+    g.arc(x, -1.8, 0.12, -2.6, -0.5);
+    g.stroke();
+  }
+  // ── Fuselaje-lanza ──
   path(g, VOLT_HULL);
-  g.fillStyle = hull(g, c, -0.42, -0.2, 0.42, 0.2);
+  g.fillStyle = hull(g, c, -0.5, -0.2, 0.5, 0.2);
+  g.fill();
+  path(g, VOLT_HULL);
+  g.fillStyle = lin(g, 0, -1.5, 0, 1.1, [[0, 'rgba(255,255,255,.12)'], [0.5, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.45)']]);
   g.fill();
   path(g, VOLT_HULL);
   bevel(g, 0.05);
   path(g, VOLT_HULL);
-  plating(g, -0.45, -1.5, 0.45, 1.2, { rows: 9, cols: 2, brush: 0.05 });
-  // losetas cerámicas del morro (escudo térmico)
+  plating(g, -0.5, -1.54, 0.5, 1.16, { rows: 10, cols: 2, brush: 0.05 });
   g.save();
   path(g, VOLT_HULL);
   g.clip();
+  // losetas cerámicas del morro (escudo térmico)
   for (let k = 0; k < 5; k++) {
-    const y = -1.42 + k * 0.09;
+    const y = -1.46 + k * 0.09;
     for (let i = -2; i <= 2; i++) rr2(g, i * 0.07 - 0.03, y, 0.06, 0.075, 0.01, k % 2 ? '#111827' : '#1f2937');
   }
+  // carenados laterales de acero (hombros donde se apoyan los pilones)
+  for (const sg of [-1, 1]) {
+    path(g, [sg * 0.2, -0.86, sg * 0.32, -0.5, sg * 0.42, 0.1, sg * 0.5, 0.8, sg * 0.36, 0.8, sg * 0.28, 0.1, sg * 0.16, -0.5]);
+    g.fillStyle = lin(g, sg * 0.16, 0, sg * 0.5, 0, [[0, '#1e293b'], [0.5, '#94a3b8'], [1, '#0f172a']]);
+    g.fill();
+    for (let k = 0; k < 5; k++) disc(g, sg * (0.26 + k * 0.035), -0.5 + k * 0.28, 0.013, 'rgba(15,23,42,.9)');
+  }
   g.restore();
-  path(g, VOLT_HULL);
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.05;
-  g.stroke();
-  seam(g, [0, -1.45, 0, -0.95], 'rgba(191,219,254,.5)', 0.02);
-  // Líneas de panel, tomas de aire laterales y luces del borde de ataque
-  for (const s of [-1, 1]) {
-    seam(g, [s * 0.17, -0.55, s * 0.22, 0.1, s * 0.33, 0.8], 'rgba(148,163,184,.35)', 0.02);
-    path(g, [s * 0.24, -0.05, s * 0.36, 0.12, s * 0.36, 0.42, s * 0.27, 0.3]);
+  // sensor de proa: varilla y anillos de radar
+  seam(g, [0, -1.54, 0, -1.7], '#94a3b8', 0.022);
+  disc(g, 0, -1.7, 0.025, c.b);
+  seam(g, [0, -1.48, 0, -1.2], 'rgba(191,219,254,.5)', 0.018);
+  // lomo conductor: espina central con líneas de energía que unen cabina, celdas y toberas
+  path(g, [-0.1, -0.7, 0.1, -0.7, 0.13, 0.78, -0.13, 0.78]);
+  g.fillStyle = lin(g, -0.13, 0, 0.13, 0, [[0, '#020617'], [0.5, '#1e293b'], [1, '#020617']]);
+  g.fill();
+  for (const dx of [-0.06, 0.06]) seam(g, [dx, -0.68, dx, 0.76], rgba(c.a, 0.55), 0.01);
+  // tomas de aire laterales con rejilla
+  for (const sg of [-1, 1]) {
+    path(g, [sg * 0.28, 0.02, sg * 0.4, 0.16, sg * 0.42, 0.44, sg * 0.3, 0.34]);
     g.fillStyle = '#020617';
     g.fill();
-    leds(g, [s * 0.7, 0.13, s * 1.0, 0.31, s * 1.3, 0.48], c.a, 0.025);
+    g.strokeStyle = 'rgba(2,6,23,.9)';
+    g.strokeStyle = rgba(c.a, 0.45);
+    g.lineWidth = 0.012;
+    g.stroke();
+    for (let k = 0; k < 3; k++) seam(g, [sg * 0.3, 0.12 + k * 0.09, sg * 0.4, 0.18 + k * 0.09], 'rgba(148,163,184,.4)', 0.01);
+    leds(g, [sg * 0.7, 0.13, sg * 1.0, 0.31, sg * 1.3, 0.48], c.a, 0.022);
   }
-  // Banco de condensadores (las celdas se cargan en vivo)
-  for (const y of VOLT_CELLS) {
-    roundRect(g, -0.17, y - 0.15, 0.34, 0.3, 0.06);
-    g.fillStyle = metal(g, 'steel', -0.17, y, 0.17, y);
+  // filo del fuselaje
+  path(g, VOLT_HULL);
+  g.strokeStyle = c.a;
+  g.lineWidth = 0.045;
+  g.stroke();
+  // ── Banco de condensadores (las celdas se cargan en vivo) ──
+  for (const [i, y] of VOLT_CELLS.entries()) {
+    roundRect(g, -0.18, y - 0.155, 0.36, 0.31, 0.06);
+    g.fillStyle = metal(g, 'steel', -0.18, y, 0.18, y);
     g.fill();
     roundRect(g, -0.14, y - 0.12, 0.28, 0.24, 0.05);
     g.fillStyle = '#020617';
@@ -1019,20 +1128,42 @@ function volt(g, c) {
     g.strokeStyle = rgba(c.a, 0.85);
     g.lineWidth = 0.02;
     g.stroke();
-    for (const sx of [-1, 1]) disc(g, sx * 0.145, y - 0.125, 0.012, 'rgba(15,23,42,.9)');
+    for (const sx of [-1, 1]) {
+      disc(g, sx * 0.15, y - 0.13, 0.012, 'rgba(15,23,42,.9)');
+      // bornes laterales de conexión
+      g.fillStyle = '#fdba74';
+      g.fillRect(sx * 0.18 - (sx > 0 ? 0 : 0.035), y - 0.025, 0.035, 0.05);
+    }
+    // marcas de nivel
+    g.fillStyle = 'rgba(191,219,254,.45)';
+    for (let k = 1; k < 4; k++) g.fillRect(0.1, y - 0.12 + k * 0.06, 0.03, 0.008);
+    if (i < VOLT_CELLS.length - 1) seam(g, [0, y + 0.155, 0, VOLT_CELLS[i + 1] - 0.155], rgba(c.b, 0.8), 0.02);
   }
-  // Toberas iónicas gemelas
+  // ── Toberas iónicas gemelas con anillos de confinamiento ──
   for (const s of [-1, 1]) {
-    path(g, [s * 0.2, 0.86, s * 0.42, 0.86, s * 0.45, 1.16, s * 0.17, 1.16]);
-    g.fillStyle = lin(g, s * 0.17, 0, s * 0.45, 0, [[0, '#1e293b'], [0.35, '#cbd5e1'], [0.55, '#8b7bb5'], [0.8, '#3b5b8a'], [1, '#0f172a']]);
+    path(g, [s * 0.18, 0.86, s * 0.44, 0.86, s * 0.47, 1.16, s * 0.15, 1.16]);
+    g.fillStyle = lin(g, s * 0.15, 0, s * 0.47, 0, [[0, '#1e293b'], [0.35, '#cbd5e1'], [0.55, '#8b7bb5'], [0.8, '#3b5b8a'], [1, '#0f172a']]);
     g.fill();
-    for (let k = 0; k < 3; k++) seam(g, [s * 0.19, 0.92 + k * 0.08, s * 0.44, 0.92 + k * 0.08], 'rgba(2,6,23,.6)', 0.015);
+    for (let k = 0; k < 3; k++) seam(g, [s * 0.17, 0.92 + k * 0.08, s * 0.46, 0.92 + k * 0.08], 'rgba(2,6,23,.6)', 0.015);
+    g.fillStyle = rgba(c.a, 0.8);
+    g.fillRect(s > 0 ? 0.17 : -0.46, 0.885, 0.29, 0.014);
     g.beginPath();
-    g.ellipse(s * 0.31, 1.16, 0.14, 0.035, 0, 0, TAU);
+    g.ellipse(s * 0.31, 1.16, 0.15, 0.035, 0, 0, TAU);
     g.fillStyle = '#dbeafe';
     g.fill();
+    g.strokeStyle = rgba(c.a, 0.9);
+    g.lineWidth = 0.012;
+    g.stroke();
   }
-  cockpit(g, c, 0, -0.98, 0.13, 0.26, 1);
+  // respiradero central de plasma entre las toberas
+  path(g, [-0.08, 0.9, 0.08, 0.9, 0.06, 1.08, -0.06, 1.08]);
+  g.fillStyle = '#020617';
+  g.fill();
+  for (let k = 0; k < 3; k++) {
+    g.fillStyle = rgba(c.b, 0.75 - k * 0.2);
+    g.fillRect(-0.055, 0.93 + k * 0.05, 0.11, 0.018);
+  }
+  cockpit(g, c, 0, -1.0, 0.13, 0.26, 1);
 }
 
 // =====================================================================================
