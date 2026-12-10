@@ -87,7 +87,9 @@ function step(d, dt) {
 }
 
 // Marca un fragmento como lanzado: vuelo libre, cadena de carambola y fin de trayectoria balística.
-export function launch(d, chain) {
+export function launch(d, chain, by = 'carom') {
+  d.hitBy = by;
+  d.hitNew = true;
   d.pushT = O.pushFree;
   d.chain = chain;
   d.ballistic = false;
@@ -97,7 +99,7 @@ export function launch(d, chain) {
 function impact(G, d) {
   d.dead = true;
   const harmful = d.type.heavy || d.type.hazard;
-  emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), color: d.type.color });
+  emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color });
   if (harmful) damage(G, d.x, d.y, true);
 }
 
@@ -107,7 +109,7 @@ function explode(G, d) {
   const id = newChain(G);
   for (const o of G.debris) {
     if (o === d || o.dead || o.state !== 'orbit') continue;
-    if (radialImpulse(o, d.x, d.y, U.r, U.force) > 0) launch(o, id);
+    if (radialImpulse(o, d.x, d.y, U.r, U.force) > 0) launch(o, id, 'blast');
   }
   emit('explode', { x: d.x, y: d.y, r: U.r });
   const s = G.sat;
@@ -155,7 +157,7 @@ function cascade(G) {
   for (const d of G.debris) {
     if (d.dead || d.state !== 'orbit') continue;
     radialImpulse(d, 0, 0, GEO.escape, 0.45);
-    launch(d, 0);
+    launch(d, 0, 'overload');
     d.noScore = true;
   }
 }

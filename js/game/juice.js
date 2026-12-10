@@ -44,6 +44,7 @@ export function initJuice(reduced = false) {
   on('ability', (e) => { add(0.32); flash(0.38, e.color); J.kick = 0.03; });
   on('overload', () => { add(0.75); flash(0.4, '#f43f5e'); });
   on('clean', () => flash(0.22, '#22d3ee'));
+  on('hzShake', (k) => add(k));
   on('milestone', (e) => { add(0.1 + e.tier * 0.06); J.kick = Math.max(J.kick, 0.008 + e.tier * 0.006); });
   on('shieldBreak', () => { add(0.3); flash(0.25, '#34d399'); });
   on('shipGone', () => { add(0.85); freeze(0.08); flash(0.45, '#ffffff'); J.kick = 0.035; });

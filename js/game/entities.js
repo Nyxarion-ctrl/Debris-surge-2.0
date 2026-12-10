@@ -4,6 +4,7 @@ import { createPool, swapRemove } from '../core/pool.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js';
+import { initHazard } from './hazardfx.js';
 
 // Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js).
 // vs: los diseños finos (cables, varillas, viales…) se agrandan para verse bien; su masa
@@ -122,6 +123,7 @@ export function spawn(G, type, inRing = false) {
       d.vy = -sa * v + ca * tv;
     }
   }
+  initHazard(G, d, inRing);
   G.debris.push(d);
   return d;
 }

@@ -31,9 +31,10 @@ export function initAudio(sound, music) {
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
 
   on('absorb', (e) => SFX.absorb(e.kind, e.combo, e.x));
-  on('expel', (e) => SFX.destroy(e.kind, e.x, e.r));
+  on('expel', (e) => SFX.destroy(e.kind, e.x, e.r, 1, e.id, e.cls));
+  on('hz', (e) => SFX.hazard(e));
   on('burn', (e) => SFX.burn(e.x));
-  on('impact', (e) => SFX.destroy(e.kind, e.x, e.r, 1.4));
+  on('impact', (e) => SFX.destroy(e.kind, e.x, e.r, 1.4, e.id, e.cls));
   on('carom', (e) => SFX.carom(e.n, e.x));
   on('clank', (e) => SFX.clank(e.x));
   on('pulse', (e) => SFX.pulse(e.hits));
@@ -47,7 +48,7 @@ export function initAudio(sound, music) {
   on('powerup', (e) => SFX.powerup(e.id));
   // Habilidades: cada unidad suena distinta al activar, al actuar y al terminar
   on('ability', () => SHIP_SFX.abilityStart(G.skin));
-  on('abilityFx', (e) => SHIP_SFX.abilityFx(e.kind));
+  on('abilityFx', (e) => SHIP_SFX.abilityFx(e.kind, e));
   on('abilityEnd', (e) => SHIP_SFX.abilityEnd(e.id));
   on('shipDeath', (e) => {
     stopEngine(0.5);

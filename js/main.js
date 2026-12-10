@@ -27,6 +27,7 @@ import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runU
 import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './game/missions.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
+import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
 import { drainPlanets } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
@@ -104,6 +105,7 @@ function startRun(mode) {
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
   resetCargo();
+  clearHazardFx();
   beginRun(mode, G.skin);
   beginRunMissions();
   flush();
@@ -142,6 +144,7 @@ function toMenu() {
   stopEngine();
   G.death = null;
   resetCargo();
+  clearHazardFx();
   clearAll(G);
   clearParticles();
   G.phase = 'menu';
@@ -210,6 +213,7 @@ function update(rawDt) {
     tickMods(G, dt);
     updatePlayer(G, inp, dt);
     updateCargo(dt);
+    updateHazardFx(dt);
     updateWaves(G, dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
@@ -260,6 +264,7 @@ async function start() {
   initFx();
   initShipFx(G);
   initCargo(G);
+  initHazardFx(G);
   initAbsorb(G);
   await step(0.92, 's5');
   initAchievements(G, save, () => store.save());

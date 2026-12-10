@@ -20,10 +20,11 @@ import { newChain } from './scoring.js';
 import { TAU, radialImpulse } from './physics.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { hiveDrone, zigzag } from './ship.js';
-import { MODELS, WARDEN_BAYS, PHANTOM_MUZZLE } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_NODES, PHANTOM_MUZZLE, TITAN_GUN } from './art/ships.js';
 import { burst, ring } from './particles.js';
 import { springTo, dashTo, turnTo, separate, slot } from './drone.js';
 import { rgba } from './color.js';
+import { steer, smoke, flightHiss, drawTrail, drawMissile, explode } from './missile.js';
 
 // Parámetros de cada unidad (cap = piezas máximas · w = cuánto pesa la carga llena)
 export const CARGO = {
@@ -42,6 +43,11 @@ export const CARGO = {
 let G = null;
 const GUN_T = 0.22; // carga del cañón de riel del Phantom
 // Estado del cañón para dibujarlo (bobinas, boca y retroceso)
+// Cañones de ala del Titan: giro con límite de velocidad y topes mecánicos, ambos fijan el
+// mismo blanco (sincronizados), disparan solo cuando apuntan y alternan cañón con retroceso.
+const TG = { aim: [0, 0], vel: [0, 0], rec: [0, 0], heat: [0, 0], barrel: [0, 0], side: 0, lock: false, next: 0, target: null };
+const TG_ARC = [[-1.95, 0.55], [-0.55, 1.95]]; // topes por ala (rad desde la proa)
+export const titanGuns = () => TG;
 export const phantomGun = () => ({ charge: C.charge ? Math.min(1, C.charge.t / GUN_T) : 0, recoil: C.recoil });
 const C = { charge: null, recoil: 0, items: [], heat: 0, missiles: 0, drones: [], shots: [], bolts: [], fx: [], queue: [], tur: 0, made: 0, boost: 0, spin: 0, form: 0, hexK: 0, wave: 0, claimed: new Set() };
 
@@ -78,6 +84,9 @@ export function resetCargo() {
   C.bolts.length = 0;
   C.fx.length = 0;
   C.queue.length = 0;
+  TG.aim[0] = TG.aim[1] = TG.vel[0] = TG.vel[1] = TG.rec[0] = TG.rec[1] = TG.heat[0] = TG.heat[1] = 0;
+  TG.lock = false;
+  TG.target = null;
   C.heat = C.missiles = C.tur = C.made = C.boost = C.hexK = C.wave = 0;
   C.claimed.clear();
   C.charge = null;
@@ -171,7 +180,7 @@ export function cargoRelease() {
       const R = 0.1 + 0.22 * h;
       for (const d of G.debris) {
         if (!alive(d)) continue;
-        if (radialImpulse(d, s.x, s.y, R, 0.35 + 0.55 * h) > 0) launch(d, chain);
+        if (radialImpulse(d, s.x, s.y, R, 0.35 + 0.55 * h) > 0) launch(d, chain, 'cargo');
       }
       C.fx.push({ k: 'flare', x: s.x, y: s.y, R, t: 0 });
       ring(s.x, s.y, '#fde68a', 0.02, R * 2.6, 0.4, 0.01);
@@ -224,7 +233,7 @@ export function cargoRelease() {
       const R = 0.1 + 0.014 * m;
       for (const d of G.debris) {
         if (!alive(d)) continue;
-        if (radialImpulse(d, s.x, s.y, R, 0.3 + 0.045 * m) > 0) launch(d, chain);
+        if (radialImpulse(d, s.x, s.y, R, 0.3 + 0.045 * m) > 0) launch(d, chain, 'cargo');
       }
       C.fx.push({ k: 'nova', x: s.x, y: s.y, R, t: 0 });
       ring(s.x, s.y, '#c084fc', 0.01, R * 2.8, 0.5, 0.012);
@@ -274,11 +283,11 @@ function push(d, dx, dy, f, chain) {
   const r = Math.hypot(d.x, d.y) || 1;
   d.vx += (d.x / r) * k * 0.6;
   d.vy += (d.y / r) * k * 0.6;
-  launch(d, chain);
+  launch(d, chain, 'cargo');
 }
 
 function shoot(o) {
-  C.shots.push({ trail: [], hit: new Set(), life: 1.4, delay: 0, pierce: 0, bounce: 0, turn: 0, acc: 0, ...o, vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp, rot: Math.random() * TAU });
+  C.shots.push({ trail: [], hit: new Set(), life: 1.4, delay: 0, pierce: 0, bounce: 0, turn: 0, acc: 0, ...o, vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp, rot: Math.random() * TAU, seed: Math.random() });
 }
 
 function spawnDrone() {
@@ -290,6 +299,75 @@ function spawnDrone() {
 }
 
 // ─── Simulación ─────────────────────────────────────────────────────────────────────
+// Material de una pieza para el sonido y la reacción a los impactos
+export const matOf = (d) => {
+  const t = d.type;
+  if (t.group === 'meteor' || d.ballistic) return 'rock';
+  if (t.group === 'toxic') return 'toxic';
+  if (t.heavy) return 'heavy';
+  if (t.cat === 'special' || t.cat === 'ancient' || t.cat === 'legendary') return 'crystal';
+  return 'metal';
+};
+
+// Ángulo de un punto del mundo visto desde un pivote del modelo (0 = proa, + horario)
+function modelAim(px, py, wx, wy) {
+  const p = shipPoint(px, py);
+  const r = G.sat.rot ?? 0;
+  const c = Math.cos(r);
+  const sn = Math.sin(r);
+  const dx = wx - p.x;
+  const dy = wy - p.y;
+  return Math.atan2(dx * c + dy * sn, -(-dx * sn + dy * c));
+}
+
+function updateTitanGuns(dt) {
+  const s = G.sat;
+  // Blanco compartido: se mantiene mientras siga vivo y a tiro (evita saltar entre piezas)
+  let d = TG.target;
+  if (!d || !alive(d) || Math.hypot(d.x - s.x, d.y - s.y) > 0.38) d = TG.target = C.items.length ? nearest(s.x, s.y, 0.34, null, true, true) : null;
+  TG.lock = !!d;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    const [lo, hi] = TG_ARC[i];
+    // en reposo vuelven a la proa con un barrido muy suave
+    let want = d ? modelAim(side * TITAN_GUN[0], TITAN_GUN[1], d.x + d.vx * 0.12, d.y + d.vy * 0.12) : Math.sin(C.spin * 0.4) * 0.12;
+    want = Math.max(lo, Math.min(hi, want));
+    // muelle críticamente amortiguado con velocidad angular máxima: sin temblor ni rebote
+    const w = 16;
+    const acc = w * w * (want - TG.aim[i]) - 2 * w * TG.vel[i];
+    TG.vel[i] = Math.max(-6, Math.min(6, TG.vel[i] + acc * dt));
+    TG.aim[i] = Math.max(lo, Math.min(hi, TG.aim[i] + TG.vel[i] * dt));
+    TG.rec[i] = Math.max(0, TG.rec[i] - dt * 5);
+    TG.heat[i] = Math.max(0, TG.heat[i] - dt * 0.9);
+  }
+  if ((TG.next -= dt) > 0 || !d || !C.items.length) return;
+  // Dispara el ala que mejor apunta (alternando) y solo si está alineada
+  const order = TG.side ? [1, 0] : [0, 1];
+  for (const i of order) {
+    const side = i ? 1 : -1;
+    const want = modelAim(side * TITAN_GUN[0], TITAN_GUN[1], d.x, d.y);
+    if (Math.abs(want - TG.aim[i]) > 0.12) continue;
+    const it = C.items.pop();
+    TG.barrel[i] ^= 1;
+    const bx = TG.barrel[i] ? 0.055 : -0.055;
+    const ca = Math.cos(TG.aim[i]);
+    const sa = Math.sin(TG.aim[i]);
+    const p = shipPoint(side * TITAN_GUN[0] + bx * ca + 0.52 * sa, TITAN_GUN[1] + bx * sa - 0.52 * ca);
+    const r = s.rot ?? 0;
+    const a = r + TG.aim[i] - Math.PI / 2;
+    shoot({ x: p.x, y: p.y, a, sp: 1.8, force: 0.32, chain: newChain(G), kind: 'tracer', it, target: d, turn: 6, life: 0.7 });
+    C.fx.push({ k: 'muzzle', x: p.x, y: p.y, a, t: 0 });
+    burst(p.x, p.y, G.skin.colors.flame, 4, 0.16, 0.004, 0.22);
+    TG.rec[i] = 1;
+    TG.heat[i] = Math.min(1, TG.heat[i] + 0.35);
+    TG.next = 0.45;
+    TG.side = i ? 0 : 1;
+    emit('abilityFx', { kind: 'titanShot', x: p.x });
+    return;
+  }
+  TG.next = 0.05;
+}
+
 export function updateCargo(dt) {
   if (!G) return;
   const k = cfg();
@@ -310,18 +388,7 @@ export function updateCargo(dt) {
   }
 
   // Titan: torretas automáticas contra peligros cercanos mientras haya munición
-  if (k.kind === 'ammo' && C.items.length && (C.tur -= dt) <= 0) {
-    const d = nearest(s.x, s.y, 0.34, null, true, true);
-    if (d) {
-      C.tur = 0.45;
-      const it = C.items.pop();
-      const side = C.made % 2 ? 1 : -1;
-      const p = shipPoint(side * 1.12, -0.52); // boca de la torreta del ala
-      shoot({ x: p.x, y: p.y, a: Math.atan2(d.y - p.y, d.x - p.x), sp: 1.8, force: 0.32, chain: newChain(G), kind: 'tracer', it, target: d, turn: 6, life: 0.7 });
-      C.fx.push({ k: 'muzzle', x: p.x, y: p.y, t: 0 });
-      emit('abilityFx', { kind: 'zap' });
-    } else C.tur = 0.1;
-  }
+  if (k.kind === 'ammo') updateTitanGuns(dt);
 
   // Quantum: la masa acumulada atrae todo lo cercano, peligros incluidos
   if (k.kind === 'mass' && C.items.length) {
@@ -350,6 +417,7 @@ export function updateCargo(dt) {
   if (C.queue.length) C.queue = C.queue.filter((q) => !q.done);
 
   // Proyectiles
+  let nMis = 0;
   for (const sh of C.shots) {
     if (sh.delay > 0) {
       sh.delay -= dt;
@@ -363,7 +431,14 @@ export function updateCargo(dt) {
     if (!sh.target && (sh.kind === 'missile' || sh.kind === 'feather')) sh.target = nearest(sh.x, sh.y, 0.6, sh.hit, true);
     let sp = Math.hypot(sh.vx, sh.vy) || 1e-6;
     if (sh.acc) sp = Math.min(sh.max ?? sp, sp + sh.acc * dt);
-    if (sh.target && sh.turn) {
+    if (sh.kind === 'missile') {
+      // guiado suave: giro angular limitado, más ágil cuanto más cerca del blanco
+      const tg = sh.target;
+      const near = tg ? Math.max(0, 1 - Math.hypot(tg.x - sh.x, tg.y - sh.y) / 0.4) : 0;
+      steer(sh, tg ? tg.x + tg.vx * 0.05 : null, tg ? tg.y + tg.vy * 0.05 : null, dt, 4.5 + near * 5, sp);
+      smoke(sh, dt);
+      nMis++;
+    } else if (sh.target && sh.turn) {
       const dx = sh.target.x - sh.x;
       const dy = sh.target.y - sh.y;
       const L = Math.hypot(dx, dy) || 1;
@@ -389,6 +464,7 @@ export function updateCargo(dt) {
       sh.hit.add(d);
       // Torretas del Titan: castigan pero no deciden solas. Un meteoro aguanta 3 impactos,
       // un casco pesado 4 y los tóxicos o núcleos 2; para eso están los misiles.
+      if (sh.kind === 'tracer' || sh.kind === 'missile') emit('abilityFx', { kind: sh.kind === 'tracer' ? 'hit' : 'mhit', mat: matOf(d), x: d.x });
       if (sh.kind === 'tracer') {
         const need = d.ballistic || d.type.tail ? 3 : d.type.heavy ? 4 : d.type.hazard || d.type.fuse ? 2 : 1;
         d.chip = (d.chip ?? 0) + 1;
@@ -397,6 +473,8 @@ export function updateCargo(dt) {
           d.vx += (sh.vx / L) * 0.05 / (d.mass || 1);
           d.vy += (sh.vy / L) * 0.05 / (d.mass || 1);
           d.flash = 0.12;
+          d.hitBy = 'tracer';
+          d.hitNew = true;
           burst(d.x, d.y, G.skin.colors.flame, 4, 0.2, 0.006, 0.25);
           C.fx.push({ k: 'chip', x: d.x, y: d.y, t: 0, n: d.chip, need });
           sh.dead = true;
@@ -405,9 +483,10 @@ export function updateCargo(dt) {
         d.chip = 0;
       }
       push(d, sh.vx, sh.vy, sh.force, sh.chain);
+      d.hitBy = sh.kind;
       burst(d.x, d.y, sh.it?.type.color ?? G.skin.colors.a, 5, 0.25, 0.008, 0.35);
       if (sh.blast) {
-        blast(sh.x, sh.y, sh.blast, sh.chain);
+        blast(sh.x, sh.y, sh.blast, sh.chain, d);
         sh.dead = true;
       } else if (sh.pierce > 0) {
         sh.pierce--;
@@ -429,6 +508,7 @@ export function updateCargo(dt) {
     }
   }
   if (C.shots.length) C.shots = C.shots.filter((sh) => !sh.dead);
+  flightHiss(nMis, dt, s.x);
 
   // Warden: colmena en formación. Cada dron tiene su puesto en un anillo que gira despacio;
   // sale a embestir (fijar → embestir → volver) y regresa a su puesto. Con la habilidad
@@ -498,7 +578,7 @@ export function updateCargo(dt) {
     const chain = newChain(G);
     for (const d of G.debris) {
       if (!alive(d)) continue;
-      if (radialImpulse(d, s.x, s.y, R * 2.4, 0.22) > 0) launch(d, chain);
+      if (radialImpulse(d, s.x, s.y, R * 2.4, 0.22) > 0) launch(d, chain, 'cargo');
     }
     C.fx.push({ k: 'hexwave', x: s.x, y: s.y, R, t: 0 });
   }
@@ -509,7 +589,7 @@ export function updateCargo(dt) {
   if (C.fx.length) C.fx = C.fx.filter((f) => f.t < 0.6);
 }
 
-function blast(x, y, R, chain) {
+function blast(x, y, R, chain, hit = null) {
   for (const d of G.debris) {
     if (!alive(d)) continue;
     const L = Math.hypot(d.x - x, d.y - y);
@@ -517,7 +597,7 @@ function blast(x, y, R, chain) {
     push(d, d.x - x, d.y - y, 0.55 * (1 - L / (R + d.r)) + 0.25, chain);
   }
   C.fx.push({ k: 'boom', x, y, R, t: 0 });
-  emit('abilityFx', { kind: 'blast' });
+  explode(x, y, R * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.02 : 0.8, G.skin.colors.flame);
 }
 
 // ─── Dibujo (coordenadas de mundo) ───────────────────────────────────────────────────
@@ -694,6 +774,28 @@ export function drawCargo(ctx, rt, lw, k) {
     }
     ctx.globalCompositeOperation = 'source-over';
   }
+  // Enlaces de mando: cada dron recibe órdenes del nodo de control de su lado; un pulso
+  // viaja por el haz (más rápido mientras fija o embiste)
+  if (C.drones.length) {
+    const nodes = WARDEN_NODES.map(([x, y]) => shipPoint(x, y));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (const [i, dr] of C.drones.entries()) {
+      const nd = nodes[dr.x * Math.cos(G.sat.rot ?? 0) + dr.y * Math.sin(G.sat.rot ?? 0) > G.sat.x * Math.cos(G.sat.rot ?? 0) + G.sat.y * Math.sin(G.sat.rot ?? 0) ? 1 : 0];
+      const busy = dr.mode === 'lock' || dr.mode === 'dash';
+      ctx.globalAlpha = busy ? 0.4 : 0.16;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw * (busy ? 1.1 : 0.7);
+      ctx.beginPath();
+      ctx.moveTo(nd.x, nd.y);
+      ctx.lineTo(dr.x, dr.y);
+      ctx.stroke();
+      const f = (rt * (busy ? 2.6 : 1.1) + i * 0.37) % 1;
+      glow(ctx, '#fef3c7', nd.x + (dr.x - nd.x) * f, nd.y + (dr.y - nd.y) * f, 0.006, busy ? 0.9 : 0.5);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
   for (const dr of C.drones) {
     const tr = dr.trail;
     ctx.lineCap = 'round';
@@ -745,6 +847,11 @@ export function drawCargo(ctx, rt, lw, k) {
     if (sh.delay > 0) continue;
     const col = sh.kind === 'feather' ? '#fde68a' : sh.kind === 'tracer' || sh.kind === 'missile' ? c.flame : sh.kind === 'slug' ? c.b : sh.kind === 'beam' ? (sh.trail.length % 4 ? c.a : c.b) : c.a;
     const tr = sh.trail;
+    if (sh.kind === 'missile') {
+      drawTrail(ctx, tr, lw, c.flame);
+      drawMissile(ctx, sh.x, sh.y, Math.atan2(sh.vy, sh.vx), 0.0085, c, rt, sh.seed ?? 0);
+      continue;
+    }
     for (let i = 2; i < tr.length; i += 2) {
       const f = 1 - i / tr.length;
       ctx.globalAlpha = (sh.kind === 'scrap' ? 0.35 : 0.7) * f;
@@ -892,7 +999,23 @@ export function drawCargo(ctx, rt, lw, k) {
       }
       ctx.globalCompositeOperation = 'lighter';
     } else if (f.k === 'muzzle') {
-      glow(ctx, '#fff7ed', f.x, f.y, 0.012 * (1 - t * 2), Math.max(0, 1 - t * 3));
+      // fogonazo: núcleo blanco, lengua de fuego en la dirección del tiro y chispas laterales
+      const e = Math.max(0, 1 - t * 3);
+      glow(ctx, '#fff7ed', f.x, f.y, 0.012 * (1 - t * 2), e);
+      if (f.a !== undefined && e > 0) {
+        const ca = Math.cos(f.a);
+        const sa = Math.sin(f.a);
+        ctx.globalAlpha = e;
+        ctx.strokeStyle = c.flame;
+        ctx.lineWidth = lw * 2.2 * e;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x + ca * 0.02 * e, f.y + sa * 0.02 * e);
+        ctx.moveTo(f.x - sa * 0.008 * e, f.y + ca * 0.008 * e);
+        ctx.lineTo(f.x + sa * 0.008 * e, f.y - ca * 0.008 * e);
+        ctx.stroke();
+        glow(ctx, c.flame, f.x + ca * 0.008, f.y + sa * 0.008, 0.02 * e, e * 0.6);
+      }
     } else if (f.k === 'ram') {
       ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = c.b;

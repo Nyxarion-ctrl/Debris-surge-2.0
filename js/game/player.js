@@ -143,7 +143,7 @@ function bounce(G, d, dist) {
   const push = S.r * G.ES * 1.1 + d.r - dist;
   d.x += nx * push;
   d.y += ny * push;
-  launch(d, newChain(G));
+  launch(d, newChain(G), 'ram');
   emit('clank', { x: d.x, y: d.y });
 }
 
@@ -163,7 +163,7 @@ export function firePulse(G, opts = {}) {
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
     if (radialImpulse(d, s.x, s.y, R, force) > 0) {
-      launch(d, id);
+      launch(d, id, 'pulse');
       hits++;
     }
   }
@@ -193,7 +193,7 @@ const W = {
     absorbStart(d);
     onAbsorb(W.G, d, true);
   },
-  launch: (d) => launch(d, W.chain),
+  launch: (d) => launch(d, W.chain, 'ability'),
   mod: (src, mods, dur) => addMod(W.G, src, mods, dur),
   fx: (kind, x, y) => emit('abilityFx', { id: W.G.ability?.id, skin: W.G.skin.id, kind, x, y }),
 };

@@ -10,11 +10,12 @@ import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
 import { drawAbility } from './abilities.js';
-import { drawCargo, phantomGun } from './cargo.js';
+import { drawCargo, phantomGun, titanGuns } from './cargo.js';
 import { drawAbsorb } from './absorb.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
+import { drawHazardFx } from './hazardfx.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -143,7 +144,9 @@ export function createRenderer(canvas, G) {
       place(d.x, d.y, Math.atan2(-d.vy, -d.vx), d.r * DV);
       const f = 0.85 + 0.15 * Math.sin(rt * 23 + d.seed * 9);
       ctx.globalAlpha = 0.5 * f;
-      ctx.drawImage(glowDot(d.type.tail), -0.6, -1.1, 7.5 * f, 2.2);
+      const tl = d.cls === 'small' ? 1.5 : d.cls === 'large' ? 0.8 : 1;
+      const tw = d.cls === 'small' ? 0.7 : d.cls === 'large' ? 1.25 : 1;
+      ctx.drawImage(glowDot(d.type.tail), -0.6, -1.1 * tw, 7.5 * f * tl, 2.2 * tw);
       ctx.globalAlpha = 0.45;
       ctx.drawImage(glowDot('#fff7ed'), -0.4, -0.5, 3.6 * f, 1);
     }
@@ -162,6 +165,8 @@ export function createRenderer(canvas, G) {
       if (d.type.anim) drawAnim(ctx, d.type.anim, rt, d.seed, a);
     }
     ctx.globalAlpha = 1;
+    world();
+    drawHazardFx(ctx, rt, lw);
     drawHazardMarks(ctx, rt, lw);
   }
 
@@ -308,7 +313,7 @@ export function createRenderer(canvas, G) {
     place(s.x - Math.sin(s.rot) * kick, s.y + Math.cos(s.rot) * kick, s.rot, B.sat.r * G.ES * 0.9);
     // Propulsores laterales: en las naves que giran, según el giro; en el resto, según el desplazamiento
     const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, s.vx / 0.6));
-    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones', gun });
+    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones', gun, guns: sk.model === 'titan' && G.phase === 'playing' ? titanGuns() : null });
     ctx.globalAlpha = 1;
     // ...y lo que entra en su núcleo de energía (por encima)
     world();

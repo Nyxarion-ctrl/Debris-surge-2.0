@@ -1103,6 +1103,50 @@ function turret(g, c, x, y, r, rot = 0) {
   disc(g, 0, -r * 0.15, r * 0.15, rgba(c.b, 0.9));
   g.restore();
 }
+// Pivote de los cañones de ala del Titan (x, y en unidades del modelo)
+export const TITAN_GUN = [1.12, -0.32];
+// Barbeta: anillo blindado de giro con pernos, anillo de rodadura y conductos de energía
+function titanBarbette(g, c, x, y) {
+  const r = 0.19;
+  disc(g, x, y, r, rad(g, x - r * 0.3, y - r * 0.4, r * 1.4, [[0, '#e7e5e4'], [0.4, '#78716c'], [1, '#1c1917']]));
+  g.strokeStyle = rgba(c.a, 0.85);
+  g.lineWidth = 0.022;
+  g.stroke();
+  disc(g, x, y, r * 0.78, '#0c0a09');
+  g.strokeStyle = 'rgba(214,211,209,.35)';
+  g.lineWidth = 0.01;
+  g.beginPath();
+  g.arc(x, y, r * 0.7, 0, TAU);
+  g.stroke();
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * TAU;
+    disc(g, x + Math.cos(a) * r * 0.89, y + Math.sin(a) * r * 0.89, 0.012, 'rgba(41,37,36,.9)');
+  }
+  // conductos de energía hacia el casco
+  const sg = Math.sign(x);
+  seam(g, [x - sg * r * 0.7, y + r * 0.6, x - sg * 0.42, y + 0.32], '#44403c', 0.05);
+  seam(g, [x - sg * r * 0.7, y + r * 0.6, x - sg * 0.42, y + 0.32], rgba(c.flame, 0.55), 0.015);
+}
+// Nodos de control de la colmena del Warden: plataforma hexagonal con bobinas de enlace
+export const WARDEN_NODES = [[-0.36, 0.5], [0.36, 0.5]];
+function wardenNode(g, c, x, y) {
+  const r = 0.13;
+  g.beginPath();
+  for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos((i / 6) * TAU + Math.PI / 6) * r, y + Math.sin((i / 6) * TAU + Math.PI / 6) * r);
+  g.closePath();
+  g.fillStyle = rad(g, x - r * 0.3, y - r * 0.4, r * 1.4, [[0, '#d1d5db'], [0.5, '#4b5563'], [1, '#111827']]);
+  g.fill();
+  g.strokeStyle = rgba(c.a, 0.8);
+  g.lineWidth = 0.018;
+  g.stroke();
+  // tres bobinas de enlace alrededor del emisor
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU - Math.PI / 2;
+    disc(g, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, 0.022, '#78350f');
+    disc(g, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, 0.012, '#f59e0b');
+  }
+  disc(g, x, y, r * 0.42, '#05080a');
+}
 function titan(g, c) {
   // ── Barbetas laterales (alas blindadas) con lanzamisiles ──
   for (const s of [-1, 1]) {
@@ -1317,8 +1361,9 @@ function titan(g, c) {
   // ── Torretas: dos dorsales y una por ala ──
   turret(g, c, 0, -0.08, 0.15);
   turret(g, c, 0, 0.45, 0.14);
-  turret(g, c, -1.12, -0.32, 0.12, -0.2);
-  turret(g, c, 1.12, -0.32, 0.12, 0.2);
+  // Barbetas de los cañones de ala (la torreta giratoria se dibuja en vivo en ship.js)
+  titanBarbette(g, c, -TITAN_GUN[0], TITAN_GUN[1]);
+  titanBarbette(g, c, TITAN_GUN[0], TITAN_GUN[1]);
   // ── Reactor (ventana de contención) ──
   disc(g, 0, 0.72, 0.13, '#0c0a09');
   g.strokeStyle = rgba(c.b, 0.9);
@@ -1600,9 +1645,8 @@ function warden(g, c) {
   // Ventanillas iluminadas de las cubiertas de la tripulación
   for (const sg of [-1, 1]) for (let k = 0; k < 6; k++) disc(g, sg * 0.43, 0.42 + k * 0.1, 0.016, k % 3 ? '#fef3c7' : c.a);
   for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) disc(g, sg * 0.3, -0.78 + k * 0.12, 0.016, k % 2 ? '#fef3c7' : c.a);
-  // Torretas de defensa puntual
-  turret(g, c, -0.36, 0.5, 0.1);
-  turret(g, c, 0.36, 0.5, 0.1);
+  // Nodos de control de drones (emisores de enlace; la parte giratoria va en vivo)
+  for (const [x, y] of WARDEN_NODES) wardenNode(g, c, x, y);
   // Cabina de mando de la tripulación (cúpula de vidrio con dos pilotos)
   cockpit(g, c, 0, -1.08, 0.19, 0.29, 1);
   seam(g, [-0.32, -0.74, 0.32, -0.74], rgba(c.a, 0.7), 0.025);

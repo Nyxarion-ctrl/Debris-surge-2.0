@@ -8,7 +8,7 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
-import { MODELS, WARDEN_BAYS, WARDEN_PX, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUN, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -232,6 +232,13 @@ const LIVE = {
   },
   // Reactor del Titan que late detrás de la ventana
   titan(g, c, t, o) {
+    // Cañones de ala: giran hacia su objetivo (o barren despacio en reposo), retroceso por
+    // cañón, bobinas que se calientan y fogonazo de boca
+    const gun = o.guns;
+    for (const [i, s] of [-1, 1].entries()) {
+      const aim = gun ? gun.aim[i] : Math.sin(t * 0.6 + i * 1.3) * 0.25;
+      titanCannon(g, c, s * TITAN_GUN[0], TITAN_GUN[1], aim, gun?.rec[i] ?? 0, gun?.heat[i] ?? 0, gun?.lock ?? false, gun?.barrel[i] ?? 0, t);
+    }
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 0.4 + 0.15 * Math.sin(t * 5);
     g.drawImage(glowDot(c.b), -0.17, 0.55, 0.34, 0.34);
@@ -474,6 +481,23 @@ const LIVE = {
         g.drawImage(glowDot(c.b), s * WARDEN_PX - 0.09, 0.78 - k * 0.22 - 0.05, 0.18, 0.18);
       }
     }
+    // Nodos de control: anillo emisor que gira, núcleo que late y destello al dar órdenes
+    for (const [i, [x, y]] of WARDEN_NODES.entries()) {
+      const sp = t * (o.deployed ? 4 : 1.6) * (i ? -1 : 1);
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+      g.strokeStyle = c.a;
+      g.lineWidth = 0.016;
+      for (let k = 0; k < 3; k++) {
+        g.beginPath();
+        g.arc(x, y, 0.075, sp + (k * TAU) / 3, sp + (k * TAU) / 3 + 1.2);
+        g.stroke();
+      }
+      g.globalCompositeOperation = 'lighter';
+      const beat = 0.5 + 0.5 * Math.sin(t * (o.deployed ? 9 : 3) + i * 1.7);
+      g.globalAlpha = 0.45 + beat * 0.5;
+      g.drawImage(glowDot(o.deployed ? '#fef3c7' : c.a), x - 0.1, y - 0.1, 0.2, 0.2);
+    }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     if (o.deployed) return;
@@ -637,6 +661,88 @@ const LIVE = {
 };
 
 // Rayo en zigzag (arcos eléctricos)
+// Cañón de ala del Golden Titan: cofre blindado octogonal de oro y acero, dos cañones con
+// manguito de refrigeración, aletas disipadoras, bobina de energía que se calienta,
+// freno de boca ranurado y lente de puntería. aim: giro (0 = proa) · rec: retroceso 0..1
+// del último cañón que disparó (barrel 0/1) · heat: calor 0..1
+export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(aim);
+  // cañones (debajo del cofre)
+  for (const [k, bx] of [-0.055, 0.055].entries()) {
+    const kick = k === barrel ? rec * rec * 0.07 : 0;
+    g.save();
+    g.translate(bx, kick);
+    const bg = g.createLinearGradient(-0.03, 0, 0.03, 0);
+    bg.addColorStop(0, '#1c1917');
+    bg.addColorStop(0.45, '#d6d3d1');
+    bg.addColorStop(0.6, '#f5f5f4');
+    bg.addColorStop(1, '#292524');
+    g.fillStyle = bg;
+    g.fillRect(-0.026, -0.46, 0.052, 0.34);
+    // aletas disipadoras
+    g.fillStyle = '#44403c';
+    for (let f = 0; f < 3; f++) g.fillRect(-0.036, -0.2 - f * 0.05, 0.072, 0.018);
+    // bobina de energía en el lateral (se enciende con el calor)
+    g.fillStyle = heat > 0.05 ? `rgba(251,146,60,${0.35 + heat * 0.65})` : 'rgba(120,53,15,.8)';
+    g.fillRect(-0.008, -0.4, 0.016, 0.16);
+    // freno de boca ranurado
+    g.fillStyle = '#a8a29e';
+    g.fillRect(-0.034, -0.5, 0.068, 0.05);
+    g.fillStyle = '#0c0a09';
+    g.fillRect(-0.034, -0.485, 0.068, 0.01);
+    g.fillRect(-0.012, -0.505, 0.024, 0.012);
+    g.restore();
+  }
+  // cofre octogonal blindado
+  const H = [-0.1, -0.15, 0.1, -0.15, 0.14, -0.1, 0.14, 0.1, 0.1, 0.15, -0.1, 0.15, -0.14, 0.1, -0.14, -0.1];
+  g.beginPath();
+  for (let i = 0; i < H.length; i += 2) g.lineTo(H[i], H[i + 1]);
+  g.closePath();
+  const hg = g.createLinearGradient(-0.14, -0.15, 0.14, 0.15);
+  hg.addColorStop(0, '#fef3c7');
+  hg.addColorStop(0.3, '#ca8a04');
+  hg.addColorStop(0.55, '#fde68a');
+  hg.addColorStop(0.75, '#a16207');
+  hg.addColorStop(1, '#422006');
+  g.fillStyle = hg;
+  g.fill();
+  g.strokeStyle = '#1c1917';
+  g.lineWidth = 0.014;
+  g.stroke();
+  // placa de acero superior con juntas y remaches
+  g.fillStyle = '#57534e';
+  g.fillRect(-0.085, -0.06, 0.17, 0.12);
+  g.fillStyle = 'rgba(255,255,255,.18)';
+  g.fillRect(-0.085, -0.06, 0.17, 0.02);
+  g.fillStyle = '#1c1917';
+  for (const [rx, ry] of [[-0.11, -0.11], [0.11, -0.11], [-0.11, 0.11], [0.11, 0.11]]) {
+    g.beginPath();
+    g.arc(rx, ry, 0.012, 0, TAU);
+    g.fill();
+  }
+  // lente de puntería (roja al fijar el blanco)
+  g.beginPath();
+  g.arc(0, 0.085, 0.024, 0, TAU);
+  g.fillStyle = '#0c0a09';
+  g.fill();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = lock ? 0.9 + 0.1 * Math.sin(t * 20) : 0.35;
+  g.drawImage(glowDot(lock ? '#f43f5e' : c.b), -0.05, 0.035, 0.1, 0.1);
+  // fogonazo y luz en la boca del cañón que acaba de disparar
+  if (rec > 0.05) {
+    const bx = barrel ? 0.055 : -0.055;
+    g.globalAlpha = rec;
+    g.drawImage(glowDot('#fff7ed'), bx - 0.09 * rec, -0.56 - 0.09 * rec, 0.18 * rec, 0.18 * rec);
+    g.globalAlpha = rec * 0.8;
+    g.drawImage(glowDot(c.flame), bx - 0.2 * rec, -0.6 - 0.2 * rec, 0.4 * rec, 0.4 * rec);
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.restore();
+}
+
 // Dron interceptor del Warden: cuerpo blindado hexagonal, alas en flecha con luces de
 // navegación, dos mandíbulas de embestida ámbar, ojo sensor y tobera. Apunta hacia `a`
 // (radianes, 0 = +x). s = medio largo. thrust 0..1 = llama del motor.
@@ -1236,7 +1342,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   if (dmg) g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   g.restore();
-  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun });
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns });
   g.save();
   if (spin) g.rotate(t * 0.25);
   if (!M.noGlint) glint(g, M, skin, t + skin.id.length, spr);

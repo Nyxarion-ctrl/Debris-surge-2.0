@@ -14,6 +14,8 @@ import { rgba } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
 import { zigzag, hiveDrone } from './ship.js';
 import { MODELS, WARDEN_BAYS } from './art/ships.js';
+import { steer, smoke, flightHiss, drawTrail, drawMissile, explode } from './missile.js';
+import { matOf } from './cargo.js';
 import { springTo, dashTo, turnTo, separate, slot } from './drone.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -253,6 +255,7 @@ export const ABILITIES = {
     },
     update(W, st, ab, dt) {
       st.t += dt;
+      let nFly = 0;
       for (const m of st.ms) {
         if (m.dead) continue;
         if (!m.on) {
@@ -282,19 +285,12 @@ export const ABILITIES = {
         // primero planea (expulsión de la celda), luego enciende y persigue con giro limitado
         const ign = m.age > 0.16;
         if (ign) {
-          let dx = m.target ? m.target.x - m.x : m.vx;
-          let dy = m.target ? m.target.y - m.y : m.vy;
-          const L = Math.hypot(dx, dy) || 1e-6;
-          dx /= L;
-          dy /= L;
-          const v = Math.hypot(m.vx, m.vy) || 1e-6;
-          const sp = Math.min(ab.speed, v + ab.accel * dt);
-          const k = Math.min(1, dt * ab.agility);
-          const nx = m.vx / v + (dx - m.vx / v) * k;
-          const ny = m.vy / v + (dy - m.vy / v) * k;
-          const nl = Math.hypot(nx, ny) || 1;
-          m.vx = (nx / nl) * sp;
-          m.vy = (ny / nl) * sp;
+          // guiado con giro angular limitado: curvas suaves, sin temblor
+          const sp = Math.min(ab.speed, Math.hypot(m.vx, m.vy) + ab.accel * dt);
+          const tg = m.target;
+          steer(m, tg ? tg.x : null, tg ? tg.y : null, dt, ab.agility, sp);
+          smoke(m, dt, 0.09);
+          nFly++;
         } else {
           m.vx *= 1 - dt * 3;
           m.vy *= 1 - dt * 3;
@@ -310,17 +306,18 @@ export const ABILITIES = {
         if (hit || m.age > ab.life || Math.hypot(m.x, m.y) > 1.6) {
           m.dead = true;
           if (d) st.claimed.delete(d);
-          ABILITIES.barrage.boom(W, st, ab, m.x, m.y);
+          ABILITIES.barrage.boom(W, st, ab, m.x, m.y, hit ? d : null);
         }
       }
+      flightHiss(nFly, dt, W.G?.sat?.x ?? 0);
       for (const b of st.booms) b.t += dt;
       st.booms = st.booms.filter((b) => b.t < 0.55);
       return st.t < ab.dur || st.ms.some((m) => !m.dead) || st.booms.length > 0;
     },
     // Detonación: onda que expulsa hacia fuera lo que alcanza
-    boom(W, st, ab, x, y) {
+    boom(W, st, ab, x, y, hit = null) {
       st.booms.push({ x, y, t: 0 });
-      W.fx('blast', x, y);
+      explode(x, y, ab.blast * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.02 : 0.8, W.G?.skin?.colors?.flame);
       for (const d of W.debris) {
         if (!W.active(d)) continue;
         const dx = d.x - x;
@@ -339,59 +336,10 @@ export const ABILITIES = {
       ctx.lineCap = 'round';
       for (const m of st.ms) {
         if (!m.on) continue;
-        // estela de humo cálido que se desvanece
-        const tr = m.trail;
-        for (let i = 2; i < tr.length; i += 2) {
-          const k = 1 - i / tr.length;
-          ctx.globalAlpha = 0.45 * k;
-          ctx.strokeStyle = i < 8 ? c.flame : 'rgba(214,211,209,1)';
-          ctx.lineWidth = lw * (1 + (1 - k) * 3.5);
-          ctx.beginPath();
-          ctx.moveTo(tr[i - 2], tr[i - 1]);
-          ctx.lineTo(tr[i], tr[i + 1]);
-          ctx.stroke();
-        }
+        // estela que se enfría a humo y micromisil detallado
+        drawTrail(ctx, m.trail, lw, c.flame);
         if (m.dead) continue;
-        // micromisil: cuerpo dorado, ojiva roja, aletas y llama
-        const a = Math.atan2(m.vy, m.vx);
-        const s = 0.009;
-        ctx.save();
-        ctx.translate(m.x, m.y);
-        ctx.rotate(a);
-        if (m.age > 0.16) {
-          ctx.globalCompositeOperation = 'lighter';
-          glow(ctx, c.flame, -s * 1.9, 0, s * 2.4, 0.9);
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = '#fff7ed';
-          ctx.beginPath();
-          ctx.moveTo(-s * 1.1, -s * 0.28);
-          ctx.lineTo(-s * (2.4 + Math.sin(rt * 50 + m.px * 9) * 0.4), 0);
-          ctx.lineTo(-s * 1.1, s * 0.28);
-          ctx.fill();
-          ctx.globalCompositeOperation = 'source-over';
-        }
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = '#78350f';
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.9, 0);
-        ctx.lineTo(-s * 1.3, -s * 0.62);
-        ctx.lineTo(-s * 0.5, -s * 0.3);
-        ctx.lineTo(-s * 0.5, s * 0.3);
-        ctx.lineTo(-s * 1.3, s * 0.62);
-        ctx.closePath();
-        ctx.fill();
-        const bg = ctx.createLinearGradient(0, -s * 0.32, 0, s * 0.32);
-        bg.addColorStop(0, '#fef3c7');
-        bg.addColorStop(0.5, c.a);
-        bg.addColorStop(1, '#92400e');
-        ctx.fillStyle = bg;
-        ctx.fillRect(-s * 1.1, -s * 0.3, s * 1.7, s * 0.6);
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.moveTo(s * 0.6, -s * 0.3);
-        ctx.quadraticCurveTo(s * 1.25, 0, s * 0.6, s * 0.3);
-        ctx.fill();
-        ctx.restore();
+        drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx), 0.009, c, rt, m.px * 9 + m.py, m.age > 0.16);
         // marca de fijación sobre el objetivo
         const d = m.target;
         if (d && W.active(d)) {

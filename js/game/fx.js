@@ -10,6 +10,7 @@
 import { on } from '../core/events.js';
 import { burst, ring, shard, cloud } from './particles.js';
 import { rand, TAU } from './physics.js';
+import { toxicLook } from './hazardfx.js';
 
 // Esquirlas en abanico: dirección aleatoria + parte de la velocidad de la pieza
 function spray(e, n, speed, size, colors, shape, life, glow = false, inherit = 0.35) {
@@ -84,6 +85,7 @@ const BREAK = {
     spray(e, 9, 0.24, 0.004 * s, ['#d9f99d', '#a3e635'], 'rock', 0.8, true, 0.2);
     spray(e, 4, 0.2, 0.006 * s, ['#365314', '#3f3f46'], 'quad', 0.9);
     ring(e.x, e.y, '#a3e635', 0.008, 0.22, 0.4, 0.004);
+    TOXIC_BREAK[e.id]?.(e, s, toxicLook(e.id));
   },
   meteor(e) {
     const s = S(e);
@@ -92,6 +94,15 @@ const BREAK = {
     burst(e.x, e.y, '#fde68a', 5, 0.25, 0.006, 0.4);
     cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.06 * s, '#78716c', 1.2, 0.35);
     ring(e.x, e.y, '#fb923c', 0.01, 0.25 * s, 0.45, 0.005);
+    if (e.cls === 'large') {
+      // roca pesada: más bloques, onda de polvo y brasas lentas
+      spray(e, 6, 0.16, 0.012 * s, ['#44403c', '#57534e', '#292524'], 'rock', 1.4, false, 0.3);
+      ring(e.x, e.y, '#d6d3d1', 0.02, 0.35 * s, 0.6, 0.008);
+      burst(e.x, e.y, '#f97316', 8, 0.12, 0.012, 1);
+    } else if (e.cls === 'small') {
+      // pedrusco rápido: estalla en chispas que siguen su trayectoria
+      burst(e.x, e.y, '#fff7ed', 8, 0.4, 0.004, 0.3, (e.vx ?? 0) * 0.5, (e.vy ?? 0) * 0.5);
+    }
   },
   hulk(e) {
     spray(e, 8, 0.25, 0.01, ['#a78bfa', '#4c1d95', '#64748b'], ['quad', 'tri'], 1.1);
@@ -101,6 +112,53 @@ const BREAK = {
   pu(e) {
     ring(e.x, e.y, e.color, 0.01, 0.25, 0.4, 0.005);
     burst(e.x, e.y, e.color, 10, 0.25, 0.01, 0.5);
+  },
+};
+
+// Remate propio de cada residuo tóxico (gas, fluido o partícula característica)
+const TOXIC_BREAK = {
+  t_biobag(e, s, g) {
+    burst(e.x, e.y, g.drop, 10, 0.18, 0.006, 0.9);
+  },
+  t_canister(e, s) {
+    // descompresión: chorros blancos de alta presión
+    for (let i = 0; i < 6; i++) {
+      const a = rand(0, TAU);
+      shard(e.x, e.y, Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.006 * s, '#f1f5f9', 'sliver', 0.35, true);
+    }
+    cloud(e.x, e.y, 0, 0, 0.01, 0.09 * s, '#e2e8f0', 0.7, 0.3);
+  },
+  t_drum(e, s) {
+    // bola de fuego química verde
+    burst(e.x, e.y, '#ffffff', 1, 0.001, 0.05 * s, 0.12);
+    burst(e.x, e.y, '#84cc16', 12, 0.22, 0.016 * s, 0.6);
+    ring(e.x, e.y, '#d9f99d', 0.01, 0.35 * s, 0.4, 0.006);
+  },
+  t_nano(e, s) {
+    // enjambre de nanitos que se dispersa despacio
+    burst(e.x, e.y, '#e7e5e4', 18, 0.12, 0.004, 1.6);
+    cloud(e.x, e.y, 0, 0, 0.01, 0.08 * s, '#57534e', 1.4, 0.3);
+  },
+  t_coolant(e, s) {
+    // niebla criogénica y esquirlas de hielo
+    cloud(e.x, e.y, 0, 0, 0.01, 0.1 * s, '#99f6e4', 1.4, 0.35);
+    spray(e, 7, 0.22, 0.005 * s, ['#ccfbf1', '#f0fdfa', '#5eead4'], 'sliver', 0.9, true, 0.1);
+  },
+  t_sludge(e, s) {
+    // goterones de lodo que se alejan despacio
+    spray(e, 8, 0.12, 0.007 * s, ['#4d7c0f', '#65a30d', '#a3e635'], 'rock', 1.3, true, 0.15);
+  },
+  t_rtg(e, s) {
+    // pulso de radiación: dos ondas amarillas y chispas
+    ring(e.x, e.y, '#fde047', 0.01, 0.4 * s, 0.6, 0.006);
+    ring(e.x, e.y, '#facc15', 0.01, 0.25 * s, 0.9, 0.004);
+    burst(e.x, e.y, '#fef08a', 12, 0.35, 0.005, 0.5);
+  },
+  t_rod(e, s) {
+    // destello Cherenkov y barras partidas
+    burst(e.x, e.y, '#5eead4', 1, 0.001, 0.08 * s, 0.25);
+    spray(e, 5, 0.25, 0.008 * s, ['#94a3b8', '#5eead4'], 'sliver', 1, true, 0.2);
+    ring(e.x, e.y, '#2dd4bf', 0.01, 0.3 * s, 0.5, 0.006);
   },
 };
 

@@ -4,6 +4,7 @@
 import { A, onReady } from './engine.js';
 import { voice } from './synth.js';
 import { SFX } from './sfx.js';
+import { admit } from './mix.js';
 
 let DRY;
 let WET;
@@ -261,15 +262,77 @@ const START = {
   },
 };
 
+const panOf = (x) => Math.max(-0.8, Math.min(0.8, (x ?? 0) * 1.6));
+const V = (k = 0.08) => 1 + (Math.random() * 2 - 1) * k; // variación sutil de tono
+
+// Impacto de un proyectil según el material de la pieza (nunca agudo ni repetitivo)
+const HITS = {
+  metal(t, p) {
+    const f = 380 * V(0.15);
+    for (const k of [1, 2.7, 4.1]) voice(WET, t, { wave: 'sine', f: f * k, d: 0.16 / k, vol: 0.05, pan: p });
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 2200 * V(), 0, 0, 2], d: 0.03, vol: 0.09, pan: p });
+  },
+  heavy(t, p) {
+    voice(WET, t, { wave: 'sine', f: 150 * V(), f2: 90, pt: 0.2, d: 0.3, vol: 0.16, pan: p });
+    voice(DRY, t, { wave: 'noise', flt: ['lowpass', 1400, 300, 0.12, 1], d: 0.12, vol: 0.12, pan: p });
+  },
+  rock(t, p) {
+    voice(DRY, t, { wave: 'noise', flt: ['lowpass', 1800 * V(0.2), 250, 0.14, 1], d: 0.14, vol: 0.16, pan: p });
+    voice(DRY, t, { wave: 'sine', f: 120 * V(), f2: 60, pt: 0.1, d: 0.12, vol: 0.12, pan: p });
+    for (let i = 0; i < 3; i++) voice(DRY, t + R(0.01, 0.08), { wave: 'noise', flt: ['bandpass', R(900, 1800), 0, 0, 3], d: 0.02, vol: 0.05, pan: p });
+  },
+  toxic(t, p) {
+    voice(DRY, t, { wave: 'sine', f: 260 * V(0.15), f2: 110, pt: 0.08, d: 0.1, vol: 0.09, pan: p });
+    voice(DRY, t + 0.02, { wave: 'noise', flt: ['highpass', 2600], a: 0.02, d: 0.22, vol: 0.05, pan: p });
+  },
+  crystal(t, p) {
+    voice(WET, t, { wave: 'sine', f: 900 * V(0.2), fm: [2.76, 1.2, 0.15], d: 0.25, vol: 0.04, pan: p });
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 3000, 0, 0, 3], d: 0.02, vol: 0.05, pan: p });
+  },
+};
+
 // Ejecución: cada acción de la habilidad sobre una pieza
 const FX = {
+  // Cañón de ala del Titan: golpe grave con cuerpo + chasquido del mecanismo + cola de sala.
+  // Tono y filtro varían en cada disparo para que una ráfaga nunca suene idéntica.
+  titanShot: (t, e) => {
+    const p = panOf(e?.x);
+    const v = V(0.07);
+    voice(DRY, t, { wave: 'sine', f: 105 * v, f2: 42, pt: 0.12, d: 0.2, vol: 0.3, pan: p });
+    voice(DRY, t, { wave: 'triangle', f: 210 * v, f2: 80, pt: 0.05, d: 0.06, vol: 0.08, pan: p, flt: ['lowpass', 900] });
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', R(900, 1400), 300, 0.1, 1.2], d: 0.1, vol: 0.16, pan: p });
+    voice(WET, t + 0.01, { wave: 'noise', flt: ['lowpass', 900, 150, 0.35, 0.7], d: 0.35, vol: 0.07, pan: p });
+    voice(DRY, t + 0.07, { wave: 'noise', flt: ['bandpass', 2600, 0, 0, 4], d: 0.015, vol: 0.05, pan: p }); // cerrojo
+  },
+  hit: (t, e) => (HITS[e?.mat] ?? HITS.metal)(t, panOf(e?.x)),
   zap: (t) => { noise(DRY, t, 'highpass', 2500, 0, 0.08, 0.3); tone(DRY, t, 'square', R(900, 1500), 300, 0.08, 0.04); },
   // carga del cañón de riel del Phantom: zumbido que sube
   charge: (t) => tone(DRY, t, 'sawtooth', 220, 1600, 0.22, 0.035, { flt: ['bandpass', 900, 3000, 0.22, 3] }),
   phaseCut: (t) => { noise(WET, t, 'bandpass', 2600, 900, 0.12, 0.12, 2); tone(WET, t, 'sine', 1200, 600, 0.1, 0.04); },
   burn: (t) => { noise(DRY, t, 'bandpass', 2000, 600, 0.25, 0.16, 1.2); tone(DRY, t, 'sine', 300, 120, 0.15, 0.06); },
-  launch: (t) => { noise(DRY, t, 'bandpass', R(1800, 2600), 600, 0.18, 0.1, 1.5); tone(DRY, t, 'sawtooth', R(300, 380), 900, 0.14, 0.025, { flt: ['bandpass', 1200, 0, 0, 2] }); },
-  blast: (t) => { boom(t, R(95, 125), 0.32, 0.22); noise(WET, t, 'lowpass', 2600, 200, 0.3, 0.16); },
+  // Lanzamiento: chasquido de expulsión de la celda + encendido + silbido que se aleja
+  launch: (t) => {
+    const v = V(0.1);
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 600 * v, 0, 0, 2], d: 0.03, vol: 0.12 });
+    voice(DRY, t + 0.06, { wave: 'sine', f: 140 * v, f2: 70, pt: 0.08, d: 0.1, vol: 0.12 });
+    voice(DRY, t + 0.06, { wave: 'noise', flt: ['bandpass', 1400 * v, 3200, 0.3, 1.5], a: 0.02, d: 0.3, vol: 0.09 });
+  },
+  // Propulsión en vuelo: grano de siseo grave que crece con cuántos misiles vuelan
+  mflight: (t, e) => voice(DRY, t, { wave: 'noise', flt: ['bandpass', R(900, 1300), 0, 0, 1.2], a: 0.03, d: 0.14, vol: 0.018 * Math.min(3, Math.sqrt(e?.n ?? 1)), pan: panOf(e?.x) * 0.5 }),
+  // Explosión: cuerpo grave + capa por material, escalada por el tamaño del blanco
+  blast: (t, e) => {
+    const k = Math.max(0.7, Math.min(1.8, e?.size ?? 1));
+    const p = panOf(e?.x);
+    const v = V(0.1);
+    voice(WET, t, { wave: 'sine', f: (120 / Math.sqrt(k)) * v, f2: 38, pt: 0.25, d: 0.3 + k * 0.15, vol: 0.18 + k * 0.06, pan: p });
+    voice(WET, t, { wave: 'noise', flt: ['lowpass', 2400, 180, 0.3 + k * 0.1, 0.8], d: 0.3 + k * 0.1, vol: 0.13 + k * 0.03, pan: p });
+    const m = e?.mat;
+    if (m === 'rock') for (let i = 0; i < 4; i++) voice(DRY, t + R(0.02, 0.2), { wave: 'noise', flt: ['bandpass', R(600, 1500), 0, 0, 3], d: 0.03, vol: 0.06, pan: p });
+    else if (m === 'toxic') voice(DRY, t + 0.05, { wave: 'noise', flt: ['highpass', 2200], a: 0.05, d: 0.5, vol: 0.06, pan: p });
+    else if (m === 'crystal') voice(WET, t, { wave: 'sine', f: 1400 * v, fm: [2.76, 1.4, 0.3], d: 0.4, vol: 0.035, pan: p });
+    else if (m === 'heavy') voice(WET, t, { wave: 'sine', f: 90 * v, d: 0.6, vol: 0.1, pan: p });
+    else voice(DRY, t, { wave: 'noise', flt: ['bandpass', 2400 * v, 0, 0, 4], d: 0.04, vol: 0.05, pan: p });
+  },
   trap: (t) => bell(t, 88 + ((Math.random() * 4) | 0) * 2, 0.4, 0.035, WET),
   release: (t) => { noise(HALL, t, 'highpass', 5000, 0, 0.5, 0.12); [76, 81, 88].forEach((n, i) => bell(t + i * 0.04, n, 0.8, 0.05)); },
   ram: (t) => { tone(DRY, t, 'triangle', 220, 80, 0.08, 0.12); noise(DRY, t, 'bandpass', 2500, 0, 0.03, 0.15, 3); },
@@ -359,15 +422,18 @@ const DEATH = {
   },
 };
 
+// Prioridad de mezcla por acción (ver js/audio/mix.js)
+const PRIO = { titanShot: 1, hit: 2, launch: 3, mflight: 3, blast: 4 };
+
 // ═══ API ═════════════════════════════════════════════════════════════════════════════
 export const SHIP_SFX = {
   abilityStart(skin) {
     if (!ok()) return;
     START[skin.ability.id]?.(now(), skin.ability.dur);
   },
-  abilityFx(kind) {
-    if (!ok() || !gate(kind, kind === 'trap' ? 0.05 : 0.04)) return;
-    FX[kind]?.(now());
+  abilityFx(kind, e) {
+    if (!ok() || !FX[kind] || !gate(kind === 'hit' ? 'hit' + e?.mat : kind, kind === 'trap' ? 0.05 : kind === 'hit' ? 0.06 : kind === 'blast' ? 0.07 : 0.04) || !admit(PRIO[kind] ?? 6)) return;
+    FX[kind]?.(now(), e);
   },
   abilityEnd(id) {
     if (!ok()) return;

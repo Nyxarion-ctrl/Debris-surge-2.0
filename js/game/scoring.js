@@ -84,7 +84,7 @@ export function onExpel(G, d) {
     addSurge(G, SG.carom * (n - 1));
     emit('carom', { x: d.x, y: d.y, n });
   }
-  emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), pts, color: d.type.color });
+  emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
   return true;
 }
 
@@ -95,7 +95,7 @@ export function onDestroy(G, d) {
   bump(G, 1);
   G.stats.expelled++;
   const pts = award(G, d.type.pts * B.score.expelMul);
-  emit('expel', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), pts, color: d.type.color });
+  emit('expel', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
 }
 
 export function onClean(G) {

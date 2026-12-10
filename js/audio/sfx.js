@@ -3,6 +3,7 @@
 // Todo se programa en el reloj de audio; el panorama estéreo sigue la posición en pantalla.
 import { A, onReady } from './engine.js';
 import { voice, hz } from './synth.js';
+import { admit } from './mix.js';
 
 let DRY;
 let WET;
@@ -29,9 +30,10 @@ const ok = () => A.ctx && A.sfxOn && A.ctx.state === 'running';
 const last = new Map();
 let burstT = 0;
 let burstN = 0;
-function gate(name, gap) {
+function gate(name, gap, prio = 6) {
   const t = now();
   if (t - (last.get(name) ?? -1) < gap) return false;
+  if (!admit(prio)) return false;
   if (t - burstT > 0.1) {
     burstT = t;
     burstN = 0;
@@ -107,19 +109,26 @@ const BREAK = {
     voice(HALL, t, { wave: 'sawtooth', uni: [3, 15], n: 57, flt: ['lowpass', 600, 3500, 0.6, 1], a: 0.05, d: 0.9, vol: 0.06, pan: p });
   },
   // Residuo tóxico: el contenedor revienta (siseo de gas + borboteo líquido)
-  toxic(t, p, s) {
-    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 1600, 500, 0.5, 1.5], a: 0.01, d: 0.55, vol: 0.2 * s, pan: p });
-    voice(DRY, t, { wave: 'sine', f: 220, f2: 70, pt: 0.2, d: 0.25, vol: 0.2 * s, pan: p });
-    for (let i = 0; i < 6; i++) {
-      const f = R(260, 520);
-      voice(WET, t + R(0.05, 0.45), { wave: 'sine', f, f2: f * 1.8, pt: 0.05, d: 0.06, vol: 0.06, pan: p });
-    }
+  toxic(t, p, s, id) {
+    // base: rotura del contenedor + gas que escapa (centro de banda distinto por pieza)
+    const T = TOX[id] ?? TOX.t_drum;
+    const v = R(0.92, 1.08);
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', T.hiss * v, T.hiss * 0.3, 0.5, 1.5], a: 0.01, d: 0.55, vol: 0.18 * s, pan: p });
+    voice(DRY, t, { wave: 'sine', f: T.thud * v, f2: T.thud * 0.32, pt: 0.2, d: 0.25, vol: 0.2 * s, pan: p });
+    T.x?.(t, p, s);
   },
   // Meteoro: la roca se desmorona (crujidos granulares + retumbo)
-  meteor(t, p, s) {
-    boom(t, 75, 0.6, 0.42 * s, p);
-    rumble(t, 0.7, 0.3 * s, p, 1400);
-    for (let i = 0; i < 8; i++) crack(t + R(0, 0.35), R(700, 2400), R(0.02, 0.05), 0.14, p);
+  meteor(t, p, s, id, cls) {
+    const v = R(0.9, 1.1);
+    if (cls === 'small') {
+      // pedrusco: chasquido seco y lluvia de chispas
+      boom(t, 120 * v, 0.25, 0.25 * s, p);
+      for (let i = 0; i < 5; i++) crack(t + R(0, 0.15), R(1400, 3000), R(0.015, 0.03), 0.1, p);
+      return;
+    }
+    boom(t, (cls === 'large' ? 55 : 75) * v, cls === 'large' ? 1 : 0.6, 0.42 * s, p);
+    rumble(t, cls === 'large' ? 1.1 : 0.7, 0.3 * s, p, cls === 'large' ? 900 : 1400);
+    for (let i = 0; i < (cls === 'large' ? 11 : 8); i++) crack(t + R(0, 0.4), R(500, 2200), R(0.02, 0.06), 0.13, p);
   },
   // Casco pesado: golpe metálico enorme (campana grave inarmónica)
   hulk(t, p, s) {
@@ -129,6 +138,33 @@ const BREAK = {
   unstable(t, p) {
     BREAK.military(t, p, 1.6);
   },
+};
+
+// Firma de cada residuo tóxico al romperse: siseo, golpe y un detalle propio
+const TOX = {
+  t_biobag: { hiss: 1300, thud: 180, x: (t, p) => { for (let i = 0; i < 4; i++) { const f = R(300, 500); voice(WET, t + R(0.05, 0.4), { wave: 'sine', f, f2: f * 1.7, pt: 0.05, d: 0.06, vol: 0.05, pan: p }); } } },
+  t_canister: { hiss: 4200, thud: 260, x: (t, p) => voice(DRY, t, { wave: 'noise', flt: ['highpass', 3500], a: 0.005, d: 0.7, vol: 0.09, pan: p }) },
+  t_drum: { hiss: 1100, thud: 140, x: (t, p, s) => voice(WET, t, { wave: 'sine', f: 70, f2: 35, pt: 0.3, d: 0.5, vol: 0.2 * s, pan: p }) },
+  t_nano: { hiss: 5200, thud: 300, x: (t, p) => { for (let i = 0; i < 6; i++) voice(DRY, t + R(0, 0.5), { wave: 'square', f: R(1800, 3200), d: 0.012, vol: 0.018, pan: p, flt: ['lowpass', 4000] }); } },
+  t_coolant: { hiss: 3000, thud: 220, x: (t, p) => voice(WET, t + 0.05, { wave: 'sine', f: 1900, fm: [2.76, 1.2, 0.3], d: 0.4, vol: 0.03, pan: p }) },
+  t_sludge: { hiss: 700, thud: 120, x: (t, p) => { for (let i = 0; i < 3; i++) voice(DRY, t + R(0.05, 0.3), { wave: 'sine', f: R(120, 220), f2: R(300, 450), pt: 0.06, d: 0.08, vol: 0.07, pan: p }); } },
+  t_rtg: { hiss: 2400, thud: 160, x: (t, p) => { for (let i = 0; i < 8; i++) voice(DRY, t + R(0, 0.6), { wave: 'noise', flt: ['highpass', 6000], d: 0.006, vol: 0.06, pan: p }); } },
+  t_rod: { hiss: 2000, thud: 200, x: (t, p) => voice(WET, t, { wave: 'sine', f: 520, f2: 260, pt: 0.4, d: 0.6, vol: 0.05, pan: p }) },
+};
+
+// Meteoros especiales y fugas: cada uno con su firma exclusiva
+const HZ = {
+  // aviso al despertar: dos tics graves que suben (sutil, no alarma)
+  arm: (t, p) => { voice(DRY, t, { wave: 'sine', f: 300, f2: 420, pt: 0.05, d: 0.06, vol: 0.06, pan: p }); voice(DRY, t + 0.09, { wave: 'sine', f: 420, f2: 600, pt: 0.05, d: 0.06, vol: 0.05, pan: p }); },
+  volatile: (t, p) => { boom(t, 60, 0.9, 0.5, p, WET); rumble(t, 0.8, 0.32, p, 2200); crack(t, 1800, 0.08, 0.2, p); },
+  shrapnel: (t, p) => { crack(t, 2600, 0.04, 0.15, p); for (let i = 0; i < 5; i++) { const f = R(1400, 2200); voice(DRY, t + 0.03 + i * 0.03, { wave: 'sawtooth', f, f2: f * 0.6, pt: 0.2, d: 0.22, vol: 0.02, pan: p, flt: ['bandpass', f, 0, 0, 4] }); } },
+  split: (t, p) => { crack(t, 900, 0.06, 0.22, p); boom(t + 0.03, 95, 0.35, 0.25, p); crack(t + 0.08, 1400, 0.04, 0.12, p); },
+  pulverize: (t, p) => { rumble(t, 0.5, 0.25, p, 3000); for (let i = 0; i < 10; i++) crack(t + R(0, 0.25), R(2000, 4500), 0.015, 0.06, p); },
+  energy: (t, p, e) => {
+    [76, 83, 88].forEach((n, i) => voice(WET, t + i * 0.04, { wave: 'sine', n: e.gain ? n : n - 5, fm: [2, 1.5, 0.2], d: 0.35, vol: 0.05, pan: p }));
+    voice(DRY, t, { wave: 'noise', flt: ['highpass', 3500], d: 0.15, vol: 0.08, pan: p });
+  },
+  leak: (t, p, e) => voice(DRY, t, { wave: 'noise', flt: ['bandpass', (TOX[e.id]?.hiss ?? 1600) * 1.4, 0, 0, 2], a: 0.01, d: 0.3, vol: 0.06, pan: p }),
 };
 
 // Absorción: nota de la escalera del combo con el timbre de la categoría
@@ -158,9 +194,15 @@ const panOf = (x) => Math.max(-0.85, Math.min(0.85, (x ?? 0) * 1.6));
 const sizeOf = (r) => Math.max(0.6, Math.min(2, (r ?? 0.015) / 0.015));
 
 export const SFX = {
-  destroy(kind, x, r, loud = 1) {
-    if (!ok() || !gate(`d:${kind}`, 0.035)) return;
-    (BREAK[kind] ?? BREAK.normal)(now(), panOf(x), sizeOf(r) * loud);
+  destroy(kind, x, r, loud = 1, id = '', cls = '') {
+    if (!ok() || !gate(`d:${kind}`, 0.035, kind === 'meteor' ? 5 : kind === 'toxic' ? 7 : 6)) return;
+    (BREAK[kind] ?? BREAK.normal)(now(), panOf(x), sizeOf(r) * loud, id, cls);
+  },
+  // Peligros: avisos y reacciones de meteoros especiales y fugas tóxicas
+  hazard(e) {
+    const f = HZ[e.k];
+    if (!f || !ok() || !gate(`hz:${e.k}`, e.k === 'leak' ? 0.12 : 0.06, e.k === 'leak' ? 7 : 5)) return;
+    f(now(), panOf(e.x), e);
   },
   absorb(kind, combo, x) {
     if (!ok() || !gate('absorb', 0.03)) return;
