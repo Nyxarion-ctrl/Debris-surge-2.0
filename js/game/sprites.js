@@ -21,6 +21,7 @@ import { TOXIC } from './art/toxic.js';
 import { METEOR } from './art/meteor.js';
 import { HULKS, CORES } from './art/heavy.js';
 import { PU_ART } from './art/powerups.js';
+import { drawDamaged, drawFragment, FRAG_N } from './art/hulkfrag.js';
 
 const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...TOXIC, ...METEOR };
 
@@ -222,9 +223,10 @@ const SHAPES = {
 };
 
 // pxR: radio en píxeles de dispositivo. Se agrupa por tamaños para limitar la caché.
-export function debrisSprite(type, variant, pxR) {
+// dmg: grietas del casco pesado por embestidas (0 intacto · 1 · 2)
+export function debrisSprite(type, variant, pxR, dmg = 0) {
   const bucket = Math.max(4, Math.ceil(pxR / 3) * 3);
-  const key = `${type.id}:${variant}:${bucket}`;
+  const key = `${type.id}:${variant}:${dmg}:${bucket}`;
   let c = cache.get(key);
   if (c) return c;
   // Presupuesto por fotograma: si ya se generaron varios en este fotograma y hay una versión
@@ -234,7 +236,7 @@ export function debrisSprite(type, variant, pxR) {
     budgetAt = now;
     budget = BUDGET;
   }
-  const lk = `${type.id}:${variant}`;
+  const lk = `${type.id}:${variant}:${dmg}`;
   const old = last.get(lk);
   if (budget <= 0 && old) return old;
   budget--;
@@ -249,12 +251,21 @@ export function debrisSprite(type, variant, pxR) {
   // Cascos y núcleos: 6 diseños por familia (la variante elige el diseño)
   const fam = type.id === 'hulk' ? HULKS : type.id === 'unstable' ? CORES : null;
   const art = fam ? fam[variant % fam.length] : ART[type.id];
-  if (art) art(g, rng(seed), lw);
+  if (type.id === 'hulk_frag') {
+    // trozo de un casco: su parte del dibujo original con el borde de rotura al rojo
+    const v = Math.floor(variant / FRAG_N) % HULKS.length;
+    drawFragment(g, v, variant % FRAG_N, lw, (gg, L) => HULKS[v](gg, rng(hulkSeed(v)), L));
+  } else if (type.id === 'hulk' && dmg > 0) drawDamaged(g, variant % HULKS.length, dmg, lw, (gg, L) => art(gg, rng(seed), L));
+  else if (art) art(g, rng(seed), lw);
   else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
   c.trim = trimBox(c);
   cache.set(key, c);
   last.set(lk, c);
   return c;
+}
+
+function hulkSeed(v) {
+  return [...'hulk'].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + v * 977;
 }
 
 // Recorte del sprite a su contenido visible (alfa > ~2 %), centrado para que el giro siga

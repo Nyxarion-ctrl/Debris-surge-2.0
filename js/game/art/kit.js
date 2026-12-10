@@ -67,7 +67,11 @@ export function radial(g, x, y, r, stops) {
 }
 
 // Halo suave (sin depender de otros módulos de sprites).
+// noHalo(true) lo omite mientras se dibuja (grietas y fragmentos ponen su halo detrás al final)
+let haloOff = false;
+export const noHalo = (v) => { haloOff = v; };
 export function halo(g, color, a = 0.5, size = 1.8, x = 0, y = 0) {
+  if (haloOff) return;
   g.save();
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = a;

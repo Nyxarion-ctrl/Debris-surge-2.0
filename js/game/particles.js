@@ -32,6 +32,10 @@ export const SHAPES = {
   rock: [0.9, 0, 0.5, 0.8, -0.4, 0.9, -1, 0.1, -0.5, -0.8, 0.4, -0.9],
   rune: [0, -1, 0.55, 0, 0, 1, -0.55, 0],
   ray: [0, -2.6, 0.12, 0, 0, 0.6, -0.12, 0],
+  // chapa de casco doblada (con muesca de rotura), costilla y placa de contención hexagonal
+  plate: [-1, -0.55, 0.35, -0.7, 0.55, -0.2, 1, -0.35, 0.8, 0.6, -0.7, 0.75],
+  rib: [-1.5, -0.16, 1.5, -0.24, 1.45, 0.16, -1.4, 0.22],
+  hexp: [1, 0, 0.5, 0.87, -0.5, 0.87, -1, 0, -0.5, -0.87, 0.5, -0.87],
 };
 
 export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false) {
@@ -203,6 +207,7 @@ export function initParticles() {
   const pts = () => !G.opt || G.opt.popups; // ajuste: números de puntos flotantes
   on('absorb', (e) => pts() && popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
   on('expel', (e) => pts() && popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
+  on('hulkBreak', (e) => pts() && e.pts && popup(e.x, e.y - 0.04, `+${e.pts}`, '#c4b5fd', 16));
   on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15));
   on('pulse', (e) => {
     ring(e.x, e.y, e.color, 0.02, e.r * 2.6, 0.38, 0.01);
@@ -230,10 +235,6 @@ export function initParticles() {
     burst(e.x, e.y, '#bfdbfe', 14, 0.4, 0.012, 0.55);
     ring(e.x, e.y, '#60a5fa', 0.01, 0.35, 0.45, 0.01);
     ring(0, 0, '#60a5fa', (G.planetR ?? 0.08) * 1.2, 0.25, 0.6, 0.008);
-  });
-  on('explode', (e) => {
-    burst(e.x, e.y, '#fb923c', 26, 0.5, 0.02, 0.8);
-    ring(e.x, e.y, '#f43f5e', 0.01, e.r * 3, 0.45, 0.012);
   });
   on('clean', () => ring(0, 0, '#22d3ee', 0.08, 1.4, 1, 0.012));
   on('overload', () => ring(0, 0, '#f43f5e', 0.08, 1.2, 0.9, 0.016));

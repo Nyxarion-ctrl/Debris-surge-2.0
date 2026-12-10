@@ -48,6 +48,9 @@ export function initJuice(reduced = false) {
   on('milestone', (e) => { add(0.1 + e.tier * 0.06); J.kick = Math.max(J.kick, 0.008 + e.tier * 0.006); });
   on('shieldBreak', () => { add(0.3); flash(0.25, '#34d399'); });
   on('planetShield', () => { add(0.35); flash(0.25, '#60a5fa'); });
+  on('hulkCrack', (e) => { add(0.14 + e.stage * 0.08); freeze(0.03); });
+  on('hulkBreak', () => { add(0.42); freeze(0.05); flash(0.18, '#c4b5fd'); J.kick = Math.max(J.kick, 0.02); });
+  on('coreJolt', (e) => { if (!e.blast) add(0.18); });
   on('shipGone', () => { add(0.85); freeze(0.08); flash(0.45, '#ffffff'); J.kick = 0.035; });
 }
 

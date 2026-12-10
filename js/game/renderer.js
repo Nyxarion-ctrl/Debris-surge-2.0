@@ -18,6 +18,8 @@ import { rgba } from './color.js';
 import { drawHazardFx } from './hazardfx.js';
 import { drawHazardMarks } from './hazardmarks.js';
 import { drawPowerupMarks } from './pumarks.js';
+import { damageAnim } from './art/hulkfrag.js';
+import { HULKS } from './art/heavy.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -143,7 +145,7 @@ export function createRenderer(canvas, G) {
     for (const d of G.debris) {
       if (d.dead || d.state === 'absorbing') continue; // la absorción la dibuja absorb.js
       const scale = 1;
-      const img = debrisSprite(d.type, d.variant, d.r * DV * k);
+      const img = debrisSprite(d.type, d.variant, d.r * DV * k, d.dmg);
       const hs = SPRITE_PAD * scale;
       const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
       ctx.globalAlpha = a;
@@ -153,7 +155,11 @@ export function createRenderer(canvas, G) {
       const u = (hs * 2) / img.width;
       ctx.drawImage(img, tx, ty, tw, tw, -hs + tx * u, -hs + ty * u, tw * u, tw * u);
       const an = d.type.animV?.[d.variant] ?? d.type.anim;
-      if (an) drawAnim(ctx, an, rt, d.seed, a);
+      // fragmentos de casco: la brasa de la rotura se enfría en ~6 s
+      const heat = d.bornT ? Math.max(0.3, 1 - (G.t - d.bornT) / 6) : 1;
+      if (an) drawAnim(ctx, an, rt, d.seed, a * heat);
+      // casco agrietado: chispas en las grietas (y humo en la etapa 2)
+      if (d.dmg) drawAnim(ctx, damageAnim(d.variant % HULKS.length, d.dmg), rt, d.seed, a);
     }
     ctx.globalAlpha = 1;
     world();

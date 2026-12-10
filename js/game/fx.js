@@ -105,9 +105,15 @@ const BREAK = {
     }
   },
   hulk(e) {
-    spray(e, 8, 0.25, 0.01, ['#a78bfa', '#4c1d95', '#64748b'], ['quad', 'tri'], 1.1);
+    spray(e, 8, 0.25, 0.01, ['#a78bfa', '#4c1d95', '#64748b'], ['plate', 'quad', 'rib'], 1.1);
     burst(e.x, e.y, '#c4b5fd', 10, 0.3, 0.012, 0.5);
     ring(e.x, e.y, '#a78bfa', 0.01, 0.3, 0.5, 0.008);
+  },
+  // fragmento de casco: chapa violeta y la última brasa de su rotura
+  hulk_frag(e) {
+    spray(e, 5, 0.22, 0.007, ['#a78bfa', '#4c1d95', '#64748b'], ['plate', 'quad'], 0.9);
+    burst(e.x, e.y, '#fb923c', 5, 0.25, 0.006, 0.35);
+    ring(e.x, e.y, '#a78bfa', 0.006, 0.2, 0.35, 0.004);
   },
   pu(e) {
     ring(e.x, e.y, e.color, 0.01, 0.25, 0.4, 0.005);
@@ -162,7 +168,75 @@ const TOXIC_BREAK = {
   },
 };
 
+// ─── Embestidas contra lo pesado (heavyhit.js) ──────────────────────────────────────
+// Chispas que saltan hacia atrás desde el punto del golpe (hacia la nave), en abanico
+function sparks(x, y, a, n, speed, color, spread = 1.2, life = 0.4) {
+  for (let i = 0; i < n; i++) {
+    const b = a + Math.PI + rand(-spread, spread);
+    const v = speed * rand(0.4, 1);
+    shard(x, y, Math.cos(b) * v, Math.sin(b) * v, rand(0.003, 0.006), color, 'sliver', life, true);
+  }
+}
+
+// Casco agrietado: chispazo de metal contra metal y esquirlas de chapa (más en la etapa 2)
+function hulkCrack(e) {
+  const k = e.stage;
+  sparks(e.x, e.y, e.a, 6 + k * 4, 0.35, '#fde68a');
+  burst(e.x, e.y, '#ffffff', 1, 0.001, 0.025, 0.1);
+  spray(e, 2 + k * 2, 0.16, 0.006, ['#a78bfa', '#4c1d95', '#334155'], ['plate', 'quad'], 0.8, false, 0);
+  ring(e.x, e.y, '#c4b5fd', 0.006, 0.14 + k * 0.05, 0.3, 0.004);
+  if (k >= 2) {
+    burst(e.x, e.y, '#fb923c', 6, 0.18, 0.008, 0.4);
+    cloud(e.x, e.y, 0, 0, 0.006, 0.03, '#475569', 0.9, 0.3);
+  }
+}
+
+// Casco partido: destello, chapas y costillas que salen volando, brasas, humo y onda.
+// Las 3 piezas grandes (fragmentos recolectables) ya se separan por su cuenta.
+function hulkBreak(e) {
+  const s = Math.max(0.8, Math.min(1.6, e.r / 0.029));
+  burst(e.x, e.y, '#f5f3ff', 1, 0.001, 0.07 * s, 0.16);
+  burst(e.x, e.y, '#c4b5fd', 12, 0.3, 0.012 * s, 0.5);
+  spray(e, 7, 0.28, 0.008 * s, ['#7c3aed', '#4c1d95', '#a78bfa', '#334155'], ['plate', 'quad', 'tri'], 1.2, false, 0.3);
+  spray(e, 3, 0.2, 0.007 * s, ['#c4b5fd', '#64748b'], 'rib', 1.2, false, 0.3);
+  spray(e, 8, 0.32, 0.005, ['#fb923c', '#fde68a'], 'sliver', 0.7, true, 0.2);
+  burst(e.x, e.y, '#fde68a', 10, 0.38, 0.005, 0.45);
+  cloud(e.x, e.y, (e.vx ?? 0) * 0.3, (e.vy ?? 0) * 0.3, 0.01, 0.05 * s, '#3b2a6b', 1.1, 0.4);
+  cloud(e.x, e.y, 0, 0, 0.01, 0.035 * s, '#475569', 1.4, 0.3);
+  ring(e.x, e.y, '#a78bfa', 0.01, 0.32 * s, 0.5, 0.008);
+  ring(e.x, e.y, '#fde68a', 0.008, 0.18 * s, 0.3, 0.004);
+}
+
+// Núcleo alterado: descarga eléctrica roja y chispas (la mecha se acorta)
+function coreJolt(e) {
+  sparks(e.x, e.y, e.a, 8, 0.4, '#fecdd3', 1.5, 0.35);
+  burst(e.x, e.y, '#f43f5e', 8, 0.22, 0.009, 0.4);
+  burst(e.x, e.y, '#ffffff', 1, 0.001, 0.03, 0.1);
+  ring(e.x, e.y, '#f43f5e', 0.006, 0.22, 0.35, 0.005);
+}
+
+// Núcleo estalla: fogonazo blanco, bola de fuego roja, placas de contención (metal y franja
+// de peligro), brasas, humo y la onda expansiva que llega justo al radio de la explosión
+function coreBlast(e) {
+  const R = e.r;
+  burst(e.x, e.y, '#ffffff', 1, 0.001, R * 0.45, 0.16);
+  burst(e.x, e.y, '#fff1f2', 6, 0.12, R * 0.12, 0.3);
+  burst(e.x, e.y, '#f43f5e', 14, R * 1.4, R * 0.1, 0.65);
+  burst(e.x, e.y, '#fb923c', 12, R * 1.8, R * 0.07, 0.55);
+  spray(e, 6, R * 2.2, 0.009, ['#52525b', '#a1a1aa', '#facc15', '#27272a'], ['hexp', 'quad', 'plate'], 1.2, false, 0.2);
+  spray(e, 10, R * 2.6, 0.006, ['#fb7185', '#fde68a'], 'sliver', 0.8, true, 0.1);
+  cloud(e.x, e.y, 0, 0, R * 0.1, R * 0.7, '#4c0519', 1.4, 0.45);
+  cloud(e.x, e.y, 0, 0, R * 0.05, R * 0.45, '#3f3f46', 1.8, 0.3);
+  ring(e.x, e.y, '#f43f5e', 0.01, R / 0.32, 0.32, 0.012); // onda: llega a R en ~0,3 s
+  ring(e.x, e.y, '#fecdd3', 0.01, R / 0.5, 0.5, 0.004);
+  ring(e.x, e.y, '#fb923c', R * 0.2, R * 0.6, 0.9, 0.003); // eco lento
+}
+
 export function initFx() {
+  on('hulkCrack', hulkCrack);
+  on('hulkBreak', hulkBreak);
+  on('coreJolt', coreJolt);
+  on('explode', coreBlast);
   // Absorber: chispa breve del color de la pieza (la recoge el campo, no se rompe)
   on('absorb', (e) => {
     burst(e.x, e.y, e.color, 6, 0.14, 0.011, 0.4);

@@ -103,6 +103,11 @@ function impact(G, d) {
   if (harmful) damage(G, d.x, d.y, true);
 }
 
+// El núcleo estalla (mecha agotada o embestida muy fuerte con la mecha corta)
+export function detonate(G, d) {
+  if (!d.dead) explode(G, d);
+}
+
 function explode(G, d) {
   d.dead = true;
   const U = B.unstable;

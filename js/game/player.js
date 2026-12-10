@@ -9,6 +9,7 @@ import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
 import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 import { absorbStart, absorbStep, absorbReach } from './absorb.js';
+import { ramHeavy } from './heavyhit.js';
 
 const S = B.sat;
 const F = B.field;
@@ -104,6 +105,8 @@ function interact(G, dt) {
 
     const dist = Math.hypot(s.x - d.x, s.y - d.y);
     if (d.type.absorb) {
+      // fragmentos recién partidos: se ven separarse antes de que el campo los recoja
+      if (d.bornT && G.t - d.bornT < 0.45) continue;
       if (dist < fieldR) {
         attract(d, s.x, s.y, F.pull * (1.2 - dist / fieldR), dt);
         damp(d, 3, dt);
@@ -144,11 +147,15 @@ function bounce(G, d, dist) {
   d.x += nx * push;
   d.y += ny * push;
   launch(d, newChain(G), 'ram');
-  // Lo pesado se empuja con el escudo de proa: destello y golpe sordo (una vez por contacto)
+  // Lo pesado se empuja con el escudo de proa: destello y golpe sordo (una vez por contacto).
+  // Si el choque es rápido, además se agrieta el casco o se altera el núcleo (heavyhit.js)
   if (d.type.heavy && !d.type.hazard) {
+    const hx = s.x + nx * S.r * G.ES * 1.1;
+    const hy = s.y + ny * S.r * G.ES * 1.1;
+    const hard = ramHeavy(G, d, nx, ny, -rel, hx, hy);
     if (G.t - (d.shoveAt ?? -9) > 0.35) {
       d.shoveAt = G.t;
-      emit('shove', { x: s.x + nx * S.r * G.ES * 1.1, y: s.y + ny * S.r * G.ES * 1.1, a: Math.atan2(ny, nx), k: Math.min(1, -rel * 2 + 0.3), sx: s.x, sy: s.y });
+      emit('shove', { x: hx, y: hy, a: Math.atan2(ny, nx), k: hard ? 1 : Math.min(1, -rel * 2 + 0.3), sx: s.x, sy: s.y });
     }
   } else emit('clank', { x: d.x, y: d.y });
 }

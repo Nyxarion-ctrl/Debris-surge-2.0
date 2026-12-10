@@ -232,6 +232,35 @@ export const SFX = {
     voice(DRY, t, { wave: 'noise', flt: ['lowpass', 900, 260, 0.1, 1], d: 0.14, vol: 0.07 + k * 0.05, pan: p });
     voice(WET, t + 0.01, { wave: 'triangle', f: R(190, 230), fm: [2.76, 3, 0.18], d: 0.35, vol: 0.018, pan: p });
   },
+  // Casco agrietado: golpe metálico seco + chirrido de chapa que cede (más grave en la 2.ª)
+  hulkCrack(x, stage = 1) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 2400, 900, 0.12, 3], d: 0.12, vol: 0.12, pan: p });
+    voice(WET, t, { wave: 'triangle', f: 420 - stage * 90, fm: [2.76, 4, 0.25], d: 0.4, vol: 0.05, pan: p });
+    voice(WET, t + 0.06, { wave: 'sawtooth', f: 160 - stage * 25, f2: 95, flt: ['lowpass', 700, 300, 0.4, 2], d: 0.45, vol: 0.035, pan: p });
+  },
+  // Casco partido: estruendo de metal que se rasga y piezas que se separan
+  hulkBreak(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    boom(t, 110, 0.55, 0.4, p, WET);
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 3000, 600, 0.5, 2], d: 0.5, vol: 0.12, pan: p });
+    voice(WET, t + 0.02, { wave: 'sawtooth', f: 140, f2: 60, flt: ['lowpass', 900, 200, 0.6, 2], d: 0.6, vol: 0.06, pan: p });
+    for (let i = 0; i < 3; i++) voice(WET, t + 0.08 + i * 0.07, { wave: 'triangle', f: R(260, 520), fm: [2.76, 3, 0.2], d: 0.3, vol: 0.03, pan: p });
+  },
+  // Núcleo alterado: descarga eléctrica y pitido de alarma doble
+  coreJolt(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(DRY, t, { wave: 'noise', flt: ['highpass', 3000, 6000, 0.15, 2], d: 0.15, vol: 0.08, pan: p });
+    voice(DRY, t, { wave: 'square', f: 90, f2: 60, d: 0.14, vol: 0.05, pan: p });
+    blip(t + 0.1, 86, 0.07, 0.05, 'square');
+    blip(t + 0.2, 86, 0.07, 0.05, 'square');
+  },
   clank(x) {
     if (!ok() || !gate('clank', 0.045)) return;
     voice(DRY, now(), { wave: 'square', f: R(900, 1500), fm: [1.41, 2, 0.03], d: 0.04, vol: 0.035, pan: panOf(x) });

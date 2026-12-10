@@ -48,6 +48,13 @@ function award(G, base) {
   return pts;
 }
 
+// Premio directo (p. ej. partir un casco a embestidas): suma al combo y puntúa
+export function bonus(G, base) {
+  if (G.phase !== 'playing') return 0;
+  bump(G, 1);
+  return award(G, base);
+}
+
 export function newChain(G) {
   const id = ++G.chainSeq;
   G.chains.set(id, { n: 0, t: 3 });
