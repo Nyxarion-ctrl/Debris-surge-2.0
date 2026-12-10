@@ -91,7 +91,7 @@ export const SKINS = [
     req: [{ kind: 'combo', n: 40 }],
   },
   {
-    id: 'warden', name: 'Warden Hive', cls: 'drone', rarity: 'epic', model: 'warden',
+    id: 'warden', name: 'Swarm Matriarch', cls: 'drone', rarity: 'epic', model: 'warden',
     colors: { body: '#111a14', a: '#84cc16', b: '#f59e0b', glow: '#bef264', flame: '#d9f99d', leak: '#f59e0b' },
     style: { aura: 'none' },
     motion: { follow: 0.9, speed: 0.95, bank: 0.5, idle: 'drift', steer: true, turn: 7 },

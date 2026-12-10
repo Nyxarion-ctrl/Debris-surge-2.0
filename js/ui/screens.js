@@ -23,7 +23,7 @@ export function createScreens(cb, G) {
   });
   const ach = createAchievementsScreen(screens.achievements);
   const howto = createHowto(screens.howto, () => G.skin);
-  const missions = createMissions(screens.missions);
+  const missions = createMissions(screens.missions, cb.getSave);
   const ranking = createRanking(screens.ranking, cb.getSave);
   const pauseUi = createPause(screens.pause, G, cb.getSave);
   let wipeArmed = 0;

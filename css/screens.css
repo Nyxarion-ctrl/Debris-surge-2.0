@@ -907,6 +907,38 @@ kbd {
 .pilot__bar { height: 8px; border-radius: 99px; background: rgba(148, 163, 184, .14); overflow: hidden; }
 .pilot__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 55%, #fff 0%), var(--rc)); box-shadow: 0 0 12px var(--rc); transition: width .6s var(--ease); }
 .pilot__xp { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--ink-2); }
+/* Perfil dentro de la tarjeta: indicativo editable + alta, y cifras de carrera */
+.pf-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 34px; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid color-mix(in srgb, var(--rc) 18%, var(--line)); }
+.pf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 19px/1.1 var(--font-mono); letter-spacing: .08em; color: #fff; }
+.pf-edit, .pf-ok, .pf-no {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px;
+  color: var(--ink-2); border: 1px solid var(--line); background: rgba(6, 10, 28, .6);
+  transition: color .2s, border-color .2s, background .2s;
+}
+.pf-edit svg, .pf-no svg, .pf-ok .i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pf-edit:hover, .pf-edit:focus-visible { color: var(--rc); border-color: var(--rc); }
+.pf-since { margin-left: auto; font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.pf-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 240px; }
+.pf-input {
+  flex: 1 1 140px; min-width: 0; height: 34px; padding: 0 10px; border-radius: 9px;
+  font-size: 15px; font-weight: 700; letter-spacing: .08em; color: #fff;
+  border: 1px solid color-mix(in srgb, var(--rc) 60%, transparent); background: rgba(2, 6, 23, .75);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rc) 14%, transparent); outline: none;
+}
+.pf-ok { color: #04101f; border-color: transparent; background: var(--rc); }
+.pf-no:hover { color: #fff; border-color: var(--danger); }
+.pf-hint { flex-basis: 100%; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.pf-form.is-bad .pf-input { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(244, 63, 94, .18); }
+.pf-form.is-bad .pf-hint { color: var(--danger); }
+.pilot .pf-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+.pf-stats li { display: grid; gap: 4px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(2, 6, 23, .4); }
+.pf-stats b { font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
+.pf-stats span { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+@media (max-width: 520px) {
+  .pilot .pf-stats { grid-template-columns: repeat(2, 1fr); }
+  .pf-name { font-size: 16px; }
+  .pf-since { margin-left: 0; flex-basis: 100%; }
+}
 
 /* =========================================================================
    Misiones

@@ -798,13 +798,14 @@ export const ABILITIES = {
       }
       return st.t < ab.dur;
     },
-    end(W) {
+    end(W, st, ab) {
       // Ascensión: onda desde el planeta que lanza todo lo que queda en la órbita
+      const R = ab.rise ?? 0.5;
       for (const d of W.debris) {
         if (!W.active(d)) continue;
         const r = Math.hypot(d.x, d.y);
-        if (r < 0.5) {
-          outward(d, 0.75 * (1 - r));
+        if (r < R) {
+          outward(d, (ab.lift ?? 0.75) * (1 - r / (R * 2)));
           W.launch(d);
         }
       }

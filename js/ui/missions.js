@@ -4,6 +4,7 @@ import { t, getLang } from '../core/i18n.js';
 import { achIcon } from './achIcons.js';
 import { missionList, claim, reroll, canReroll, pilot, resetsIn, bonusGot } from '../game/missions.js';
 import { XP, RANKS } from '../config/missions.js';
+import { pilotHead, pilotStats, wireProfile } from './profile.js';
 
 const TIER_COL = ['#34d399', '#38bdf8', '#f472b6', '#fbbf24'];
 
@@ -49,23 +50,27 @@ const fmtT = (ms) => {
 };
 const num = (n) => n.toLocaleString();
 
-export function pilotCard(cls = '') {
+// Tarjeta de piloto = perfil: indicativo editable, rango, XP y (opcional) cifras de carrera
+export function pilotCard(cls = '', save = null, stats = false) {
   const P = pilot();
   const L = getLang();
   const name = (r) => r.n[L] ?? r.n.en;
   return `<div class="pilot ${cls}" style="--rc:${P.cur.col}">
     ${insignia(P.i, P.cur.col, 72)}
     <div class="pilot__info">
+      ${save ? pilotHead(save) : ''}
       <span class="label mono">${t('mis.rank')} · ${P.i + 1}/${RANKS.length}</span>
       <b class="pilot__rank">${name(P.cur)}</b>
       <div class="pilot__bar"><i style="width:${(P.p * 100).toFixed(1)}%"></i></div>
       <div class="pilot__xp mono"><span>${num(P.xp)} XP</span><span>${P.next ? t('mis.next', { r: name(P.next), n: num(P.next.xp - P.xp) }) : t('mis.max')}</span></div>
     </div>
+    ${save && stats ? pilotStats(save) : ''}
   </div>`;
 }
 
-export function createMissions(root) {
+export function createMissions(root, getSave) {
   const body = root.querySelector('[data-mis="body"]');
+  wireProfile(body, getSave);
   const chip = root.querySelector('[data-mis="chip"]');
   let timer = 0;
 
@@ -106,7 +111,7 @@ export function createMissions(root) {
     const claimedD = bonusGot('db');
     const claimedW = bonusGot('wb');
     body.innerHTML = `
-      ${pilotCard()}
+      ${pilotCard('', getSave(), true)}
       <section class="mis-sec">
         <header class="mis-sec__head">
           <h3><span class="ht-num mono">01</span>${t('mis.daily')}</h3>

@@ -42,13 +42,13 @@ const ICONS = {
     <path class="b" d="M12 2.5 16 10.5 12 21.5 8 10.5z"/>
     <path class="l" d="M8 10.5h8M12 2.5v19"/>
     <circle class="a" cx="12" cy="10.5" r="1.5"/>`,
-  // Warden Hive: casco central con cabina y dos cubiertas de lanzamiento
+  // Swarm Matriarch: casco de proa afilada y dos alas-cubierta en flecha con su pista
   warden: `
-    <rect class="b" x="3.2" y="6.5" width="4.6" height="12.5" rx="1"/><rect class="b" x="16.2" y="6.5" width="4.6" height="12.5" rx="1"/>
-    <path class="a-l" d="M5.5 8.6v1.6M5.5 12v1.6M5.5 15.4V17M18.5 8.6v1.6M18.5 12v1.6M18.5 15.4V17"/>
-    <path class="l" d="M7.8 11h2.2M14 11h2.2M7.8 15h2.2M14 15h2.2"/>
-    <path class="b" d="M12 2.8 14 5.8v12.4l-2 2.6-2-2.6V5.8z"/>
-    <circle class="g" cx="12" cy="6.6" r="1.1"/><circle class="a" cx="12" cy="13" r="1"/>`,
+    <path class="b" d="M10.4 6.2 15.6 6.2 20.8 7 21.4 9.4 21.2 18.6 19.4 20 14.2 19.4 9.8 19.4 4.6 20 2.8 18.6 2.6 9.4 3.2 7z"/>
+    <path class="b" d="M12 2.2 13.8 5 14.8 11 14.4 19 12 21 9.6 19 9.2 11 10.2 5z"/>
+    <path class="l" d="M18.2 9v9M5.8 9v9"/>
+    <path class="a-l" d="M18.2 10.4v1.2M18.2 13.4v1.2M18.2 16.4v1.2M5.8 10.4v1.2M5.8 13.4v1.2M5.8 16.4v1.2"/>
+    <circle class="a" cx="12" cy="10.6" r="1.6"/><circle class="g" cx="12" cy="5.4" r=".8"/>`,
   // Chrono Bastion: disco-reloj con anillo, marcas horarias y manecillas
   chrono: `
     <circle class="b" cx="12" cy="12" r="9"/><circle class="l" cx="12" cy="12" r="5.6"/>

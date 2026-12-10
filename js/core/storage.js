@@ -15,6 +15,7 @@ const DEFAULTS = {
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
   ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
   mis: { xp: 0, s: {} }, // misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
+  pilot: { name: '', since: 0 }, // perfil: indicativo y fecha de alta
   runs: [], // mejores partidas por modo: "modo|puntaje|oleada|combo|skin|fecha"
   // Ajustes
   musicVol: 0.8,

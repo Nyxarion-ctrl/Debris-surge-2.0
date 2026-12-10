@@ -39,8 +39,9 @@ export const TYPES = {
   ...COLLECTIBLES,
   ...HAZARDS,
   // designs: cuántos diseños tiene la familia (la variante elige uno) · animV: animación de cada uno
-  hulk: { id: 'hulk', r: 0.03, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 6, animV: HULK_ANIM },
-  unstable: { id: 'unstable', r: 0.02, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
+  // esMax: tope del aumento por pantalla pequeña (son piezas grandes: en celular no deben tapar la órbita)
+  hulk: { id: 'hulk', r: 0.026, esMax: 1.08, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 6, animV: HULK_ANIM },
+  unstable: { id: 'unstable', r: 0.019, esMax: 1.12, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
   pu_field: { id: 'pu_field', r: 0.016, mass: 0.8, pts: 30, weight: 1.2, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2 },
   pu_shield: { id: 'pu_shield', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'shield', color: '#34d399', minWave: 2 },
   pu_over: { id: 'pu_over', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3 },
@@ -92,7 +93,7 @@ export function spawn(G, type, inRing = false) {
   if (G.debris.length >= G.limits.debris) return null;
   const d = pool.acquire();
   d.type = type;
-  d.r = type.r * G.ES;
+  d.r = type.r * Math.min(G.ES, type.esMax ?? G.ES);
   d.mass = type.mass;
   d.variant = (Math.random() * (type.designs ?? VARIANTS)) | 0;
   d.seed = Math.random();

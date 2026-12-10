@@ -232,6 +232,17 @@
         }
         return (sprites[k] = c);
       }
+      // punto redondo: núcleo blanco nítido, color de su temperatura y caída suave
+      function dot(col) {
+        var k = col + 'd';
+        if (sprites[k]) return sprites[k];
+        var c = ENV.mk(); c.width = c.height = 16;
+        var x = c.getContext('2d'), gr = x.createRadialGradient(8, 8, 0, 8, 8, 8);
+        gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, 'rgba(255,255,255,.95)'); gr.addColorStop(0.3, col);
+        gr.addColorStop(0.55, col + '55'); gr.addColorStop(1, col + '00');
+        x.fillStyle = gr; x.fillRect(0, 0, 16, 16);
+        return (sprites[k] = c);
+      }
       function size() {
         D = ENV.D;
         W = ENV.W; H = ENV.H;
@@ -263,8 +274,8 @@
           n.globalAlpha = Math.random() * 0.35; n.fillStyle = '#e0e7ff'; n.fillRect(px, py, D * 0.7, D * 0.7);
         }
         // polvo de fondo: miles de estrellas diminutas horneadas (cuestan cero por frame)
-        for (var z = 0; z < Math.round((w * h) / (380 * D * D)); z++) {
-          n.globalAlpha = 0.08 + Math.random() * 0.32;
+        for (var z = 0; z < Math.round((w * h) / (900 * D * D)); z++) {
+          n.globalAlpha = 0.06 + Math.pow(Math.random(), 3) * 0.3;
           n.fillStyle = TEMPS[(Math.random() * TEMPS.length) | 0];
           var zs = D * (Math.random() < 0.9 ? 0.6 : 1);
           n.fillRect(Math.random() * w, Math.random() * h, zs, zs);
@@ -307,10 +318,12 @@
           var dy = (s.y - t * [0.6, 1.2, 2.1][s.l] - py0 * par) % H; if (dy < 0) dy += H;
           var tw = s.a * (0.62 + 0.3 * Math.sin(t * s.sp + s.ph) + 0.08 * Math.sin(t * s.sp * 6.3 + s.ph * 3));
           var px = dx * D, py = dy * D, sz = s.s * D;
-          g.globalCompositeOperation = 'source-over';
-          g.globalAlpha = tw; g.fillStyle = s.c; g.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+          // destello breve ocasional: la estrella crece y se aclara un instante
+          var fl = Math.max(0, Math.sin(t * s.sp * 0.23 + s.ph * 1.7) - 0.965) * 28;
+          g.globalCompositeOperation = 'lighter';
+          var ds = sz * (2.6 + fl * 1.6);
+          g.globalAlpha = Math.min(1, tw + fl * 0.35); g.drawImage(dot(s.c), px - ds / 2, py - ds / 2, ds, ds);
           if (s.glow || s.flare) {
-            g.globalCompositeOperation = 'lighter';
             var b = 0.55 + 0.45 * Math.sin(t * s.sp * 0.8 + s.ph);
             if (s.flare) {
               var wave = Math.sin(t * s.sp * 0.6 + s.ph), spark = Math.max(0, wave - 0.92) / 0.08;
@@ -321,6 +334,7 @@
               var gs = sz * (3.2 + b * 1.6);
               g.globalAlpha = s.a * (0.35 + b * 0.45);
               g.drawImage(sprite(s.c), px - gs, py - gs, gs * 2, gs * 2);
+              if (s.a > 0.82) { var cf = sz * (3.4 + b * 1.2); g.globalAlpha = 0.25 + b * 0.3; g.drawImage(sprite(s.c, true), px - cf, py - cf, cf * 2, cf * 2); }
             }
           }
         }

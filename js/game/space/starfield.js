@@ -81,6 +81,27 @@ function glowSprite(color) {
   return c;
 }
 
+// Estrella pequeña: punto redondo con núcleo nítido casi blanco, color de su temperatura
+// y caída suave (no un cuadrado). Una por color, 16 px: se dibuja escalada.
+function dotSprite(ci) {
+  const key = `d${ci}`;
+  let c = flares.get(key);
+  if (c) return c;
+  c = canvas(16, 16);
+  const g = c.getContext('2d');
+  const col = STAR_TEMPS[ci][0];
+  const gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.16, 'rgba(255,255,255,.95)');
+  gr.addColorStop(0.3, col);
+  gr.addColorStop(0.55, col + '55');
+  gr.addColorStop(1, col + '00');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 16, 16);
+  flares.set(key, c);
+  return c;
+}
+
 function pickTemp() {
   let r = Math.random();
   for (let i = 0; i < STAR_TEMPS.length; i++) {
@@ -167,7 +188,8 @@ function buildNebula(G, play = false) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(small, 0, 0, nw, nh);
 
-  const count = Math.round((nw * nh) / (low ? 420 : 260));
+  // Fondo de campo profundo: pocas y muy tenues (las estrellas visibles son las vivas)
+  const count = Math.round((nw * nh) / (low ? 900 : 620));
   const sx = nw / gw;
   const sy = nh / gh;
   for (let n = 0; n < count; n++) {
@@ -180,9 +202,9 @@ function buildNebula(G, play = false) {
       x = (bx0 + (bx1 - bx0) * t + bnx * off) * sx;
       y = (by0 + (by1 - by0) * t + bny * off) * sy;
     }
-    g.globalAlpha = 0.12 + Math.random() ** 2 * 0.6;
+    g.globalAlpha = 0.08 + Math.random() ** 3 * 0.32;
     g.fillStyle = STAR_TEMPS[pickTemp()][0];
-    const s = Math.random() < 0.92 ? 1 : 1.6;
+    const s = 1;
     g.fillRect(x, y, s, s);
   }
   g.globalAlpha = 1;
@@ -209,12 +231,12 @@ let flareIdx = null;
 
 function buildStars(G) {
   const low = G.quality === 'low';
-  const count = Math.round(Math.min(low ? 190 : 360, (G.W * G.H) / (low ? 3800 : 2300)));
+  const count = Math.round(Math.min(low ? 260 : 560, (G.W * G.H) / (low ? 2600 : 1500)));
   stars = new Float32Array(count * F);
   const dots = [];
   const glows = [];
   const fl = [];
-  const maxFlares = low ? 7 : 13;
+  const maxFlares = low ? 6 : 12;
   for (let i = 0; i < count; i++) {
     const o = i * F;
     const layer = i % 3;
@@ -298,22 +320,20 @@ const P = { x: 0, y: 0 };
 
 function drawStars(ctx, G, rt, menuMix) {
   const d = G.dpr;
-  // 1) Puntos: centelleo lento + titileo fino
-  let lastColor = -1;
+  // 1) Puntos redondos con centelleo realista: respiración lenta + titileo fino (la
+  //    turbulencia del aire) y, de vez en cuando, un destello breve en el que la estrella
+  //    crece y se aclara. Solo drawImage de un sprite de 16 px por estrella.
+  ctx.globalCompositeOperation = 'lighter';
   for (let j = 0; j < order.length; j++) {
     const o = order[j] * F;
     starPos(o, G, rt, menuMix, P);
     const ph = stars[o + 3];
     const sp = stars[o + 4];
-    const tw = stars[o + 8] * (0.62 + 0.3 * Math.sin(rt * sp + ph) + 0.08 * Math.sin(rt * sp * 6.3 + ph * 3));
-    const ci = stars[o + 6];
-    if (ci !== lastColor) {
-      ctx.fillStyle = STAR_TEMPS[ci][0];
-      lastColor = ci;
-    }
-    const s = stars[o + 2] * d;
-    ctx.globalAlpha = tw;
-    ctx.fillRect(P.x - s / 2, P.y - s / 2, s, s);
+    const flash = Math.max(0, Math.sin(rt * sp * 0.23 + ph * 1.7) - 0.965) * 28; // 0..~1, breve
+    const tw = stars[o + 8] * (0.6 + 0.26 * Math.sin(rt * sp + ph) + 0.1 * Math.sin(rt * sp * 6.3 + ph * 3) + flash * 0.35);
+    const s = stars[o + 2] * d * (2.6 + flash * 1.6);
+    ctx.globalAlpha = tw > 1 ? 1 : tw;
+    ctx.drawImage(dotSprite(stars[o + 6]), P.x - s / 2, P.y - s / 2, s, s);
   }
 
   // 2) Estrellas con halo: núcleo nítido + resplandor que respira
@@ -330,8 +350,14 @@ function drawStars(ctx, G, rt, menuMix) {
     ctx.globalAlpha = stars[o + 8] * (0.35 + tw * 0.45);
     ctx.drawImage(glowSprite(col), P.x - gs, P.y - gs, gs * 2, gs * 2);
     ctx.globalAlpha = stars[o + 8] * (0.7 + tw * 0.3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(P.x - s * 0.45, P.y - s * 0.45, s * 0.9, s * 0.9);
+    const cs = s * 2.2;
+    ctx.drawImage(dotSprite(stars[o + 6]), P.x - cs / 2, P.y - cs / 2, cs, cs);
+    // las más brillantes muestran una cruz de difracción tenue que respira
+    if (stars[o + 8] > 0.82) {
+      const fs = s * (3.4 + tw * 1.2);
+      ctx.globalAlpha = 0.25 + tw * 0.3;
+      ctx.drawImage(flareSprite(col), P.x - fs, P.y - fs, fs * 2, fs * 2);
+    }
   }
 
   // 3) Destellos de difracción: pulso de tamaño, giro muy lento y "chispazo" ocasional

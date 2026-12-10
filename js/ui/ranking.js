@@ -5,6 +5,7 @@ import { getSkin } from '../config/skins.js';
 import { lifeIcon } from './lifeIcons.js';
 import { runsOf } from '../game/missions.js';
 import { pilotCard } from './missions.js';
+import { wireProfile } from './profile.js';
 
 const MODES = ['normal', 'caos', 'blitz'];
 const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24' };
@@ -19,6 +20,7 @@ const date = (ts) => (ts ? new Date(ts).toLocaleDateString(undefined, { day: '2-
 export function createRanking(root, getSave) {
   const body = root.querySelector('[data-rk="body"]');
   let mode = 'normal';
+  wireProfile(body, getSave);
 
   function career() {
     const s = getSave();
@@ -69,7 +71,7 @@ export function createRanking(root, getSave) {
     const list = runsOf(mode);
     const tabs = MODES.map((m) => `<button class="rk-tab mono" data-rk-mode="${m}" aria-pressed="${m === mode}" style="--c:${MODE_COL[m]}">${t(`mode.${m}`)}<small>${runsOf(m).length}</small></button>`).join('');
     body.innerHTML = `
-      <div class="rk-top">${pilotCard('pilot--rk')}${career()}</div>
+      <div class="rk-top">${pilotCard('pilot--rk', getSave())}${career()}</div>
       <div class="rk-tabs">${tabs}</div>
       <section class="rk-board" style="--c:${MODE_COL[mode]}">
         ${list.length ? podium(list) + table(list) : `<div class="rk-empty"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><p>${t('rk.empty')}</p><button class="btn btn--primary rk-play" data-action="playMode" data-mode="${mode}"><span>${t('rk.play')}</span></button></div>`}
