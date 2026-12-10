@@ -14,6 +14,12 @@ import { ramHeavy } from './heavyhit.js';
 const S = B.sat;
 const F = B.field;
 const P = B.pulse;
+// Táctil: sensibilidad del arrastre (ajuste) y márgenes de tolerancia. Con el dedo se tapa
+// lo que se toca y no hay la precisión del ratón: el campo recoge un poco más lejos y el
+// contacto con los peligros perdona un poco más (invisible, pero se siente justo)
+const SENS = { low: 0.8, normal: 1, high: 1.25 };
+const TOUCH_REACH = 1.15;
+const TOUCH_HAZARD = 0.82;
 
 export function updatePlayer(G, inp, dt) {
   const s = G.sat;
@@ -38,8 +44,9 @@ function move(G, inp, dt) {
     s.x += inp.axisX * S.keySpeed * mo.speed * heavy * dt;
     s.y += inp.axisY * S.keySpeed * mo.speed * heavy * dt;
   } else if (inp.dragX || inp.dragY) {
-    s.x += (inp.dragX / G.S) * S.touchGain;
-    s.y += (inp.dragY / G.S) * S.touchGain;
+    const g = S.touchGain * (SENS[G.opt?.sens] ?? 1);
+    s.x += (inp.dragX / G.S) * g;
+    s.y += (inp.dragY / G.S) * g;
   } else if (inp.mode === 'mouse' && inp.hasPointer) {
     const k = 1 - Math.exp(-S.follow * mo.follow * heavy * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;
@@ -76,7 +83,11 @@ function steer(s, mo, dt) {
   }
   const sp = Math.hypot(s.vx, s.vy);
   let d = 0;
-  if (sp > 0.06) {
+  if (s.aimHead != null) {
+    // un arma apuntando fija la proa hacia su objetivo (cargo.js · Phantom)
+    d = Math.atan2(Math.sin(s.aimHead - s.heading), Math.cos(s.aimHead - s.heading));
+    s.heading += d * Math.min(1, 28 * dt);
+  } else if (sp > 0.06) {
     const target = Math.atan2(s.vy, s.vx) + Math.PI / 2; // la proa del modelo apunta a -y
     d = Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
     s.heading += d * Math.min(1, mo.turn * dt);
@@ -112,7 +123,7 @@ function interact(G, dt) {
         damp(d, 3, dt);
         d.held = true;
       }
-      if (dist < Math.max(S.r * G.ES, absorbReach()) + d.r) {
+      if (dist < Math.max(S.r * G.ES, absorbReach()) * (G.touch ? TOUCH_REACH : 1) + d.r) {
         d.state = 'absorbing';
         d.at = 0;
         d.sx = d.x;
@@ -125,7 +136,8 @@ function interact(G, dt) {
 
     if (d.type.hazard && dist < fieldR * 1.4) danger = true;
     if (dist < S.r * G.ES * 1.1 + d.r) {
-      if (d.type.hazard) damage(G, s.x, s.y);
+      // peligros: el daño solo si el contacto es real (en táctil, con margen de tolerancia)
+      if (d.type.hazard && (!G.touch || dist < (S.r * G.ES * 1.1 + d.r) * TOUCH_HAZARD)) damage(G, s.x, s.y);
       bounce(G, d, dist);
     }
   }

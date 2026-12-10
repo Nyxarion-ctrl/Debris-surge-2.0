@@ -23,6 +23,7 @@ import { burst, ring } from './particles.js';
 import { rgba } from './color.js';
 import { matOf } from './entities.js';
 import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow } from './cargo/kit.js';
+import { assistOn, pickTarget } from './aim.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
 import { spawnDrone, updateHive, drawHive } from './cargo/warden.js';
 import { steer, smoke, flightHiss, drawTrail, drawMissile } from './missile.js';
@@ -138,7 +139,13 @@ export function cargoRelease() {
     }
     case 'bay': { // francotirador: carga el cañón de riel y dispara UNA pieza perforante
       if (C.charge || !C.items.length) break;
-      C.charge = { t: 0, it: C.items.pop(), chain };
+      // La proa queda fija mientras carga (ya no se desvía con el movimiento). En táctil,
+      // la ayuda de puntería ajusta el tiro al mejor objetivo dentro de ~22° delante
+      const a0 = (s.rot ?? 0) - Math.PI / 2;
+      const p0 = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
+      const target = assistOn(G) ? pickTarget(G, p0.x, p0.y, a0, { range: 0.95, cone: 0.38, prefer: (d) => (d.type.hazard || d.type.heavy ? 0.25 : 0) }) : null;
+      C.charge = { t: 0, it: C.items.pop(), chain, a: a0, target };
+      s.aimHead = a0 + Math.PI / 2;
       emit('abilityFx', { kind: 'charge' });
       break;
     }
@@ -255,9 +262,18 @@ export function updateCargo(dt) {
   C.recoil = Math.max(0, C.recoil - dt * 4.5);
 
   // Phantom: las 4 bobinas se cargan en secuencia y el disparo sale de la boca del cañón
+  if (C.charge) {
+    // apuntando: la proa gira hacia el objetivo fijado (o se queda donde estaba)
+    const tg = C.charge.target;
+    if (tg && alive(tg)) C.charge.a = Math.atan2(tg.y - s.y, tg.x - s.x);
+    else C.charge.target = null;
+    s.aimHead = C.charge.a + Math.PI / 2;
+  }
   if (C.charge && (C.charge.t += dt) >= GUN_T) {
-    const a = (s.rot ?? 0) - Math.PI / 2;
     const p = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
+    const tg = C.charge.target;
+    const a = tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : C.charge.a;
+    s.aimHead = null;
     shoot({ x: p.x, y: p.y, a, sp: 2.8, force: 0.95, chain: C.charge.chain, kind: 'slug', it: C.charge.it, pierce: 3, life: 0.9 });
     C.fx.push({ k: 'muzzle2', x: p.x, y: p.y, a, t: 0 });
     C.recoil = 1;
@@ -397,6 +413,45 @@ export function updateCargo(dt) {
 }
 
 // ─── Dibujo (coordenadas de mundo) ───────────────────────────────────────────────────
+function aimLine(ctx, s, c, lw) {
+  const p = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
+  const tg = C.charge.target;
+  const a = tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : C.charge.a;
+  const L = tg ? Math.hypot(tg.x - p.x, tg.y - p.y) : 0.9;
+  const k = Math.min(1, C.charge.t / GUN_T);
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  ctx.lineCap = 'round';
+  // trazos cortos (sin setLineDash): se "llenan" a medida que carga
+  const n = 14;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n;
+    if (t0 > k + 0.15) break;
+    const t1 = t0 + 0.45 / n;
+    ctx.moveTo(p.x + ca * L * t0, p.y + sa * L * t0);
+    ctx.lineTo(p.x + ca * L * t1, p.y + sa * L * t1);
+  }
+  ctx.globalAlpha = 0.35 + 0.45 * k;
+  ctx.strokeStyle = c.a;
+  ctx.lineWidth = lw * 1.4;
+  ctx.stroke();
+  if (tg) {
+    const R = tg.r * 1.5 + 0.006;
+    ctx.globalAlpha = 0.6 + 0.4 * k;
+    ctx.lineWidth = lw * 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const b = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.moveTo(tg.x + Math.cos(b - 0.35) * R, tg.y + Math.sin(b - 0.35) * R);
+      ctx.arc(tg.x, tg.y, R * (1.25 - 0.25 * k), b - 0.35, b + 0.35);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
+}
+
 export function drawCargo(ctx, rt, lw, k) {
   if (!G) return;
   const c = G.skin.colors;
@@ -404,6 +459,9 @@ export function drawCargo(ctx, rt, lw, k) {
   const kind = cfg().kind;
   const n = C.items.length;
   ctx.save();
+
+  // Phantom cargando: línea de mira (y marca en el objetivo fijado por la ayuda)
+  if (kind === 'bay' && C.charge) aimLine(ctx, s, c, lw);
 
   // Carga visible alrededor de la nave
   if (kind === 'net' || kind === 'prism') {

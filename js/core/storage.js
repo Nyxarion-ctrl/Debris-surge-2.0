@@ -30,6 +30,10 @@ const DEFAULTS = {
   fps: false, // contador de FPS
   vibrate: true, // vibración en móvil
   hand: 'right', // lado del botón de habilidad en móvil
+  sens: 'normal', // sensibilidad del arrastre táctil: low · normal · high
+  aim: true, // ayuda de puntería táctil (Phantom y futuras armas que apuntan)
+  relPulse: false, // pulso automático al soltar el dedo tras arrastrar
+  view: 'full', // celular vertical: full (anillo completo) · near (cámara cercana que sigue a la nave)
 };
 
 let data = structuredClone(DEFAULTS);

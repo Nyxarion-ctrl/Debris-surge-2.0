@@ -53,10 +53,18 @@ function move(e) {
   }
 }
 
+// relPulse: al soltar el dedo que movía la nave (tras arrastrar) sale el pulso solo:
+// se juega con un solo pulgar (mover, soltar = disparar)
+const opts = { relPulse: false };
+export function setInputOpts(o) {
+  Object.assign(opts, o);
+}
+
 function up(e) {
   const t = touches.get(e.pointerId);
   if (!t) return;
   if (performance.now() - t.t < TAP_MS && t.moved < TAP_PX) state.pulse = true;
+  else if (opts.relPulse && e.pointerId === primary && e.type === 'pointerup' && t.moved >= TAP_PX) state.pulse = true;
   touches.delete(e.pointerId);
   if (e.pointerId === primary) primary = touches.size ? touches.keys().next().value : null;
 }

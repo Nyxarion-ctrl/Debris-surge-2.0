@@ -5,7 +5,7 @@ import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
 import { createGovernor, PERF_LEVELS as PERF } from './core/perf.js';
-import { initInput, poll, press, flush } from './core/input.js';
+import { initInput, poll, press, flush, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
 import { on } from './core/events.js';
 import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine } from './core/audio.js';
@@ -66,7 +66,8 @@ const fpsEl = document.getElementById('fps');
 function applyOpts() {
   setVolumes(save.musicVol, save.sfxVol);
   setJuiceOpts({ shake: save.shake, flashes: save.flashes });
-  G.opt = { popups: save.popups, bgAnim: save.bgAnim, engine: save.engine, flashes: save.flashes };
+  G.opt = { popups: save.popups, bgAnim: save.bgAnim, engine: save.engine, flashes: save.flashes, sens: save.sens, aim: save.aim, view: save.view };
+  setInputOpts({ relPulse: save.relPulse });
   fpsEl.hidden = !save.fps;
   document.body.dataset.hand = save.hand;
   document.body.classList.toggle('no-flash', !save.flashes);
@@ -76,6 +77,11 @@ const buzz = (ms) => save.vibrate && isTouch && navigator.vibrate?.(ms);
 on('hit', () => buzz(70));
 on('shipGone', () => buzz([60, 40, 160]));
 on('ability', () => buzz(25));
+on('hulkCrack', () => buzz(15));
+on('hulkBreak', () => buzz(35));
+on('explode', () => buzz(40));
+on('planetShield', () => buzz(30));
+on('overload', () => buzz([50, 30, 50]));
 
 // Calidad: «Automática» la decide el gobernador de rendimiento (empieza en detalle alto;
 // en táctiles con poca memoria, con algo menos de resolución) y se adapta al dispositivo.

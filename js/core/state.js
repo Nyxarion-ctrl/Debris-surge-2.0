@@ -64,6 +64,7 @@ export function setViewport(w, h, dpr) {
   // horizontal no, porque el HUD ocupa arriba y abajo.
   const m = Math.min(w, h);
   const phonePortrait = w < 600 && h / w > 1.3;
+  G.portrait = phonePortrait;
   G.U = phonePortrait ? Math.min(w * 1.14, h * 0.62) : m;
   // Tamaño de las piezas (naves, debris, meteoros, tóxicos): en pantallas pequeñas
   // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
@@ -78,12 +79,21 @@ export function setViewport(w, h, dpr) {
   applyCamera();
 }
 
-// Cámara del mundo de juego. El menú tiene su propia escena (menuScene.js),
-// así que la cámara ya no hace zoom al planeta: solo suaviza cambios.
+// Cámara del mundo de juego. El menú tiene su propia escena (menuScene.js).
+// Vista «cercana» (ajuste, solo celular en vertical): el juego está limitado por el ancho
+// y arriba/abajo sobra pantalla; la cámara se acerca un 22 % y sigue a la nave a medias
+// (todo se ve más grande; lo que queda fuera lo avisan los indicadores de borde).
+export const NEAR_Z = 1.22;
 export function updateCamera(dt) {
   const k = dt ? 1 - Math.exp(-4 * dt) : 1;
-  G.cam.z += (1 - G.cam.z) * k;
-  G.cam.y += (0 - G.cam.y) * k;
+  const near = G.portrait && G.opt?.view === 'near' && (G.phase === 'playing' || G.phase === 'paused');
+  const z = near ? NEAR_Z : 1;
+  // la nave queda a ~30 % de su distancia al centro (en pantalla), sin pasar de los bordes
+  const tx = near ? -G.sat.x * z * 0.7 : 0;
+  const ty = near ? Math.max(-0.4, Math.min(0.4, -G.sat.y * z * 0.7)) : 0;
+  G.cam.z += (z - G.cam.z) * k;
+  G.cam.x += (tx - G.cam.x) * k;
+  G.cam.y += (ty - G.cam.y) * k;
   applyCamera();
 }
 
@@ -100,7 +110,7 @@ export function resetRun(mode) {
     lives: cfg.lives, timeLeft: cfg.time, saturation: 0, overload: 0, chainSeq: 0, danger: false,
   });
   const y = Math.min(0.38, G.halfH - 0.1);
-  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0 });
+  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0, aimHead: null });
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });
