@@ -1,6 +1,7 @@
 export default {
   'menu.tagline': '軌道を掃除せよ。混沌を追い出し、空をクリアに保て。',
   'menu.play': 'プレイ',
+  'menu.modeLabel': 'ミッションモード',
   'menu.best': 'ベスト',
   'menu.hangar': 'ハンガー',
   'menu.settings': '設定',
@@ -163,7 +164,6 @@ export default {
   'howto.ok': 'OK',
 
   'menu.archive': 'アーカイブ',
-  'menu.archiveSub': 'ユニット',
   'archive.title': 'アーカイブ・ユニット図鑑',
   'common.back': '戻る',
   // Logros

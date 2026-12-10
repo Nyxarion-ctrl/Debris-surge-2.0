@@ -1,6 +1,7 @@
 export default {
   'menu.tagline': 'Clear the orbit. Expel the chaos. Keep the sky clean.',
   'menu.play': 'Play',
+  'menu.modeLabel': 'Mission mode',
   'menu.best': 'Best',
   'menu.hangar': 'Hangar',
   'menu.settings': 'Settings',
@@ -163,7 +164,6 @@ export default {
   'howto.ok': 'Got it',
 
   'menu.archive': 'Archive',
-  'menu.archiveSub': 'Units',
   'archive.title': 'Archive · Unit catalog',
   'common.back': 'Back',
   // Logros

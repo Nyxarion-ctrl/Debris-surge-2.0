@@ -162,7 +162,8 @@ export function createRenderer(canvas, G) {
       ctx.globalAlpha = a;
       place(d.x, d.y, d.rot, d.r * DV);
       ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
-      if (d.type.anim) drawAnim(ctx, d.type.anim, rt, d.seed, a);
+      const an = d.type.animV?.[d.variant] ?? d.type.anim;
+      if (an) drawAnim(ctx, an, rt, d.seed, a);
     }
     ctx.globalAlpha = 1;
     world();

@@ -25,11 +25,13 @@ const LAYOUT = {
     sun: { x: 0.985, y: -0.06, s: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
+  // Vertical: los planetas pequeños fuera del anillo de juego (arriba, entre el HUD y el
+  // anillo) y algo más tenues, para que nunca se confundan con piezas
   port: {
     aurelia: { x: 0.25, y: 0.84, r: 0.09, depth: 0.4 },
-    kora: { x: 0.86, y: 0.275, r: 0.04, depth: 0.28 },
-    zefira: { x: 0.84, y: 0.58, r: 0.038, depth: 0.22 },
-    station: { x: 0.85, y: 0.8, s: 0.03, depth: 0.5 },
+    kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
+    zefira: { x: 0.13, y: 0.2, r: 0.032, depth: 0.22, a: 0.6 },
+    station: { x: 0.66, y: 0.83, s: 0.026, depth: 0.5 },
     sun: { x: 1.04, y: 0.06, s: 0.55 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
   },
@@ -255,7 +257,7 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];
     const [px, py] = par(p.depth);
-    drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a, rt, frozen);
+    drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a * (p.a ?? 1), rt, frozen);
   }
   const st = lay.station;
   const [sx, sy] = par(st.depth);

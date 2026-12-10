@@ -1,6 +1,7 @@
 export default {
   'menu.tagline': 'Limpe a órbita. Expulse o caos. Mantenha o céu livre.',
   'menu.play': 'Jogar',
+  'menu.modeLabel': 'Modo de missão',
   'menu.best': 'Recorde',
   'menu.hangar': 'Hangar',
   'menu.settings': 'Ajustes',
@@ -163,7 +164,6 @@ export default {
   'howto.ok': 'Entendi',
 
   'menu.archive': 'Arquivo',
-  'menu.archiveSub': 'Unidades',
   'archive.title': 'Arquivo · Catálogo de unidades',
   'common.back': 'Voltar',
   // Logros

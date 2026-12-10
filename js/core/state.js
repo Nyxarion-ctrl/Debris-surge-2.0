@@ -40,13 +40,16 @@ export function setViewport(w, h, dpr) {
   G.H = h;
   G.dpr = dpr;
   // Escala del mundo. En celulares en vertical (ancho < 600 px y pantalla alargada) se
-  // aprovecha un 8 % más: el anillo de escape sigue cabiendo de lado a lado. En
+  // aprovecha un 14 % más: el anillo de escape roza los bordes laterales (las piezas
+  // expulsadas estallan justo en el borde) y se gana campo útil arriba y abajo. En
   // horizontal no, porque el HUD ocupa arriba y abajo.
   const m = Math.min(w, h);
-  G.U = w < 600 && h / w > 1.3 ? Math.min(w * 1.08, h * 0.6) : m;
+  const phonePortrait = w < 600 && h / w > 1.3;
+  G.U = phonePortrait ? Math.min(w * 1.14, h * 0.62) : m;
   // Tamaño de las piezas (naves, debris, meteoros, tóxicos): en pantallas pequeñas
-  // crecen hasta un 30 % para verse y tocarse bien; en PC quedan igual (1).
-  G.ES = Math.min(1.3, Math.max(1, Math.sqrt(720 / G.U)));
+  // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
+  // resto); en PC quedan igual (1).
+  G.ES = Math.min(phonePortrait ? 1.42 : 1.3, Math.max(1, Math.sqrt(820 / G.U)));
   G.cx = w / 2;
   G.cy = h / 2;
   G.halfW = w / 2 / G.U;

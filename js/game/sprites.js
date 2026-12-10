@@ -19,6 +19,7 @@ import { ANCIENT } from './art/ancient.js';
 import { LEGENDARY } from './art/legendary.js';
 import { TOXIC } from './art/toxic.js';
 import { METEOR } from './art/meteor.js';
+import { HULKS, CORES } from './art/heavy.js';
 
 const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...TOXIC, ...METEOR };
 
@@ -286,7 +287,9 @@ export function debrisSprite(type, variant, pxR) {
   g.scale(bucket, bucket);
   const seed = [...type.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + variant * 977;
   const lw = 1.6 / bucket;
-  const art = ART[type.id];
+  // Cascos y núcleos: 6 diseños por familia (la variante elige el diseño)
+  const fam = type.id === 'hulk' ? HULKS : type.id === 'unstable' ? CORES : null;
+  const art = fam ? fam[variant % fam.length] : ART[type.id];
   if (art) art(g, rng(seed), lw);
   else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
   cache.set(key, c);

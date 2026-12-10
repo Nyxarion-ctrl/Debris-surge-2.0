@@ -4,6 +4,7 @@ import { createPool, swapRemove } from '../core/pool.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js';
+import { HULK_ANIM, CORE_ANIM } from './art/heavy.js';
 import { initHazard } from './hazardfx.js';
 
 // Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js).
@@ -37,8 +38,9 @@ for (const d of HAZARD_DESIGNS) {
 export const TYPES = {
   ...COLLECTIBLES,
   ...HAZARDS,
-  hulk: { id: 'hulk', r: 0.03, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2 },
-  unstable: { id: 'unstable', r: 0.02, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5 },
+  // designs: cuántos diseños tiene la familia (la variante elige uno) · animV: animación de cada uno
+  hulk: { id: 'hulk', r: 0.03, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 6, animV: HULK_ANIM },
+  unstable: { id: 'unstable', r: 0.02, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
   pu_field: { id: 'pu_field', r: 0.016, mass: 0.8, pts: 30, weight: 1.2, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2 },
   pu_shield: { id: 'pu_shield', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'shield', color: '#34d399', minWave: 2 },
   pu_over: { id: 'pu_over', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3 },
@@ -92,7 +94,7 @@ export function spawn(G, type, inRing = false) {
   d.type = type;
   d.r = type.r * G.ES;
   d.mass = type.mass;
-  d.variant = (Math.random() * VARIANTS) | 0;
+  d.variant = (Math.random() * (type.designs ?? VARIANTS)) | 0;
   d.seed = Math.random();
   d.rot = rand(0, TAU);
   const spin = type.anim?.spin;

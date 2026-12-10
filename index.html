@@ -624,24 +624,26 @@
   <div id="hud" class="hud" hidden>
     <div class="hud__flash" data-hud="flash"></div>
     <div class="hud__top">
-      <div class="hud-card hud-score">
+      <div class="hud-score">
         <span class="hud-label" data-i18n="hud.score"></span>
         <strong class="hud-value" data-hud="score">0</strong>
         <span class="hud-sub"><span data-i18n="hud.best"></span> <b data-hud="best">0</b></span>
       </div>
       <div class="hud-center">
-        <div class="wave-pill" data-hud="wavePill"><span data-hud="wave"></span><i></i><span data-hud="phase"></span></div>
-        <div class="orbit-meter" data-hud="meter">
-          <div class="orbit-meter__head"><span data-i18n="hud.orbit"></span><b data-hud="sat">0%</b></div>
-          <div class="orbit-meter__bar"><i data-hud="satFill"></i></div>
+        <div class="hud-meter" data-hud="meter">
+          <div class="hud-meter__row">
+            <span class="hud-wave" data-hud="wavePill"><i></i><span data-hud="wave"></span><em data-hud="phase"></em></span>
+            <span class="hud-meter__sat"><span class="hud-meter__lab" data-i18n="hud.orbit"></span><b data-hud="sat">0%</b></span>
+          </div>
+          <div class="hud-meter__bar"><i data-hud="satFill"></i></div>
         </div>
       </div>
       <div class="hud-right">
-        <div class="hud-card hud-status">
+        <div class="hud-status">
           <div class="hud-lives" data-hud="lives"></div>
           <div class="hud-time" data-hud="time" hidden>1:30</div>
         </div>
-        <button class="icon-btn" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
+        <button class="hud-pause" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
       </div>
     </div>
     <div class="hud-combo" data-hud="combo">
@@ -653,7 +655,7 @@
     <div class="hud-achs" data-hud="achs"></div>
     <div class="hud__bottom">
       <div class="energy">
-        <div class="energy__head"><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd>Space</kbd></span></div>
+        <div class="energy__head"><svg class="i"><use href="#i-pulse"/></svg><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd>Space</kbd></span></div>
         <div class="energy__bar"><i data-hud="energy"></i></div>
       </div>
       <div class="ctrls">
@@ -666,7 +668,6 @@
   <!-- ============ MENÚ PRINCIPAL ============ -->
   <section class="screen screen--menu" data-screen="menu">
     <header class="topbar">
-      <div class="status-pill mono"><i></i>O.R.B.I.T. <span>· online</span></div>
       <div class="topbar__actions">
         <button class="icon-btn" data-action="open" data-target="settings" data-i18n-aria="menu.settings"><svg class="i"><use href="#i-gear"/></svg></button>
       </div>
@@ -676,22 +677,14 @@
       <!-- Identidad -->
       <div class="hero">
         <div class="emblem"><canvas data-preview="emblem"></canvas></div>
-        <p class="pill mono"><i></i>Sector 7 · 2041</p>
         <h1 class="title"><span class="title__row"><span class="title__a">Debris</span><span class="title__ver mono">2.0</span></span><span class="title__b">Surge</span></h1>
         <p class="tagline" data-i18n="menu.tagline"></p>
-        <ul class="legend">
-          <li style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><span data-i18n="howto.absorb"></span></li>
-          <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-pulse"/></svg></span><span data-i18n="howto.expel"></span></li>
-          <li style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><span data-i18n="howto.protect"></span></li>
-        </ul>
       </div>
 
       <!-- Consola de misión -->
       <div class="panel panel--glow console">
-        <i class="corners" aria-hidden="true"></i>
         <header class="console__head">
-          <span class="label mono">Modo de misión</span>
-          <span class="live mono"><i></i>Ready</span>
+          <span class="label mono" data-i18n="menu.modeLabel">Modo de misión</span>
         </header>
 
         <div class="modes" role="group">
@@ -723,18 +716,18 @@
         <div class="launch-wrap">
           <button class="launch" data-action="play">
             <span class="launch__core"><svg class="i"><use href="#i-play"/></svg></span>
-            <span class="launch__text"><b data-i18n="menu.play"></b><small class="mono">Launch · O.R.B.I.T.</small></span>
+            <span class="launch__text"><b data-i18n="menu.play"></b></span>
             <span class="launch__chev" aria-hidden="true"><i></i><i></i><i></i></span>
           </button>
         </div>
 
         <nav class="dock">
-          <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="dock__n mono">01</span><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b><small class="mono" data-i18n="menu.hangarSub"></small></button>
-          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="dock__n mono">02</span><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b data-i18n="ach.title"></b><small class="mono" data-i18n="menu.achSub"></small></button>
-          <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="dock__n mono">03</span><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b data-i18n="mis.title"></b><small class="mono" data-i18n="menu.misSub"></small><i class="dock__badge mono" data-mis-badge hidden></i></button>
-          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="dock__n mono">04</span><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b><small class="mono" data-i18n="menu.archiveSub"></small></button>
-          <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="dock__n mono">05</span><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b data-i18n="rk.title"></b><small class="mono" data-i18n="menu.rkSub"></small></button>
-          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="dock__n mono">06</span><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><small class="mono" data-i18n="menu.howtoSub"></small></button>
+          <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b></button>
+          <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b data-i18n="ach.title"></b></button>
+          <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b data-i18n="mis.title"></b><i class="dock__badge mono" data-mis-badge hidden></i></button>
+          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b></button>
+          <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b data-i18n="rk.title"></b></button>
+          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b></button>
         </nav>
       </div>
     </div>
