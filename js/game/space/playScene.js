@@ -11,6 +11,7 @@
 import { BALANCE as B } from '../../config/balance.js';
 import { wantPlanet, drawPlanetBody } from './planets.js';
 import { createNoise } from './noise.js';
+import { playNebula, nebulaVersion, drawLiveStars } from './starfield.js';
 
 const TAU = Math.PI * 2;
 
@@ -37,6 +38,11 @@ const ALPHA = 0.8;
 let orient = 'land';
 let belt = null;
 let rays = null;
+// Fondo de la partida horneado en UNA textura: nebulosa + velo oscuro + cinturón +
+// rayos de la estrella. Antes eran 4 capas a pantalla completa por fotograma (lo que más
+// cuesta en la GPU de un móvil); ahora es una sola. Se rehace solo al cambiar de tamaño.
+let base = null;
+let baseVer = -1;
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
 
@@ -132,6 +138,50 @@ export function buildPlayScene(G) {
   wantPlanet('home', B.geo.planetR * G.U * 2 * G.dpr * 1.2);
   belt = buildBelt(G, lay);
   rays = buildRays(Math.round(m * lay.sun.s * 2 * G.dpr));
+  base = null;
+}
+
+function buildBase(G) {
+  const lay = LAYOUT[orient];
+  const neb = playNebula(G);
+  const w = belt.width;
+  const h = belt.height;
+  const sx = w / (G.W * 1.08); // px del fondo por px CSS (cubre -4 %..104 % de la pantalla)
+  const c = base ?? canvas(w, h);
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  // nebulosa (cubre -3 %..103 %) colocada en el sistema del fondo
+  g.drawImage(neb, G.W * 0.01 * sx, G.H * 0.01 * sx, G.W * 1.06 * sx, G.H * 1.06 * sx);
+  g.fillStyle = 'rgba(3,5,14,.25)'; // en partida el cielo se atenúa: la acción manda
+  g.fillRect(0, 0, w, h);
+  g.globalAlpha = 0.9;
+  g.drawImage(belt, 0, 0);
+  g.globalAlpha = 0.64;
+  g.globalCompositeOperation = 'lighter';
+  const S = (rays.width / G.dpr) * sx;
+  g.drawImage(rays, (lay.sun.x * G.W + G.W * 0.04) * sx - S / 2, (lay.sun.y * G.H + G.H * 0.04) * sx - S / 2, S, S);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  base = c;
+  baseVer = nebulaVersion();
+}
+
+// Partida a pleno (sin fundido con el menú): fondo horneado + estrellas vivas + planetas
+export function drawPlayFast(ctx, G, rt, dt) {
+  if (!belt) return false;
+  if (!base || baseVer !== nebulaVersion()) buildBase(G);
+  const m = Math.min(G.W, G.H);
+  const d = G.dpr;
+  const px = -G.sat.x * m * 0.2 * 0.035;
+  const py = -G.sat.y * m * 0.2 * 0.035;
+  ctx.drawImage(base, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
+  drawLiveStars(ctx, G, rt, dt);
+  drawPlayBodies(ctx, G, rt, 1);
+  return true;
 }
 
 // Estación orbital diminuta: anillo con radios que gira y una baliza roja que parpadea
@@ -173,8 +223,6 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
-  const a = alpha * ALPHA;
-  const frozen = G.quality === 'low' || G.opt?.bgAnim === false; // en móvil los planetas de fondo no giran: ahorra batería
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
 
   // Estrella lejana asomando por el borde (detrás de todo)
@@ -193,7 +241,17 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
     ctx.drawImage(belt, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
   }
   ctx.globalAlpha = 1;
-  // Planetas exclusivos de la partida (opacos por dentro: sin parpadeo)
+  drawPlayBodies(ctx, G, rt, alpha);
+}
+
+// Planetas exclusivos de la partida (opacos por dentro: sin parpadeo) y la estación
+function drawPlayBodies(ctx, G, rt, alpha) {
+  const lay = LAYOUT[orient];
+  const m = Math.min(G.W, G.H);
+  const d = G.dpr;
+  const a = alpha * ALPHA;
+  const frozen = G.quality === 'low' || G.opt?.bgAnim === false; // en móvil los planetas de fondo no giran: ahorra batería
+  const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
   for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];
     const [px, py] = par(p.depth);

@@ -28,10 +28,16 @@ export function createScreens(cb, G) {
   const pauseUi = createPause(screens.pause, G, cb.getSave);
   let wipeArmed = 0;
   let current = null;
-  let back = 'menu';
+  // Pila de navegación: cada «abrir» apila la pantalla actual y «volver» la desapila.
+  // Con una sola variable, Ajustes → Manual → volver → volver se quedaba atrapado en Ajustes.
+  const stack = [];
+  let navBack = false;
   let mode = 'normal';
 
   function show(name) {
+    // Las pantallas raíz (menú, pausa, fin de partida, juego) vacían la pila salvo al volver
+    if (!navBack && (!name || ['menu', 'pause', 'over'].includes(name))) stack.length = 0;
+    navBack = false;
     for (const k in screens) screens[k].classList.toggle('is-active', k === name);
     current = name;
     document.body.dataset.screen = name ?? 'game';
@@ -50,8 +56,14 @@ export function createScreens(cb, G) {
   const actions = {
     play: () => cb.play(mode),
     mode: (b) => setMode(b.dataset.mode),
-    open: (b) => { back = current; show(b.dataset.target); },
-    back: () => show(back),
+    open: (b) => {
+      if (current && current !== b.dataset.target) stack.push(current);
+      show(b.dataset.target);
+    },
+    back: () => {
+      navBack = true;
+      show(stack.pop() ?? (G.phase === 'paused' ? 'pause' : 'menu'));
+    },
     pause: cb.pause,
     resume: cb.resume,
     restart: cb.restart,
@@ -77,7 +89,7 @@ export function createScreens(cb, G) {
         b.querySelector('[data-wipe-label]').textContent = t('set.resetBtn');
       }, 4000);
     },
-    howtoDone: () => { cb.howtoDone(); show(back); },
+    howtoDone: () => { cb.howtoDone(); actions.back(); },
     pick: (b) => hangar.select(b.dataset.id),
     hview: (b) => hangar.view(b.dataset.view),
     equip: () => hangar.equip(),

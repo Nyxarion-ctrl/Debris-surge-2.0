@@ -10,7 +10,7 @@ import { TAU } from './physics.js';
 import { buildStarfield, drawStarfield, warmStarfield } from './space/starfield.js';
 import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
-import { buildPlayScene, drawPlayScene } from './space/playScene.js';
+import { buildPlayScene, drawPlayScene, drawPlayFast } from './space/playScene.js';
 import { tickPointer } from './space/pointer.js';
 import { drawSection, SECTION_SCENES, resetSections } from './space/sections.js';
 
@@ -48,7 +48,9 @@ export function drawSky(ctx, G, rt, dt) {
     cover = Math.max(cover, secMix[id]);
   }
   // Con una sección del todo visible no se pinta el cielo del menú (ahorra trabajo)
-  if (cover < 1) {
+  if (cover < 1 && menuMix === 0 && drawPlayFast(ctx, G, rt, dt)) {
+    // partida a pleno: fondo horneado en una sola capa (ver playScene.drawPlayFast)
+  } else if (cover < 1) {
     drawStarfield(ctx, G, rt, dt, menuMix);
     if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix);
     if (menuMix > 0) drawMenuScene(ctx, G, rt, dt, menuMix);

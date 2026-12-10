@@ -80,7 +80,9 @@ on('ability', () => buzz(25));
 // Calidad: «Automática» la decide el gobernador de rendimiento (empieza en detalle alto;
 // en táctiles con poca memoria, con algo menos de resolución) y se adapta al dispositivo.
 const gov = createGovernor({
-  level: save.perfLevel >= 0 ? save.perfLevel : (isTouch && (navigator.deviceMemory ?? 4) <= 3 ? 1 : 0),
+  // Teléfonos (táctil y pantalla pequeña): empiezan con algo menos de resolución interna,
+  // que en pantallas de alta densidad no se nota y libera mucho trabajo de GPU
+  level: save.perfLevel >= 0 ? save.perfLevel : isTouch && (Math.min(screen.width, screen.height) < 600 || (navigator.deviceMemory ?? 4) <= 3) ? 1 : 0,
   onChange: (lv) => {
     store.set('perfLevel', lv);
     if (save.quality === 'auto') applyQuality();
@@ -245,7 +247,10 @@ let fpsT = 0;
 let fpsN = 0;
 function render(dt) {
   rt += dt;
-  if (G.phase === 'playing' && save.quality === 'auto' && !loop.paused) gov.tick(performance.now());
+  // Se mide donde se dibuja el cielo completo (partida y portada del menú); las secciones
+  // del menú lo tapan y siempre van sobradas, así que no cuentan
+  const heavy = G.phase === 'playing' || (G.phase === 'menu' && document.body.dataset.screen === 'menu');
+  if (heavy && save.quality === 'auto' && !loop.paused) gov.tick(performance.now());
   else gov.hold(1.5);
   if (save.fps) {
     fpsN++;

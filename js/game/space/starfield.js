@@ -238,9 +238,27 @@ function buildStars(G) {
   flareIdx = fl;
 }
 
+// Cielo de la partida ya generado (para hornearlo con el resto del fondo) y su versión:
+// cambia cada vez que se regenera, así quien lo hornea sabe cuándo rehacerlo
+let nebVer = 0;
+export function playNebula(G) {
+  if (!nebulaPlay) {
+    nebulaPlay = buildNebula(G, true);
+    nebVer++;
+  }
+  return nebulaPlay;
+}
+export const nebulaVersion = () => nebVer;
+
+// Solo estrellas vivas y fugaces (el fondo horneado de la partida ya lleva la nebulosa)
+export function drawLiveStars(ctx, G, rt, dt) {
+  drawStars(ctx, G, rt, 0);
+  drawMeteors(ctx, G, dt, 0);
+}
+
 // Genera ya el cielo de la partida (se llama durante la pantalla de carga)
 export function warmStarfield(G) {
-  if (!nebulaPlay) nebulaPlay = buildNebula(G, true);
+  playNebula(G);
 }
 
 // La nebulosa solo depende del tamaño en px CSS y de la calidad: si solo cambia la
@@ -253,9 +271,10 @@ export function buildStarfield(G) {
     nebula = buildNebula(G);
     // El cielo de la partida se genera después, en un momento libre (no en la carga)
     nebulaPlay = null;
+    nebVer++;
     const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback : (f) => setTimeout(f, 400);
     idle(() => {
-      if (nebKey === key && !nebulaPlay) nebulaPlay = buildNebula(G, true);
+      if (nebKey === key) playNebula(G);
     }, { timeout: 2500 });
   }
   buildStars(G);
@@ -453,7 +472,7 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
   // Cada fase tiene su propio cielo; al cambiar de fase se funden
   if (menuMix > 0.001) ctx.drawImage(nebula, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
   if (play > 0.001) {
-    if (!nebulaPlay) nebulaPlay = buildNebula(G, true); // por si se juega antes de tenerlo
+    playNebula(G); // por si se juega antes de tenerlo
     ctx.globalAlpha = menuMix > 0.001 ? play : 1;
     ctx.drawImage(nebulaPlay, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
     ctx.globalAlpha = 1;

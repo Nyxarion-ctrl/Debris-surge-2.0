@@ -60,10 +60,14 @@
 .title__a, .title__b { -webkit-background-clip: text; background-clip: text; color: transparent; }
 .title__a { background-image: linear-gradient(180deg, #f0fdff 10%, #67e8f9 55%, #0891b2); filter: drop-shadow(0 0 22px rgba(34, 211, 238, .45)); }
 .title__b { background-image: linear-gradient(180deg, #fae8ff 10%, #c084fc 55%, #6d28d9); filter: drop-shadow(0 0 22px rgba(168, 85, 247, .45)); }
+/* La insignia va pegada a la palabra «Debris» (no al contenedor): siempre con su
+   separación, sea cual sea el ancho de pantalla */
+.title__row { position: relative; display: block; }
 .title__ver {
   position: absolute;
-  top: 4%;
-  right: -2.7em;
+  top: .2em;
+  left: 100%;
+  margin-left: .55em;
   padding: 4px 8px;
   border-radius: 6px;
   font-size: 12px;
@@ -199,8 +203,23 @@ body[data-mode='blitz'] .briefing { border-left-color: var(--warn); background: 
 body[data-mode='caos'] .record b { color: var(--danger); }
 
 /* ---------- Botón de lanzamiento ---------- */
-.launch-wrap { filter: drop-shadow(0 14px 22px var(--glow)); transition: filter .3s; }
-.launch-wrap:hover { filter: drop-shadow(0 18px 30px var(--glow)); }
+/* Resplandor como capa estática difuminada detrás del botón. Un drop-shadow sobre el botón
+   obligaba a re-rasterizar y re-difuminar todo el botón en cada frame por sus franjas
+   animadas (en móviles bajaba el menú a ~30 FPS). */
+.launch-wrap { position: relative; isolation: isolate; }
+.launch-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 4px -2px -8px;
+  z-index: -1;
+  border-radius: 16px;
+  background: var(--glow);
+  filter: blur(16px);
+  opacity: 1;
+  transition: opacity .3s, transform .3s;
+  pointer-events: none;
+}
+.launch-wrap:hover::before { opacity: 1; transform: translateY(4px) scale(1.03); }
 .launch {
   position: relative;
   display: flex;
@@ -321,7 +340,7 @@ body[data-mode='caos'] .record b { color: var(--danger); }
   .emblem canvas { width: 100px; height: 100px; }
   .hero .pill, .legend { display: none; }
   .title { font-size: clamp(44px, 13vw, 56px); }
-  .title__ver { right: -2.4em; font-size: 10px; }
+  .title__ver { font-size: 10px; margin-left: .7em; top: 0; }
   .tagline { font-size: 13px; }
   .console { padding: 16px; gap: 10px; }
   .mode { padding: 12px 4px 9px; gap: 6px; }
@@ -1069,7 +1088,10 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 /* =========================================================================
    Pausa: informe del vuelo en curso
    ========================================================================= */
-.pz { width: min(600px, 100%); display: grid; gap: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+/* La pausa no tiene scroll propio: desplaza la pantalla. Con scroll dentro del panel, su
+   marco y su línea de luz (capas absolutas) se quedaban fijos y cruzaban los botones.
+   margin auto: centrada si cabe; si no cabe, arranca arriba y se puede recorrer entera. */
+.pz { width: min(600px, 100%); display: grid; gap: 16px; margin: auto 0; }
 .pz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .pz-kicker { display: inline-flex; align-items: center; gap: 8px; }
 .pz-kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 10px var(--warn); animation: blink 1.2s ease-in-out infinite; }
@@ -1121,6 +1143,25 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .pz-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pz-row .btn { gap: 8px; font-size: 12px; padding: 0 8px; }
 .pz-row .btn .i { width: 16px; height: 16px; }
+/* Botones secundarios de la pausa: cada uno con su color de función (reiniciar ámbar,
+   ajustes cian, menú violeta), relleno tintado, borde de color y brillo al pulsar */
+.pz-btn {
+  --c: var(--accent);
+  border-color: color-mix(in srgb, var(--c) 45%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 22%, transparent), color-mix(in srgb, var(--c) 7%, transparent)),
+    rgba(6, 10, 26, .85);
+  color: color-mix(in srgb, var(--c) 30%, #fff);
+  font-weight: 700;
+  letter-spacing: .08em;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 35%, transparent), 0 8px 22px -14px var(--c);
+}
+.pz-btn .i { color: var(--c); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 70%, transparent)); }
+.pz-btn:hover:not(:disabled) { border-color: var(--c); color: #fff; box-shadow: inset 0 0 0 1px var(--c), 0 10px 26px -10px var(--c); }
+.pz-btn:active:not(:disabled) { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 12%, transparent)), rgba(6, 10, 26, .9); }
+.pz-btn--retry { --c: #fbbf24; }
+.pz-btn--set { --c: #22d3ee; }
+.pz-btn--quit { --c: #c084fc; }
 .pz-hint { text-align: center; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 .is-touch .pz-hint { display: none; }
 @media (max-width: 520px) {

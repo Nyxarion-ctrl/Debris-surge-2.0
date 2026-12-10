@@ -927,6 +927,7 @@ function closeWorkers() {
 // =====================================================================================
 function buildSphere(body, S) {
   const { cfg, tex } = body;
+  body.compKey = ''; // el compuesto con alpha se rehace con la nueva esfera
   const R = S / 2;
   const n0 = S * S;
   const idx = new Int32Array(n0);
@@ -973,6 +974,10 @@ function buildSphere(body, S) {
 
   body.S = S;
   body.lut = { idx: idx.subarray(0, n), row: row.subarray(0, n), col: col.subarray(0, n), n };
+  // ¿Se nota el salto de un texel? (desplazamiento en el centro del disco, en px). Si es
+  // sub-píxel no hace falta interpolar dos fotogramas: la mitad de repintados y ninguna
+  // mezcla por frame (lo que más pesa en móviles).
+  body.interp = (S * Math.PI) / tex.w > 1.15;
   body.shadowC = shadowC;
   body.nightC = nightC;
   body.glowC = buildGlow(cfg, S);
@@ -1113,13 +1118,33 @@ function paintFrame(body, layer, f, offset) {
   f.off = offset;
 }
 
+// Presupuesto de repintados por frame entre todos los planetas: los re-pintados (subir un
+// disco entero a la GPU) se reparten en vez de coincidir en el mismo frame.
+let budget = 0;
+let budgetRt = -1;
+const BUDGET = 3;
+
 function advance(body, layer, pos) {
   const L2 = body[layer];
   const W = body.tex.w;
   const base = Math.floor(pos) % W;
   const next = (base + 1) % W;
+  if (!body.interp) {
+    // un solo fotograma: se actualiza al cruzar un texel (si queda presupuesto)
+    L2.frac = 0;
+    if (L2.a.off !== base && (budget > 0 || L2.a.off < 0)) {
+      budget--;
+      paintFrame(body, layer, L2.a, base);
+    }
+    return;
+  }
   L2.frac = pos - Math.floor(pos);
   if (L2.a.off === base && L2.b.off === next) return;
+  if (budget <= 0 && L2.a.off >= 0 && L2.b.off >= 0) {
+    L2.frac = 0; // sin presupuesto este frame: se queda quieto un instante
+    return;
+  }
+  budget -= 1;
   if (L2.b.off === base) {
     // Avanzó un texel: B pasa a ser A y solo se pinta el nuevo B
     const t = L2.a;
@@ -1132,6 +1157,10 @@ function advance(body, layer, pos) {
 }
 
 function refresh(body, rt, frozen) {
+  if (rt !== budgetRt) {
+    budgetRt = rt;
+    budget = BUDGET;
+  }
   const W = body.tex.w;
   const t = frozen ? 0 : rt;
   advance(body, 'surface', (t * body.cfg.spin * W) % W);
@@ -1156,14 +1185,17 @@ function mixCanvas(S) {
 // volvía de golpe: ese era el parpadeo de las nubes y brumas.
 function drawLayer(ctx, L2, x, y, d, alpha, additive) {
   const f = L2.frac;
-  if (additive) {
+  if (f < 0.01) {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(L2.a.c, x, y, d, d);
+  } else if (additive) {
     ctx.globalAlpha = alpha * (1 - f);
     ctx.drawImage(L2.a.c, x, y, d, d);
     ctx.globalAlpha = alpha * f;
     ctx.drawImage(L2.b.c, x, y, d, d);
-  } else if (f < 0.01) {
+  } else if (f > 0.99) {
     ctx.globalAlpha = alpha;
-    ctx.drawImage(L2.a.c, x, y, d, d);
+    ctx.drawImage(L2.b.c, x, y, d, d);
   } else {
     const S = L2.a.c.width;
     const m = mixCanvas(S);
@@ -1211,11 +1243,22 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   const ext = r * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
   const size = Math.ceil(ext * 2) + 4;
   let C = body.comp;
-  if (!C || C.width < size || C.width > size * 1.6) C = body.comp = canvas(Math.ceil(size * 1.15));
-  const g = C.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, size, size);
-  drawBodyRaw(g, body, size / 2, size / 2, r, 1, rt, frozen);
+  if (!C || C.width < size || C.width > size * 1.6) {
+    C = body.comp = canvas(Math.ceil(size * 1.15));
+    body.compKey = '';
+  }
+  // El lienzo compuesto solo se rehace cuando cambia: congelado (calidad baja) se pinta una
+  // vez; girando, a ~20 Hz (la rotación de fondo es lentísima: no se nota y ahorra 2/3)
+  const key = `${size}:${Math.round(r * 4)}:${frozen ? 1 : 0}`;
+  body.compTick = ((body.compTick ?? 0) + 1) % 3;
+  const reuse = body.compKey === key && (frozen || body.compTick !== 0);
+  if (!reuse) {
+    const g = C.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, size, size);
+    drawBodyRaw(g, body, size / 2, size / 2, r, 1, rt, frozen);
+    body.compKey = key;
+  }
   ctx.globalAlpha = alpha;
   ctx.drawImage(C, 0, 0, size, size, x - size / 2, y - size / 2, size, size);
   ctx.globalAlpha = 1;
