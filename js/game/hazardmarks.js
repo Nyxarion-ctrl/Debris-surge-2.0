@@ -1,0 +1,436 @@
+// INDICADORES DE PELIGRO: la "visión" de la nave marcando lo que puede dañarla.
+//
+// Tres amenazas, tres colores que no cambian nunca (se leen al instante):
+//   meteoro   ámbar  · retícula + trayectoria hasta el punto de impacto en el planeta
+//   tóxico    ácido  · retícula + símbolo de riesgo biológico (no tocar)
+//   inestable rojo   · retícula + mecha segmentada que se consume + radio de explosión
+// La FORMA de la retícula es la de la nave equipada (su sistema de visión): Recon usa
+// escuadras, Titan corchetes militares, Chrono un dial… y los puntos de fijación llevan el
+// color de la nave. Al acercarse la nave, la retícula se cierra y deja de girar: "fijado".
+//
+// Legibilidad sobre cualquier fondo o diseño: cada trazo se dibuja dos veces, primero un
+// contorno oscuro ancho y encima el color (igual que la señalética real).
+// Fuera de pantalla, un chevrón en el borde avisa por dónde entra un meteoro.
+import { BALANCE as B } from '../config/balance.js';
+import { TAU } from './physics.js';
+
+const GEO = B.geo;
+const THREAT = {
+  meteor: { c: '#fb923c', hi: '#fed7aa' },
+  toxic: { c: '#a3e635', hi: '#ecfccb' },
+  unstable: { c: '#f43f5e', hi: '#fecdd3' },
+};
+const INK = 'rgba(2,6,23,.78)'; // contorno oscuro bajo cada trazo
+
+// Visión por modelo de nave: forma de la retícula y velocidad de giro en reposo
+const VISION = {
+  recon: { kind: 'brackets', spin: 0 },
+  phantom: { kind: 'diamond', spin: 0.6 },
+  volt: { kind: 'hexjag', spin: 1.2 },
+  nova: { kind: 'sun', spin: 0.5 },
+  titan: { kind: 'lock', spin: 0 },
+  aurora: { kind: 'tri', spin: 0.9 },
+  warden: { kind: 'hex', spin: 0.7 },
+  chrono: { kind: 'dial', spin: 0 },
+  quantum: { kind: 'orbit', spin: 1 },
+  seraph: { kind: 'star', spin: 0.4 },
+};
+
+export function threatOf(d) {
+  if (d.type.fuse) return 'unstable';
+  if (d.type.group === 'meteor' || d.ballistic) return 'meteor';
+  if (d.type.group === 'toxic') return 'toxic';
+  return null;
+}
+
+// ─── Formas de retícula (en mundo, centro 0,0 tras translate/rotate) ──────────────
+function reticle(g, kind, R) {
+  g.beginPath();
+  switch (kind) {
+    case 'brackets': { // cuatro escuadras
+      const l = R * 0.42;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        g.moveTo(sx * R, sy * (R - l));
+        g.lineTo(sx * R, sy * R);
+        g.lineTo(sx * (R - l), sy * R);
+      }
+      break;
+    }
+    case 'lock': { // corchetes militares + marcas de mira hacia dentro
+      const l = R * 0.5;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        g.moveTo(sx * R, sy * (R - l));
+        g.lineTo(sx * R, sy * R);
+        g.lineTo(sx * (R - l), sy * R);
+      }
+      for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        g.moveTo(x * R * 1.18, y * R * 1.18);
+        g.lineTo(x * R * 0.8, y * R * 0.8);
+      }
+      break;
+    }
+    case 'diamond': { // rombo fino con huecos en los vértices
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU;
+        const b = ((i + 1) / 4) * TAU;
+        const ax = Math.cos(a) * R * 1.15;
+        const ay = Math.sin(a) * R * 1.15;
+        const bx = Math.cos(b) * R * 1.15;
+        const by = Math.sin(b) * R * 1.15;
+        g.moveTo(ax + (bx - ax) * 0.18, ay + (by - ay) * 0.18);
+        g.lineTo(ax + (bx - ax) * 0.82, ay + (by - ay) * 0.82);
+      }
+      break;
+    }
+    case 'hex':
+    case 'hexjag': { // hexágono en segmentos (hexjag: con púas eléctricas)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        const b = ((i + 1) / 6) * TAU;
+        const ax = Math.cos(a) * R;
+        const ay = Math.sin(a) * R;
+        const bx = Math.cos(b) * R;
+        const by = Math.sin(b) * R;
+        g.moveTo(ax + (bx - ax) * 0.15, ay + (by - ay) * 0.15);
+        g.lineTo(ax + (bx - ax) * 0.85, ay + (by - ay) * 0.85);
+        if (kind === 'hexjag' && i % 2 === 0) {
+          g.moveTo(ax, ay);
+          g.lineTo(ax * 1.28, ay * 1.28);
+        }
+      }
+      break;
+    }
+    case 'sun': { // corona: arcos con 8 rayos cortos
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU + 0.25;
+        g.moveTo(Math.cos(a) * R, Math.sin(a) * R);
+        g.arc(0, 0, R, a, a + 1.0);
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        g.moveTo(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12);
+        g.lineTo(Math.cos(a) * R * 1.32, Math.sin(a) * R * 1.32);
+      }
+      break;
+    }
+    case 'tri': { // triángulo de prisma con vértices abiertos
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU - Math.PI / 2;
+        const b = ((i + 1) / 3) * TAU - Math.PI / 2;
+        const ax = Math.cos(a) * R * 1.18;
+        const ay = Math.sin(a) * R * 1.18;
+        const bx = Math.cos(b) * R * 1.18;
+        const by = Math.sin(b) * R * 1.18;
+        g.moveTo(ax + (bx - ax) * 0.12, ay + (by - ay) * 0.12);
+        g.lineTo(ax + (bx - ax) * 0.88, ay + (by - ay) * 0.88);
+      }
+      break;
+    }
+    case 'dial': { // esfera de reloj: cuatro arcos y 12 marcas (4 largas)
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU + 0.22;
+        g.moveTo(Math.cos(a) * R, Math.sin(a) * R);
+        g.arc(0, 0, R, a, a + 1.12);
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        const r0 = i % 3 ? R * 1.08 : R * 1.02;
+        const r1 = i % 3 ? R * 1.18 : R * 1.32;
+        g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      }
+      break;
+    }
+    case 'orbit': { // dos órbitas inclinadas, cada una con un hueco
+      for (const tilt of [0.5, -0.5]) {
+        const a0 = tilt > 0 ? 0.2 : Math.PI + 0.2;
+        const ex = Math.cos(a0) * R * 1.12;
+        const ey = Math.sin(a0) * R * 0.5;
+        g.moveTo(ex * Math.cos(tilt) - ey * Math.sin(tilt), ex * Math.sin(tilt) + ey * Math.cos(tilt));
+        g.ellipse(0, 0, R * 1.12, R * 0.5, tilt, a0, a0 + TAU - 0.4);
+      }
+      break;
+    }
+    case 'star': { // halo con cuatro puntas de estrella
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU + 0.35;
+        g.moveTo(Math.cos(a) * R, Math.sin(a) * R);
+        g.arc(0, 0, R, a, a + 0.87);
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        g.moveTo(c * R * 1.1 - s * R * 0.09, s * R * 1.1 + c * R * 0.09);
+        g.lineTo(c * R * 1.45, s * R * 1.45);
+        g.lineTo(c * R * 1.1 + s * R * 0.09, s * R * 1.1 - c * R * 0.09);
+      }
+      break;
+    }
+  }
+}
+
+// Trazo legible: contorno oscuro + color
+function inked(g, col, w, alpha) {
+  g.globalAlpha = alpha * 0.85;
+  g.strokeStyle = INK;
+  g.lineWidth = w * 2.6;
+  g.stroke();
+  g.globalAlpha = alpha;
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.stroke();
+}
+
+// ─── Símbolos de amenaza (chip con fondo oscuro, siempre derecho) ─────────────────
+function chip(g, kind, x, y, t, col, alpha, lw) {
+  g.globalAlpha = alpha;
+  g.fillStyle = INK;
+  g.beginPath();
+  g.arc(x, y, t * 1.18, 0, TAU);
+  g.fill();
+  g.strokeStyle = col;
+  g.lineWidth = lw * 1.1;
+  g.stroke();
+  g.fillStyle = col;
+  g.strokeStyle = col;
+  if (kind === 'meteor') {
+    // cometa: cabeza y tres colas en diagonal
+    g.beginPath();
+    g.arc(x + t * 0.32, y + t * 0.32, t * 0.3, 0, TAU);
+    g.fill();
+    g.lineWidth = lw * 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const o of [-0.26, 0, 0.26]) {
+      g.moveTo(x + t * (0.08 + o), y + t * (0.08 - o));
+      g.lineTo(x - t * (0.62 - o * 0.5), y - t * (0.62 + o * 0.5));
+    }
+    g.stroke();
+    g.lineCap = 'butt';
+  } else if (kind === 'toxic') {
+    // riesgo biológico simplificado: tres lóbulos alrededor de un anillo
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU - Math.PI / 2;
+      g.beginPath();
+      g.arc(x + Math.cos(a) * t * 0.42, y + Math.sin(a) * t * 0.42, t * 0.27, 0, TAU);
+      g.fill();
+    }
+    g.fillStyle = INK;
+    g.beginPath();
+    g.arc(x, y, t * 0.2, 0, TAU);
+    g.fill();
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(x, y, t * 0.1, 0, TAU);
+    g.fill();
+  } else {
+    // inestable: rayo
+    g.beginPath();
+    g.moveTo(x + t * 0.12, y - t * 0.72);
+    g.lineTo(x - t * 0.36, y + t * 0.08);
+    g.lineTo(x - t * 0.02, y + t * 0.08);
+    g.lineTo(x - t * 0.14, y + t * 0.72);
+    g.lineTo(x + t * 0.36, y - t * 0.12);
+    g.lineTo(x + t * 0.02, y - t * 0.12);
+    g.closePath();
+    g.fill();
+  }
+}
+
+// ─── Dibujo principal (llamado desde el renderer, en coordenadas de mundo) ──────────
+// view = { G, world, toScreen(x,y) → [px,py] en px de dispositivo, cw, ch }
+export function drawHazardMarks(g, view, rt, lw) {
+  const { G } = view;
+  const sk = G.skin;
+  const vis = VISION[sk?.model] ?? VISION.recon;
+  const acc = sk?.colors?.a ?? '#22d3ee';
+  const sx = G.sat.x;
+  const sy = G.sat.y;
+  const reach = (G.fieldR || 0.1) * 2.6;
+  const offscreen = [];
+  view.world();
+  for (const d of G.debris) {
+    if (d.dead || d.state === 'expelled' || d.state === 'absorbing') continue;
+    const kind = threatOf(d);
+    if (!kind) continue;
+    const T = THREAT[kind];
+    const dist = Math.hypot(d.x - sx, d.y - sy);
+    const near = Math.max(0, Math.min(1, 1 - dist / reach));
+    const lock = near * near * (3 - 2 * near); // suave
+    const beat = 0.5 + 0.5 * Math.sin(rt * (2.2 + near * 7) + d.seed * 6);
+
+    // fuera de pantalla: chevrón en el borde (se dibuja al final, en px)
+    const [px, py] = view.toScreen(d.x, d.y);
+    if (px < 0 || py < 0 || px > view.cw || py > view.ch) {
+      offscreen.push([px, py, T.c, beat]);
+      continue;
+    }
+
+    // Meteoro: trayectoria hasta el impacto en el planeta
+    if (kind === 'meteor' && d.ballistic) meteorPath(g, d, T, rt, lw, near);
+    // Retícula con la visión de la nave: se cierra y se detiene al fijar
+    const R = Math.min(d.r * 1.45 + 0.006, 0.04) * (1.35 - 0.35 * lock);
+    // Inestable: mecha por dentro de la retícula + radio de la explosión
+    if (kind === 'unstable' && d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R * 0.74);
+
+    const rot = vis.spin ? (rt * vis.spin + d.seed * TAU) * (1 - lock) : 0;
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    view.world();
+    g.transform(c, s, -s, c, d.x, d.y);
+    reticle(g, vis.kind, R);
+    inked(g, T.c, lw * (1.15 + lock * 0.85), Math.min(1, 0.6 + 0.2 * beat + 0.3 * near));
+    // puntos de fijación con el color de la nave (aparecen al acercarse)
+    if (lock > 0.05) {
+      g.globalAlpha = lock;
+      g.fillStyle = acc;
+      for (let i = 0; i < 2; i++) {
+        const a = Math.PI / 4 + i * Math.PI;
+        g.beginPath();
+        g.arc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, lw * 1.6, 0, TAU);
+        g.fill();
+      }
+    }
+    view.world();
+    // chip con el símbolo de la amenaza (arriba a la derecha, siempre derecho)
+    const t = 0.0068 * G.ES * (1 + 0.1 * beat + 0.15 * near);
+    const ext = vis.kind === 'tri' || vis.kind === 'star' || vis.kind === 'orbit' ? 1.35 : 1.2;
+    const off = R * ext + t * 1.3;
+    chip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near), lw);
+  }
+  g.globalAlpha = 1;
+  if (offscreen.length) edgeChevrons(g, view, offscreen, rt);
+  view.world();
+}
+
+function meteorPath(g, d, T, rt, lw, near) {
+  const v = Math.hypot(d.vx, d.vy) || 1;
+  const ux = d.vx / v;
+  const uy = d.vy / v;
+  // ¿la trayectoria cruza el planeta? (rayo contra círculo)
+  const b = d.x * ux + d.y * uy;
+  const cc = d.x * d.x + d.y * d.y - GEO.planetR * GEO.planetR;
+  const disc = b * b - cc;
+  if (b > 0 || disc < 0) return; // se aleja o no lo toca: sin aviso de impacto
+  const s = -b - Math.sqrt(disc);
+  const ix = d.x + ux * s;
+  const iy = d.y + uy * s;
+  const x0 = d.x + ux * d.r * 1.8;
+  const y0 = d.y + uy * d.r * 1.8;
+  const a = 0.55 + 0.25 * near;
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.lineTo(ix, iy);
+  g.globalAlpha = a * 0.7;
+  g.strokeStyle = INK;
+  g.lineWidth = lw * 3.4;
+  g.stroke();
+  // guiones que avanzan hacia el planeta
+  g.setLineDash([0.011, 0.009]);
+  g.lineDashOffset = -rt * 0.05;
+  g.globalAlpha = a;
+  g.strokeStyle = T.c;
+  g.lineWidth = lw * 1.4;
+  g.stroke();
+  g.setLineDash([]);
+  // punto de impacto: arco sobre la superficie y cruz que late
+  const ang = Math.atan2(iy, ix);
+  const p = 0.5 + 0.5 * Math.sin(rt * 9);
+  g.beginPath();
+  g.arc(0, 0, GEO.planetR * 1.04, ang - 0.32, ang + 0.32);
+  g.globalAlpha = 0.8;
+  g.strokeStyle = INK;
+  g.lineWidth = lw * 4;
+  g.stroke();
+  g.globalAlpha = 0.55 + 0.45 * p;
+  g.strokeStyle = T.c;
+  g.lineWidth = lw * 2;
+  g.stroke();
+  const k = 0.006;
+  g.beginPath();
+  g.moveTo(ix - k, iy - k);
+  g.lineTo(ix + k, iy + k);
+  g.moveTo(ix + k, iy - k);
+  g.lineTo(ix - k, iy + k);
+  inked(g, T.hi, lw * 1.4, 0.6 + 0.4 * p);
+}
+
+function fuse(g, d, T, rt, lw, sx, sy, R) {
+  const f = Math.max(0, d.fuse / B.unstable.fuse);
+  const N = 12;
+  const lit = Math.ceil(f * N);
+  const crit = f < 0.3;
+  const blink = crit ? 0.55 + 0.45 * Math.sin(rt * 22) : 1;
+  // mecha: 12 segmentos que se apagan; amarillo → rojo según se consume
+  const col = f > 0.6 ? '#facc15' : f > 0.3 ? '#fb923c' : T.c;
+  g.lineCap = 'butt';
+  for (let i = 0; i < N; i++) {
+    const a = -Math.PI / 2 + (i / N) * TAU + 0.05;
+    g.beginPath();
+    g.arc(d.x, d.y, R, a, a + TAU / N - 0.1);
+    if (i < lit) inked(g, col, lw * 2.2, blink);
+    else {
+      g.globalAlpha = 0.35;
+      g.strokeStyle = INK;
+      g.lineWidth = lw * 2.2;
+      g.stroke();
+    }
+  }
+  // radio de explosión: aparece cuando queda la mitad y se marca si la nave está dentro
+  if (f < 0.5) {
+    const BR = B.unstable.r;
+    const inside = Math.hypot(sx - d.x, sy - d.y) < BR;
+    g.beginPath();
+    g.arc(d.x, d.y, BR, 0, TAU);
+    g.setLineDash([0.008, 0.012]);
+    g.lineDashOffset = rt * 0.03;
+    g.globalAlpha = (inside ? 0.75 : 0.32) * (1 - f) * blink;
+    g.strokeStyle = T.c;
+    g.lineWidth = lw * (inside ? 1.8 : 1.1);
+    g.stroke();
+    g.setLineDash([]);
+    if (inside) {
+      g.globalAlpha = 0.06 * blink;
+      g.fillStyle = T.c;
+      g.fill();
+    }
+  }
+}
+
+// Chevrones en el borde de la pantalla hacia lo que viene de fuera
+function edgeChevrons(g, view, list, rt) {
+  const { cw, ch, G } = view;
+  const m = 26 * G.dpr; // margen
+  const cx = cw / 2;
+  const cy = ch / 2;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [px, py, col, beat] of list) {
+    const dx = px - cx;
+    const dy = py - cy;
+    const k = Math.min((cx - m) / Math.abs(dx || 1e-6), (cy - m) / Math.abs(dy || 1e-6));
+    const x = cx + dx * k;
+    const y = cy + dy * k;
+    const a = Math.atan2(dy, dx);
+    const s = (9 + 2 * beat) * G.dpr;
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.beginPath();
+    g.moveTo(s, 0);
+    g.lineTo(-s * 0.6, -s * 0.75);
+    g.lineTo(-s * 0.25, 0);
+    g.lineTo(-s * 0.6, s * 0.75);
+    g.closePath();
+    g.globalAlpha = 0.85;
+    g.fillStyle = INK;
+    g.lineWidth = 4 * G.dpr;
+    g.strokeStyle = INK;
+    g.stroke();
+    g.globalAlpha = 0.7 + 0.3 * Math.sin(rt * 12);
+    g.fillStyle = col;
+    g.fill();
+    g.restore();
+  }
+}

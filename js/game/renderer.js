@@ -16,6 +16,7 @@ import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
 import { drawHazardFx } from './hazardfx.js';
+import { drawHazardMarks } from './hazardmarks.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -32,7 +33,6 @@ const ABILITY_VIEW = {
   active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
 };
 let VIEW_G = null;
-const HAZARD = '#f43f5e'; // rojo de peligro: no lo usa ninguna categoría de debris
 
 export function createRenderer(canvas, G) {
   VIEW_G = G;
@@ -54,6 +54,14 @@ export function createRenderer(canvas, G) {
   // Matriz de mundo (cámara + sacudida): [a b c d e f] en píxeles de dispositivo.
   const M = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, k: 1, roll: 0 };
   const world = () => ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+  // Vista para los indicadores de peligro: proyección a px de pantalla para los avisos de borde
+  const HAZARD_VIEW = {
+    G,
+    world,
+    toScreen: (x, y) => [M.e + M.a * x + M.c * y, M.f + M.b * x + M.d * y],
+    get cw() { return canvas.width; },
+    get ch() { return canvas.height; },
+  };
 
   function draw(rt, dt) {
     updateCamera(dt);
@@ -114,29 +122,6 @@ export function createRenderer(canvas, G) {
   function drawDebris(ctx, rt) {
     const lw = 1 / G.S;
     const k = M.k;
-    // Avisos: trayectoria de meteoros y mecha de inestables
-    for (const d of G.debris) {
-      if (d.dead) continue;
-      if (d.ballistic) {
-        const a = 0.25 + 0.2 * Math.sin(rt * 10);
-        ctx.strokeStyle = rgba('#fb923c', a);
-        ctx.lineWidth = lw * 1.4;
-        ctx.setLineDash([0.012, 0.012]);
-        ctx.beginPath();
-        ctx.moveTo(d.x, d.y);
-        const s = (Math.hypot(d.x, d.y) - GEO.planetR) / Math.hypot(d.vx, d.vy);
-        ctx.lineTo(d.x + d.vx * s, d.y + d.vy * s);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      } else if (d.type.fuse && d.state === 'orbit') {
-        const f = Math.max(0, d.fuse / B.unstable.fuse);
-        ctx.strokeStyle = rgba('#f43f5e', f < 0.3 ? 0.5 + 0.5 * Math.sin(rt * 20) : 0.7);
-        ctx.lineWidth = lw * 2;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r * 1.7, -Math.PI / 2, -Math.PI / 2 + f * TAU);
-        ctx.stroke();
-      }
-    }
     // Estela de entrada de los meteoros (en el sentido opuesto a su velocidad)
     ctx.globalCompositeOperation = 'lighter';
     for (const d of G.debris) {
@@ -168,49 +153,7 @@ export function createRenderer(canvas, G) {
     ctx.globalAlpha = 1;
     world();
     drawHazardFx(ctx, rt, lw);
-    drawHazardMarks(ctx, rt, lw);
-  }
-
-  // Indicador de peligro (tóxicos y meteoros): anillo rojo segmentado que gira y triángulo
-  // de aviso. Late más rápido y se marca más cuando la nave se acerca.
-  function drawHazardMarks(ctx, rt, lw) {
-    world();
-    const sx = G.sat.x;
-    const sy = G.sat.y;
-    const reach = (G.fieldR || 0.1) * 2.5;
-    ctx.strokeStyle = HAZARD;
-    ctx.fillStyle = HAZARD;
-    for (const d of G.debris) {
-      if (d.dead || !d.type.hazard || d.state === 'expelled') continue;
-      const near = Math.max(0, 1 - Math.hypot(d.x - sx, d.y - sy) / reach);
-      const p = 0.5 + 0.5 * Math.sin(rt * (2.4 + near * 6) + d.seed * 6);
-      const R = d.r * 1.7 + 0.005;
-      const a0 = rt * 1.1 + d.seed * TAU;
-      ctx.globalAlpha = Math.min(1, 0.45 + 0.25 * p + 0.35 * near);
-      ctx.lineWidth = lw * (1.5 + near * 1.2);
-      ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const a = a0 + (i * TAU) / 3;
-        ctx.moveTo(d.x + Math.cos(a) * R, d.y + Math.sin(a) * R);
-        ctx.arc(d.x, d.y, R, a, a + 1.35);
-      }
-      ctx.stroke();
-      // Triángulo de aviso con "!" (siempre derecho, arriba a la derecha de la pieza)
-      const t = 0.0085 * G.ES * (1 + 0.12 * p + 0.15 * near);
-      const bx = d.x + R * 0.78;
-      const by = d.y - R * 0.78;
-      ctx.beginPath();
-      ctx.moveTo(bx, by - t);
-      ctx.lineTo(bx + t * 0.98, by + t * 0.72);
-      ctx.lineTo(bx - t * 0.98, by + t * 0.72);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#1a0308';
-      ctx.fillRect(bx - t * 0.11, by - t * 0.42, t * 0.22, t * 0.62);
-      ctx.fillRect(bx - t * 0.11, by + t * 0.32, t * 0.22, t * 0.2);
-      ctx.fillStyle = HAZARD;
-    }
-    ctx.globalAlpha = 1;
+    drawHazardMarks(ctx, HAZARD_VIEW, rt, lw);
   }
 
   // La destrucción final: la nave tiembla/cambia según su secuencia hasta desaparecer

@@ -4,7 +4,7 @@
 //    existen aquí, lejanos y en los huecos que deja el HUD.
 //  · Zéfira, gigante de tormentas coral con huracán, relámpagos y dos lunas que la orbitan.
 //  · Una estrella lejana que asoma por un borde con rayos de luz suaves.
-//  · Un cinturón de asteroides que cruza el fondo en diagonal: rocas vivas que giran y avanzan.
+//  · Un cinturón de asteroides tenue que cruza el fondo en diagonal.
 //  · Una estación orbital diminuta que gira despacio con su baliza.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
@@ -48,87 +48,7 @@ let baseVer = -1;
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
 
-// Cinturón de asteroides. Antes eran 1.800 puntos horneados en el fondo: se veía como una
-// franja de manchas blancas fijas. Ahora:
-//  · el polvo difuso de la banda sigue horneado (es luz tenue, no necesita moverse)
-//  · las rocas son una capa VIVA: sprites sombreados (cara iluminada hacia la estrella,
-//    sombra, cráteres) que giran y avanzan por la banda; las del borde interior van más
-//    rápido (cizalla orbital) y las más grandes, más cerca, tienen más parallax
-//  · algunas rocas metálicas destellan al girar y captar la luz de la estrella
-//  · arena fina: puntos diminutos que derivan con el resto
-const ROCK_N = 8; // variantes de sprite
-const ROCK_PX = 40; // tamaño del sprite (px) antes de escalar
-let rocks = null; // { sprites, items, sand, ax, ay, dx, dy, nx, ny, width }
-
-function rockSprite(N, seed, tone) {
-  const c = canvas(ROCK_PX, ROCK_PX);
-  const g = c.getContext('2d');
-  const h = ROCK_PX / 2;
-  const R = h * 0.8;
-  // contorno irregular por ruido
-  const pts = [];
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * TAU;
-    const r = R * (0.68 + 0.32 * N.fbm(Math.cos(a) * 1.3 + seed, Math.sin(a) * 1.3, seed * 0.7, 3));
-    pts.push(h + Math.cos(a) * r, h + Math.sin(a) * r);
-  }
-  const shape = () => {
-    g.beginPath();
-    for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-    g.closePath();
-  };
-  // cuerpo: luz desde arriba a la derecha (donde está la estrella)
-  shape();
-  const gr = g.createRadialGradient(h + R * 0.45, h - R * 0.5, R * 0.1, h, h, R * 1.25);
-  gr.addColorStop(0, tone[0]);
-  gr.addColorStop(0.45, tone[1]);
-  gr.addColorStop(1, tone[2]);
-  g.fillStyle = gr;
-  g.fill();
-  g.save();
-  shape();
-  g.clip();
-  // cráteres: hueco oscuro con borde iluminado del lado de la luz
-  for (let k = 0; k < 4; k++) {
-    const cx = h + (N.noise3(seed, k, 1) * 1.2) * R * 0.7;
-    const cy = h + (N.noise3(k, seed, 2) * 1.2) * R * 0.7;
-    const cr = R * (0.1 + Math.abs(N.noise3(seed, k, 3)) * 0.22);
-    g.fillStyle = 'rgba(0,0,0,.35)';
-    g.beginPath();
-    g.arc(cx, cy, cr, 0, TAU);
-    g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.18)';
-    g.lineWidth = cr * 0.35;
-    g.beginPath();
-    g.arc(cx, cy, cr, -2.4, -0.2);
-    g.stroke();
-  }
-  // lado de sombra (terminador)
-  const sh = g.createLinearGradient(h + R, h - R, h - R, h + R);
-  sh.addColorStop(0, 'rgba(0,0,0,0)');
-  sh.addColorStop(0.55, 'rgba(0,0,0,.15)');
-  sh.addColorStop(1, 'rgba(0,0,0,.7)');
-  g.fillStyle = sh;
-  g.fillRect(0, 0, ROCK_PX, ROCK_PX);
-  g.restore();
-  // borde iluminado
-  shape();
-  g.strokeStyle = 'rgba(255,240,220,.35)';
-  g.lineWidth = 1.2;
-  g.save();
-  g.clip();
-  g.stroke();
-  g.restore();
-  return c;
-}
-
-const TONES = [
-  ['#e7e2da', '#8a8378', '#2a2620'], // roca gris
-  ['#e6cfb4', '#8f6f52', '#2d2016'], // roca parda
-  ['#d9dee6', '#7d8796', '#1c222c'], // hielo sucio
-  ['#f1e2c8', '#9a8466', '#30281c'], // silicato claro
-];
-
+// Cinturón de asteroides horneado: miles de rocas diminutas en una banda difusa
 function buildBelt(G, lay) {
   const low = G.quality === 'low';
   const k = low ? 0.5 : 0.75;
@@ -142,142 +62,41 @@ function buildBelt(G, lay) {
   const ay = y0 * h;
   const bx = x1 * w;
   const by = y1 * h;
+  const L = Math.hypot(bx - ax, by - ay);
+  const nx = -(by - ay) / L;
+  const ny = (bx - ax) / L;
   const width = Math.min(w, h) * 0.07;
-  // polvo difuso de la banda (cálido, muy tenue): solo luz, sin puntos
-  for (let i = 0; i < 70; i++) {
-    const t = i / 70;
+  // polvo difuso de la banda
+  for (let i = 0; i < 60; i++) {
+    const t = i / 60;
     const px = ax + (bx - ax) * t;
     const py = ay + (by - ay) * t;
-    const r = width * (1.3 + N.fbm(t * 4, 0.3, 0.7, 3));
+    const r = width * (1.2 + N.fbm(t * 4, 0.3, 0.7, 3));
     const gr = g.createRadialGradient(px, py, 0, px, py, r);
-    gr.addColorStop(0, 'rgba(203,180,150,.03)');
-    gr.addColorStop(0.5, 'rgba(148,163,184,.015)');
+    gr.addColorStop(0, 'rgba(148,163,184,.035)');
     gr.addColorStop(1, 'rgba(148,163,184,0)');
     g.fillStyle = gr;
     g.fillRect(px - r, py - r, r * 2, r * 2);
   }
-  buildRocks(G, lay, N);
-  return c;
-}
-
-// Rocas vivas: coordenadas en px CSS (la banda cubre -4 %..104 % de la pantalla)
-function buildRocks(G, lay, N) {
-  const low = G.quality === 'low';
-  const W = G.W * 1.08;
-  const H = G.H * 1.08;
-  const { x0, y0, x1, y1 } = lay.belt;
-  const ax = x0 * W - G.W * 0.04;
-  const ay = y0 * H - G.H * 0.04;
-  const dx = (x1 - x0) * W;
-  const dy = (y1 - y0) * H;
-  const L = Math.hypot(dx, dy);
-  const nx = -dy / L;
-  const ny = dx / L;
-  const width = Math.min(W, H) * 0.07;
-  const sprites = [];
-  for (let i = 0; i < ROCK_N; i++) sprites.push(rockSprite(N, i * 3.7 + 1.3, TONES[i % TONES.length]));
-  const items = [];
-  const want = low ? 110 : 200;
-  let guard = 0;
-  while (items.length < want && guard++ < want * 6) {
+  // rocas: más densas en el centro de la banda, con grumos
+  const n = low ? 900 : 1800;
+  for (let i = 0; i < n; i++) {
     const t = Math.random();
-    // grumos a lo largo de la banda
-    if (Math.random() > 0.25 + N.fbm(t * 9, 0.5, 0.5, 3) * 1.1) continue;
-    const off = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; // -1..1, denso al centro
-    const big = Math.random() ** 4; // casi todas pequeñas, unas pocas grandes
-    items.push({
-      t,
-      off,
-      r: 0.9 + big * 3.4, // radio en px CSS
-      spr: (Math.random() * ROCK_N) | 0,
-      rot: Math.random() * TAU,
-      spin: (Math.random() - 0.5) * (1.6 - big),
-      // cizalla: el borde interior de la banda avanza más rápido que el exterior
-      v: 0.0045 * (1 + off * 0.35) * (0.85 + Math.random() * 0.3),
-      depth: 0.16 + big * 0.14,
-      a: 0.45 + Math.random() * 0.35,
-      glint: Math.random() < 0.12 ? Math.random() * TAU : -1,
-    });
+    const clump = N.fbm(t * 9, 0.5, 0.5, 3);
+    if (Math.random() > clump * 1.3) continue;
+    const off = (Math.random() + Math.random() + Math.random() - 1.5) * width;
+    const px = ax + (bx - ax) * t + nx * off;
+    const py = ay + (by - ay) * t + ny * off;
+    const s = (Math.random() ** 3 * 2.2 + 0.5) * G.dpr * k;
+    const lit = Math.random();
+    g.globalAlpha = 0.25 + lit * 0.45;
+    g.fillStyle = lit > 0.85 ? '#e2e8f0' : lit > 0.5 ? '#94a3b8' : '#64748b';
+    g.beginPath();
+    g.ellipse(px, py, s, s * (0.6 + Math.random() * 0.4), Math.random() * TAU, 0, TAU);
+    g.fill();
   }
-  items.sort((p, q) => p.r - q.r); // las grandes, delante
-  const sand = new Float32Array((low ? 140 : 260) * 3);
-  for (let i = 0; i < sand.length; i += 3) {
-    sand[i] = Math.random();
-    sand[i + 1] = (Math.random() + Math.random() - 1) / 1.2;
-    sand[i + 2] = Math.random();
-  }
-  rocks = { sprites, items, sand, ax, ay, dx, dy, nx, ny, width };
-}
-
-function drawRocks(ctx, G, rt, dt, alpha) {
-  if (!rocks) return;
-  const { sprites, items, sand, ax, ay, dx, dy, nx, ny, width } = rocks;
-  const m = Math.min(G.W, G.H);
-  const d = G.dpr;
-  const sx = -G.sat.x * m * 0.035;
-  const sy = -G.sat.y * m * 0.035;
-  const step = Math.min(dt, 0.1);
-  // arena fina y guijarros: en lotes (3 trazados por fotograma, no cientos de llamadas)
-  ctx.fillStyle = '#cbd5e1';
-  for (let bucket = 0; bucket < 3; bucket++) {
-    ctx.beginPath();
-    for (let i = 0; i < sand.length; i += 3) {
-      const lv = sand[i + 2];
-      if (((lv * 3) | 0) !== bucket) continue;
-      let t = sand[i] + rt * 0.004 * (1 + sand[i + 1] * 0.35);
-      t -= Math.floor(t);
-      const x = ax + dx * t + nx * sand[i + 1] * width + sx * 0.15;
-      const y = ay + dy * t + ny * sand[i + 1] * width + sy * 0.15;
-      const z = (0.5 + lv * 0.8) * d;
-      ctx.rect(x * d, y * d, z, z);
-    }
-    ctx.globalAlpha = alpha * (0.14 + bucket * 0.1);
-    ctx.fill();
-  }
-  // rocas: las diminutas como puntos cálidos en lote; las visibles, como sprite que gira
-  ctx.beginPath();
-  for (const o of items) {
-    o.t += o.v * step;
-    if (o.t > 1) o.t -= 1;
-    if (o.r >= 1.7) continue;
-    const x = ax + dx * o.t + nx * o.off * width + sx * o.depth;
-    const y = ay + dy * o.t + ny * o.off * width + sy * o.depth;
-    const z = o.r * 1.3 * d;
-    ctx.rect(x * d - z / 2, y * d - z / 2, z, z);
-  }
-  ctx.fillStyle = '#a8977f';
-  ctx.globalAlpha = alpha * 0.55;
-  ctx.fill();
-  for (const o of items) {
-    if (o.r < 1.7) continue;
-    o.rot += o.spin * step;
-    // aparecen y se van suavemente en los extremos de la banda
-    const edge = Math.min(1, o.t * 12, (1 - o.t) * 12);
-    const x = ax + dx * o.t + nx * o.off * width + sx * o.depth;
-    const y = ay + dy * o.t + ny * o.off * width + sy * o.depth;
-    const r = o.r * d;
-    ctx.globalAlpha = alpha * o.a * edge;
-    const c = Math.cos(o.rot);
-    const s = Math.sin(o.rot);
-    ctx.setTransform(c, s, -s, c, x * d, y * d);
-    ctx.drawImage(sprites[o.spr], -r, -r, r * 2, r * 2);
-    // destello: la cara metálica capta la luz una vez por vuelta
-    if (o.glint >= 0) {
-      const f = Math.cos(o.rot - o.glint);
-      if (f > 0.93) {
-        ctx.setTransform(1, 0, 0, 1, x * d, y * d);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * edge * ((f - 0.93) / 0.07);
-        ctx.fillStyle = '#fff7e6';
-        const L2 = r * 3.2;
-        ctx.fillRect(-L2, -0.5 * d, L2 * 2, 1 * d);
-        ctx.fillRect(-0.5 * d, -L2, 1 * d, L2 * 2);
-        ctx.globalCompositeOperation = 'source-over';
-      }
-    }
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
+  g.globalAlpha = 1;
+  return c;
 }
 
 // Rayos de luz de la estrella lejana (cono suave, horneado)
@@ -363,7 +182,6 @@ export function drawPlayFast(ctx, G, rt, dt) {
   const py = -G.sat.y * m * 0.2 * 0.035;
   ctx.drawImage(base, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
   drawLiveStars(ctx, G, rt, dt);
-  drawRocks(ctx, G, rt, dt, 1);
   drawPlayBodies(ctx, G, rt, 1);
   return true;
 }
@@ -423,7 +241,6 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
     const [px, py] = par(0.2);
     ctx.globalAlpha = alpha * 0.9;
     ctx.drawImage(belt, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
-    drawRocks(ctx, G, rt, dt, alpha);
   }
   ctx.globalAlpha = 1;
   drawPlayBodies(ctx, G, rt, alpha);
