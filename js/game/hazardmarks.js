@@ -8,6 +8,10 @@
 // escuadras, Titan corchetes militares, Chrono un dial… y los puntos de fijación llevan el
 // color de la nave. Al acercarse la nave, la retícula se cierra y deja de girar: "fijado".
 //
+// Sin saturar: solo los 3 peligros más urgentes (cerca de la nave, impacto en < 3 s o mecha
+// casi agotada) llevan el aviso completo; el resto, un anillo fino de su color. El símbolo
+// aparece al llegar un peligro o al acercarse, y con la habilidad activa todo se atenúa.
+//
 // Legibilidad sobre cualquier fondo o diseño: cada trazo se dibuja dos veces, primero un
 // contorno oscuro ancho y encima el color (igual que la señalética real).
 // Fuera de pantalla, un chevrón en el borde avisa por dónde entra un meteoro.
@@ -64,7 +68,7 @@ function reticle(g, kind, R) {
         g.lineTo(sx * (R - l), sy * R);
       }
       for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
-        g.moveTo(x * R * 1.18, y * R * 1.18);
+        g.moveTo(x * R * 1.14, y * R * 1.14);
         g.lineTo(x * R * 0.8, y * R * 0.8);
       }
       break;
@@ -109,7 +113,7 @@ function reticle(g, kind, R) {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * TAU;
         g.moveTo(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12);
-        g.lineTo(Math.cos(a) * R * 1.32, Math.sin(a) * R * 1.32);
+        g.lineTo(Math.cos(a) * R * 1.24, Math.sin(a) * R * 1.24);
       }
       break;
     }
@@ -117,10 +121,10 @@ function reticle(g, kind, R) {
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * TAU - Math.PI / 2;
         const b = ((i + 1) / 3) * TAU - Math.PI / 2;
-        const ax = Math.cos(a) * R * 1.18;
-        const ay = Math.sin(a) * R * 1.18;
-        const bx = Math.cos(b) * R * 1.18;
-        const by = Math.sin(b) * R * 1.18;
+        const ax = Math.cos(a) * R * 1.05;
+        const ay = Math.sin(a) * R * 1.05;
+        const bx = Math.cos(b) * R * 1.05;
+        const by = Math.sin(b) * R * 1.05;
         g.moveTo(ax + (bx - ax) * 0.12, ay + (by - ay) * 0.12);
         g.lineTo(ax + (bx - ax) * 0.88, ay + (by - ay) * 0.88);
       }
@@ -135,7 +139,7 @@ function reticle(g, kind, R) {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU;
         const r0 = i % 3 ? R * 1.08 : R * 1.02;
-        const r1 = i % 3 ? R * 1.18 : R * 1.32;
+        const r1 = i % 3 ? R * 1.14 : R * 1.24;
         g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
         g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
       }
@@ -144,10 +148,10 @@ function reticle(g, kind, R) {
     case 'orbit': { // dos órbitas inclinadas, cada una con un hueco
       for (const tilt of [0.5, -0.5]) {
         const a0 = tilt > 0 ? 0.2 : Math.PI + 0.2;
-        const ex = Math.cos(a0) * R * 1.12;
-        const ey = Math.sin(a0) * R * 0.5;
+        const ex = Math.cos(a0) * R;
+        const ey = Math.sin(a0) * R * 0.46;
         g.moveTo(ex * Math.cos(tilt) - ey * Math.sin(tilt), ex * Math.sin(tilt) + ey * Math.cos(tilt));
-        g.ellipse(0, 0, R * 1.12, R * 0.5, tilt, a0, a0 + TAU - 0.4);
+        g.ellipse(0, 0, R * 1.0, R * 0.46, tilt, a0, a0 + TAU - 0.4);
       }
       break;
     }
@@ -162,7 +166,7 @@ function reticle(g, kind, R) {
         const c = Math.cos(a);
         const s = Math.sin(a);
         g.moveTo(c * R * 1.1 - s * R * 0.09, s * R * 1.1 + c * R * 0.09);
-        g.lineTo(c * R * 1.45, s * R * 1.45);
+        g.lineTo(c * R * 1.3, s * R * 1.3);
         g.lineTo(c * R * 1.1 + s * R * 0.09, s * R * 1.1 - c * R * 0.09);
       }
       break;
@@ -240,6 +244,23 @@ function chip(g, kind, x, y, t, col, alpha, lw) {
 
 // ─── Dibujo principal (llamado desde el renderer, en coordenadas de mundo) ──────────
 // view = { G, world, toScreen(x,y) → [px,py] en px de dispositivo, cw, ch }
+// Cuántos peligros reciben el aviso completo a la vez (el resto, un anillo fino)
+const FOCUS = 3;
+const CHIP_NEW = 2.5; // s que el símbolo se muestra al aparecer un peligro
+const list = [];
+
+// Tiempo hasta el impacto en el planeta (s) o Infinity si no va a chocar
+function impactTime(d) {
+  if (!d.ballistic) return Infinity;
+  const v = Math.hypot(d.vx, d.vy) || 1;
+  const ux = d.vx / v;
+  const uy = d.vy / v;
+  const b = d.x * ux + d.y * uy;
+  const disc = b * b - (d.x * d.x + d.y * d.y - GEO.planetR * GEO.planetR);
+  if (b > 0 || disc < 0) return Infinity;
+  return (-b - Math.sqrt(disc)) / v;
+}
+
 export function drawHazardMarks(g, view, rt, lw) {
   const { G } = view;
   const sk = G.skin;
@@ -248,57 +269,85 @@ export function drawHazardMarks(g, view, rt, lw) {
   const sx = G.sat.x;
   const sy = G.sat.y;
   const reach = (G.fieldR || 0.1) * 2.6;
+  // con la habilidad activa las retículas se atenúan (no se confunden con su efecto)
+  const dim = G.ability ? 0.4 : 1;
   const offscreen = [];
-  view.world();
+  // 1) urgencia de cada peligro visible
+  list.length = 0;
   for (const d of G.debris) {
     if (d.dead || d.state === 'expelled' || d.state === 'absorbing') continue;
     const kind = threatOf(d);
     if (!kind) continue;
-    const T = THREAT[kind];
+    if (d.mkSeed !== d.seed) {
+      d.mkSeed = d.seed;
+      d.mkT = rt;
+    }
+    const [px, py] = view.toScreen(d.x, d.y);
+    if (px < 0 || py < 0 || px > view.cw || py > view.ch) {
+      offscreen.push([px, py, THREAT[kind].c, 0.5 + 0.5 * Math.sin(rt * 6 + d.seed * 6)]);
+      continue;
+    }
     const dist = Math.hypot(d.x - sx, d.y - sy);
+    let u = Math.max(0, 1 - dist / 0.4); // cerca de la nave
+    if (kind === 'meteor') u = Math.max(u, 1 - impactTime(d) / 3); // impacto en < 3 s
+    else if (kind === 'unstable') u = Math.max(u * 0.9, (1 - d.fuse / B.unstable.fuse) * 0.8);
+    list.push({ d, kind, dist, u });
+  }
+  list.sort((p, q) => q.u - p.u);
+  view.world();
+  // 2) los no prioritarios primero (debajo): anillo fino del color del peligro
+  for (let i = list.length - 1; i >= FOCUS; i--) {
+    const { d, kind } = list[i];
+    const T = THREAT[kind];
+    const R = Math.min(d.r * 1.25 + 0.004, 0.026);
+    if (kind === 'unstable' && d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R, false);
+    else {
+      g.beginPath();
+      g.arc(d.x, d.y, R, 0, TAU);
+      inked(g, T.c, lw * 0.9, 0.5 * dim);
+    }
+  }
+  // 3) los prioritarios: aviso completo con la visión de la nave
+  for (let i = Math.min(FOCUS, list.length) - 1; i >= 0; i--) {
+    const { d, kind, dist } = list[i];
+    const T = THREAT[kind];
     const near = Math.max(0, Math.min(1, 1 - dist / reach));
     const lock = near * near * (3 - 2 * near); // suave
     const beat = 0.5 + 0.5 * Math.sin(rt * (2.2 + near * 7) + d.seed * 6);
-
-    // fuera de pantalla: chevrón en el borde (se dibuja al final, en px)
-    const [px, py] = view.toScreen(d.x, d.y);
-    if (px < 0 || py < 0 || px > view.cw || py > view.ch) {
-      offscreen.push([px, py, T.c, beat]);
-      continue;
-    }
-
+    view.world();
     // Meteoro: trayectoria hasta el impacto en el planeta
     if (kind === 'meteor' && d.ballistic) meteorPath(g, d, T, rt, lw, near);
-    // Retícula con la visión de la nave: se cierra y se detiene al fijar
-    const R = Math.min(d.r * 1.45 + 0.006, 0.04) * (1.35 - 0.35 * lock);
-    // Inestable: mecha por dentro de la retícula + radio de la explosión
-    if (kind === 'unstable' && d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R * 0.74);
-
+    // Retícula compacta con la visión de la nave: se cierra y se detiene al fijar
+    const R = Math.min(d.r * 1.3 + 0.005, 0.032) * (1.25 - 0.25 * lock);
+    // Inestable: mecha por dentro de la retícula (+ radio de explosión si hace falta)
+    if (kind === 'unstable' && d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R * 0.74, true);
     const rot = vis.spin ? (rt * vis.spin + d.seed * TAU) * (1 - lock) : 0;
     const c = Math.cos(rot);
     const s = Math.sin(rot);
-    g.setTransform(1, 0, 0, 1, 0, 0);
     view.world();
     g.transform(c, s, -s, c, d.x, d.y);
     reticle(g, vis.kind, R);
-    inked(g, T.c, lw * (1.15 + lock * 0.85), Math.min(1, 0.6 + 0.2 * beat + 0.3 * near));
+    inked(g, T.c, lw * (1.1 + lock * 0.8), Math.min(1, 0.6 + 0.2 * beat + 0.3 * near) * dim);
     // puntos de fijación con el color de la nave (aparecen al acercarse)
     if (lock > 0.05) {
-      g.globalAlpha = lock;
+      g.globalAlpha = lock * dim;
       g.fillStyle = acc;
-      for (let i = 0; i < 2; i++) {
-        const a = Math.PI / 4 + i * Math.PI;
+      for (let k = 0; k < 2; k++) {
+        const a = Math.PI / 4 + k * Math.PI;
         g.beginPath();
-        g.arc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, lw * 1.6, 0, TAU);
+        g.arc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, lw * 1.5, 0, TAU);
         g.fill();
       }
     }
     view.world();
-    // chip con el símbolo de la amenaza (arriba a la derecha, siempre derecho)
-    const t = 0.0068 * G.ES * (1 + 0.1 * beat + 0.15 * near);
-    const ext = vis.kind === 'tri' || vis.kind === 'star' || vis.kind === 'orbit' ? 1.35 : 1.2;
-    const off = R * ext + t * 1.3;
-    chip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near), lw);
+    // símbolo: solo al aparecer el peligro o cuando la nave se le acerca
+    const fresh = Math.max(0, 1 - (rt - d.mkT) / CHIP_NEW);
+    const show = Math.max(fresh, Math.min(1, near * 2.5));
+    if (show > 0.02) {
+      const t = 0.0062 * G.ES * (1 + 0.1 * beat + 0.12 * near);
+      const off = R * 1.25 + t * 1.3;
+      chip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near) * show * dim, lw);
+    }
   }
   g.globalAlpha = 1;
   if (offscreen.length) edgeChevrons(g, view, offscreen, rt);
@@ -357,7 +406,7 @@ function meteorPath(g, d, T, rt, lw, near) {
   inked(g, T.hi, lw * 1.4, 0.6 + 0.4 * p);
 }
 
-function fuse(g, d, T, rt, lw, sx, sy, R) {
+function fuse(g, d, T, rt, lw, sx, sy, R, focus) {
   const f = Math.max(0, d.fuse / B.unstable.fuse);
   const N = 12;
   const lit = Math.ceil(f * N);
@@ -378,15 +427,16 @@ function fuse(g, d, T, rt, lw, sx, sy, R) {
       g.stroke();
     }
   }
-  // radio de explosión: aparece cuando queda la mitad y se marca si la nave está dentro
-  if (f < 0.5) {
-    const BR = B.unstable.r;
-    const inside = Math.hypot(sx - d.x, sy - d.y) < BR;
+  // radio de explosión: solo si la nave está cerca y queda poca mecha (no llena la órbita)
+  const BR = B.unstable.r;
+  const ds = Math.hypot(sx - d.x, sy - d.y);
+  if (focus && f < 0.4 && ds < BR * 1.3) {
+    const inside = ds < BR;
     g.beginPath();
     g.arc(d.x, d.y, BR, 0, TAU);
     g.setLineDash([0.008, 0.012]);
     g.lineDashOffset = rt * 0.03;
-    g.globalAlpha = (inside ? 0.75 : 0.32) * (1 - f) * blink;
+    g.globalAlpha = (inside ? 0.7 : 0.3) * blink;
     g.strokeStyle = T.c;
     g.lineWidth = lw * (inside ? 1.8 : 1.1);
     g.stroke();
