@@ -695,7 +695,10 @@ function gloss(g, x0, y0, x1, y1, a = 0.35) {
 // =====================================================================================
 //  PHANTOM WRAITH · caza furtivo en delta (facetas de material absorbente de radar)
 // =====================================================================================
-export const PHANTOM_MUZZLE = [0, -2.12]; // boca del cañón de riel
+// Módulo del cañón: [y de la base, compresión vertical]; pod(y) pasa del diseño original
+export const PHANTOM_POD = [-1.45, 0.82];
+export const phantomPodY = (y) => PHANTOM_POD[0] + (y + 1.26) * PHANTOM_POD[1];
+export const PHANTOM_MUZZLE = [0, phantomPodY(-2.16)]; // boca del cañón de riel
 export const PHANTOM_HULL = mirrorX([0, -1.7, 0.42, -0.55, 1.95, 0.75, 1.05, 0.62, 0.55, 1.02, 0, 0.72]);
 function phantom(g, c) {
   path(g, PHANTOM_HULL);
@@ -815,33 +818,85 @@ function phantom(g, c) {
   g.strokeStyle = rgba(c.a, 0.55);
   g.lineWidth = 0.05;
   g.stroke();
-  // Cañón de riel de francotirador integrado en la proa: carenado que nace bajo la cabina,
-  // dos raíles con 4 bobinas de aceleración y freno de boca que asoma más allá del morro
-  path(g, [-0.12, -1.38, 0.12, -1.38, 0.085, -1.72, 0.05, -1.86, -0.05, -1.86, -0.085, -1.72]);
-  g.fillStyle = lin(g, -0.13, 0, 0.13, 0, [[0, '#020617'], [0.35, '#334155'], [0.5, '#64748b'], [0.65, '#1e293b'], [1, '#020617']]);
+  // Cañón de riel de francotirador integrado en la proa: carenado furtivo facetado que
+  // nace bajo la cabina, dos raíles gruesos con línea de carga cian, 4 bobinas de
+  // aceleración, cañón corto y ancho, freno de boca hexagonal con lumbreras y telémetro.
+  // El módulo empieza por delante del marco de la cabina (tope del marco en y≈-1.41):
+  // se dibuja con su diseño original comprimido en y para no pisar el cristal.
+  g.save();
+  g.translate(0, PHANTOM_POD[0]);
+  g.scale(1, PHANTOM_POD[1]);
+  g.translate(0, 1.26);
+  const HS = [-0.2, -1.26, 0.2, -1.26, 0.17, -1.6, 0.12, -1.92, -0.12, -1.92, -0.17, -1.6];
+  // sombra del carenado sobre el morro
+  path(g, HS.map((v, i) => (i % 2 ? v + 0.03 : v * 1.08)));
+  g.fillStyle = 'rgba(0,0,0,.45)';
   g.fill();
-  g.strokeStyle = rgba(c.b, 0.55);
-  g.lineWidth = 0.014;
+  path(g, HS);
+  g.fillStyle = lin(g, -0.2, 0, 0.2, 0, [[0, '#020617'], [0.3, '#1e293b'], [0.48, '#64748b'], [0.56, '#334155'], [1, '#020617']]);
+  g.fill();
+  g.strokeStyle = rgba(c.b, 0.75);
+  g.lineWidth = 0.016;
   g.stroke();
+  // facetas del carenado (dos tonos, se lee el volumen)
+  path(g, [0, -1.26, 0.2, -1.26, 0.17, -1.6, 0, -1.6]);
+  g.fillStyle = 'rgba(255,255,255,.06)';
+  g.fill();
+  seam(g, [-0.17, -1.6, 0.17, -1.6], 'rgba(2,6,23,.7)', 0.014);
+  // raíles laterales: acero oscuro con línea de carga cian marcada
   for (const s of [-1, 1]) {
-    g.fillStyle = metal(g, 'titanium', s * 0.06 - 0.018, 0, s * 0.06 + 0.018, 0);
-    g.fillRect(s * 0.055 - 0.016, -2.04, 0.032, 0.66);
+    const x = s * 0.1;
+    g.fillStyle = metal(g, 'titanium', x - 0.03, 0, x + 0.03, 0);
+    g.fillRect(x - 0.03, -2.0, 0.06, 0.72);
+    g.fillStyle = '#020617';
+    g.fillRect(x - 0.03, -2.0, 0.06, 0.012);
+    g.fillStyle = rgba(c.b, 0.95);
+    g.fillRect(x + s * 0.012 - 0.006, -1.98, 0.012, 0.66);
   }
-  g.fillStyle = '#020617';
-  g.fillRect(-0.035, -2.04, 0.07, 0.62);
+  // ánima entre raíles
+  g.fillStyle = '#01030a';
+  g.fillRect(-0.07, -2.0, 0.14, 0.7);
+  g.fillStyle = rgba(c.b, 0.25);
+  g.fillRect(-0.02, -1.98, 0.04, 0.66);
+  // bobinas de aceleración: anillos de metal con núcleo cian
   for (let k = 0; k < 4; k++) {
     const y = -1.46 - k * 0.15;
-    roundRect(g, -0.1, y - 0.028, 0.2, 0.056, 0.02);
-    g.fillStyle = metal(g, 'gun', -0.1, y, 0.1, y);
+    roundRect(g, -0.16, y - 0.035, 0.32, 0.07, 0.03);
+    g.fillStyle = metal(g, 'gun', -0.16, y, 0.16, y);
     g.fill();
-    g.fillStyle = rgba(c.b, 0.35);
-    g.fillRect(-0.075, y - 0.008, 0.15, 0.016);
+    g.strokeStyle = 'rgba(2,6,23,.8)';
+    g.lineWidth = 0.01;
+    g.stroke();
+    g.fillStyle = rgba(c.b, 0.55);
+    g.fillRect(-0.12, y - 0.01, 0.24, 0.02);
   }
-  roundRect(g, -0.085, -2.1, 0.17, 0.08, 0.02);
-  g.fillStyle = metal(g, 'steel', -0.085, -2.06, 0.085, -2.06);
+  // cañón corto y ancho
+  roundRect(g, -0.085, -2.06, 0.17, 0.16, 0.025);
+  g.fillStyle = metal(g, 'steel', -0.085, -2.0, 0.085, -2.0);
   g.fill();
+  // freno de boca hexagonal con lumbreras y boca cian
+  path(g, [-0.07, -2.16, 0.07, -2.16, 0.11, -2.12, 0.11, -2.06, -0.11, -2.06, -0.11, -2.12]);
+  g.fillStyle = metal(g, 'gun', -0.11, -2.1, 0.11, -2.1);
+  g.fill();
+  g.strokeStyle = rgba(c.b, 0.7);
+  g.lineWidth = 0.01;
+  g.stroke();
   g.fillStyle = '#020617';
-  for (const s of [-1, 1]) g.fillRect(s * 0.05 - 0.012, -2.09, 0.024, 0.06);
+  for (const s of [-1, 1]) g.fillRect(s * 0.075 - 0.018, -2.125, 0.036, 0.04);
+  disc(g, 0, -2.14, 0.03, rgba(c.b, 0.9));
+  // telémetro lateral con lente
+  roundRect(g, 0.17, -1.52, 0.07, 0.16, 0.02);
+  g.fillStyle = metal(g, 'gun', 0.17, -1.44, 0.24, -1.44);
+  g.fill();
+  disc(g, 0.205, -1.5, 0.018, '#f43f5e');
+  g.restore();
+  // collar de anclaje: une el módulo al morro justo delante del marco de la cabina
+  path(g, [-0.17, -1.42, 0.17, -1.42, 0.13, -1.47, -0.13, -1.47]);
+  g.fillStyle = metal(g, 'titanium', -0.17, -1.44, 0.17, -1.44);
+  g.fill();
+  g.strokeStyle = 'rgba(2,6,23,.7)';
+  g.lineWidth = 0.01;
+  g.stroke();
 }
 
 // Esquema interno que revela el escáner (largueros, costillas, motores, cabina, depósitos)
@@ -1103,11 +1158,17 @@ function turret(g, c, x, y, r, rot = 0) {
   disc(g, 0, -r * 0.15, r * 0.15, rgba(c.b, 0.9));
   g.restore();
 }
-// Pivote de los cañones de ala del Titan (x, y en unidades del modelo)
-export const TITAN_GUN = [1.12, -0.32];
+// Torretas del Titan: [x, y, escala, arco mín, arco máx] en unidades del modelo.
+// Dos en los espolones de las alas (delante de las celdas de misiles) y dos dorsales.
+export const TITAN_GUNS = [
+  [0, 0.45, 0.78, -2.3, 2.3], // dorsal trasera (se dibuja primero: queda debajo)
+  [0, -0.1, 0.86, -2.6, 2.6], // dorsal delantera
+  [-1.34, -0.66, 0.82, -1.95, 0.6], // espolón izquierdo
+  [1.34, -0.66, 0.82, -0.6, 1.95], // espolón derecho
+];
 // Barbeta: anillo blindado de giro con pernos, anillo de rodadura y conductos de energía
-function titanBarbette(g, c, x, y) {
-  const r = 0.19;
+function titanBarbette(g, c, x, y, k = 1) {
+  const r = 0.19 * k;
   disc(g, x, y, r, rad(g, x - r * 0.3, y - r * 0.4, r * 1.4, [[0, '#e7e5e4'], [0.4, '#78716c'], [1, '#1c1917']]));
   g.strokeStyle = rgba(c.a, 0.85);
   g.lineWidth = 0.022;
@@ -1124,8 +1185,9 @@ function titanBarbette(g, c, x, y) {
   }
   // conductos de energía hacia el casco
   const sg = Math.sign(x);
-  seam(g, [x - sg * r * 0.7, y + r * 0.6, x - sg * 0.42, y + 0.32], '#44403c', 0.05);
-  seam(g, [x - sg * r * 0.7, y + r * 0.6, x - sg * 0.42, y + 0.32], rgba(c.flame, 0.55), 0.015);
+  if (!sg) return;
+  seam(g, [x - sg * r * 0.8, y + r * 0.4, x - sg * 0.5, y + 0.1], '#44403c', 0.05);
+  seam(g, [x - sg * r * 0.8, y + r * 0.4, x - sg * 0.5, y + 0.1], rgba(c.flame, 0.55), 0.015);
 }
 // Nodos de control de la colmena del Warden: plataforma hexagonal con bobinas de enlace
 export const WARDEN_NODES = [[-0.36, 0.5], [0.36, 0.5]];
@@ -1150,16 +1212,30 @@ function wardenNode(g, c, x, y) {
 function titan(g, c) {
   // ── Barbetas laterales (alas blindadas) con lanzamisiles ──
   for (const s of [-1, 1]) {
-    const sp = [s * 0.6, -0.62, s * 1.22, -0.4, s * 1.5, -0.04, s * 1.48, 0.5, s * 1.08, 0.72, s * 0.6, 0.62];
+    // ala con espolón delantero: plataforma blindada para el cañón, separada de las celdas
+    const sp = [s * 0.6, -0.62, s * 1.06, -0.6, s * 1.12, -0.9, s * 1.56, -0.9, s * 1.66, -0.62, s * 1.58, -0.3, s * 1.5, -0.04, s * 1.48, 0.5, s * 1.08, 0.72, s * 0.6, 0.62];
     path(g, sp);
     g.fillStyle = lin(g, s * 0.6, -0.6, s * 1.5, 0.7, [[0, '#d6d3d1'], [0.2, '#78716c'], [0.42, '#44403c'], [0.5, '#a8a29e'], [0.62, '#292524'], [1, '#0c0a09']]);
     g.fill();
     path(g, sp);
-    plating(g, s > 0 ? 0.6 : -1.5, -0.62, s > 0 ? 1.5 : -0.6, 0.72, { rows: 5, cols: 4, brush: 0.05 });
-    // placa de oro en el borde delantero del ala
-    path(g, [s * 0.6, -0.62, s * 1.22, -0.4, s * 1.5, -0.04, s * 1.4, -0.02, s * 1.14, -0.32, s * 0.6, -0.5]);
-    g.fillStyle = metal(g, 'gold', s * 0.6, -0.62, s * 1.5, 0);
+    plating(g, s > 0 ? 0.6 : -1.66, -0.9, s > 0 ? 1.66 : -0.6, 0.72, { rows: 6, cols: 4, brush: 0.05 });
+    // espolón: placa de oro con borde de acero y ranuras de refrigeración laterales
+    path(g, [s * 1.12, -0.9, s * 1.56, -0.9, s * 1.66, -0.62, s * 1.58, -0.36, s * 1.1, -0.36, s * 1.06, -0.6]);
+    g.fillStyle = metal(g, 'gold', s * 1.06, -0.9, s * 1.66, -0.36);
     g.fill();
+    g.strokeStyle = 'rgba(28,25,23,.75)';
+    g.lineWidth = 0.016;
+    g.stroke();
+    for (let k = 0; k < 3; k++) {
+      g.fillStyle = 'rgba(28,25,23,.85)';
+      g.fillRect(s > 0 ? 1.57 : -1.62, -0.72 + k * 0.08, 0.05, 0.035);
+    }
+    // placa de oro del borde de ataque, entre el casco y el espolón
+    path(g, [s * 0.6, -0.62, s * 1.06, -0.6, s * 1.1, -0.48, s * 0.6, -0.5]);
+    g.fillStyle = metal(g, 'gold', s * 0.6, -0.62, s * 1.1, -0.48);
+    g.fill();
+    // costura entre espolón y lanzamisiles
+    seam(g, [s * 1.1, -0.3, s * 1.56, -0.3], 'rgba(0,0,0,.45)', 0.02);
     // Celdas de misiles (rejilla de compuertas)
     for (let r = 0; r < 3; r++) {
       for (let k = 0; k < 3; k++) {
@@ -1358,12 +1434,8 @@ function titan(g, c) {
   path(g, [0, -0.57, 0.035, -0.5, 0, -0.44, -0.035, -0.5]);
   g.fillStyle = '#fef3c7';
   g.fill();
-  // ── Torretas: dos dorsales y una por ala ──
-  turret(g, c, 0, -0.08, 0.15);
-  turret(g, c, 0, 0.45, 0.14);
-  // Barbetas de los cañones de ala (la torreta giratoria se dibuja en vivo en ship.js)
-  titanBarbette(g, c, -TITAN_GUN[0], TITAN_GUN[1]);
-  titanBarbette(g, c, TITAN_GUN[0], TITAN_GUN[1]);
+  // ── Barbetas de las 4 torretas (la parte giratoria se dibuja en vivo en ship.js) ──
+  for (const [x, y, k] of TITAN_GUNS) titanBarbette(g, c, x, y, k);
   // ── Reactor (ventana de contención) ──
   disc(g, 0, 0.72, 0.13, '#0c0a09');
   g.strokeStyle = rgba(c.b, 0.9);
@@ -2014,7 +2086,7 @@ export const MODELS = {
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
   },
   phantom: {
-    ext: [2.1, 2.15], dmgStyle: 'stealth', draw: phantom, scale: 1.08, glowA: 0.9,
+    ext: [2.1, 2.25], dmgStyle: 'stealth', draw: phantom, scale: 1.08, glowA: 0.9,
     engines: [[-0.3, 0.98, 0.18, 0.8], [0.3, 0.98, 0.18, 0.8]],
     lights: [[-1.95, 0.75, '#ffffff', 1.6, 0, 0.6], [1.95, 0.75, '#ffffff', 1.6, 0.5, 0.6],
       [-1.1, 0.45, 'b', 2.4, 0.1, 0.3], [-1.45, 0.56, 'b', 2.4, 0.2, 0.3], [1.1, 0.45, 'b', 2.4, 0.6, 0.3], [1.45, 0.56, 'b', 2.4, 0.7, 0.3]],
@@ -2036,7 +2108,7 @@ export const MODELS = {
     dmg: [[0.57, -1.39], [-1.39, 0.57], [0.2, 0.15]], // sobre dos pétalos y la esfera
   },
   titan: {
-    ext: [1.65, 1.95], dmgStyle: 'metal', draw: titan, scale: 1.15, glowA: 1,
+    ext: [1.75, 1.95], dmgStyle: 'metal', draw: titan, scale: 1.15, glowA: 1,
     engines: [[-0.55, 1.29, 0.21, 1.4], [0.55, 1.29, 0.21, 1.4]],
     lights: [[-1.5, -0.05, '#f43f5e', 1, 0, 0.55], [1.5, -0.05, '#34d399', 1, 0.5, 0.55], [0, -1.8, 'a', 0.7, 0, 0.45],
       [-0.56, -0.95, '#f43f5e', 1.4, 0.2, 0.3], [0.56, -0.95, '#f43f5e', 1.4, 0.7, 0.3],

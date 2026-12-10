@@ -8,7 +8,7 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
-import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUN, PHANTOM_HULL, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -181,19 +181,23 @@ const LIVE = {
     g.globalCompositeOperation = 'lighter';
     // Cañón de riel: bobinas que se encienden en secuencia y boca que brilla al cargar
     const gun = o.gun;
+    // en reposo: la línea de carga de los raíles respira y la boca brilla tenue
+    g.globalAlpha = 0.35 + 0.2 * Math.sin(t * 2.4);
+    g.drawImage(glowDot(c.b), -0.12, PHANTOM_MUZZLE[1] - 0.12, 0.24, 0.24);
+    g.globalAlpha = 1;
     if (gun && (gun.charge > 0 || gun.recoil > 0)) {
       for (let k = 0; k < 4; k++) {
         const on = Math.max(0, Math.min(1, gun.charge * 4 - k)) + gun.recoil * 0.6;
         if (on <= 0) continue;
-        const y = -1.46 - k * 0.15;
+        const y = phantomPodY(-1.46 - k * 0.15);
         g.globalAlpha = Math.min(1, on);
         g.fillStyle = '#ffffff';
-        g.fillRect(-0.08, y - 0.012, 0.16, 0.024);
-        g.drawImage(glowDot(c.b), -0.2, y - 0.12, 0.4, 0.24);
+        g.fillRect(-0.12, y - 0.012, 0.24, 0.024);
+        g.drawImage(glowDot(c.b), -0.26, y - 0.13, 0.52, 0.26);
       }
       const mz = gun.charge * 0.8 + gun.recoil;
       g.globalAlpha = Math.min(1, mz);
-      g.drawImage(glowDot(c.b), -0.25 * (0.5 + mz), -2.12 - 0.25 * (0.5 + mz), 0.5 * (0.5 + mz), 0.5 * (0.5 + mz));
+      g.drawImage(glowDot(c.b), -0.25 * (0.5 + mz), PHANTOM_MUZZLE[1] - 0.25 * (0.5 + mz), 0.5 * (0.5 + mz), 0.5 * (0.5 + mz));
       g.globalAlpha = 1;
     }
     for (const s of [-1, 1]) {
@@ -235,9 +239,9 @@ const LIVE = {
     // Cañones de ala: giran hacia su objetivo (o barren despacio en reposo), retroceso por
     // cañón, bobinas que se calientan y fogonazo de boca
     const gun = o.guns;
-    for (const [i, s] of [-1, 1].entries()) {
-      const aim = gun ? gun.aim[i] : Math.sin(t * 0.6 + i * 1.3) * 0.25;
-      titanCannon(g, c, s * TITAN_GUN[0], TITAN_GUN[1], aim, gun?.rec[i] ?? 0, gun?.heat[i] ?? 0, gun?.lock ?? false, gun?.barrel[i] ?? 0, t);
+    for (const [i, [x, y, k]] of TITAN_GUNS.entries()) {
+      const aim = gun ? gun.aim[i] : Math.sin(t * 0.5) * 0.18;
+      titanCannon(g, c, x, y, aim, gun?.rec[i] ?? 0, gun?.heat[i] ?? 0, gun?.lock ?? false, gun?.barrel[i] ?? 0, t, k);
     }
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 0.4 + 0.15 * Math.sin(t * 5);
@@ -665,10 +669,11 @@ const LIVE = {
 // manguito de refrigeración, aletas disipadoras, bobina de energía que se calienta,
 // freno de boca ranurado y lente de puntería. aim: giro (0 = proa) · rec: retroceso 0..1
 // del último cañón que disparó (barrel 0/1) · heat: calor 0..1
-export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t) {
+export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t, k = 1) {
   g.save();
   g.translate(x, y);
   g.rotate(aim);
+  g.scale(k, k);
   // cañones (debajo del cofre)
   for (const [k, bx] of [-0.055, 0.055].entries()) {
     const kick = k === barrel ? rec * rec * 0.07 : 0;

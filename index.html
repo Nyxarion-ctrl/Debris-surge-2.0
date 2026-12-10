@@ -55,7 +55,9 @@
       animation: boot-shine 1.6s cubic-bezier(.4,0,.2,1) infinite; }
     @keyframes boot-shine { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
     .boot__head { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; will-change: transform;
-      background: radial-gradient(circle, #fff 0 22%, #f0abfc 40%, rgba(236,72,153,0) 70%); }
+      background: radial-gradient(circle, #fff 0 22%, #f0abfc 40%, rgba(236,72,153,0) 70%); animation: boot-head 0.9s ease-in-out infinite; }
+    @keyframes boot-head { 50% { transform: scale(1.45); } }
+    .boot__run { position: absolute; inset: 0; will-change: transform; pointer-events: none; transform: translateX(0); }
     .boot__meta { display: flex; justify-content: space-between; align-items: center; font: 500 10px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: #64748b; }
     .boot__meta span::after { content: '...'; display: inline-block; width: 1.6em; text-align: left; overflow: hidden; vertical-align: bottom; animation: boot-dots 1.2s steps(4) infinite; }
     @keyframes boot-dots { from { width: 0; } to { width: 2em; } }
@@ -93,7 +95,7 @@
       <span class="boot__kicker"><i></i><span data-boot="kicker">O.R.B.I.T. · Sector 7</span></span>
       <h1 class="boot__title">DEBRIS<br>SURGE<small>2.0</small></h1>
       <div class="boot__bar">
-        <div class="boot__track"><i class="boot__ticks"></i><i class="boot__fill" id="boot-fill"></i><i class="boot__head" id="boot-head"></i></div>
+        <div class="boot__track"><i class="boot__ticks"></i><i class="boot__fill" id="boot-fill"></i><i class="boot__run" id="boot-run"><i class="boot__head"></i></i></div>
         <div class="boot__meta"><span data-boot="status">Iniciando sistemas</span><b id="boot-pct">0%</b></div>
         <div class="boot__steps" id="boot-steps"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
@@ -115,13 +117,28 @@
       var T = L[lang] || L.en;
       var root = document.getElementById('boot');
       var fill = document.getElementById('boot-fill');
-      var head = document.getElementById('boot-head');
+      var run = document.getElementById('boot-run');
       var pct = document.getElementById('boot-pct');
       var track = fill.parentNode;
       var steps = document.getElementById('boot-steps').children;
       var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
       q('kicker').textContent = T.k; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
-      var target = 0, shown = 0, t0 = performance.now(), stage = 0;
+      var target = 0, t0 = performance.now(), stage = 0;
+      // La barra la anima el compositor (transiciones CSS de transform): sigue moviéndose
+      // aunque el hilo principal esté ocupado. Curva con cola larga: llega rápido cerca del
+      // objetivo y luego avanza despacio, así nunca se ve congelada.
+      var apply = function (v, dur) {
+        target = Math.max(target, Math.min(1, v));
+        var tr = 'transform ' + dur + 's cubic-bezier(.22,.75,.18,1)';
+        fill.style.transition = tr; run.style.transition = tr;
+        fill.style.transform = 'scaleX(' + target.toFixed(4) + ')';
+        run.style.transform = 'translateX(' + (target * 100).toFixed(2) + '%)';
+      };
+      var shown = function () {
+        var m = getComputedStyle(fill).transform;
+        var a = m && m !== 'none' ? parseFloat(m.slice(m.indexOf('(') + 1)) : 0;
+        return isFinite(a) ? a : 0;
+      };
       var setStage = function (k) {
         var n = { s0: 0, s1: 1, s2: 2, s3: 3, s4: 4, s5: 5, ok: 6 }[k];
         if (n == null) return;
@@ -131,34 +148,31 @@
       };
       function tick(now) {
         if (!root.isConnected) return;
-        // mientras se descargan los módulos, avance asintótico hasta ~50 %
-        if (stage < 2) target = Math.max(target, 0.5 - 0.5 * Math.exp(-(now - t0) / 900));
-        shown += (target - shown) * 0.12;
-        if (target - shown < 0.001) shown = target;
-        fill.style.transform = 'scaleX(' + shown.toFixed(4) + ')';
-        head.style.transform = 'translateX(' + (shown * track.clientWidth).toFixed(1) + 'px)';
-        pct.textContent = Math.round(shown * 100) + '%';
-        var s = (now - t0) / 1000;
+        pct.textContent = Math.round(shown() * 100) + '%';
+        var sec = (now - t0) / 1000;
         var c = document.getElementById('boot-clock');
-        if (c) c.textContent = ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + Math.floor(s % 60)).slice(-2) + '.' + Math.floor((s * 10) % 10);
+        if (c) c.textContent = ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + Math.floor(sec % 60)).slice(-2) + '.' + Math.floor((sec * 10) % 10);
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
+      // mientras se descargan los módulos: avance largo y suave hasta ~48 %
+      requestAnimationFrame(function () { apply(0.48, 5); });
       document.getElementById('boot-link').textContent = T.link;
       setTimeout(function () { if (stage < 1) setStage('s1'); }, 250);
       window.__boot = {
-        set: function (v) { target = Math.max(target, v); },
+        set: function (v) { if (v > target + 0.005) apply(v, 1.6); },
         step: function (v, k) {
-          target = Math.max(target, v); setStage(k);
+          // apunta un poco más allá del valor real: la barra sigue avanzando mientras se
+          // trabaja en la etapa siguiente (el próximo paso la alcanza o la corrige)
+          apply(v + 0.06, 2.4); setStage(k);
           return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 30); }); });
         },
         ready: function (onStart) {
           if (!root.isConnected) { onStart && onStart(); return; }
-          target = 1; setStage('ok');
+          apply(1, 0.7); setStage('ok');
           // espera a que la barra llegue visualmente al 100 %
           var wait = function () {
             if (!root.isConnected) { onStart && onStart(); return; }
-            if (shown < 0.995) return requestAnimationFrame(wait);
             setTimeout(function () {
               root.classList.add('is-ready');
               var go = function () {
@@ -169,29 +183,26 @@
               };
               document.getElementById('boot-start').addEventListener('click', go, { once: true });
               addEventListener('keydown', go);
-            }, 250);
+            }, 950);
           };
           wait();
         },
       };
     })();
   </script>
-  <script>
+  <script type="text/plain" id="src-sky">function (cv, ENV) {
     // Cielo de la pantalla de carga: el mismo estilo que el menú (nebulosa violeta,
     // estrellas que centellean con halos y destellos, deriva lenta y estrellas fugaces
     // con cola, cabeza incandescente y chispas). Funciona solo, antes de cargar el juego.
-    (function () {
-      var cv = document.getElementById('boot-sky');
-      if (!cv) return;
       var g = cv.getContext('2d');
       var TEMPS = ['#cfe3ff', '#ffffff', '#ffffff', '#e0f2fe', '#fff4d6', '#ffd8a8', '#f5c2ff'];
       var W, H, D, neb, stars = [], meteors = [], nextM = 0.8, last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
-      addEventListener('pointermove', function (e) { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
+      ENV.onPointer = function (x, y) { mx = x; my = y; };
       var sprites = {};
       function sprite(col, flare) {
         var k = col + (flare ? 'f' : 'g');
         if (sprites[k]) return sprites[k];
-        var S = flare ? 64 : 32, h = S / 2, c = document.createElement('canvas');
+        var S = flare ? 64 : 32, h = S / 2, c = ENV.mk();
         c.width = c.height = S;
         var x = c.getContext('2d');
         var gr = x.createRadialGradient(h, h, 0, h, h, flare ? h * 0.45 : h);
@@ -209,11 +220,11 @@
         return (sprites[k] = c);
       }
       function size() {
-        D = Math.min(devicePixelRatio || 1, 2);
-        W = innerWidth; H = innerHeight;
+        D = ENV.D;
+        W = ENV.W; H = ENV.H;
         cv.width = Math.round(W * D); cv.height = Math.round(H * D);
         // Nebulosa horneada: gas violeta/magenta, nubes cian y banda galáctica en diagonal
-        neb = document.createElement('canvas');
+        neb = ENV.mk();
         neb.width = cv.width; neb.height = cv.height;
         var n = neb.getContext('2d'), w = neb.width, h = neb.height, m = Math.max(w, h);
         var bg = n.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, m * 0.8);
@@ -269,7 +280,7 @@
         return m;
       }
       function frame(now) {
-        if (!cv.isConnected) return;
+        if (!ENV.alive()) return;
         var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -330,24 +341,20 @@
           g.drawImage(sprite(m.col), hx - hs, hy - hs, hs * 2, hs * 2);
           g.drawImage(sprite(m.head), hx - cs, hy - cs, cs * 2, cs * 2);
         }
-        requestAnimationFrame(frame);
+        ENV.raf(frame);
       }
       size();
-      addEventListener('resize', size);
-      requestAnimationFrame(frame);
-    })();
-  </script>
+      ENV.onResize = size;
+      ENV.raf(frame);
 
-  <script>
+}</script>
+  <script type="text/plain" id="src-emblem">function (cv, ENV) {
     // Emblema: planeta procedural que gira de verdad (océanos, continentes, casquetes,
     // nubes con su propia velocidad, luces de ciudades en el lado nocturno, brillo del sol
     // en el mar y atmósfera) + satélite tipo Recon en órbita inclinada que pasa por detrás
     // y por delante del planeta. Todo en un canvas pequeño, sin librerías.
-    (function () {
-      var cv = document.getElementById('boot-emblem');
-      if (!cv) return;
       var g = cv.getContext('2d');
-      var S = 220, D = Math.min(devicePixelRatio || 1, 2);
+      var S = 220, D = ENV.D;
       cv.width = S * D; cv.height = S * D;
       var CX = 110, CY = 108, R = 44;
       // ── ruido de valor 3D (para que la textura se cierre sin costura al girar) ──
@@ -425,7 +432,7 @@
         }
         return img;
       }
-      var pcv = document.createElement('canvas'); pcv.width = pcv.height = N; var pg = pcv.getContext('2d');
+      var pcv = ENV.mk(); pcv.width = pcv.height = N; var pg = pcv.getContext('2d');
       // ── satélite estilo Orbital Recon (cuerpo metálico, lámina dorada, alas solares) ──
       function sat(x, y, ang, k, t) {
         g.save(); g.translate(x, y); g.rotate(ang); g.scale(k, k);
@@ -461,7 +468,7 @@
         g.stroke();
       }
       function frame(now) {
-        if (!cv.isConnected) return;
+        if (!ENV.alive()) return;
         var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; rot += dt * 0.035;
         g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, S, S);
         // anillos de HUD con marcas, que giran en sentidos opuestos
@@ -509,9 +516,64 @@
           if (Math.sin(ad) < 0 && Math.hypot(rx2 - CX, ry2 - CY) < R) continue;
           g.save(); g.translate(rx2, ry2); g.rotate(t * (1 + d2 * 0.3)); g.fillStyle = d2 === 2 ? '#f43f5e' : '#94a3b8'; g.fillRect(-1.3, -1, 2.6, 2); g.restore();
         }
-        requestAnimationFrame(frame);
+        ENV.raf(frame);
       }
-      requestAnimationFrame(frame);
+      ENV.raf(frame);
+
+}</script>
+  <script>
+    // Animaciones de la pantalla de carga en su propio hilo: cielo y emblema se dibujan en
+    // un Worker con OffscreenCanvas, así siguen fluidas aunque el hilo principal esté
+    // ocupado cargando módulos o generando planetas. Sin soporte, corren aquí como antes.
+    (function () {
+      var root = document.getElementById('boot');
+      var srcs = [['boot-sky', 'src-sky', true], ['boot-emblem', 'src-emblem', false]];
+      var D = Math.min(devicePixelRatio || 1, 2);
+      var canWork = false;
+      try { canWork = typeof Worker !== 'undefined' && !!HTMLCanvasElement.prototype.transferControlToOffscreen && !!new OffscreenCanvas(1, 1).getContext('2d'); } catch (e) {}
+      var workers = [], envs = [];
+      srcs.forEach(function (s) {
+        var cv = document.getElementById(s[0]);
+        var code = document.getElementById(s[1]).textContent;
+        if (!cv) return;
+        if (canWork) {
+          var wsrc = 'var RUN = ' + code + ';\n' +
+            'var ENV = { D: 1, W: 1, H: 1, on: true, mk: function () { return new OffscreenCanvas(1, 1); }, alive: function () { return ENV.on; },\n' +
+            '  raf: self.requestAnimationFrame ? function (f) { return self.requestAnimationFrame(f); } : function (f) { return setTimeout(function () { f(performance.now()); }, 16); } };\n' +
+            'onmessage = function (e) { var m = e.data;\n' +
+            '  if (m.t === "init") { ENV.D = m.D; ENV.W = m.W; ENV.H = m.H; RUN(m.cv, ENV); }\n' +
+            '  else if (m.t === "size") { ENV.W = m.W; ENV.H = m.H; ENV.onResize && ENV.onResize(); }\n' +
+            '  else if (m.t === "ptr") { ENV.onPointer && ENV.onPointer(m.x, m.y); }\n' +
+            '  else if (m.t === "stop") { ENV.on = false; close(); } };';
+          try {
+            var url = URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' }));
+            var w = new Worker(url);
+            var off = cv.transferControlToOffscreen();
+            w.postMessage({ t: 'init', cv: off, D: D, W: innerWidth, H: innerHeight }, [off]);
+            workers.push([w, s[2]]);
+            return;
+          } catch (e) { /* sigue en el hilo principal */ }
+        }
+        var env = { D: D, W: innerWidth, H: innerHeight, mk: function () { return document.createElement('canvas'); },
+          alive: function () { return cv.isConnected; }, raf: function (f) { return requestAnimationFrame(f); } };
+        envs.push([env, s[2]]);
+        (new Function('return ' + code))()(cv, env);
+      });
+      addEventListener('resize', function () {
+        workers.forEach(function (w) { if (w[1]) w[0].postMessage({ t: 'size', W: innerWidth, H: innerHeight }); });
+        envs.forEach(function (e) { if (e[1]) { e[0].W = innerWidth; e[0].H = innerHeight; e[0].onResize && e[0].onResize(); } });
+      });
+      addEventListener('pointermove', function (e) {
+        var x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+        workers.forEach(function (w) { if (w[1]) w[0].postMessage({ t: 'ptr', x: x, y: y }); });
+        envs.forEach(function (v) { if (v[1] && v[0].onPointer) v[0].onPointer(x, y); });
+      });
+      // al quitar la pantalla de carga se detienen los hilos
+      var watch = setInterval(function () {
+        if (root && root.isConnected) return;
+        clearInterval(watch);
+        workers.forEach(function (w) { w[0].postMessage({ t: 'stop' }); setTimeout(function () { w[0].terminate(); }, 200); });
+      }, 400);
     })();
   </script>
   <div class="fps mono" id="fps" hidden></div>

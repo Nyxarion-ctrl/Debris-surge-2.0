@@ -20,7 +20,7 @@ import { newChain } from './scoring.js';
 import { TAU, radialImpulse } from './physics.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { hiveDrone, zigzag } from './ship.js';
-import { MODELS, WARDEN_BAYS, WARDEN_NODES, PHANTOM_MUZZLE, TITAN_GUN } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_NODES, PHANTOM_MUZZLE, TITAN_GUNS } from './art/ships.js';
 import { burst, ring } from './particles.js';
 import { springTo, dashTo, turnTo, separate, slot } from './drone.js';
 import { rgba } from './color.js';
@@ -45,8 +45,8 @@ const GUN_T = 0.22; // carga del cañón de riel del Phantom
 // Estado del cañón para dibujarlo (bobinas, boca y retroceso)
 // Cañones de ala del Titan: giro con límite de velocidad y topes mecánicos, ambos fijan el
 // mismo blanco (sincronizados), disparan solo cuando apuntan y alternan cañón con retroceso.
-const TG = { aim: [0, 0], vel: [0, 0], rec: [0, 0], heat: [0, 0], barrel: [0, 0], side: 0, lock: false, next: 0, target: null };
-const TG_ARC = [[-1.95, 0.55], [-0.55, 1.95]]; // topes por ala (rad desde la proa)
+// 4 torretas (2 dorsales + 2 en los espolones de las alas), topes en TITAN_GUNS
+const TG = { aim: [0, 0, 0, 0], vel: [0, 0, 0, 0], rec: [0, 0, 0, 0], heat: [0, 0, 0, 0], barrel: [0, 0, 0, 0], turn: 0, lock: false, next: 0, target: null };
 export const titanGuns = () => TG;
 export const phantomGun = () => ({ charge: C.charge ? Math.min(1, C.charge.t / GUN_T) : 0, recoil: C.recoil });
 const C = { charge: null, recoil: 0, items: [], heat: 0, missiles: 0, drones: [], shots: [], bolts: [], fx: [], queue: [], tur: 0, made: 0, boost: 0, spin: 0, form: 0, hexK: 0, wave: 0, claimed: new Set() };
@@ -84,7 +84,7 @@ export function resetCargo() {
   C.bolts.length = 0;
   C.fx.length = 0;
   C.queue.length = 0;
-  TG.aim[0] = TG.aim[1] = TG.vel[0] = TG.vel[1] = TG.rec[0] = TG.rec[1] = TG.heat[0] = TG.heat[1] = 0;
+  for (const k of ['aim', 'vel', 'rec', 'heat']) TG[k].fill(0);
   TG.lock = false;
   TG.target = null;
   C.heat = C.missiles = C.tur = C.made = C.boost = C.hexK = C.wave = 0;
@@ -326,11 +326,9 @@ function updateTitanGuns(dt) {
   let d = TG.target;
   if (!d || !alive(d) || Math.hypot(d.x - s.x, d.y - s.y) > 0.38) d = TG.target = C.items.length ? nearest(s.x, s.y, 0.34, null, true, true) : null;
   TG.lock = !!d;
-  for (let i = 0; i < 2; i++) {
-    const side = i ? 1 : -1;
-    const [lo, hi] = TG_ARC[i];
+  for (const [i, [gx, gy, , lo, hi]] of TITAN_GUNS.entries()) {
     // en reposo vuelven a la proa con un barrido muy suave
-    let want = d ? modelAim(side * TITAN_GUN[0], TITAN_GUN[1], d.x + d.vx * 0.12, d.y + d.vy * 0.12) : Math.sin(C.spin * 0.4) * 0.12;
+    let want = d ? modelAim(gx, gy, d.x + d.vx * 0.12, d.y + d.vy * 0.12) : Math.sin(C.spin * 0.4 + i) * 0.12;
     want = Math.max(lo, Math.min(hi, want));
     // muelle críticamente amortiguado con velocidad angular máxima: sin temblor ni rebote
     const w = 16;
@@ -341,27 +339,28 @@ function updateTitanGuns(dt) {
     TG.heat[i] = Math.max(0, TG.heat[i] - dt * 0.9);
   }
   if ((TG.next -= dt) > 0 || !d || !C.items.length) return;
-  // Dispara el ala que mejor apunta (alternando) y solo si está alineada
-  const order = TG.side ? [1, 0] : [0, 1];
-  for (const i of order) {
-    const side = i ? 1 : -1;
-    const want = modelAim(side * TITAN_GUN[0], TITAN_GUN[1], d.x, d.y);
+  // Rotación entre las 4 torretas: dispara la siguiente que esté alineada con el blanco
+  const n = TITAN_GUNS.length;
+  for (let j = 0; j < n; j++) {
+    const i = (TG.turn + j) % n;
+    const [gx, gy, k] = TITAN_GUNS[i];
+    const want = modelAim(gx, gy, d.x, d.y);
     if (Math.abs(want - TG.aim[i]) > 0.12) continue;
     const it = C.items.pop();
     TG.barrel[i] ^= 1;
-    const bx = TG.barrel[i] ? 0.055 : -0.055;
+    const bx = (TG.barrel[i] ? 0.055 : -0.055) * k;
     const ca = Math.cos(TG.aim[i]);
     const sa = Math.sin(TG.aim[i]);
-    const p = shipPoint(side * TITAN_GUN[0] + bx * ca + 0.52 * sa, TITAN_GUN[1] + bx * sa - 0.52 * ca);
-    const r = s.rot ?? 0;
-    const a = r + TG.aim[i] - Math.PI / 2;
+    const L = 0.52 * k;
+    const p = shipPoint(gx + bx * ca + L * sa, gy + bx * sa - L * ca);
+    const a = (s.rot ?? 0) + TG.aim[i] - Math.PI / 2;
     shoot({ x: p.x, y: p.y, a, sp: 1.8, force: 0.32, chain: newChain(G), kind: 'tracer', it, target: d, turn: 6, life: 0.7 });
     C.fx.push({ k: 'muzzle', x: p.x, y: p.y, a, t: 0 });
     burst(p.x, p.y, G.skin.colors.flame, 4, 0.16, 0.004, 0.22);
     TG.rec[i] = 1;
     TG.heat[i] = Math.min(1, TG.heat[i] + 0.35);
     TG.next = 0.45;
-    TG.side = i ? 0 : 1;
+    TG.turn = i + 1;
     emit('abilityFx', { kind: 'titanShot', x: p.x });
     return;
   }
