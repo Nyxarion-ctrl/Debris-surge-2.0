@@ -177,8 +177,25 @@ const LIVE = {
   },
   // Calor de las toberas y ESCÁNER (como en la v1): una banda de luz recorre el casco de
   // proa a cola cada pocos segundos y deja ver su estructura interna
-  phantom(g, c, t) {
+  phantom(g, c, t, o) {
     g.globalCompositeOperation = 'lighter';
+    // Cañón de riel: bobinas que se encienden en secuencia y boca que brilla al cargar
+    const gun = o.gun;
+    if (gun && (gun.charge > 0 || gun.recoil > 0)) {
+      for (let k = 0; k < 4; k++) {
+        const on = Math.max(0, Math.min(1, gun.charge * 4 - k)) + gun.recoil * 0.6;
+        if (on <= 0) continue;
+        const y = -1.46 - k * 0.15;
+        g.globalAlpha = Math.min(1, on);
+        g.fillStyle = '#ffffff';
+        g.fillRect(-0.08, y - 0.012, 0.16, 0.024);
+        g.drawImage(glowDot(c.b), -0.2, y - 0.12, 0.4, 0.24);
+      }
+      const mz = gun.charge * 0.8 + gun.recoil;
+      g.globalAlpha = Math.min(1, mz);
+      g.drawImage(glowDot(c.b), -0.25 * (0.5 + mz), -2.12 - 0.25 * (0.5 + mz), 0.5 * (0.5 + mz), 0.5 * (0.5 + mz));
+      g.globalAlpha = 1;
+    }
     for (const s of [-1, 1]) {
       g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 30 + s);
       g.fillStyle = c.b;
@@ -642,6 +659,10 @@ export function hiveDrone(g, c, t, x, y, a, s, thrust = 1) {
     g.quadraticCurveTo(0, 0.6 + L * 1.15, 0.13, 0.58);
     g.closePath();
     g.fill();
+    for (const k of [-0.35, 0.35]) {
+      g.globalAlpha = 0.8 * thrust;
+      g.drawImage(glowDot(c.a), k - 0.14, 0.52, 0.28, 0.28 + thrust * 0.35);
+    }
     g.globalAlpha = 0.6 * thrust;
     g.drawImage(glowDot(c.b), -0.5, 0.25, 1, 1);
     g.globalAlpha = 1;
@@ -703,6 +724,51 @@ export function hiveDrone(g, c, t, x, y, a, s, thrust = 1) {
   g.fill();
   g.strokeStyle = c.a;
   g.lineWidth = 0.06;
+  g.stroke();
+  // placas de blindaje: juntas, arista iluminada y remaches
+  g.strokeStyle = 'rgba(2,6,23,.7)';
+  g.lineWidth = 0.03;
+  g.beginPath();
+  g.moveTo(-0.26, -0.15);
+  g.lineTo(0.26, -0.15);
+  g.moveTo(-0.27, 0.25);
+  g.lineTo(0.27, 0.25);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  g.beginPath();
+  g.moveTo(-0.24, -0.56);
+  g.lineTo(-0.2, -0.56);
+  g.lineTo(-0.23, 0.2);
+  g.lineTo(-0.27, 0.2);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#0f172a';
+  for (const [rx, ry] of [[-0.18, -0.08], [0.18, -0.08], [-0.2, 0.33], [0.2, 0.33]]) {
+    g.beginPath();
+    g.arc(rx, ry, 0.025, 0, TAU);
+    g.fill();
+  }
+  // góndolas de motor en la raíz de las alas y anclajes de armas bajo las alas
+  for (const k of [-1, 1]) {
+    const eg = g.createLinearGradient(k * 0.26, 0, k * 0.44, 0);
+    eg.addColorStop(0, '#1f2937');
+    eg.addColorStop(0.5, '#cbd5e1');
+    eg.addColorStop(1, '#111827');
+    g.fillStyle = eg;
+    g.fillRect(k > 0 ? 0.27 : -0.43, 0.12, 0.16, 0.42);
+    g.fillStyle = '#0b0f19';
+    g.fillRect(k > 0 ? 0.29 : -0.41, 0.5, 0.12, 0.06);
+    g.fillStyle = '#374151';
+    g.fillRect(k * 0.6 - 0.04, 0.12, 0.08, 0.2);
+    g.fillStyle = c.b;
+    g.fillRect(k * 0.6 - 0.04, 0.08, 0.08, 0.05);
+  }
+  // antena de enlace con la colmena
+  g.strokeStyle = '#cbd5e1';
+  g.lineWidth = 0.035;
+  g.beginPath();
+  g.moveTo(0.12, -0.55);
+  g.lineTo(0.3, -0.84);
   g.stroke();
   // lomo lima y tobera
   g.fillStyle = c.a;
@@ -1170,7 +1236,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   if (dmg) g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   g.restore();
-  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed });
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun });
   g.save();
   if (spin) g.rotate(t * 0.25);
   if (!M.noGlint) glint(g, M, skin, t + skin.id.length, spr);

@@ -10,7 +10,8 @@ import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
 import { drawAbility } from './abilities.js';
-import { drawCargo } from './cargo.js';
+import { drawCargo, phantomGun } from './cargo.js';
+import { drawAbsorb } from './absorb.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
@@ -150,8 +151,8 @@ export function createRenderer(canvas, G) {
     ctx.globalAlpha = 1;
     // Sprites con rotación aplicada directamente en la matriz (sin save/restore)
     for (const d of G.debris) {
-      if (d.dead) continue;
-      const scale = d.state === 'absorbing' ? 1 - Math.min(1, d.at) * 0.7 : 1;
+      if (d.dead || d.state === 'absorbing') continue; // la absorción la dibuja absorb.js
+      const scale = 1;
       const img = debrisSprite(d.type, d.variant, d.r * DV * k);
       const hs = SPRITE_PAD * scale;
       const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
@@ -291,17 +292,27 @@ export function createRenderer(canvas, G) {
       ctx.stroke();
     }
 
+    // Absorción propia de la nave: lo que entra por debajo del casco
+    world();
+    drawAbsorb(ctx, 'under', rt, lw, M.k);
+
     // Nave (parpadea si es invulnerable tras un golpe)
     if (s.invuln > 0 && Math.sin(rt * 40) > 0) ctx.globalAlpha = 0.35;
     const ab = G.ability?.id;
     if (ab === 'phase') ctx.globalAlpha = 0.45 + 0.2 * Math.sin(rt * 14); // fase espectral
     const boost = ab ? 1 : 0;
     const speed = Math.hypot(s.vx, s.vy);
-    place(s.x, s.y, s.rot, B.sat.r * G.ES * 0.9);
+    // Retroceso del cañón de riel del Phantom: la nave cede un instante hacia atrás
+    const gun = sk.model === 'phantom' ? phantomGun() : null;
+    const kick = gun ? gun.recoil * gun.recoil * B.sat.r * G.ES * 0.35 : 0;
+    place(s.x - Math.sin(s.rot) * kick, s.y + Math.cos(s.rot) * kick, s.rot, B.sat.r * G.ES * 0.9);
     // Propulsores laterales: en las naves que giran, según el giro; en el resto, según el desplazamiento
     const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, s.vx / 0.6));
-    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones' });
+    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones', gun });
     ctx.globalAlpha = 1;
+    // ...y lo que entra en su núcleo de energía (por encima)
+    world();
+    drawAbsorb(ctx, 'over', rt, lw, M.k);
   }
 
   return { resize, draw };

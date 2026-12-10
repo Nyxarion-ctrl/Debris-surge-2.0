@@ -264,6 +264,8 @@ const START = {
 // Ejecución: cada acción de la habilidad sobre una pieza
 const FX = {
   zap: (t) => { noise(DRY, t, 'highpass', 2500, 0, 0.08, 0.3); tone(DRY, t, 'square', R(900, 1500), 300, 0.08, 0.04); },
+  // carga del cañón de riel del Phantom: zumbido que sube
+  charge: (t) => tone(DRY, t, 'sawtooth', 220, 1600, 0.22, 0.035, { flt: ['bandpass', 900, 3000, 0.22, 3] }),
   phaseCut: (t) => { noise(WET, t, 'bandpass', 2600, 900, 0.12, 0.12, 2); tone(WET, t, 'sine', 1200, 600, 0.1, 0.04); },
   burn: (t) => { noise(DRY, t, 'bandpass', 2000, 600, 0.25, 0.16, 1.2); tone(DRY, t, 'sine', 300, 120, 0.15, 0.06); },
   launch: (t) => { noise(DRY, t, 'bandpass', R(1800, 2600), 600, 0.18, 0.1, 1.5); tone(DRY, t, 'sawtooth', R(300, 380), 900, 0.14, 0.025, { flt: ['bandpass', 1200, 0, 0, 2] }); },

@@ -695,6 +695,7 @@ function gloss(g, x0, y0, x1, y1, a = 0.35) {
 // =====================================================================================
 //  PHANTOM WRAITH · caza furtivo en delta (facetas de material absorbente de radar)
 // =====================================================================================
+export const PHANTOM_MUZZLE = [0, -2.12]; // boca del cañón de riel
 export const PHANTOM_HULL = mirrorX([0, -1.7, 0.42, -0.55, 1.95, 0.75, 1.05, 0.62, 0.55, 1.02, 0, 0.72]);
 function phantom(g, c) {
   path(g, PHANTOM_HULL);
@@ -814,6 +815,33 @@ function phantom(g, c) {
   g.strokeStyle = rgba(c.a, 0.55);
   g.lineWidth = 0.05;
   g.stroke();
+  // Cañón de riel de francotirador integrado en la proa: carenado que nace bajo la cabina,
+  // dos raíles con 4 bobinas de aceleración y freno de boca que asoma más allá del morro
+  path(g, [-0.12, -1.38, 0.12, -1.38, 0.085, -1.72, 0.05, -1.86, -0.05, -1.86, -0.085, -1.72]);
+  g.fillStyle = lin(g, -0.13, 0, 0.13, 0, [[0, '#020617'], [0.35, '#334155'], [0.5, '#64748b'], [0.65, '#1e293b'], [1, '#020617']]);
+  g.fill();
+  g.strokeStyle = rgba(c.b, 0.55);
+  g.lineWidth = 0.014;
+  g.stroke();
+  for (const s of [-1, 1]) {
+    g.fillStyle = metal(g, 'titanium', s * 0.06 - 0.018, 0, s * 0.06 + 0.018, 0);
+    g.fillRect(s * 0.055 - 0.016, -2.04, 0.032, 0.66);
+  }
+  g.fillStyle = '#020617';
+  g.fillRect(-0.035, -2.04, 0.07, 0.62);
+  for (let k = 0; k < 4; k++) {
+    const y = -1.46 - k * 0.15;
+    roundRect(g, -0.1, y - 0.028, 0.2, 0.056, 0.02);
+    g.fillStyle = metal(g, 'gun', -0.1, y, 0.1, y);
+    g.fill();
+    g.fillStyle = rgba(c.b, 0.35);
+    g.fillRect(-0.075, y - 0.008, 0.15, 0.016);
+  }
+  roundRect(g, -0.085, -2.1, 0.17, 0.08, 0.02);
+  g.fillStyle = metal(g, 'steel', -0.085, -2.06, 0.085, -2.06);
+  g.fill();
+  g.fillStyle = '#020617';
+  for (const s of [-1, 1]) g.fillRect(s * 0.05 - 0.012, -2.09, 0.024, 0.06);
 }
 
 // Esquema interno que revela el escáner (largueros, costillas, motores, cabina, depósitos)
@@ -1100,10 +1128,18 @@ function titan(g, c) {
         g.strokeRect(x - 0.055, y, 0.11, 0.11);
       }
     }
-    // Ranuras de ventilación que brillan desde dentro
+    // Rejilla de ventilación DEBAJO de los lanzamisiles (antes tapaba la última celda):
+    // marco de acero hundido con ranuras que brillan desde dentro
+    const vx = s * 1.07;
+    roundRect(g, vx - 0.17, 0.315, 0.34, 0.235, 0.03);
+    g.fillStyle = '#0c0a09';
+    g.fill();
+    g.strokeStyle = 'rgba(168,162,158,.55)';
+    g.lineWidth = 0.014;
+    g.stroke();
     for (let k = 0; k < 4; k++) {
-      g.fillStyle = 'rgba(249,115,22,.75)';
-      g.fillRect(s * 1.28 - 0.06, 0.18 + k * 0.07, 0.12, 0.025);
+      g.fillStyle = 'rgba(249,115,22,.8)';
+      g.fillRect(vx - 0.13, 0.345 + k * 0.05, 0.26, 0.02);
     }
     // Ribete dorado del ala
     path(g, sp);
@@ -1934,7 +1970,7 @@ export const MODELS = {
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
   },
   phantom: {
-    ext: [2.1, 1.85], dmgStyle: 'stealth', draw: phantom, scale: 1.08, glowA: 0.9,
+    ext: [2.1, 2.15], dmgStyle: 'stealth', draw: phantom, scale: 1.08, glowA: 0.9,
     engines: [[-0.3, 0.98, 0.18, 0.8], [0.3, 0.98, 0.18, 0.8]],
     lights: [[-1.95, 0.75, '#ffffff', 1.6, 0, 0.6], [1.95, 0.75, '#ffffff', 1.6, 0.5, 0.6],
       [-1.1, 0.45, 'b', 2.4, 0.1, 0.3], [-1.45, 0.56, 'b', 2.4, 0.2, 0.3], [1.1, 0.45, 'b', 2.4, 0.6, 0.3], [1.45, 0.56, 'b', 2.4, 0.7, 0.3]],
@@ -1960,7 +1996,7 @@ export const MODELS = {
     engines: [[-0.55, 1.29, 0.21, 1.4], [0.55, 1.29, 0.21, 1.4]],
     lights: [[-1.5, -0.05, '#f43f5e', 1, 0, 0.55], [1.5, -0.05, '#34d399', 1, 0.5, 0.55], [0, -1.8, 'a', 0.7, 0, 0.45],
       [-0.56, -0.95, '#f43f5e', 1.4, 0.2, 0.3], [0.56, -0.95, '#f43f5e', 1.4, 0.7, 0.3],
-      [-1.28, 0.28, '#fb923c', 0.5, 0, 0.45], [1.28, 0.28, '#fb923c', 0.5, 0.5, 0.45]],
+      [-1.07, 0.43, '#fb923c', 0.45, 0, 0.4], [1.07, 0.43, '#fb923c', 0.45, 0.5, 0.4]],
     core: [0, 0.72, 0.45],
     dmg: [[1.2, 0.25], [-1.05, 0.4], [0.05, -1.25]],
   },

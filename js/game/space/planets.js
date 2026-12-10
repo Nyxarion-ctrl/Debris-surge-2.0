@@ -1186,10 +1186,30 @@ export function buildPlanets(G) {
   queue.length = 0;
   for (const [id, d] of wanted) {
     const S = Math.min(capFor(G, id === 'home'), Math.max(24, Math.round(d)));
-    if (id === 'home' || !bodies.has(id)) makeBody(id, S, G.quality);
+    // En el arranque (G.lazyPlanets) todo va a la cola: la pantalla de carga la vacía
+    // por partes con drainPlanets, sin congelar la animación
+    if (!G.lazyPlanets && (id === 'home' || !bodies.has(id))) makeBody(id, S, G.quality);
     else queue.push({ id, S });
   }
   wanted.clear();
+}
+
+// Arranque: genera la cola de planetas cediendo un frame entre textura y esfera
+export async function drainPlanets(G, onProgress) {
+  const total = queue.length || 1;
+  let done = 0;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+  while (queue.length) {
+    const { id, S } = queue.shift();
+    const def = DEFS[id];
+    const body = bodies.get(id) ?? { id, ...def, cfg: TYPES[def.type] };
+    body.tex = buildTexture(def.type, def.seed, G.quality);
+    await frame();
+    buildSphere(body, S);
+    bodies.set(id, body);
+    onProgress?.(++done / total);
+    await frame();
+  }
 }
 
 export function tickPlanets(G) {

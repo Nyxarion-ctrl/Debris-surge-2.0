@@ -14,6 +14,7 @@ import { rgba } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
 import { zigzag, hiveDrone } from './ship.js';
 import { MODELS, WARDEN_BAYS } from './art/ships.js';
+import { springTo, dashTo, turnTo, separate, slot } from './drone.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -510,42 +511,63 @@ export const ABILITIES = {
 
   // ─── WARDEN HIVE · Drones interceptores autónomos que embisten el debris ───
   drones: {
+    // Escuadrón: salen de sus bahías, forman un hexágono exterior enlazado (intercalado con
+    // la colmena, que se cierra en el hexágono interior) y atacan fijar → embestir → volver
     start(W, ab) {
-      // cada dron sale de su ranura en las cubiertas, por la puerta de proa
       const drones = [];
       for (let i = 0; i < ab.count; i++) {
         const [bx, by] = WARDEN_BAYS[i % WARDEN_BAYS.length];
         const p = shipPoint(W, 'warden', bx, by);
-        const side = Math.sign(bx);
-        const c = Math.cos(p.rot);
-        const s = Math.sin(p.rot);
-        const ex = side * 0.25;
-        const ey = -0.45;
-        drones.push({ x: p.x, y: p.y, vx: ex * c - ey * s, vy: ex * s + ey * c, target: null, cool: 0.25 + i * 0.07, trail: [] });
+        drones.push({ x: p.x, y: p.y, vx: 0, vy: 0, ang: p.rot - Math.PI / 2, mode: 'out', outT: 0.12 + i * 0.07, target: null, cool: 0.5 + i * 0.06, trail: [], bx, by });
       }
-      return { t: 0, drones, claimed: new Set(), hits: [] };
+      return { t: 0, drones, claimed: new Set(), hits: [], form: 0 };
     },
     update(W, st, ab, dt) {
       st.t += dt;
-      const back = st.t > ab.dur - 0.7;
-      for (const dr of st.drones) {
+      st.form += dt * 0.5;
+      const back = st.t > ab.dur - 0.8;
+      const u = (W.shipU ?? 0.02) * (MODELS.warden?.scale ?? 1);
+      const R = u * 3.4;
+      const n = st.drones.length;
+      for (const [i, dr] of st.drones.entries()) {
         dr.cool -= dt;
-        let tx;
-        let ty;
+        // puestos intercalados (30°) con los vértices de la colmena interior
+        const sl = slot(W.sat.x, W.sat.y, i, n, R, st.form + Math.PI / 6);
+        if (dr.target && (!W.active(dr.target) || dr.target.pushT > 0)) {
+          st.claimed.delete(dr.target);
+          dr.target = null;
+          if (dr.mode !== 'out') dr.mode = 'form';
+        }
         if (back) {
-          tx = W.sat.x;
-          ty = W.sat.y;
-        } else {
-          if (dr.target && (!W.active(dr.target) || dr.target.pushT > 0)) {
-            st.claimed.delete(dr.target);
-            dr.target = null;
+          // regresan a su bahía, en orden
+          const p = shipPoint(W, 'warden', dr.bx, dr.by);
+          springTo(dr, p.x, p.y, dt, 9);
+          turnTo(dr, p.rot - Math.PI / 2, dt, 8);
+          dr.mode = 'home';
+          continue;
+        }
+        if (dr.mode === 'out') {
+          // despegue: salen por la puerta de proa y suben a su puesto
+          dr.outT -= dt;
+          if (dr.outT > 0) {
+            const p = shipPoint(W, 'warden', dr.bx, dr.by);
+            dr.x = p.x;
+            dr.y = p.y;
+            dr.ang = p.rot - Math.PI / 2;
+            continue;
           }
-          if (!dr.target && dr.cool <= 0) {
+          springTo(dr, sl.x, sl.y, dt, 7);
+          turnTo(dr, Math.atan2(dr.vy, dr.vx), dt, 10);
+          if (Math.hypot(sl.x - dr.x, sl.y - dr.y) < u * 0.6) dr.mode = 'form';
+        } else if (dr.mode === 'form') {
+          springTo(dr, sl.x, sl.y, dt, 11);
+          turnTo(dr, sl.a + Math.PI / 2, dt, 7);
+          if (dr.cool <= 0) {
             let best = null;
             let bd = ab.range;
             for (const d of W.debris) {
               if (!W.active(d) || st.claimed.has(d) || d.pushT > 0) continue;
-              const k = dist(d, W.sat);
+              const k = dist(d, dr);
               if (k < bd) {
                 bd = k;
                 best = d;
@@ -554,51 +576,62 @@ export const ABILITIES = {
             if (best) {
               dr.target = best;
               st.claimed.add(best);
+              dr.mode = 'lock';
+              dr.lockT = 0.16;
             }
           }
-          if (dr.target) {
-            tx = dr.target.x;
-            ty = dr.target.y;
-          } else {
-            const a = st.t * 2 + st.drones.indexOf(dr) * (TAU / st.drones.length);
-            tx = W.sat.x + Math.cos(a) * 0.07;
-            ty = W.sat.y + Math.sin(a) * 0.07;
+        } else if (dr.mode === 'lock') {
+          springTo(dr, sl.x, sl.y, dt, 11);
+          turnTo(dr, Math.atan2(dr.target.y - dr.y, dr.target.x - dr.x), dt, 18);
+          if ((dr.lockT -= dt) <= 0) dr.mode = 'dash';
+        } else if (dr.mode === 'dash') {
+          const d = dr.target;
+          const L = dashTo(dr, d.x, d.y, dt, ab.speed * 1.3);
+          turnTo(dr, Math.atan2(dr.vy, dr.vx), dt, 20);
+          if (L < d.r + 0.012) {
+            outward(d, 0.7);
+            d.vx += dr.vx * 0.25;
+            d.vy += dr.vy * 0.25;
+            W.launch(d);
+            W.fx('ram', d.x, d.y);
+            st.hits.push({ x: d.x, y: d.y, t: 0 });
+            st.claimed.delete(d);
+            dr.target = null;
+            dr.mode = 'form';
+            dr.cool = 0.3;
+            dr.vx *= -0.3;
+            dr.vy *= -0.3;
           }
         }
-        // Dirección con giro limitado (vuelo de dron, no teletransporte)
-        const dx = tx - dr.x;
-        const dy = ty - dr.y;
-        const L = Math.hypot(dx, dy) || 1e-6;
-        const sp = ab.speed * (dr.target ? 1 : 0.7);
-        dr.vx += ((dx / L) * sp - dr.vx) * Math.min(1, dt * 6);
-        dr.vy += ((dy / L) * sp - dr.vy) * Math.min(1, dt * 6);
-        dr.x += dr.vx * dt;
-        dr.y += dr.vy * dt;
-        dr.trail.unshift(dr.x, dr.y);
-        if (dr.trail.length > 16) dr.trail.length = 16;
-        const d = dr.target;
-        if (d && Math.hypot(d.x - dr.x, d.y - dr.y) < d.r + 0.012) {
-          outward(d, 0.7);
-          d.vx += dr.vx * 0.25;
-          d.vy += dr.vy * 0.25;
-          W.launch(d);
-          W.fx('ram', d.x, d.y);
-          st.hits.push({ x: d.x, y: d.y, t: 0 });
-          st.claimed.delete(d);
-          dr.target = null;
-          dr.cool = 0.25;
-          dr.vx *= -0.4;
-          dr.vy *= -0.4;
-        }
+        if (dr.mode === 'dash' || dr.mode === 'out' || Math.hypot(dr.vx, dr.vy) > 0.3) {
+          dr.trail.unshift(dr.x, dr.y);
+          if (dr.trail.length > 16) dr.trail.length = 16;
+        } else if (dr.trail.length) dr.trail.length -= 2;
       }
+      separate(st.drones, 0.02, dt);
       for (const h of st.hits) h.t += dt;
       st.hits = st.hits.filter((h) => h.t < 0.4);
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
       const fade = st.t > ab.dur - 0.25 ? (ab.dur - st.t) / 0.25 : 1;
-      // impactos: anillo hexagonal que se abre
       ctx.globalCompositeOperation = 'lighter';
+      // hexágono exterior enlazado entre los drones que están en formación
+      const fs = st.drones.filter((d) => d.mode === 'form' || d.mode === 'lock');
+      if (fs.length > 2) {
+        ctx.lineWidth = lw * 1.1;
+        ctx.strokeStyle = c.b;
+        for (let i = 0; i < fs.length; i++) {
+          const a = fs[i];
+          const b2 = fs[(i + 1) % fs.length];
+          ctx.globalAlpha = 0.35 * fade * (0.7 + 0.3 * Math.sin(rt * 5 + i));
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b2.x, b2.y);
+          ctx.stroke();
+        }
+      }
+      // impactos: anillo hexagonal que se abre
       for (const h of st.hits) {
         const k = h.t / 0.4;
         ctx.globalAlpha = (1 - k) * 0.9;
@@ -613,7 +646,7 @@ export const ABILITIES = {
       ctx.globalCompositeOperation = 'source-over';
       ctx.lineCap = 'round';
       for (const dr of st.drones) {
-        // estela de iones que se afina
+        if (dr.mode === 'out' && dr.outT > 0) continue;
         const tr = dr.trail;
         ctx.strokeStyle = c.a;
         for (let i = 2; i < tr.length; i += 2) {
@@ -625,12 +658,12 @@ export const ABILITIES = {
           ctx.lineTo(tr[i], tr[i + 1]);
           ctx.stroke();
         }
-        // fijación de objetivo: corchetes que giran alrededor de la pieza
         const d = dr.target;
         if (d && W.active(d)) {
-          const r = d.r * 1.8;
+          const lk = dr.mode === 'lock' ? dr.lockT / 0.16 : 0;
+          const r = d.r * (1.7 + lk * 1.5);
           const sp = -rt * 3;
-          ctx.globalAlpha = 0.6 * fade;
+          ctx.globalAlpha = 0.7 * fade;
           ctx.strokeStyle = c.b;
           ctx.lineWidth = lw * 1.1;
           for (let k = 0; k < 3; k++) {
@@ -640,8 +673,8 @@ export const ABILITIES = {
           }
         }
         ctx.globalAlpha = fade;
-        const sp = Math.hypot(dr.vx, dr.vy);
-        hiveDrone(ctx, c, rt + st.drones.indexOf(dr), dr.x, dr.y, Math.atan2(dr.vy, dr.vx), 0.014, Math.min(1, sp / ab.speed));
+        const thrust = dr.mode === 'dash' || dr.mode === 'out' ? 1 : Math.min(0.6, Math.hypot(dr.vx, dr.vy) * 1.5);
+        hiveDrone(ctx, c, rt + st.drones.indexOf(dr), dr.x, dr.y, dr.ang ?? 0, 0.019, thrust);
       }
       ctx.lineCap = 'butt';
       ctx.globalAlpha = 1;

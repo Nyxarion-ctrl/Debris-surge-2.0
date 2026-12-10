@@ -27,6 +27,8 @@ import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runU
 import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './game/missions.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
+import { drainPlanets } from './game/space/planets.js';
+import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
 
 const save = store.load();
@@ -247,14 +249,18 @@ async function start() {
   document.body.classList.toggle('is-touch', isTouch);
   setLang(save.lang || detectLang());
   equip(isUnlocked(getSkin(save.skin), save) ? save.skin : 'recon');
-  await step(0.68, 's3');
-  applyQuality(); // genera los planetas y el fondo
+  await step(0.6, 's3');
+  G.lazyPlanets = true; // los planetas se generan por partes (sin congelar la carga)
+  applyQuality();
+  G.lazyPlanets = false;
+  await drainPlanets(G, (p) => boot?.set?.(0.6 + p * 0.22));
   await step(0.82, 's4');
   initAudio(save.sound, save.music);
   initParticles();
   initFx();
   initShipFx(G);
   initCargo(G);
+  initAbsorb(G);
   await step(0.92, 's5');
   initAchievements(G, save, () => store.save());
   initMissions(G, save, () => store.save());

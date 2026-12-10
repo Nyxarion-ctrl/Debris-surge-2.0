@@ -8,11 +8,11 @@ import { onAbsorb, onDestroy, damage, newChain } from './scoring.js';
 import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
 import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
+import { absorbStart, absorbStep, absorbReach } from './absorb.js';
 
 const S = B.sat;
 const F = B.field;
 const P = B.pulse;
-const ABSORB_T = 0.14;
 
 export function updatePlayer(G, inp, dt) {
   const s = G.sat;
@@ -94,11 +94,8 @@ function interact(G, dt) {
     if (d.dead || d.state === 'expelled') continue;
 
     if (d.state === 'absorbing') {
-      d.at += dt / ABSORB_T;
-      const k = Math.min(1, d.at) ** 2;
-      d.x = d.sx + (s.x - d.sx) * k;
-      d.y = d.sy + (s.y - d.sy) * k;
-      if (d.at >= 1) {
+      // cada nave lo recoge a su manera, por su propia toma (absorb.js)
+      if (absorbStep(d, dt)) {
         d.dead = true;
         cargoAdd(d); // llega a la nave: pasa a la carga
       }
@@ -112,11 +109,12 @@ function interact(G, dt) {
         damp(d, 3, dt);
         d.held = true;
       }
-      if (dist < S.r * G.ES + d.r) {
+      if (dist < Math.max(S.r * G.ES, absorbReach()) + d.r) {
         d.state = 'absorbing';
         d.at = 0;
         d.sx = d.x;
         d.sy = d.y;
+        absorbStart(d);
         onAbsorb(G, d);
       }
       continue;
@@ -192,6 +190,7 @@ const W = {
     d.sx = d.x;
     d.sy = d.y;
     d.frozen = false;
+    absorbStart(d);
     onAbsorb(W.G, d, true);
   },
   launch: (d) => launch(d, W.chain),
