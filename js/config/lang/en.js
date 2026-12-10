@@ -104,7 +104,7 @@ export default {
   'skin.nova.d': 'A solar collector with eight mirror petals that turn to follow the sun around a fusion sphere.',
   'skin.titan.d': 'Heavy cruiser with gold armor and twin fusion engines. Slow to turn, unstoppable when it pushes.',
   'skin.aurora.d': 'A crystalline entity that refracts light; three shards orbit it to keep its field stable.',
-  'skin.warden.d': 'Deck-winged mothership: its core commands the swarm, launching six interceptor drones from two built-in flight decks.',
+  'skin.warden.d': 'Hexagonal carrier with a honeycomb command deck and six bays of interceptor drones ready to launch.',
   'skin.chrono.d': 'A clock station with a gear ring. Its hands tick forward in steps: it controls the pace of local time.',
   'skin.quantum.d': 'A containment torus around a vacuum core. Light bends all around it.',
   'skin.seraph.d': 'An astral entity with blade wings and a stellar halo. It answers only to those who mastered every other unit.',
