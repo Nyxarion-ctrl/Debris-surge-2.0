@@ -1139,25 +1139,6 @@ function nova(g, c) {
 //  torretas dobles, barbetas laterales con lanzamisiles y bloque de motores de fusión
 // =====================================================================================
 const TITAN_HULL = mirrorX([0, -1.82, 0.26, -1.66, 0.48, -1.18, 0.62, -0.62, 0.72, 0.15, 0.72, 0.9, 0.3, 1.1, 0, 1.06]);
-function turret(g, c, x, y, r, rot = 0) {
-  // Base giratoria con anillo dorado y dos cañones
-  g.save();
-  g.translate(x, y);
-  g.rotate(rot);
-  for (const s of [-1, 1]) {
-    g.fillStyle = lin(g, s * r * 0.35 - 0.03, 0, s * r * 0.35 + 0.03, 0, [[0, '#57534e'], [0.5, '#e7e5e4'], [1, '#292524']]);
-    g.fillRect(s * r * 0.35 - 0.035, -r * 2.3, 0.07, r * 2);
-    g.fillStyle = '#0c0a09';
-    g.fillRect(s * r * 0.35 - 0.025, -r * 2.32, 0.05, 0.05);
-  }
-  disc(g, 0, 0, r, rad(g, -r * 0.3, -r * 0.3, r * 1.3, [[0, '#fef3c7'], [0.35, '#a16207'], [1, '#1c1408']]));
-  g.strokeStyle = rgba(c.a, 0.9);
-  g.lineWidth = 0.025;
-  g.stroke();
-  disc(g, 0, -r * 0.15, r * 0.35, '#1c1408');
-  disc(g, 0, -r * 0.15, r * 0.15, rgba(c.b, 0.9));
-  g.restore();
-}
 // Torretas del Titan: [x, y, escala, arco mín, arco máx] en unidades del modelo.
 // Dos en los espolones de las alas (delante de las celdas de misiles) y dos dorsales.
 export const TITAN_GUNS = [

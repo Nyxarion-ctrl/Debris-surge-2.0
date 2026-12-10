@@ -6,7 +6,6 @@ import ja from '../config/lang/ja.js';
 import { emit } from './events.js';
 
 const DICT = { es, en, pt, ja };
-export const LANGS = Object.keys(DICT);
 let cur = 'es';
 
 export const getLang = () => cur;

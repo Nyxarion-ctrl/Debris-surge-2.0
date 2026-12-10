@@ -1,0 +1,79 @@
+// Estado compartido y utilidades de la carga orbital (las usan cargo.js y los módulos
+// propios de cada unidad: titan.js, warden.js).
+import { BALANCE as B } from '../../config/balance.js';
+import { launch } from '../orbital.js';
+import { TAU } from '../physics.js';
+import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
+import { MODELS } from '../art/ships.js';
+import { matOf } from '../entities.js';
+import { explode } from '../missile.js';
+
+export const K = { G: null };
+export const C = { charge: null, recoil: 0, items: [], heat: 0, missiles: 0, drones: [], shots: [], bolts: [], fx: [], queue: [], tur: 0, made: 0, boost: 0, spin: 0, form: 0, hexK: 0, wave: 0, claimed: new Set() };
+
+export const alive = (d) => d && d.type && !d.dead && d.state !== 'absorbing' && d.state !== 'expelled';
+export const shipU = () => B.sat.r * K.G.ES * 0.9 * (MODELS[K.G.skin.model]?.scale ?? 1);
+export function shipPoint(px, py) {
+  const u = shipU();
+  const r = K.G.sat.rot ?? 0;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return { x: K.G.sat.x + (px * c - py * s) * u, y: K.G.sat.y + (px * s + py * c) * u };
+}
+
+export function nearest(x, y, range, skip, any, hazardOnly = false) {
+  let best = null;
+  let bd = range;
+  for (const d of K.G.debris) {
+    if (!alive(d) || (skip && skip.has(d))) continue;
+    if (hazardOnly && !d.type.hazard && !d.type.heavy && !d.type.fuse) continue;
+    if (!any && d.type.absorb) continue;
+    const k = Math.hypot(d.x - x, d.y - y);
+    if (k < bd) {
+      bd = k;
+      best = d;
+    }
+  }
+  return best;
+}
+
+// Empuja una pieza (en la dirección dada + hacia fuera del planeta) y la cuenta como lanzada
+export function push(d, dx, dy, f, chain) {
+  const L = Math.hypot(dx, dy) || 1;
+  const k = f / (d.mass || 1);
+  d.vx += (dx / L) * k;
+  d.vy += (dy / L) * k;
+  const r = Math.hypot(d.x, d.y) || 1;
+  d.vx += (d.x / r) * k * 0.6;
+  d.vy += (d.y / r) * k * 0.6;
+  launch(d, chain, 'cargo');
+}
+
+export function shoot(o) {
+  C.shots.push({ trail: [], hit: new Set(), life: 1.4, delay: 0, pierce: 0, bounce: 0, turn: 0, acc: 0, ...o, vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp, rot: Math.random() * TAU, seed: Math.random() });
+}
+
+export function blast(x, y, R, chain, hit = null) {
+  for (const d of K.G.debris) {
+    if (!alive(d)) continue;
+    const L = Math.hypot(d.x - x, d.y - y);
+    if (L > R + d.r) continue;
+    push(d, d.x - x, d.y - y, 0.55 * (1 - L / (R + d.r)) + 0.25, chain);
+  }
+  C.fx.push({ k: 'boom', x, y, R, t: 0 });
+  explode(x, y, R * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.02 : 0.8, K.G.skin.colors.flame);
+}
+
+export function piece(ctx, it, x, y, size, rot, k) {
+  const img = debrisSprite(it.type, it.variant, size * k);
+  const hs = SPRITE_PAD * size;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+  ctx.restore();
+}
+export function glow(ctx, col, x, y, r, a) {
+  ctx.globalAlpha = a;
+  ctx.drawImage(glowDot(col), x - r, y - r, r * 2, r * 2);
+}

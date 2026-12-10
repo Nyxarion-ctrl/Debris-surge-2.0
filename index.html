@@ -123,56 +123,69 @@
       var steps = document.getElementById('boot-steps').children;
       var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
       q('kicker').textContent = T.k; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
-      var target = 0, t0 = performance.now(), stage = 0;
-      // La barra la anima el compositor (transiciones CSS de transform): sigue moviéndose
-      // aunque el hilo principal esté ocupado. Curva con cola larga: llega rápido cerca del
-      // objetivo y luego avanza despacio, así nunca se ve congelada.
+      var t0 = performance.now(), stage = 0, shownV = 0;
+      // Ritmo de carga constante: la barra sigue una línea de tiempo fija (DUR s con
+      // entrada y salida suaves), así la carga dura siempre lo mismo y encaja con el diseño.
+      // Nunca adelanta al trabajo real (como mucho un pelo, para no verse parada): si el
+      // dispositivo es lento, espera a que termine cada etapa.
+      var DUR = 3.4, LOOK = 1, real = 0.04, done = false, onDone = null;
+      var ease = function (x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+      // El compositor anima la barra (transform con transición lineal de LOOK s): si el hilo
+      // principal se ocupa un momento, la barra sigue moviéndose hasta el siguiente objetivo.
+      var applied = 0;
       var apply = function (v, dur) {
-        target = Math.max(target, Math.min(1, v));
-        var tr = 'transform ' + dur + 's cubic-bezier(.22,.75,.18,1)';
+        if (v <= applied + 0.0005) return;
+        applied = Math.min(1, v);
+        var tr = 'transform ' + dur.toFixed(2) + 's linear';
         fill.style.transition = tr; run.style.transition = tr;
-        fill.style.transform = 'scaleX(' + target.toFixed(4) + ')';
-        run.style.transform = 'translateX(' + (target * 100).toFixed(2) + '%)';
+        fill.style.transform = 'scaleX(' + applied.toFixed(4) + ')';
+        run.style.transform = 'translateX(' + (applied * 100).toFixed(2) + '%)';
       };
       var shown = function () {
         var m = getComputedStyle(fill).transform;
         var a = m && m !== 'none' ? parseFloat(m.slice(m.indexOf('(') + 1)) : 0;
         return isFinite(a) ? a : 0;
       };
+      // Etapas visibles según lo que muestra la barra (nunca antes de tiempo)
+      var MARKS = [[0.04, 's1'], [0.24, 's2'], [0.42, 's3'], [0.64, 's4'], [0.84, 's5'], [0.995, 'ok']];
       var setStage = function (k) {
         var n = { s0: 0, s1: 1, s2: 2, s3: 3, s4: 4, s5: 5, ok: 6 }[k];
-        if (n == null) return;
-        stage = Math.max(stage, n);
+        if (n == null || n <= stage) return;
+        stage = n;
         for (var i = 0; i < steps.length; i++) steps[i].classList.toggle('on', i < stage || (n === 6));
         q('status').textContent = T[k];
       };
       function tick(now) {
         if (!root.isConnected) return;
-        pct.textContent = Math.round(shown() * 100) + '%';
         var sec = (now - t0) / 1000;
+        // objetivo dentro de LOOK s, limitado por el progreso real (+3 % de margen)
+        var cap = done ? 1 : Math.min(0.97, real + 0.03);
+        apply(Math.min(ease((sec + LOOK) / DUR), cap), LOOK);
+        shownV = shown();
+        pct.textContent = Math.round(shownV * 100) + '%';
+        for (var i = 0; i < MARKS.length; i++) if (shownV >= MARKS[i][0]) setStage(MARKS[i][1]);
+        if (onDone && shownV >= 0.995) { var f = onDone; onDone = null; f(); }
         var c = document.getElementById('boot-clock');
         if (c) c.textContent = ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + Math.floor(sec % 60)).slice(-2) + '.' + Math.floor((sec * 10) % 10);
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
-      // mientras se descargan los módulos: avance largo y suave hasta ~48 %
-      requestAnimationFrame(function () { apply(0.48, 5); });
       document.getElementById('boot-link').textContent = T.link;
-      setTimeout(function () { if (stage < 1) setStage('s1'); }, 250);
+      // descarga de módulos: progreso real estimado que crece solo hasta ~50 %
+      var dl = setInterval(function () { if (real < 0.5) real = Math.min(0.5, real + 0.02); else clearInterval(dl); }, 60);
       window.__boot = {
-        set: function (v) { if (v > target + 0.005) apply(v, 1.6); },
-        step: function (v, k) {
-          // apunta un poco más allá del valor real: la barra sigue avanzando mientras se
-          // trabaja en la etapa siguiente (el próximo paso la alcanza o la corrige)
-          apply(v + 0.06, 2.4); setStage(k);
+        set: function (v) { real = Math.max(real, v); },
+        step: function (v) {
+          real = Math.max(real, v);
           return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 30); }); });
         },
         ready: function (onStart) {
           if (!root.isConnected) { onStart && onStart(); return; }
-          apply(1, 0.7); setStage('ok');
-          // espera a que la barra llegue visualmente al 100 %
+          done = true;
+          // espera a que la barra llegue al 100 % siguiendo su ritmo
           var wait = function () {
             if (!root.isConnected) { onStart && onStart(); return; }
+            setStage('ok');
             setTimeout(function () {
               root.classList.add('is-ready');
               var go = function () {
@@ -183,9 +196,9 @@
               };
               document.getElementById('boot-start').addEventListener('click', go, { once: true });
               addEventListener('keydown', go);
-            }, 950);
+            }, 350);
           };
-          wait();
+          onDone = wait;
         },
       };
     })();

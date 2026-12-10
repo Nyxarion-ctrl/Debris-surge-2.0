@@ -3,6 +3,8 @@ import { BALANCE as B } from './config/balance.js';
 import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks } from './config/skins.js';
 import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
+import { warmBackdrop } from './game/backdrop.js';
+import { createGovernor, PERF_LEVELS as PERF } from './core/perf.js';
 import { initInput, poll, press, flush } from './core/input.js';
 import * as store from './core/storage.js';
 import { on } from './core/events.js';
@@ -75,8 +77,20 @@ on('hit', () => buzz(70));
 on('shipGone', () => buzz([60, 40, 160]));
 on('ability', () => buzz(25));
 
+// Calidad: «Automática» la decide el gobernador de rendimiento (empieza en detalle alto;
+// en táctiles con poca memoria, con algo menos de resolución) y se adapta al dispositivo.
+const gov = createGovernor({
+  level: save.perfLevel >= 0 ? save.perfLevel : (isTouch && (navigator.deviceMemory ?? 4) <= 3 ? 1 : 0),
+  onChange: (lv) => {
+    store.set('perfLevel', lv);
+    if (save.quality === 'auto') applyQuality();
+  },
+});
 function applyQuality() {
-  const q = save.quality === 'auto' ? (isTouch ? 'low' : 'high') : save.quality;
+  const auto = save.quality === 'auto';
+  const lv = auto ? PERF[gov.level] : null;
+  const q = auto ? lv.q : save.quality;
+  G.dprScale = auto ? lv.scale : 1;
   G.quality = q;
   Object.assign(G.limits, B.limits[q]);
   setParticleCap(G.limits.particles);
@@ -231,6 +245,8 @@ let fpsT = 0;
 let fpsN = 0;
 function render(dt) {
   rt += dt;
+  if (G.phase === 'playing' && save.quality === 'auto' && !loop.paused) gov.tick(performance.now());
+  else gov.hold(1.5);
   if (save.fps) {
     fpsN++;
     if ((fpsT += dt) >= 0.5) {
@@ -258,6 +274,8 @@ async function start() {
   applyQuality();
   G.lazyPlanets = false;
   await drainPlanets(G, (p) => boot?.set?.(0.6 + p * 0.22));
+  await step(0.8, 's4');
+  warmBackdrop(G);
   await step(0.82, 's4');
   initAudio(save.sound, save.music);
   initParticles();

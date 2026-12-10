@@ -16,7 +16,6 @@ import { TAU } from './physics.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { zigzag } from './ship.js';
 import { MODELS } from './art/ships.js';
-import { rgba } from './color.js';
 
 // pt: toma en unidades del modelo (proa = -y) · clear: radio que rodea sin tocar el casco
 // trig: a qué distancia (unidades del modelo) empieza a absorber · T: duración
@@ -413,4 +412,3 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
     ctx.restore();
   }
 }
-export const ABSORB_STYLE = STYLE; // (ajustes y pruebas)

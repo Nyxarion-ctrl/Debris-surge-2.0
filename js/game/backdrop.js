@@ -7,7 +7,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { rgba, mix as mixColor } from './color.js';
 import { TAU } from './physics.js';
-import { buildStarfield, drawStarfield } from './space/starfield.js';
+import { buildStarfield, drawStarfield, warmStarfield } from './space/starfield.js';
 import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
 import { buildPlayScene, drawPlayScene } from './space/playScene.js';
@@ -19,6 +19,9 @@ let menuMix = 1; // 1 = escena de menú visible · 0 = escena de partida
 // Cada sección del menú (hangar, logros, misiones…) tiene su propio fondo; se funden al cambiar
 const secMix = Object.fromEntries(SECTION_SCENES.map((k) => [k, 0]));
 
+// Durante la carga: deja listo lo que la partida necesitará (sin tirones después)
+export const warmBackdrop = (G) => warmStarfield(G);
+
 export function buildBackdrop(G) {
   buildStarfield(G);
   buildMenuScene(G);
@@ -27,7 +30,6 @@ export function buildBackdrop(G) {
   resetSections(G);
 }
 
-export const getMenuMix = () => menuMix;
 
 // Píxeles de dispositivo, transformación identidad.
 export function drawSky(ctx, G, rt, dt) {

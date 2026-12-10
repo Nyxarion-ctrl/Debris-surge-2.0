@@ -1,7 +1,7 @@
 // Categoría ESPECIAL — tecnología punta de 2041, rota pero aún con energía (titanio
 // oscuro + brillo cian). 8 diseños.
 import {
-  TAU, poly, rr, circle, regular, metal, cyl, radial, gloss, rivets, line, stroke, halo,
+  TAU, poly, rr, circle, regular, metal, cyl, radial, gloss, line, stroke, halo,
   torn, scorch, cracks, wires,
 } from './kit.js';
 

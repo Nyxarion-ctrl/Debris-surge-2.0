@@ -1,8 +1,8 @@
 // Categoría MILITAR — restos de defensa orbital de 2041 (recubrimiento furtivo gris
 // oscuro, acentos azules). Todo destruido o arrancado. 8 diseños.
 import {
-  TAU, poly, rr, circle, regular, metal, cyl, radial, shade, rivets, line, stroke,
-  torn, scorch, heatTint, carbon, cracks, wires,
+  poly, rr, circle, regular, metal, cyl, radial, shade, line, stroke,
+  torn, scorch, heatTint, cracks, wires,
 } from './kit.js';
 
 // Recubrimiento absorbente de radar: gris muy oscuro con facetas

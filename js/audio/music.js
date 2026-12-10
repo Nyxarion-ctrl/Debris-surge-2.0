@@ -174,4 +174,3 @@ export function setIntensity(n) {
   S.target = n;
 }
 
-export const musicLevel = () => S.target;

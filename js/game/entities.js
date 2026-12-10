@@ -48,6 +48,16 @@ export const TYPES = {
 // Familia de una pieza para efectos y sonido: categoría, grupo de peligro o tipo propio
 export const kindOf = (t) => t.cat ?? t.group ?? (t.pu ? 'pu' : t.id);
 
+// Material de una pieza para el sonido y la reacción a los impactos
+export const matOf = (d) => {
+  const t = d.type;
+  if (t.group === 'meteor' || d.ballistic) return 'rock';
+  if (t.group === 'toxic') return 'toxic';
+  if (t.heavy) return 'heavy';
+  if (t.cat === 'special' || t.cat === 'ancient' || t.cat === 'legendary') return 'crystal';
+  return 'metal';
+};
+
 export const POWERUPS = {
   field: { mods: { field: 1.8 }, dur: 8 },
   shield: { mods: { shield: 1 }, dur: 20 },

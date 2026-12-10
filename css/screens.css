@@ -1138,3 +1138,33 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .ht-cargo { margin-top: 10px; }
 .ht-cargo .ht-ability__btn { color: var(--accent-2); }
 .ht-cargo__t { display: block; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 4px; }
+
+/* =========================================================================
+   AJUSTE FINO PARA TELÉFONOS Y TABLETS
+   ========================================================================= */
+/* Títulos largos (p. ej. «Archivo · Catálogo de unidades») en pantallas estrechas */
+@media (max-width: 520px) {
+  .panel { padding: 18px 16px; }
+  .panel__head { gap: 10px; margin-bottom: 16px; }
+  .panel__title { min-width: 0; font-size: clamp(15px, 4.4vw, 20px); letter-spacing: .04em; text-wrap: balance; }
+}
+/* Teléfono en horizontal (pantalla baja): paneles compactos y el hangar en dos columnas
+   (unidad a la izquierda, ficha a la derecha) para que todo quede a la vista */
+@media (max-height: 560px) and (orientation: landscape) {
+  .screen { padding-top: calc(10px + var(--sat)); padding-bottom: calc(10px + var(--sab)); }
+  .panel { padding: 16px 18px; }
+  .panel__head { margin-bottom: 12px; }
+  .panel__title { font-size: 18px; }
+  .station__sub { display: none; }
+  .station__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .bay { position: sticky; top: 0; }
+  .bay__frame { aspect-ratio: auto; height: min(56vh, 250px); }
+  .dossier__name { font-size: 22px; }
+  .dossier__desc { font-size: 13px; }
+  .hangar__grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); margin-top: 12px; }
+  .skin-card canvas { width: 64px; height: 46px; }
+}
+/* Tablets en vertical: hangar a una columna pero con la bahía contenida */
+@media (min-width: 600px) and (max-width: 859px) and (orientation: portrait) {
+  .bay__frame { aspect-ratio: 16 / 10; }
+}

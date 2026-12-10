@@ -7,15 +7,6 @@ import {
 
 const ACID = '#a3e635';
 
-// Rombo de peligro (fondo, borde y glifo opcional)
-function diamond(g, x, y, s, fill, edge) {
-  poly(g, [x, y - s, x + s, y, x, y + s, x - s, y]);
-  g.fillStyle = fill;
-  g.fill();
-  g.strokeStyle = edge;
-  g.lineWidth = s * 0.14;
-  g.stroke();
-}
 
 // Trébol de radiación
 function trefoil(g, x, y, r, col) {

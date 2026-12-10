@@ -1,7 +1,7 @@
 // Categoría NORMAL — chatarra estructural común de 2041 (gris titanio).
 // Todo son restos: arrancados, partidos, quemados o perforados. 8 diseños.
 import {
-  TAU, poly, rr, circle, jag, metal, radial, shade, rivets, line, stroke,
+  TAU, poly, rr, circle, jag, metal, shade, rivets, line, stroke,
   torn, scorch, heatTint, carbon, cracks, wires, tiles,
 } from './kit.js';
 

@@ -1,6 +1,6 @@
 // Categoría SATÉLITE — restos de satélites modernos (lámina MLI dorada, acentos ámbar). 8 diseños.
 import {
-  TAU, poly, rr, circle, jag, metal, cyl, radial, shade, gloss, rivets, line, stroke,
+  TAU, poly, rr, circle, metal, cyl, radial, line, stroke,
   torn, scorch, cracks, wires,
 } from './kit.js';
 

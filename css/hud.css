@@ -365,3 +365,25 @@ body[data-hand='left'].is-touch .ctrls { flex-direction: row-reverse; }
 /* Contador de FPS */
 .fps { position: fixed; z-index: 60; left: calc(10px + var(--sal)); bottom: calc(8px + var(--sab)); padding: 3px 8px; border-radius: 6px; font-size: 10px; color: #a7f3d0; background: rgba(2, 6, 23, .7); pointer-events: none; }
 body.no-flash .hud__flash { display: none; }
+
+/* Tablets táctiles: HUD y botones más grandes (se juega con los pulgares a más distancia) */
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 700px) {
+  .hud { padding: calc(18px + var(--sat)) calc(22px + var(--sar)) calc(22px + var(--sab)) calc(22px + var(--sal)); }
+  .hud-score { min-width: 180px; padding: 11px 16px; }
+  .hud-value { font-size: 31px; }
+  .hud-label, .orbit-meter__head, .energy__head { font-size: 11px; }
+  .orbit-meter { width: min(420px, 46vw); }
+  .ctrls { gap: 18px; }
+  .ctrl { width: 70px; height: 70px; }
+  .ctrl .i { width: 28px; height: 28px; }
+  .ctrl--pulse { width: 92px; height: 92px; }
+  .ctrl--pulse .i { width: 36px; height: 36px; }
+  .life { width: 28px; height: 28px; }
+}
+/* Teléfono en horizontal: HUD compacto para dejar más campo de juego */
+@media (max-height: 460px) and (orientation: landscape) {
+  .hud { padding-top: calc(8px + var(--sat)); padding-bottom: calc(10px + var(--sab)); }
+  .hud-score { padding: 6px 11px; min-width: 120px; }
+  .hud-value { font-size: 20px; margin: 3px 0 2px; }
+  .hud-center { gap: 6px; }
+}

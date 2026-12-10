@@ -15,7 +15,7 @@ import { TAU, radialImpulse, attract, damp } from './physics.js';
 import { zigzag, hiveDrone } from './ship.js';
 import { MODELS, WARDEN_BAYS } from './art/ships.js';
 import { steer, smoke, flightHiss, drawTrail, drawMissile, explode } from './missile.js';
-import { matOf } from './cargo.js';
+import { matOf } from './entities.js';
 import { springTo, dashTo, turnTo, separate, slot } from './drone.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

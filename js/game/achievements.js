@@ -233,6 +233,4 @@ export function achState(a) {
   return { done: done.has(a.id), value: Math.min(v, a.goal) };
 }
 
-export const achDone = () => done.size;
 export const runUnlocks = () => runNew;
-export const ACH_TOTAL = ACHIEVEMENTS.length;

@@ -7,6 +7,7 @@ const DEFAULTS = {
   sound: true,
   music: true,
   quality: 'auto',
+  perfLevel: -1, // nivel elegido por el gobernador de rendimiento (-1 = aún sin medir)
   tutorial: false,
   best: { normal: 0, caos: 0, blitz: 0 },
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },

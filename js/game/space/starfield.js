@@ -238,9 +238,26 @@ function buildStars(G) {
   flareIdx = fl;
 }
 
+// Genera ya el cielo de la partida (se llama durante la pantalla de carga)
+export function warmStarfield(G) {
+  if (!nebulaPlay) nebulaPlay = buildNebula(G, true);
+}
+
+// La nebulosa solo depende del tamaño en px CSS y de la calidad: si solo cambia la
+// resolución interna (gobernador de rendimiento) se reutiliza y no hay tirón.
+let nebKey = '';
 export function buildStarfield(G) {
-  nebula = buildNebula(G);
-  nebulaPlay = buildNebula(G, true);
+  const key = `${G.W}x${G.H}:${G.quality}`;
+  if (key !== nebKey || !nebula) {
+    nebKey = key;
+    nebula = buildNebula(G);
+    // El cielo de la partida se genera después, en un momento libre (no en la carga)
+    nebulaPlay = null;
+    const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback : (f) => setTimeout(f, 400);
+    idle(() => {
+      if (nebKey === key && !nebulaPlay) nebulaPlay = buildNebula(G, true);
+    }, { timeout: 2500 });
+  }
   buildStars(G);
 }
 
@@ -436,6 +453,7 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
   // Cada fase tiene su propio cielo; al cambiar de fase se funden
   if (menuMix > 0.001) ctx.drawImage(nebula, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
   if (play > 0.001) {
+    if (!nebulaPlay) nebulaPlay = buildNebula(G, true); // por si se juega antes de tenerlo
     ctx.globalAlpha = menuMix > 0.001 ? play : 1;
     ctx.drawImage(nebulaPlay, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
     ctx.globalAlpha = 1;

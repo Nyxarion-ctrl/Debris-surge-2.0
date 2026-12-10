@@ -3,7 +3,7 @@
 // primer gesto del jugador (los navegadores no permiten sonido antes).
 import { on } from './events.js';
 import { G } from './state.js';
-import { unlock, setSfxOn, setMusicOn, muffle } from '../audio/engine.js';
+import { unlock, prepareAudio, setSfxOn, setMusicOn, muffle } from '../audio/engine.js';
 import { SFX } from '../audio/sfx.js';
 import { playMusic, stopMusic, setIntensity } from '../audio/music.js';
 import { SHIP_SFX, startEngine, stopEngine, tickEngine } from '../audio/shipsfx.js';
@@ -29,6 +29,7 @@ export function initAudio(sound, music) {
   setSfxOn(sound);
   setMusicOn(music);
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
+  try { prepareAudio(); } catch { /* sin Web Audio: el juego sigue en silencio */ }
 
   on('absorb', (e) => SFX.absorb(e.kind, e.combo, e.x));
   on('expel', (e) => SFX.destroy(e.kind, e.x, e.r, 1, e.id, e.cls));

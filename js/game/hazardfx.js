@@ -13,7 +13,7 @@
 //   energy    vetas cian · con el pulso recarga energía; con proyectiles descarga un arco
 import { BALANCE as B } from '../config/balance.js';
 import { emit, on } from '../core/events.js';
-import { burst, ring, shard, cloud } from './particles.js';
+import { burst, ring, cloud } from './particles.js';
 import { glowDot } from './sprites.js';
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';

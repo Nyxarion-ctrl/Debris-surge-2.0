@@ -40,7 +40,7 @@ export function createRenderer(canvas, G) {
 
   function resize() {
     const cap = G.quality === 'low' ? B.view.dprLow : B.view.dprHigh;
-    const dpr = Math.min(window.devicePixelRatio || 1, cap);
+    const dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, cap) * (G.dprScale ?? 1));
     const w = window.innerWidth;
     const h = window.innerHeight;
     canvas.width = Math.round(w * dpr);

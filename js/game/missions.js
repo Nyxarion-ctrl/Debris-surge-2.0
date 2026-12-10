@@ -248,4 +248,3 @@ export function resetsIn() {
   const nextWeek = (weekOf(d) + 1) * 7 * DAY - 3 * DAY;
   return { day: nextDay - nowL, week: nextWeek - nowL };
 }
-export const lastRunXp = () => runXp;

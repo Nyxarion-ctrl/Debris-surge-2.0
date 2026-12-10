@@ -123,7 +123,7 @@ export function createHud(root, G) {
   on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
   on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));
   // Logro desbloqueado: aviso con su medalla, en la esquina (no tapa la acción)
-  function toast(html, cls = '') {
+  function achToast(html, cls = '') {
     const n = document.createElement('div');
     n.className = `ach-toast ${cls}`;
     n.innerHTML = html;
@@ -135,9 +135,9 @@ export function createHud(root, G) {
       { opacity: 0, transform: 'translateX(24px)' },
     ], { duration: 3600, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => n.remove();
   }
-  on('achievement', (a) => toast(`${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${a.name[getLang()] ?? a.name.en}</b></div>`));
+  on('achievement', (a) => achToast(`${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${a.name[getLang()] ?? a.name.en}</b></div>`));
   // Misión cumplida (la recompensa se reclama en el centro de misiones)
-  on('missionDone', (m) => toast(`<span class="mis-toast__ico"><svg viewBox="0 0 24 24">${achIcon(m.t.icon)}</svg></span><div><span class="mono">${t('mis.toast')} · +${m.xp} XP</span><b>${(m.t.d[getLang()] ?? m.t.d.en).replace('{n}', m.goal.toLocaleString())}</b></div>`, 'is-mission'));
+  on('missionDone', (m) => achToast(`<span class="mis-toast__ico"><svg viewBox="0 0 24 24">${achIcon(m.t.icon)}</svg></span><div><span class="mono">${t('mis.toast')} · +${m.xp} XP</span><b>${(m.t.d[getLang()] ?? m.t.d.en).replace('{n}', m.goal.toLocaleString())}</b></div>`, 'is-mission'));
   on('hit', () => G.opt?.flashes !== false && el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
   on('lang', () => { prev = {}; });
 

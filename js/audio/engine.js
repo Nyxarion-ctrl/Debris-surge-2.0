@@ -47,11 +47,17 @@ function reverb(ctx, secs, decay, out, wet) {
   return inp;
 }
 
+// Desbloqueo con el primer gesto: si el grafo ya se preparó durante la carga, solo se
+// reanuda (instantáneo, sin tirón al tocar «Comenzar»).
 export function unlock() {
-  if (A.ctx) {
-    if (A.ctx.state === 'suspended' && !document.hidden) A.ctx.resume();
-    return;
-  }
+  if (!A.ctx) prepareAudio();
+  if (A.ctx && A.ctx.state === 'suspended' && !document.hidden) A.ctx.resume();
+}
+
+// Crea el contexto y todo el grafo (reverbs incluidas, que son lo más costoso) durante la
+// pantalla de carga. El contexto nace suspendido hasta el primer gesto del jugador.
+export function prepareAudio() {
+  if (A.ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   const ctx = (A.ctx = new AC({ latencyHint: 'interactive' }));

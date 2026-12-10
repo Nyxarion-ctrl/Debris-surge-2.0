@@ -26,7 +26,8 @@ function norm3(x, y, z) {
   return [x / l, y / l, z / l];
 }
 
-const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+// Lienzo en el hilo principal o en un Worker (las texturas se generan fuera del hilo principal)
+const canvas = (w, h = w) => (typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h));
 const pack = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const rgbOf = (hex) => {
   const n = parseInt(hex.slice(1), 16);
@@ -59,7 +60,7 @@ const PAL = {
   acid: ramp([[0, '#365314'], [0.55, '#84cc16'], [1, '#f0fdc4']]),
   rock: ramp([[0, '#1f1f24'], [0.35, '#45454d'], [0.7, '#8e8e98'], [1, '#e7e7ea']]),
   dune: ramp([[0, '#3b120a'], [0.3, '#7c2d12'], [0.55, '#b45309'], [0.78, '#d97706'], [1, '#fcd9a8']]),
-  icegiant: ramp([[0, '#062c3f'], [0.3, '#0e5f7a'], [0.55, '#1aa3b8'], [0.78, '#7ee0e6'], [1, '#e6fbff']]),
+  icegiant: ramp([[0, '#03142b'], [0.16, '#082f57'], [0.32, '#0d4f7e'], [0.48, '#1477a3'], [0.62, '#1f9cbf'], [0.76, '#4cc3d9'], [0.88, '#9fe6ef'], [1, '#effdff']]),
   ringIce: ramp([[0, '#7dd3fc'], [0.4, '#e0f2fe'], [0.7, '#bae6fd'], [1, '#38bdf8']]),
   tempest: ramp([[0, '#3a1430'], [0.2, '#7a2e4f'], [0.4, '#c25a6b'], [0.58, '#ec9b7a'], [0.74, '#f8c99b'], [0.88, '#fde7c4'], [1, '#fffaf0']]),
 };
@@ -308,7 +309,7 @@ const TYPES = {
   // Nyx: gigante gaseoso con bandas finas y turbulentas, festones, una gran tormenta,
   // óvalos blancos y una capa de bruma alta que gira más rápido que las bandas
   gas: {
-    atm: '#d8b4fe', shadow: 0.95, spec: 0.08, spin: 0.011, cloudSpin: 0.016, tilt: 0.2,
+    atm: '#d8b4fe', shadow: 0.8, nightRim: 0.5, spec: 0.05, spin: 0.011, cloudSpin: 0.016, tilt: 0.2,
     ring: { inner: 1.38, outer: 2.35, tilt: 0.3, angle: -0.38, pal: 'ringGas' },
     // relámpagos dentro de las bandas
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -596,7 +597,7 @@ const TYPES = {
   // Aurelia (solo en partida): gigante de hielo turquesa con bandas suaves, una mancha
   // oscura y un anillo fino de hielo
   icegiant: {
-    atm: '#67e8f9', shadow: 0.8, nightRim: 0.55, spec: 0.12, spin: 0.009, cloudSpin: 0.013, tilt: 0.45,
+    atm: '#67e8f9', shadow: 0.82, nightRim: 0.4, spec: 0.035, spin: 0.009, cloudSpin: 0.013, tilt: 0.45,
     // aurora polar turquesa
     fx(ctx, x, y, r, rt, seed, alpha) {
       clipDisc(ctx, x, y, r);
@@ -645,21 +646,58 @@ const TYPES = {
         ctx.drawImage(glowDisc('rgba(186,230,253,.95)'), sx - s, sy - s, s * 2, s * 2);
       }
     },
+    // Atmósfera tipo Neptuno: zonas y cinturones de anchos distintos con festones en sus
+    // bordes, corrientes en chorro con cizalla, vetas finas estiradas por el viento, collar
+    // oscuro en latitudes medias y bruma polar clara. Nubes altas de metano: cirros blancos
+    // largos y finos. Encima, la Gran Mancha Oscura con su nube compañera y óvalos menores.
     gen(N, w, h) {
       const surface = paint(w, h, (i, u, v) => {
-        const turb = N.cyl(N.fbm, u, v, 3, 4);
-        const k = 0.5 + 0.5 * Math.sin(v * 18 + turb * 3);
         const lat = Math.abs(v - 0.5) * 2;
-        return at(PAL.icegiant, k * 0.55 + 0.25 + lat * 0.25);
+        const turb = N.cyl(N.fbm, u, v, 3, 5);
+        const shear = N.cyl(N.fbm, u, v * 2.2, 5, 3);
+        const fine = N.cyl(N.fbm, u, v * 4, 9, 4); // vetas estiradas en longitud
+        // festones: el límite de cada banda ondula con la longitud
+        const vw = v + Math.sin(u * TAU * 7 + v * 31) * 0.006 * (0.5 + turb) + (shear - 0.5) * 0.02;
+        const zones = 0.5 + 0.24 * Math.sin(vw * 15 + turb * 1.8) + 0.15 * Math.sin(vw * 38 + shear * 2.6) + 0.08 * Math.sin(vw * 91 + fine * 4);
+        const collar = smooth(0.08, 0, Math.abs(lat - 0.58)) * 0.18; // collar oscuro
+        const haze = smooth(0.66, 0.95, lat) * 0.3; // bruma polar clara
+        const equ = smooth(0.18, 0, lat) * 0.08; // cinturón ecuatorial algo más claro
+        const k = zones * 0.62 + fine * 0.26 + equ + haze - collar + 0.06;
+        return at(PAL.icegiant, Math.max(0, Math.min(1, k)));
       });
       const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u, v, 8, 4);
-        return pack(236, 254, 255, (smooth(0.62, 0.82, c) * 150) | 0);
+        const lat = (v - 0.5) * 2;
+        const c = N.cyl(N.fbm, u, v * 5, 6, 4); // cirros muy estirados
+        const lane = smooth(0.14, 0, Math.abs(Math.abs(lat) - 0.34)) + smooth(0.08, 0, Math.abs(lat + 0.12)) * 0.6;
+        const a = smooth(0.58, 0.8, c) * Math.min(1, lane) * 0.85;
+        return pack(244, 253, 255, (a * 255) | 0);
       });
       return { surface, clouds };
     },
-    decorate(g, W, H) {
-      storm(g, W, H, W * 0.7, H * 0.4, W * 0.035, H * 0.04, [[0, 'rgba(14,95,122,.75)'], [0.6, 'rgba(26,130,160,.4)'], [1, 'rgba(26,130,160,0)']], 2);
+    decorate(g, W, H, rnd) {
+      // Gran Mancha Oscura: óvalo azul noche con borde algo más claro
+      storm(g, W, H, W * 0.68, H * 0.62, W * 0.045, H * 0.05, [[0, 'rgba(2,12,34,.92)'], [0.55, 'rgba(6,30,70,.75)'], [0.82, 'rgba(40,120,170,.45)'], [1, 'rgba(40,120,170,0)']], 2);
+      // nube compañera brillante junto a la mancha (orográfica, estirada)
+      wrapDraw(W, W * 0.705, (x) => {
+        g.save();
+        g.translate(x, H * 0.585);
+        g.scale(1, 0.22);
+        const gr = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.04);
+        gr.addColorStop(0, 'rgba(255,255,255,.95)');
+        gr.addColorStop(0.5, 'rgba(225,250,255,.55)');
+        gr.addColorStop(1, 'rgba(225,250,255,0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(0, 0, W * 0.04, 0, TAU);
+        g.fill();
+        g.restore();
+      });
+      // mancha oscura menor en el sur y óvalos blancos («scooter»)
+      storm(g, W, H, W * 0.24, H * 0.78, W * 0.022, H * 0.022, [[0, 'rgba(3,18,44,.85)'], [0.7, 'rgba(10,50,90,.4)'], [1, 'rgba(10,50,90,0)']], 1);
+      for (let k = 0; k < 5; k++) {
+        const rx = W * (0.006 + rnd() * 0.008);
+        storm(g, W, H, rnd() * W, H * (0.25 + rnd() * 0.5), rx, rx * 0.5, [[0, 'rgba(255,255,255,.85)'], [0.6, 'rgba(220,248,255,.4)'], [1, 'rgba(220,248,255,0)']], 0);
+      }
     },
   },
 
@@ -804,9 +842,16 @@ function rng(seed) {
   };
 }
 
+// La textura de cada planeta se genera una sola vez por partida (la calidad solo decide su
+// resolución la primera vez): cambiar de calidad nunca obliga a regenerarla.
 function buildTexture(type, seed, quality) {
-  const key = `${type}:${seed}:${quality}`;
-  if (textures.has(key)) return textures.get(key);
+  const key = `${type}:${seed}`;
+  if (!textures.has(key)) textures.set(key, genTexture(type, seed, quality));
+  return textures.get(key);
+}
+
+// Generación pura (sin caché ni DOM): la usan el hilo principal y texWorker.js
+export function genTexture(type, seed, quality) {
   const cfg = TYPES[type];
   const low = quality === 'low';
   const gw = low ? 224 : 384; // resolución de generación (ruido)
@@ -823,8 +868,58 @@ function buildTexture(type, seed, quality) {
     if (name === 'clouds') cfg.decorateClouds?.(g, TW, TH, rng(seed * 17));
     out[name] = new Uint32Array(g.getImageData(0, 0, TW, TH).data.buffer);
   }
-  textures.set(key, out);
   return out;
+}
+
+// ─── Generación en segundo plano ────────────────────────────────────────────────────
+// Varios Workers generan las texturas en paralelo mientras la pantalla de carga sigue
+// fluida. Si el navegador no puede (sin Workers de módulo u OffscreenCanvas), se generan
+// aquí como antes.
+let pool = null;
+function workers() {
+  if (pool !== null) return pool;
+  pool = [];
+  try {
+    if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !new OffscreenCanvas(1, 1).getContext('2d')) return pool;
+    const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+    for (let i = 0; i < n; i++) pool.push(new Worker(new URL('./texWorker.js', import.meta.url), { type: 'module' }));
+  } catch {
+    pool = [];
+  }
+  return pool;
+}
+const pending = new Map(); // clave → promesa de textura
+function requestTexture(type, seed, quality, slot) {
+  const key = `${type}:${seed}`;
+  if (textures.has(key)) return Promise.resolve(textures.get(key));
+  if (pending.has(key)) return pending.get(key);
+  const list = workers();
+  const p = !list.length
+    ? Promise.resolve(null)
+    : new Promise((res) => {
+        const w = list[slot % list.length];
+        const onMsg = (e) => {
+          if (e.data?.key !== key) return;
+          w.removeEventListener('message', onMsg);
+          res(e.data.out ?? null);
+        };
+        w.addEventListener('message', onMsg);
+        w.addEventListener('error', () => res(null), { once: true });
+        w.postMessage({ key, type, seed, quality });
+      });
+  const done = p.then((out) => {
+    pending.delete(key);
+    if (out) textures.set(key, out);
+    return out; // null → se generará en el hilo principal al montar el planeta
+  });
+  pending.set(key, done);
+  return done;
+}
+// Cierra los Workers cuando ya no hacen falta (tras la carga)
+function closeWorkers() {
+  if (!pool?.length || pending.size) return;
+  for (const w of pool) w.terminate();
+  pool = null;
 }
 
 // =====================================================================================
@@ -881,7 +976,9 @@ function buildSphere(body, S) {
   body.shadowC = shadowC;
   body.nightC = nightC;
   body.glowC = buildGlow(cfg, S);
-  body.ringC = cfg.ring ? buildRing(cfg, S, body.seed) : null;
+  // El anillo se dibuja escalado: se reutiliza si ya existe uno de resolución parecida
+  const ringNeed = cfg.ring ? Math.min(900, Math.round(S * cfg.ring.outer)) : 0;
+  body.ringC = !cfg.ring ? null : body.ringC && body.ringC.width >= ringNeed * 0.8 ? body.ringC : buildRing(cfg, S, body.seed);
   for (const layer of ['surface', 'clouds', 'lights']) {
     if (!tex[layer]) continue;
     // Doble búfer: A = posición actual, B = un texel más adelante. Se funden según la
@@ -1199,10 +1296,15 @@ export async function drainPlanets(G, onProgress) {
   const total = queue.length || 1;
   let done = 0;
   const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+  // Todas las texturas se piden a la vez a los Workers; mientras tanto el hilo principal
+  // solo monta cada esfera cuando su textura llega
+  const jobs = queue.map(({ id }, i) => requestTexture(DEFS[id].type, DEFS[id].seed, G.quality, i));
+  let k = 0;
   while (queue.length) {
     const { id, S } = queue.shift();
     const def = DEFS[id];
     const body = bodies.get(id) ?? { id, ...def, cfg: TYPES[def.type] };
+    await jobs[k++];
     body.tex = buildTexture(def.type, def.seed, G.quality);
     await frame();
     buildSphere(body, S);
@@ -1210,6 +1312,7 @@ export async function drainPlanets(G, onProgress) {
     onProgress?.(++done / total);
     await frame();
   }
+  closeWorkers();
 }
 
 export function tickPlanets(G) {

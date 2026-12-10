@@ -1,5 +1,5 @@
 // Categoría ANCESTRAL — reliquias de una civilización perdida (piedra oscura y glifos púrpura). 5 diseños.
-import { TAU, poly, rr, circle, regular, radial, metal, stroke, halo, line } from './kit.js';
+import { TAU, poly, circle, radial, metal, stroke, halo, line } from './kit.js';
 
 const STONE = '#2a2340';
 
