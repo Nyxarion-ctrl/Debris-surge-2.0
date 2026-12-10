@@ -144,7 +144,13 @@ function bounce(G, d, dist) {
   d.x += nx * push;
   d.y += ny * push;
   launch(d, newChain(G), 'ram');
-  emit('clank', { x: d.x, y: d.y });
+  // Lo pesado se empuja con el escudo de proa: destello y golpe sordo (una vez por contacto)
+  if (d.type.heavy && !d.type.hazard) {
+    if (G.t - (d.shoveAt ?? -9) > 0.35) {
+      d.shoveAt = G.t;
+      emit('shove', { x: s.x + nx * S.r * G.ES * 1.1, y: s.y + ny * S.r * G.ES * 1.1, a: Math.atan2(ny, nx), k: Math.min(1, -rel * 2 + 0.3), sx: s.x, sy: s.y });
+    }
+  } else emit('clank', { x: d.x, y: d.y });
 }
 
 export function firePulse(G, opts = {}) {

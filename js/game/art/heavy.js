@@ -94,7 +94,7 @@ export const HULKS = [
     hullEdge(g, path, lw);
   },
 
-  // 1 · Tobera de motor arrancada: campana con anillos, brasas en la garganta
+  // 1 · Tobera de motor arrancada: campana con anillos, fría y apagada (chatarra inerte)
   (g, rnd, lw) => {
     halo(g, VIO, 0.22, 1.5);
     g.rotate(0.5);
@@ -120,11 +120,17 @@ export const HULKS = [
       line(g, [-1, y + 0.035, 1, y + 0.055], 'rgba(221,214,254,.25)', lw * 0.7);
     }
     g.restore();
-    // boca de la tobera con brasas
+    // boca de la tobera: interior oscuro de metal frío (sin brasas: el motor está muerto)
     g.beginPath();
     g.ellipse(0, 0.88, 0.95, 0.16, 0, 0, TAU);
-    g.fillStyle = radial(g, 0, 0.88, 0.95, [[0, '#fde68a'], [0.25, '#f97316'], [0.6, '#7c2d12'], [1, '#1c0a05']]);
+    g.fillStyle = radial(g, 0, 0.84, 0.95, [[0, '#0b0620'], [0.55, '#1e1446'], [0.85, '#3b2a6b'], [1, '#0b0620']]);
     g.fill();
+    // garganta: anillos interiores que se pierden en la oscuridad
+    for (const k of [0.32, 0.6]) {
+      g.beginPath();
+      g.ellipse(0, 0.86, 0.95 * k, 0.16 * k, 0, 0, TAU);
+      stroke(g, 'rgba(139,127,192,.45)', lw * 0.8);
+    }
     g.beginPath();
     g.ellipse(0, 0.88, 0.95, 0.16, 0, 0, TAU);
     stroke(g, '#c4b5fd', lw * 1.4);
@@ -217,7 +223,7 @@ export const HULKS = [
     halo(g, VIO, 0.22, 1.5);
     g.rotate(-0.6);
     const C = 1.2; // centro del anillo (fuera de la pieza): se ve un tramo amplio y grueso
-    const R0 = 0.9;
+    const R0 = 0.72; // más grueso: masa de estructura, no un aro fino
     const R1 = 1.75;
     const a0 = -2.1;
     const a1 = -1.04;
@@ -238,8 +244,21 @@ export const HULKS = [
       const a = a0 + ((a1 - a0) * k) / 6;
       line(g, [Math.cos(a) * R0, C + Math.sin(a) * R0, Math.cos(a) * R1, C + Math.sin(a) * R1], 'rgba(12,8,28,.55)', lw * 1.2);
     }
+    // cinturón de blindaje interior (placa gruesa con remaches)
+    g.beginPath();
+    g.arc(0, C, R0 + 0.22, a0, a1);
+    g.arc(0, C, R0, a1, a0, true);
+    g.closePath();
+    g.fillStyle = 'rgba(12,8,28,.45)';
+    g.fill();
+    for (let k = 0; k <= 8; k++) {
+      const a = a0 + ((a1 - a0) * k) / 8;
+      circle(g, Math.cos(a) * (R0 + 0.11), C + Math.sin(a) * (R0 + 0.11), 0.03);
+      g.fillStyle = 'rgba(226,232,240,.55)';
+      g.fill();
+    }
     // hilera de ventanas (algunas encendidas)
-    const Rw = (R0 + R1) / 2;
+    const Rw = (R0 + 0.22 + R1) / 2;
     for (let k = 0; k < 7; k++) {
       const a = a0 + 0.1 + ((a1 - a0 - 0.2) * k) / 6;
       rr(g, Math.cos(a) * Rw - 0.06, C + Math.sin(a) * Rw - 0.06, 0.12, 0.12, 0.02);
@@ -258,17 +277,24 @@ export const HULKS = [
     hullEdge(g, ring, lw);
   },
 
-  // 5 · Bloque de celosía estructural con tanques y brazo de panel solar
+  // 5 · Módulo estructural blindado con celosía, tanques y brazo de panel solar
   (g, rnd, lw) => {
     halo(g, VIO, 0.22, 1.5);
     g.rotate(0.3);
     const frame = (c) => rr(c, -0.9, -0.5, 1.8, 1.0, 0.08);
-    // celosía (vigas y diagonales)
+    // módulo cerrado: placas de casco detrás de la celosía (masa, no una estructura hueca)
     frame(g);
-    g.fillStyle = 'rgba(20,12,44,.55)';
+    g.fillStyle = metal(g, ...HULL);
     g.fill();
+    g.save();
+    frame(g);
+    g.clip();
+    for (const y of [-0.17, 0.17]) line(g, [-0.9, y, 0.9, y], 'rgba(12,8,28,.5)', lw * 1.1);
+    scorch(g, -0.5, 0.3, 0.45, 0.6);
+    g.restore();
+    // celosía de refuerzo (vigas y diagonales gruesas)
     g.strokeStyle = '#8b7fc0';
-    g.lineWidth = lw * 2.2;
+    g.lineWidth = lw * 3;
     g.beginPath();
     for (const y of [-0.5, 0.5]) {
       g.moveTo(-0.9, y);
@@ -554,7 +580,7 @@ export const CORES = [
 // Animación de cada diseño (mismo formato que js/config/debris.js)
 export const HULK_ANIM = [
   { lights: [[-0.55, -0.38, '#fbbf24', 0.25, 0, 0.18], [0.85, -0.55, '#f43f5e', 0.9, 0.3, 0.08]] },
-  { pulse: ['#f97316', 0.4, 0.35, 0.55], flick: [0, 0.75, '#fdba74', 0.3] },
+  { sweep: ['#ddd6fe', 0.25] }, // tobera fría: solo un reflejo metálico que la recorre
   { lights: [[0.7, -0.45, '#facc15', 0.6, 0, 0.09], [-0.7, 0.45, '#facc15', 0.6, 0.5, 0.09]] },
   { sweep: ['#a5f3fc', 0.35], lights: [[0.7, -1.0, '#f43f5e', 1.1, 0, 0.12]] },
   { lights: [[-0.55, -0.02, '#fde68a', 0.3, 0, 0.12], [0.05, -0.12, '#fde68a', 0.35, 0.4, 0.12], [0.5, -0.02, '#fde68a', 0.28, 0.7, 0.1]] },

@@ -40,8 +40,10 @@ export const TYPES = {
   ...HAZARDS,
   // designs: cuántos diseños tiene la familia (la variante elige uno) · animV: animación de cada uno
   // esMax: tope del aumento por pantalla pequeña (son piezas grandes: en celular no deben tapar la órbita)
-  hulk: { id: 'hulk', r: 0.026, esMax: 1.08, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 6, animV: HULK_ANIM },
-  unstable: { id: 'unstable', r: 0.019, esMax: 1.12, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
+  // Tamaño: el casco se lee claramente más grande que el debris (≈1,5× en PC, ≈1,3× en celular,
+  // donde el debris ya crece para tocarse bien) sin tapar el anillo
+  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 6, animV: HULK_ANIM },
+  unstable: { id: 'unstable', r: 0.0205, esMax: 1.15, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
   pu_field: { id: 'pu_field', r: 0.016, mass: 0.8, pts: 30, weight: 1.2, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2 },
   pu_shield: { id: 'pu_shield', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'shield', color: '#34d399', minWave: 2 },
   pu_over: { id: 'pu_over', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3 },

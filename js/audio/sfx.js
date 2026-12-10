@@ -221,6 +221,15 @@ export const SFX = {
     ping(t, hz(b), 0.45, 0.16, panOf(x));
     ping(t + 0.06, hz(b + 7), 0.4, 0.11, panOf(x));
   },
+  // Empujón con el escudo de proa contra algo pesado: golpe grave y sordo de metal
+  shove(x, k = 0.6) {
+    if (!ok() || !gate('shove', 0.12)) return;
+    const t = now();
+    const p = panOf(x);
+    voice(DRY, t, { wave: 'sine', f: 120, f2: 42, d: 0.22, vol: 0.12 + k * 0.08, pan: p });
+    voice(DRY, t, { wave: 'noise', flt: ['lowpass', 900, 260, 0.1, 1], d: 0.14, vol: 0.07 + k * 0.05, pan: p });
+    voice(WET, t + 0.01, { wave: 'triangle', f: R(190, 230), fm: [2.76, 3, 0.18], d: 0.35, vol: 0.018, pan: p });
+  },
   clank(x) {
     if (!ok() || !gate('clank', 0.045)) return;
     voice(DRY, now(), { wave: 'square', f: R(900, 1500), fm: [1.41, 2, 0.03], d: 0.04, vol: 0.035, pan: panOf(x) });

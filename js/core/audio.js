@@ -38,6 +38,7 @@ export function initAudio(sound, music) {
   on('impact', (e) => SFX.destroy(e.kind, e.x, e.r, 1.4, e.id, e.cls));
   on('carom', (e) => SFX.carom(e.n, e.x));
   on('clank', (e) => SFX.clank(e.x));
+  on('shove', (e) => SFX.shove(e.x, e.k));
   on('pulse', (e) => SFX.pulse(e.hits));
   on('pulseFail', () => SFX.pulseFail());
   on('hit', () => {

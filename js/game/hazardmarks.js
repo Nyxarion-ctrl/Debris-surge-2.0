@@ -3,7 +3,9 @@
 // Tres amenazas, tres colores que no cambian nunca (se leen al instante):
 //   meteoro   ámbar  · retícula + trayectoria hasta el punto de impacto en el planeta
 //   tóxico    ácido  · retícula + símbolo de riesgo biológico (no tocar)
-//   inestable rojo   · retícula + mecha segmentada que se consume + radio de explosión
+//   inestable rojo   · mecha segmentada que se consume + radio de explosión (se puede empujar:
+//                      su peligro es el estallido, por eso no lleva la retícula de «no tocar»)
+//   casco/núcleo que cae · espiral hasta el punto de impacto en el planeta
 // La FORMA de la retícula es la de la nave equipada (su sistema de visión): Recon usa
 // escuadras, Titan corchetes militares, Chrono un dial… y los puntos de fijación llevan el
 // color de la nave. Al acercarse la nave, la retícula se cierra y deja de girar: "fijado".
@@ -230,15 +232,18 @@ function chip(g, kind, x, y, t, col, alpha, lw) {
     g.arc(x, y, t * 0.1, 0, TAU);
     g.fill();
   } else {
-    // inestable: rayo
+    // inestable: estallido (8 puntas). Su peligro es la explosión, no el contacto
     g.beginPath();
-    g.moveTo(x + t * 0.12, y - t * 0.72);
-    g.lineTo(x - t * 0.36, y + t * 0.08);
-    g.lineTo(x - t * 0.02, y + t * 0.08);
-    g.lineTo(x - t * 0.14, y + t * 0.72);
-    g.lineTo(x + t * 0.36, y - t * 0.12);
-    g.lineTo(x + t * 0.02, y - t * 0.12);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU - Math.PI / 2;
+      const r = i % 2 ? t * 0.3 : t * (i % 4 ? 0.62 : 0.78);
+      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
     g.closePath();
+    g.fill();
+    g.fillStyle = INK;
+    g.beginPath();
+    g.arc(x, y, t * 0.14, 0, TAU);
     g.fill();
   }
 }
@@ -297,6 +302,8 @@ export function drawHazardMarks(g, view, rt, lw) {
   }
   list.sort((p, q) => q.u - p.u);
   view.world();
+  // 0) Lo pesado que va a caer al planeta: trayectoria hasta el punto de impacto
+  for (const d of G.debris) if (d.type.heavy && !d.dead && d.state === 'orbit') fallPath(g, d, rt, lw);
   // 2) los no prioritarios primero (debajo): anillo fino del color del peligro
   for (let i = list.length - 1; i >= FOCUS; i--) {
     const { d, kind } = list[i];
@@ -321,8 +328,19 @@ export function drawHazardMarks(g, view, rt, lw) {
     if (kind === 'meteor' && d.ballistic) meteorPath(g, d, T, rt, lw, near);
     // Retícula compacta con la visión de la nave: se cierra y se detiene al fijar
     const R = Math.min(d.r * 1.3 + 0.005, 0.032) * (1.25 - 0.25 * lock);
-    // Inestable: mecha por dentro de la retícula (+ radio de explosión si hace falta)
-    if (kind === 'unstable' && d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R * 0.74, true);
+    // Inestable: se puede empujar sin daño; lo peligroso es su estallido. Por eso no lleva la
+    // retícula de «no tocar»: solo la mecha que se consume, el radio de la explosión cuando la
+    // nave está cerca y el símbolo de estallido
+    if (kind === 'unstable') {
+      if (d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R * 0.86, true);
+      view.world();
+      const t = 0.0062 * G.ES * (1 + 0.1 * beat + 0.12 * near);
+      const fresh = Math.max(0, 1 - (rt - d.mkT) / CHIP_NEW);
+      const show = Math.max(fresh, Math.min(1, near * 2.5), 1 - d.fuse / B.unstable.fuse > 0.6 ? 1 : 0);
+      const off = R * 1.15 + t * 1.3;
+      if (show > 0.02) chip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near) * show * dim, lw);
+      continue;
+    }
     const rot = vis.spin ? (rt * vis.spin + d.seed * TAU) * (1 - lock) : 0;
     const c = Math.cos(rot);
     const s = Math.sin(rot);
@@ -354,6 +372,67 @@ export function drawHazardMarks(g, view, rt, lw) {
   g.globalAlpha = 1;
   if (offscreen.length) edgeChevrons(g, view, offscreen, rt);
   view.world();
+}
+
+// Casco pesado o núcleo que cae: su órbita decae en espiral. Si el impacto llega en menos de
+// ~5 s se dibuja el tramo de espiral que le queda y el punto de impacto en el planeta (en el
+// color de su familia). Su peligro es para el planeta, no para la nave.
+const FALL_COL = { hulk: '#c084fc', unstable: '#fb7185' };
+function fallPath(g, d, rt, lw) {
+  const r = Math.hypot(d.x, d.y) || 1e-6;
+  const vr = (d.x * d.vx + d.y * d.vy) / r;
+  if (vr >= -0.002 || r > GEO.ringIn * 1.3) return;
+  const rImp = PR + d.r * 0.5;
+  const tImp = (r - rImp) / -vr;
+  if (tImp > 5 || tImp <= 0) return;
+  const w = (d.x * d.vy - d.y * d.vx) / (r * r); // velocidad angular actual
+  const th0 = Math.atan2(d.y, d.x);
+  // la velocidad angular crece al bajar (órbita más cerrada): se aproxima con la media
+  const thImp = th0 + w * tImp * (1 + 0.5 * (r / rImp - 1));
+  const col = FALL_COL[d.type.id] ?? FALL_COL.hulk;
+  const urg = 1 - tImp / 5;
+  const N = 28;
+  g.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const k = i / N;
+    const rr = r + (rImp - r) * k;
+    const th = th0 + (thImp - th0) * k;
+    if (i) g.lineTo(Math.cos(th) * rr, Math.sin(th) * rr);
+    else g.moveTo(Math.cos(th) * (r - d.r * 0.9), Math.sin(th) * (r - d.r * 0.9));
+  }
+  g.globalAlpha = 0.6;
+  g.strokeStyle = INK;
+  g.lineWidth = lw * 3.2;
+  g.stroke();
+  g.setLineDash([0.009, 0.008]);
+  g.lineDashOffset = -rt * 0.04;
+  g.globalAlpha = 0.45 + 0.45 * urg;
+  g.strokeStyle = col;
+  g.lineWidth = lw * 1.4;
+  g.stroke();
+  g.setLineDash([]);
+  // impacto: arco en la superficie y cruz que late más rápido cuanto más cerca
+  const ix = Math.cos(thImp) * PR;
+  const iy = Math.sin(thImp) * PR;
+  const p = 0.5 + 0.5 * Math.sin(rt * (5 + urg * 8));
+  g.beginPath();
+  g.arc(0, 0, PR * 1.04, thImp - 0.34, thImp + 0.34);
+  g.globalAlpha = 0.8;
+  g.strokeStyle = INK;
+  g.lineWidth = lw * 4;
+  g.stroke();
+  g.globalAlpha = 0.5 + 0.5 * p;
+  g.strokeStyle = col;
+  g.lineWidth = lw * 2;
+  g.stroke();
+  const k = 0.006;
+  g.beginPath();
+  g.moveTo(ix - k, iy - k);
+  g.lineTo(ix + k, iy + k);
+  g.moveTo(ix + k, iy - k);
+  g.lineTo(ix - k, iy + k);
+  inked(g, '#f5f3ff', lw * 1.4, 0.6 + 0.4 * p);
+  g.globalAlpha = 1;
 }
 
 function meteorPath(g, d, T, rt, lw, near) {

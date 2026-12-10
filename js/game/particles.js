@@ -19,6 +19,8 @@ const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, s
 const cloudPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, r0: 0, r1: 0, life: 0, max: 1, color: '', a: 0.5 }), null, 24);
 let cap = 400;
 const FONTS = {}; // tamaño → cadena de fuente ya construida
+// Destellos del escudo de proa al empujar algo pesado (pocos a la vez: no hace falta pool)
+const shoves = [];
 
 export const setParticleCap = (n) => { cap = n; };
 
@@ -94,6 +96,7 @@ export function updateParticles(dt) {
   tick(parts, partPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
   tick(rings, ringPool, dt, (r) => { r.r += r.vr * dt; });
   tick(pops, popPool, dt, (p) => { p.y -= 0.06 * dt; });
+  for (let i = shoves.length - 1; i >= 0; i--) if ((shoves[i].life -= dt) <= 0) swapRemove(shoves, i);
   const fs = Math.exp(-1.3 * dt);
   tick(shards, shardPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fs; p.vy *= fs; p.rot += p.vr * dt; });
   const fc = Math.exp(-1.6 * dt);
@@ -119,6 +122,7 @@ function drawShard(ctx, p) {
 }
 
 export function clearParticles() {
+  shoves.length = 0;
   for (const [list, pool] of [[parts, partPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
     list.length = 0;
@@ -151,6 +155,25 @@ export function drawParticles(ctx, G) {
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.r, 0, TAU);
     ctx.stroke();
+  }
+  // Escudo de proa: arco de energía del color de la nave en el punto de contacto
+  for (const w of shoves) {
+    const k = w.life / w.max;
+    const R = w.R * (1 + (1 - k) * 0.25);
+    const spread = 0.55 + (1 - k) * 0.5;
+    ctx.globalAlpha = k * (0.55 + 0.45 * w.k);
+    ctx.strokeStyle = w.color;
+    ctx.lineWidth = w.R * (0.2 + 0.12 * w.k) * k;
+    ctx.beginPath();
+    ctx.arc(w.sx, w.sy, R, w.a - spread, w.a + spread);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = w.R * 0.05 * k;
+    ctx.beginPath();
+    ctx.arc(w.sx, w.sy, R, w.a - spread * 0.6, w.a + spread * 0.6);
+    ctx.stroke();
+    const g = w.R * (0.9 + 0.6 * w.k) * (0.6 + k * 0.4);
+    ctx.drawImage(glowDot(w.color), w.x - g, w.y - g, g * 2, g * 2);
   }
   ctx.globalCompositeOperation = 'source-over';
 
@@ -192,6 +215,12 @@ export function initParticles() {
   });
   on('powerup', (e) => ring(e.x, e.y, e.color, 0.01, 0.4, 0.5, 0.008));
   on('clank', (e) => burst(e.x, e.y, '#e2e8f0', 4, 0.3, 0.008, 0.25));
+  on('shove', (e) => {
+    if (shoves.length < 6) {
+      shoves.push({ x: e.x, y: e.y, sx: e.sx, sy: e.sy, a: e.a, k: e.k, R: Math.hypot(e.x - e.sx, e.y - e.sy) * 1.45, color: G.skin?.colors?.a ?? '#67e8f9', life: 0.45, max: 0.45 });
+    }
+    burst(e.x, e.y, '#e2e8f0', 3 + Math.round(e.k * 4), 0.22, 0.007, 0.3, Math.cos(e.a) * 0.08, Math.sin(e.a) * 0.08);
+  });
   on('hit', (e) => {
     burst(e.x, e.y, '#f43f5e', 20, 0.45, 0.018, 0.7);
     ring(e.x, e.y, '#f43f5e', 0.02, 0.6, 0.5, 0.012);
