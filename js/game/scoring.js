@@ -110,11 +110,19 @@ export function endRun(G) {
 }
 
 // planet = impacto en el planeta: ignora la invulnerabilidad del satélite.
-export function damage(G, x, y, planet = false) {
+// src: 'overload' cuando la vida se pierde por saturación (no es un impacto)
+export function damage(G, x, y, planet = false, src = '') {
   if (G.phase !== 'playing') return false;
   const s = G.sat;
   if (!planet && (s.invuln > 0 || hasMod(G, 'invuln'))) return false;
-  if (hasMod(G, 'shield')) {
+  // Escudo planetario: el planeta aguanta el próximo impacto (no la sobrecarga del anillo)
+  if (planet && src !== 'overload' && hasMod(G, 'pshield')) {
+    dropMod(G, 'pshield');
+    emit('planetShield', { x, y });
+    return true;
+  }
+  // El escudo de la nave protege a la nave (el planeta tiene su propia mejora)
+  if (!planet && hasMod(G, 'shield')) {
     dropMod(G, 'shield');
     s.invuln = 0.6;
     emit('shieldBreak', { x: s.x, y: s.y });

@@ -119,6 +119,7 @@ export function createHud(root, G) {
   on('clean', (e) => toast(`${t('toast.clean')}  +${e.pts.toLocaleString()}`, 'ok'));
   on('overload', () => toast(t('toast.overload'), 'danger'));
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
+  on('planetShield', () => toast(t('toast.pshield'), 'ok'));
   on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
   on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
   on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));

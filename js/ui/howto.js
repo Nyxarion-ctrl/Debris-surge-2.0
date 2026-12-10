@@ -8,7 +8,7 @@ import { debrisSprite, SPRITE_PAD } from '../game/sprites.js';
 // Pieza representativa de cada familia
 const CATS = [['normal', 'n_hull'], ['satellite', 's_cubesat'], ['military', 'm_drone'], ['special', 'x_qchip'], ['ancient', 'a_mask'], ['legendary', 'l_heart']];
 const HAZ = [['toxic', 't_drum', '#a3e635'], ['meteor', 'h_magma', '#fb923c'], ['hulk', 'hulk', '#a78bfa'], ['unstable', 'unstable', '#f43f5e']];
-const PU = [['field', 'pu_field', '#22d3ee'], ['shield', 'pu_shield', '#34d399'], ['overcharge', 'pu_over', '#fbbf24'], ['slow', 'pu_slow', '#a78bfa']];
+const PU = [['field', 'pu_field', '#22d3ee'], ['shield', 'pu_shield', '#34d399'], ['overcharge', 'pu_over', '#fde047'], ['slow', 'pu_slow', '#c084fc'], ['double', 'pu_double', '#f59e0b'], ['planet', 'pu_planet', '#60a5fa']];
 
 function paint(cv, id) {
   const type = TYPES[id];
@@ -21,7 +21,7 @@ function paint(cv, id) {
   const img = debrisSprite(type, 0, r);
   const hs = SPRITE_PAD * r;
   g.translate((S * dpr) / 2, (S * dpr) / 2);
-  g.rotate(-0.35);
+  if (!type.pu) g.rotate(-0.35); // las mejoras van derechas
   g.drawImage(img, -hs, -hs, hs * 2, hs * 2);
 }
 

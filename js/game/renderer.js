@@ -17,6 +17,7 @@ import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
 import { drawHazardFx } from './hazardfx.js';
 import { drawHazardMarks } from './hazardmarks.js';
+import { drawPowerupMarks } from './pumarks.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -82,6 +83,7 @@ export function createRenderer(canvas, G) {
       world();
       drawOrbitZone(ctx, G, rt);
       drawPlanet(ctx, G, rt);
+      drawPlanetShield(ctx, rt);
       drawDebris(ctx, rt);
       if (G.ability) {
         world();
@@ -157,6 +159,47 @@ export function createRenderer(canvas, G) {
     world();
     drawHazardFx(ctx, rt, lw);
     drawHazardMarks(ctx, HAZARD_VIEW, rt, lw);
+    drawPowerupMarks(ctx, HAZARD_VIEW, rt, lw);
+  }
+
+  // Escudo planetario activo: cúpula de energía alrededor del planeta. Dos arcos y un
+  // destello que la recorre (barato); parpadea en sus últimos 3 s.
+  function drawPlanetShield(ctx, rt) {
+    const m = G.mods.find((x) => 'pshield' in x.mods);
+    if (!m) return;
+    const lw = 1 / G.S;
+    const R = (G.planetR ?? GEO.planetR) * 1.22;
+    const born = Math.min(1, (m.dur - m.t) / 0.35); // se despliega al activarse
+    const blink = m.t < 3 ? 0.55 + 0.45 * Math.sin(rt * 14) : 1;
+    const a = born * blink;
+    world();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a * 0.22;
+    const gs = R * 1.25;
+    ctx.drawImage(glowDot('#60a5fa'), -gs, -gs, gs * 2, gs * 2);
+    ctx.globalAlpha = a * (0.5 + 0.12 * Math.sin(rt * 2.4));
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = lw * 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * (0.85 + 0.15 * born), 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = a * 0.3;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.93, 0, TAU);
+    ctx.stroke();
+    // destello que recorre la cúpula
+    const h = rt * 0.9;
+    ctx.globalAlpha = a * 0.85;
+    ctx.strokeStyle = '#dbeafe';
+    ctx.lineWidth = lw * 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, R, h, h + 0.55);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // La destrucción final: la nave tiembla/cambia según su secuencia hasta desaparecer

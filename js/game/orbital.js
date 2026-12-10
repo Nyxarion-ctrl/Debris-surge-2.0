@@ -153,7 +153,7 @@ function updateSaturation(G, mass, dt) {
 // Sobrecarga: cuesta una vida y una onda desde el planeta despeja el anillo (sin puntos).
 function cascade(G) {
   emit('overload');
-  damage(G, 0, 0, true);
+  damage(G, 0, 0, true, 'overload');
   for (const d of G.debris) {
     if (d.dead || d.state !== 'orbit') continue;
     radialImpulse(d, 0, 0, GEO.escape, 0.45);

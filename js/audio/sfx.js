@@ -187,6 +187,8 @@ const POWER = {
   shield: [0, 7, 12, 19],
   overcharge: [0, 5, 10, 15, 20, 25],
   slow: [19, 12, 7, 0],
+  double: [0, 12, 7, 19],
+  planet: [0, 5, 12, 17],
 };
 
 // ─── API pública ────────────────────────────────────────────────────────────
@@ -262,6 +264,13 @@ export const SFX = {
     hiss(t, 5500, 0.4, 0.12, 0, WET);
     for (let i = 0; i < 4; i++) bell(t + i * 0.03, 88 + i * 3, 0.5, 0.04, R(-0.5, 0.5));
     voice(DRY, t, { wave: 'sine', f: 400, f2: 90, d: 0.35, vol: 0.12 });
+  },
+  // Escudo planetario: el impacto rebota en la cúpula (golpe grave + campanas)
+  planetShield() {
+    if (!ok()) return;
+    const t = now();
+    boom(t, 70, 0.5, 0.35, 0, WET);
+    for (let i = 0; i < 3; i++) bell(t + i * 0.05, 79 + i * 5, 0.7, 0.06, 0, HALL);
   },
   explode(x) {
     if (!ok()) return;

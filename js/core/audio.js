@@ -46,6 +46,7 @@ export function initAudio(sound, music) {
     SHIP_SFX.hit(G.skin);
   });
   on('shieldBreak', () => SFX.shieldBreak());
+  on('planetShield', () => SFX.planetShield());
   on('explode', (e) => SFX.explode(e.x));
   on('powerup', (e) => SFX.powerup(e.id));
   // Habilidades: cada unidad suena distinta al activar, al actuar y al terminar

@@ -8,7 +8,7 @@
 //   peligros: 8 tóxicos y 8 meteoros en js/game/art/ (toxic, meteor) — catálogo en
 //             js/config/hazards.js
 //   unstable núcleo de reactor: carcasa hexagonal, franjas de peligro y núcleo rojo
-//   pu_*     power-ups: ficha hexagonal con doble anillo e ícono
+//   pu_*     mejoras: 6 módulos con silueta propia (js/game/art/powerups.js)
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
 import { NORMAL } from './art/normal.js';
@@ -20,6 +20,7 @@ import { LEGENDARY } from './art/legendary.js';
 import { TOXIC } from './art/toxic.js';
 import { METEOR } from './art/meteor.js';
 import { HULKS, CORES } from './art/heavy.js';
+import { PU_ART } from './art/powerups.js';
 
 const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...TOXIC, ...METEOR };
 
@@ -123,50 +124,6 @@ function selfShade(g) {
 }
 
 // ---------------------------------------------------------------------------------
-//  Íconos de power-ups
-// ---------------------------------------------------------------------------------
-const GLYPHS = {
-  field(g) {
-    g.beginPath();
-    g.arc(0, 0, 0.18, 0, TAU);
-    g.fill();
-    for (const r of [0.32, 0.48]) {
-      g.beginPath();
-      g.arc(0, 0, r, 0, TAU);
-      g.stroke();
-    }
-  },
-  shield(g) {
-    g.beginPath();
-    g.moveTo(0, -0.5);
-    g.lineTo(0.42, -0.32);
-    g.quadraticCurveTo(0.4, 0.3, 0, 0.52);
-    g.quadraticCurveTo(-0.4, 0.3, -0.42, -0.32);
-    g.closePath();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(-0.16, 0.02);
-    g.lineTo(-0.02, 0.16);
-    g.lineTo(0.2, -0.12);
-    g.stroke();
-  },
-  overcharge(g) {
-    poly(g, [0.1, -0.55, -0.3, 0.06, -0.02, 0.06, -0.12, 0.55, 0.3, -0.08, 0.02, -0.08]);
-    g.fill();
-  },
-  slow(g) {
-    poly(g, [-0.32, -0.48, 0.32, -0.48, -0.32, 0.48, 0.32, 0.48]);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(-0.34, -0.5);
-    g.lineTo(0.34, -0.5);
-    g.moveTo(-0.34, 0.5);
-    g.lineTo(0.34, 0.5);
-    g.stroke();
-  },
-};
-
-// ---------------------------------------------------------------------------------
 //  Formas
 // ---------------------------------------------------------------------------------
 const SHAPES = {
@@ -258,25 +215,9 @@ const SHAPES = {
     rivets(g, regular(6, 0.9, 0), 0.05);
   },
 
-  token(g, rnd, t, lw) {
-    halo(g, t.color, 0.85);
-    const hex = regular(6, 0.98, Math.PI / 6);
-    poly(g, hex);
-    g.fillStyle = '#070b1d';
-    g.fill();
-    g.strokeStyle = t.color;
-    g.lineWidth = 0.14;
-    g.stroke();
-    poly(g, regular(6, 0.78, Math.PI / 6));
-    g.strokeStyle = rgba(t.color, 0.4);
-    g.lineWidth = 0.05;
-    g.stroke();
-    g.fillStyle = t.color;
-    g.strokeStyle = t.color;
-    g.lineWidth = 0.12;
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    GLYPHS[t.pu](g);
+  // Mejoras: arte propio por tipo (js/game/art/powerups.js)
+  token(g, rnd, t) {
+    PU_ART[t.pu](g, t.color);
   },
 };
 

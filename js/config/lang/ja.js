@@ -34,6 +34,7 @@ export default {
   'toast.overload': '軌道オーバーロード！',
   'toast.carom': '連鎖 ×{n}',
   'toast.shield': 'シールド破損',
+  'toast.pshield': 'シールドが惑星を守った',
 
   'ms.0': 'ナイス！',
   'ms.1': 'グレート！',
@@ -47,6 +48,8 @@ export default {
   'pu.shield': 'シールド',
   'pu.overcharge': '無限パルス',
   'pu.slow': 'クロノスロー',
+  'pu.double': 'スコア×2',
+  'pu.planet': '惑星シールド',
 
   'pause.title': '一時停止',
   'pause.resume': '再開',

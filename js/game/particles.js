@@ -226,6 +226,11 @@ export function initParticles() {
     ring(e.x, e.y, '#f43f5e', 0.02, 0.6, 0.5, 0.012);
   });
   on('shieldBreak', (e) => ring(e.x, e.y, '#34d399', 0.03, 0.5, 0.5, 0.012));
+  on('planetShield', (e) => {
+    burst(e.x, e.y, '#bfdbfe', 14, 0.4, 0.012, 0.55);
+    ring(e.x, e.y, '#60a5fa', 0.01, 0.35, 0.45, 0.01);
+    ring(0, 0, '#60a5fa', (G.planetR ?? 0.08) * 1.2, 0.25, 0.6, 0.008);
+  });
   on('explode', (e) => {
     burst(e.x, e.y, '#fb923c', 26, 0.5, 0.02, 0.8);
     ring(e.x, e.y, '#f43f5e', 0.01, e.r * 3, 0.45, 0.012);

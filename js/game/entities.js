@@ -42,12 +42,23 @@ export const TYPES = {
   // esMax: tope del aumento por pantalla pequeña (son piezas grandes: en celular no deben tapar la órbita)
   // Tamaño: el casco se lee claramente más grande que el debris (≈1,5× en PC, ≈1,3× en celular,
   // donde el debris ya crece para tocarse bien) sin tapar el anillo
-  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 6, animV: HULK_ANIM },
+  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 8, animV: HULK_ANIM },
   unstable: { id: 'unstable', r: 0.0205, esMax: 1.15, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
-  pu_field: { id: 'pu_field', r: 0.016, mass: 0.8, pts: 30, weight: 1.2, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2 },
-  pu_shield: { id: 'pu_shield', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'shield', color: '#34d399', minWave: 2 },
-  pu_over: { id: 'pu_over', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3 },
-  pu_slow: { id: 'pu_slow', r: 0.016, mass: 0.8, pts: 30, weight: 1, absorb: true, pu: 'slow', color: '#c084fc', minWave: 3 },
+  // Mejoras (6), cada una con forma propia (js/game/art/powerups.js), animación y baliza de
+  // recogida (pumarks.js). Peso total 4.8 (antes 4.2 con 4): ~1 mejora por oleada.
+  // anim: pulso del núcleo + detalle propio, todo con drawImage 'lighter' (barato en móvil)
+  pu_field: { id: 'pu_field', r: 0.017, mass: 0.8, pts: 30, weight: 0.9, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2,
+    anim: { pulse: ['#22d3ee', 0.9, 0.35, 0.75], lights: [[0.78, 0, '#a5f3fc', 1.2, 0, 0.14], [-0.78, 0, '#a5f3fc', 1.2, 0.5, 0.14], [0, 0.78, '#a5f3fc', 1.2, 0.25, 0.14], [0, -0.78, '#a5f3fc', 1.2, 0.75, 0.14]] } },
+  pu_shield: { id: 'pu_shield', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'shield', color: '#34d399', minWave: 2,
+    anim: { pulse: ['#34d399', 0.7, 0.3, 0.7], sweep: ['#d1fae5', 0.45] } },
+  pu_over: { id: 'pu_over', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3,
+    anim: { pulse: ['#fde047', 1.6, 0.4, 0.62], flick: [0, 0, '#fef9c3', 0.38] } },
+  pu_slow: { id: 'pu_slow', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'slow', color: '#c084fc', minWave: 3,
+    anim: { pulse: ['#c084fc', 0.45, 0.3, 0.72], lights: [[0, -0.8, '#f3e8ff', 0.5, 0, 0.13]] } },
+  pu_double: { id: 'pu_double', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'double', color: '#f59e0b', minWave: 3,
+    anim: { pulse: ['#f59e0b', 0.8, 0.3, 0.7], sweep: ['#fef3c7', 0.5] } },
+  pu_planet: { id: 'pu_planet', r: 0.017, mass: 0.8, pts: 30, weight: 0.7, absorb: true, pu: 'planet', color: '#60a5fa', minWave: 4,
+    anim: { pulse: ['#60a5fa', 0.6, 0.3, 0.74], lights: [[0.9, -0.2, '#dbeafe', 0.7, 0, 0.12]] } },
 };
 
 // Familia de una pieza para efectos y sonido: categoría, grupo de peligro o tipo propio
@@ -68,6 +79,8 @@ export const POWERUPS = {
   shield: { mods: { shield: 1 }, dur: 20 },
   overcharge: { mods: { freePulse: 1 }, dur: 6 },
   slow: { mods: { time: 0.5 }, dur: 5 },
+  double: { mods: { score: 2 }, dur: 10 }, // ×2 puntos (como en la V1)
+  planet: { mods: { pshield: 1 }, dur: 20 }, // escudo planetario: aguanta el próximo impacto
 };
 
 export const VARIANTS = 4;
@@ -102,6 +115,8 @@ export function spawn(G, type, inRing = false) {
   d.rot = rand(0, TAU);
   const spin = type.anim?.spin;
   d.vr = (spin ? rand(spin[0], spin[1]) : rand(0.4, 1.2) / type.mass) * (Math.random() < 0.5 ? -1 : 1);
+  // Las mejoras van derechas (no giran como la chatarra): se leen al instante
+  if (type.pu) d.rot = d.vr = 0;
   d.fuse = type.fuse ? B.unstable.fuse : 0;
 
   const a = rand(0, TAU);

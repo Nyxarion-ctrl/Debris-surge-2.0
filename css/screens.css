@@ -810,7 +810,8 @@ kbd {
 }
 
 .ht-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; list-style: none; }
-.ht-cards--haz, .ht-cards--pu { grid-template-columns: repeat(4, 1fr); }
+.ht-cards--haz { grid-template-columns: repeat(4, 1fr); }
+.ht-cards--pu { grid-template-columns: repeat(3, 1fr); } /* 6 mejoras: 3 + 3 */
 .ht-cards li {
   position: relative;
   display: grid;
