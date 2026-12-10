@@ -19,6 +19,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { TAU } from './physics.js';
 
 const GEO = B.geo;
+let PR = GEO.planetR; // radio actual del planeta (G.planetR), se fija en cada dibujado
 const THREAT = {
   meteor: { c: '#fb923c', hi: '#fed7aa' },
   toxic: { c: '#a3e635', hi: '#ecfccb' },
@@ -256,13 +257,14 @@ function impactTime(d) {
   const ux = d.vx / v;
   const uy = d.vy / v;
   const b = d.x * ux + d.y * uy;
-  const disc = b * b - (d.x * d.x + d.y * d.y - GEO.planetR * GEO.planetR);
+  const disc = b * b - (d.x * d.x + d.y * d.y - PR * PR);
   if (b > 0 || disc < 0) return Infinity;
   return (-b - Math.sqrt(disc)) / v;
 }
 
 export function drawHazardMarks(g, view, rt, lw) {
   const { G } = view;
+  PR = G.planetR ?? GEO.planetR;
   const sk = G.skin;
   const vis = VISION[sk?.model] ?? VISION.recon;
   const acc = sk?.colors?.a ?? '#22d3ee';
@@ -360,7 +362,7 @@ function meteorPath(g, d, T, rt, lw, near) {
   const uy = d.vy / v;
   // ¿la trayectoria cruza el planeta? (rayo contra círculo)
   const b = d.x * ux + d.y * uy;
-  const cc = d.x * d.x + d.y * d.y - GEO.planetR * GEO.planetR;
+  const cc = d.x * d.x + d.y * d.y - PR * PR;
   const disc = b * b - cc;
   if (b > 0 || disc < 0) return; // se aleja o no lo toca: sin aviso de impacto
   const s = -b - Math.sqrt(disc);
@@ -388,7 +390,7 @@ function meteorPath(g, d, T, rt, lw, near) {
   const ang = Math.atan2(iy, ix);
   const p = 0.5 + 0.5 * Math.sin(rt * 9);
   g.beginPath();
-  g.arc(0, 0, GEO.planetR * 1.04, ang - 0.32, ang + 0.32);
+  g.arc(0, 0, PR * 1.04, ang - 0.32, ang + 0.32);
   g.globalAlpha = 0.8;
   g.strokeStyle = INK;
   g.lineWidth = lw * 4;

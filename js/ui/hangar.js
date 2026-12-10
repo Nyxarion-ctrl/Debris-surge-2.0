@@ -7,7 +7,18 @@ import { drawSatellite, drawSilhouette } from '../game/ship.js';
 import { createDemo } from './demo.js';
 
 const STATS = ['field', 'pulse', 'energy', 'speed'];
+// Valor REAL que usa el juego (player.js): multiplicador sobre la base (Orbital Recon = 1)
 const statOf = (sk, k) => (k === 'speed' ? (sk.motion.follow + sk.motion.speed) / 2 : sk.stats[k]);
+// Escala de las barras: de 0.7 (vacía) a 1.35 (llena). La base (1) queda en ~46 % con una
+// marca, así se ve a simple vista qué está por encima o por debajo de lo normal.
+const S_MIN = 0.7;
+const S_MAX = 1.35;
+const fill = (v) => Math.max(0.04, Math.min(1, (v - S_MIN) / (S_MAX - S_MIN)));
+const BASE_AT = fill(1);
+const delta = (v) => {
+  const p = Math.round((v - 1) * 100);
+  return p === 0 ? '±0 %' : `${p > 0 ? '+' : '−'}${Math.abs(p)} %`;
+};
 
 // Prepara un <canvas> a su tamaño CSS y devuelve el contexto con el origen en el centro.
 function fit(canvas) {
@@ -141,6 +152,28 @@ export function abilityChips(sk) {
 export function createHangar(root, { equip, getSave, getEquipped }) {
   const q = (k) => root.querySelector(`[data-hangar="${k}"]`);
   const grid = q('grid');
+  // Barras de características: se crean una vez y luego solo cambian de valor, así la
+  // transición entre unidades es fluida (antes se rehacían y saltaban sin animación)
+  let statLang = '';
+  function renderStats(sk) {
+    const box = q('stats');
+    const lang = t('hangar.field');
+    if (statLang !== lang || box.children.length !== STATS.length) {
+      statLang = lang;
+      box.style.setProperty('--base', BASE_AT.toFixed(3));
+      box.innerHTML = STATS.map((k) => `<div class="stat" data-stat="${k}" title="${t(`hangar.${k}H`)}">
+        <dt>${t(`hangar.${k}`)}</dt>
+        <dd><i></i></dd>
+        <span class="stat__v mono"></span></div>`).join('');
+    }
+    for (const k of STATS) {
+      const v = statOf(sk, k);
+      const row = box.querySelector(`[data-stat="${k}"]`);
+      row.querySelector('i').style.transform = `scaleX(${fill(v).toFixed(3)})`;
+      row.dataset.trend = v > 1.005 ? 'up' : v < 0.995 ? 'down' : 'base';
+      row.querySelector('.stat__v').textContent = delta(v);
+    }
+  }
   const stage = q('preview');
   const demoCanvas = q('demo');
   const demo = createDemo(demoCanvas);
@@ -205,8 +238,7 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     q('cgName').textContent = t(`cargo.${sk.model}`);
     q('cgDesc').textContent = t(`cargo.${sk.model}.d`);
     q('abChips').innerHTML = abilityChips(sk).map(([k, v]) => `<span class="chip"><b>${k}</b> ${v}</span>`).join('');
-    q('stats').innerHTML = STATS.map((k) => `<div class="stat"><dt>${t(`hangar.${k}`)}</dt>
-      <dd><i style="transform:scaleX(${Math.min(1, statOf(sk, k) / 1.35).toFixed(3)})"></i></dd></div>`).join('');
+    renderStats(sk);
     const lines = reqLines(sk, save);
     const req = q('req');
     req.dataset.state = locked ? 'locked' : 'open';

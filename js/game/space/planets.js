@@ -240,69 +240,75 @@ function aurora(ctx, x, y, r, rt, alpha, a0, a1, cols) {
 const TYPES = {
   // Planeta hogar: océanos, continentes con desiertos y montañas, casquetes, nubes con un
   // ciclón y luces de ciudades en el lado nocturno
+  // Tierra: el MISMO planeta que el emblema de la pantalla de carga (index.html → src-emblem):
+  // mismo ruido, mismas coordenadas y misma paleta, así los continentes, océanos, casquetes
+  // y nubes son idénticos en la carga, el menú y la partida. Estilo limpio: sin auroras ni
+  // ciclón dibujado; solo superficie, nubes, luces de ciudades, brillo del sol y atmósfera.
   terra: {
-    atm: '#67e8f9', shadow: 0.93, spec: 0.6, spin: 0.0055, cloudSpin: 0.0085, tilt: 0.38,
+    atm: '#46aaff', shadow: 0.93, spec: 0.5, spin: 0.0055, cloudSpin: 0.0075, tilt: 0.4,
     lights: { color: '#ffd27a', pulse: 0 },
-    // aurora boreal en el polo del lado nocturno y relámpagos en las tormentas
-    fx(ctx, x, y, r, rt, seed, alpha) {
-      clipDisc(ctx, x, y, r);
-      aurora(ctx, x, y, r, rt, alpha, 0.15, 1.05, ['rgba(52,211,153,.9)', 'rgba(34,211,238,.8)', 'rgba(167,139,250,.7)']);
-      flashes(ctx, x, y, r, rt, seed, alpha, 2.3, 'rgba(224,242,254,.9)', 0.07, 1, 2);
-    },
     gen(N, w, h) {
-      const elev = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3.4, 7));
-      const moist = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.37, v, 2.2, 3));
-      const ridge = field(w, h, (u, v) => N.cyl(N.ridged, u, v, 9, 4));
-      const sea = 0.47;
-      const surface = paint(w, h, (i, u, v) => {
-        const e = elev[i];
-        const lat = Math.abs(v - 0.5) * 2;
-        if (lat > 0.84 + (moist[i] - 0.5) * 0.14) return mix32(pack(220, 238, 248), pack(255, 255, 255), e);
-        if (e < sea) {
-          // arrecifes y plataformas claras cerca de la costa
-          const shelf = smooth(sea - 0.05, sea, e);
-          return mix32(at(PAL.sea, e / sea), pack(64, 200, 210), shelf * 0.45);
+      const E = emblemNoise();
+      const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      const DEEP = [8, 30, 92];
+      const SHALLOW = [26, 150, 205];
+      const SAND = [178, 176, 128]; // arena apagada: costa limpia también a tamaño grande
+      const GREEN = [58, 140, 76];
+      const FOREST = [28, 92, 56];
+      const ROCK = [118, 102, 82];
+      const ICE = [236, 246, 255];
+      const elev = new Float32Array(w * h);
+      const pole = new Float32Array(w * h);
+      const pts = new Float32Array(w * h * 3);
+      for (let y = 0, i = 0; y < h; y++) {
+        const lat = ((y + 0.5) / h - 0.5) * Math.PI;
+        const cl = Math.cos(lat);
+        const sl = Math.sin(lat);
+        for (let x = 0; x < w; x++, i++) {
+          const lon = ((x + 0.5) / w) * TAU;
+          const px = Math.cos(lon) * cl * 2.2;
+          const pz = Math.sin(lon) * cl * 2.2;
+          const py = sl * 2.2;
+          pts[i * 3] = px;
+          pts[i * 3 + 1] = py;
+          pts[i * 3 + 2] = pz;
+          elev[i] = E.fbm(px + 7, py + 3, pz + 11, 6);
+          pole[i] = Math.abs(sl) + (E.fbm(px * 2, py * 2, pz * 2 + 5, 3) - 0.5) * 0.25;
         }
-        const t = Math.min(1, ((e - sea) / (1 - sea)) * 1.9);
-        const dry = smooth(0.48, 0.36, moist[i]) * smooth(0.75, 0.3, lat);
-        const c = mix32(at(PAL.land, t), at(PAL.desert, t), dry);
-        return mix32(c, pack(235, 232, 224), smooth(0.86, 0.97, ridge[i]) * smooth(0.12, 0.4, t) * 0.6);
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u, v, 5, 6) * 0.82 + (0.5 + 0.5 * Math.sin(v * TAU * 3)) * 0.18;
-        return pack(244, 250, 255, (smooth(0.47, 0.7, c) * 235) | 0);
-      });
-      const lights = paint(w, h, (i, u, v) => {
+      }
+      const SEA = 0.53;
+      const surface = paint(w, h, (i) => {
         const e = elev[i];
-        const lat = Math.abs(v - 0.5) * 2;
-        if (e < sea + 0.01 || lat > 0.72) return 0;
-        const k = smooth(0.58, 0.76, N.cyl(N.fbm, u, v, 22, 3)) * smooth(sea, sea + 0.08, e);
+        const px = pts[i * 3];
+        const py = pts[i * 3 + 1];
+        const pz = pts[i * 3 + 2];
+        let c;
+        if (e <= SEA) {
+          const k = Math.min(1, Math.max(0, (e - 0.3) / 0.23));
+          c = mix(DEEP, SHALLOW, k * k);
+          // costa: franja turquesa muy fina (plataforma continental)
+          c = mix(c, [60, 186, 214], smooth(SEA - 0.025, SEA, e) * 0.4);
+        } else {
+          const k = (e - SEA) / 0.2;
+          c = k < 0.05 ? mix(SAND, GREEN, k / 0.05) : k < 0.55 ? mix(GREEN, FOREST, (k - 0.05) / 0.5) : mix(FOREST, ROCK, Math.min(1, (k - 0.55) / 0.45));
+          const dry = E.fbm(px * 3 + 40, py * 3, pz * 3, 3);
+          if (dry > 0.62 && Math.abs(py / 2.2) < 0.5) c = mix(c, [196, 170, 110], Math.min(0.8, (dry - 0.62) * 3));
+        }
+        const pol = pole[i];
+        if (pol > 0.84) c = mix(c, ICE, Math.min(1, (pol - 0.84) * 8));
+        return pack(c[0] | 0, c[1] | 0, c[2] | 0);
+      });
+      const clouds = paint(w, h, (i) => {
+        const cn = E.fbm(pts[i * 3] * 1.6 + 30, pts[i * 3 + 1] * 3.2, pts[i * 3 + 2] * 1.6, 5);
+        const k = Math.max(0, Math.min(1, (cn - 0.5) * 3.2));
+        return pack(250, 252, 255, (k * 0.92 * 255) | 0);
+      });
+      const lights = paint(w, h, (i) => {
+        if (elev[i] <= SEA || pole[i] >= 0.8) return 0;
+        const k = smooth(0.56, 0.62, E.fbm(pts[i * 3] * 9, pts[i * 3 + 1] * 9, pts[i * 3 + 2] * 9, 2));
         return pack(255, 205, 120, (k * 255) | 0);
       });
       return { surface, clouds, lights };
-    },
-    decorateClouds(g, W, H) {
-      // Ciclón en el hemisferio sur
-      wrapDraw(W, W * 0.62, (x) => {
-        g.save();
-        g.translate(x, H * 0.66);
-        g.scale(1, 0.75);
-        for (let k = 0; k < 5; k++) {
-          g.strokeStyle = `rgba(255,255,255,${0.5 - k * 0.07})`;
-          g.lineWidth = H * 0.012;
-          g.beginPath();
-          for (let a = 0; a < Math.PI * 2.2; a += 0.15) {
-            const r = H * (0.012 + a * 0.012) + k * H * 0.004;
-            g.lineTo(Math.cos(a + k * 1.25) * r, Math.sin(a + k * 1.25) * r);
-          }
-          g.stroke();
-        }
-        g.fillStyle = 'rgba(30,60,90,.5)';
-        g.beginPath();
-        g.arc(0, 0, H * 0.008, 0, TAU);
-        g.fill();
-        g.restore();
-      });
     },
   },
 
@@ -803,6 +809,43 @@ const queue = [];
 // =====================================================================================
 //  Generación de texturas
 // =====================================================================================
+// Ruido de valor 3D del emblema de la pantalla de carga (index.html → src-emblem). Es una
+// copia exacta: la Tierra del menú y de la partida sale del mismo mapa que la de la carga.
+function emblemNoise() {
+  const h3 = (x, y, z) => {
+    let n = (x * 374761393 + y * 668265263 + z * 1274126177) | 0;
+    n = ((n ^ (n >>> 13)) * 1274126177) | 0; // igual que el emblema (no Math.imul)
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  const sm = (t) => t * t * (3 - 2 * t);
+  const l = (a, b, t) => a + (b - a) * t;
+  const vn = (x, y, z) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const zi = Math.floor(z);
+    const xf = sm(x - xi);
+    const yf = sm(y - yi);
+    const zf = sm(z - zi);
+    return l(
+      l(l(h3(xi, yi, zi), h3(xi + 1, yi, zi), xf), l(h3(xi, yi + 1, zi), h3(xi + 1, yi + 1, zi), xf), yf),
+      l(l(h3(xi, yi, zi + 1), h3(xi + 1, yi, zi + 1), xf), l(h3(xi, yi + 1, zi + 1), h3(xi + 1, yi + 1, zi + 1), xf), yf),
+      zf,
+    );
+  };
+  const fbm = (x, y, z, o) => {
+    let a = 0.5;
+    let s = 0;
+    let f = 1;
+    for (let i = 0; i < o; i++) {
+      s += a * vn(x * f, y * f, z * f);
+      f *= 2.03;
+      a *= 0.5;
+    }
+    return s;
+  };
+  return { fbm };
+}
+
 function field(w, h, fn) {
   const out = new Float32Array(w * h);
   for (let y = 0, i = 0; y < h; y++) {
@@ -1372,5 +1415,5 @@ export function drawPlanetBody(ctx, id, x, y, r, alpha, rt, frozen = false) {
 
 // Planeta hogar en coordenadas de mundo (la transformación de cámara ya está aplicada).
 export function drawHomePlanet(ctx, G, rt) {
-  drawPlanetBody(ctx, 'home', 0, 0, B.geo.planetR, 1, rt, false);
+  drawPlanetBody(ctx, 'home', 0, 0, G.planetR ?? B.geo.planetR, 1, rt, false);
 }

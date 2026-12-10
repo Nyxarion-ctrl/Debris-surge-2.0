@@ -14,6 +14,13 @@
   <link rel="stylesheet" href="css/screens.css">
   <link rel="stylesheet" href="css/themes.css">
   <script type="module" src="js/main.js"></script>
+  <script>
+    // Siempre la última versión subida (ver sw.js). No se registra dentro del iframe de un
+    // portal (CrazyGames/Poki), donde el portal maneja su propia caché.
+    if ('serviceWorker' in navigator && window.top === window.self && location.protocol !== 'file:') {
+      addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
   <style>
     /* Pantalla de carga + bienvenida (en línea: aparece antes de que cargue el resto) */
     .boot { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; color: #e2e8f0;
@@ -681,6 +688,7 @@
 
   <!-- ============ MENÚ PRINCIPAL ============ -->
   <section class="screen screen--menu" data-screen="menu">
+    <button class="mpilot" data-action="open" data-target="profile" data-menu-pilot data-i18n-aria="pf.open"></button>
     <header class="topbar">
       <div class="topbar__actions">
         <button class="icon-btn" data-action="open" data-target="settings" data-i18n-aria="menu.settings"><svg class="i"><use href="#i-gear"/></svg></button>
@@ -846,6 +854,16 @@
         <span class="chip mono panel__count" data-mis="chip">0 XP</span>
       </header>
       <div class="mis-body" data-mis="body"></div>
+    </div>
+  </section>
+  <section class="screen screen--section" data-screen="profile">
+    <div class="panel panel--wide pf-panel">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <div class="panel__titles"><span class="label mono" data-i18n="pf.kicker"></span><h2 class="panel__title" data-i18n="pf.title"></h2></div>
+        <button class="chip mono panel__count" data-action="open" data-target="ranking"><span data-i18n="rk.title"></span><svg class="i"><use href="#i-arrow"/></svg></button>
+      </header>
+      <div class="pf-body" data-pf="body"></div>
     </div>
   </section>
   <section class="screen" data-screen="archive">

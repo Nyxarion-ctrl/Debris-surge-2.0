@@ -5,7 +5,6 @@ import { getSkin } from '../config/skins.js';
 import { lifeIcon } from './lifeIcons.js';
 import { runsOf } from '../game/missions.js';
 import { pilotCard } from './missions.js';
-import { wireProfile } from './profile.js';
 
 const MODES = ['normal', 'caos', 'blitz'];
 const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24' };
@@ -20,7 +19,6 @@ const date = (ts) => (ts ? new Date(ts).toLocaleDateString(undefined, { day: '2-
 export function createRanking(root, getSave) {
   const body = root.querySelector('[data-rk="body"]');
   let mode = 'normal';
-  wireProfile(body, getSave);
 
   function career() {
     const s = getSave();

@@ -12,6 +12,7 @@ export const G = {
 
   // Vista (px CSS) y mundo (u)
   W: 0, H: 0, U: 1, ES: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
+  planetR: B.geo.planetR, // radio del planeta hogar en u (se adapta al dispositivo)
   // Cámara: origen del mundo en pantalla (ox, oy en px CSS) y escala S (px por u)
   cam: { x: 0, y: 0, z: 1 }, ox: 0, oy: 0, S: 1,
 
@@ -35,6 +36,23 @@ export const G = {
   stats: { absorbed: 0, expelled: 0, caroms: 0, dist: 0 },
 };
 
+// Radio del planeta hogar (en u del mundo) adaptado al dispositivo, de forma progresiva:
+//  · crece con la escala de las piezas (G.ES): en teléfonos y tablets las naves y el debris
+//    se dibujan más grandes, así el planeta mantiene la misma proporción con ellos en vez
+//    de verse diminuto a su lado
+//  · en pantallas grandes gana un poco de presencia (sin pasar de +6 %)
+//  · en horizontal con poca altura (teléfono acostado) el HUD ocupa arriba y abajo: se
+//    contiene un poco para dejar aire entre el planeta y el anillo
+//  · topes: nunca menos de 0.075 ni más de 0.092 (el anillo interior está en 0.15: siempre
+//    queda hueco para pasar con la nave entre el planeta y el debris)
+export function planetRadius(w, h, U, ES) {
+  const base = B.geo.planetR * 1.06; // algo más de presencia que antes en todas las pantallas
+  const byEntities = 1 + (ES - 1) * 0.5;
+  const big = 1 + 0.06 * Math.min(1, Math.max(0, (U - 900) / 700));
+  const shortLand = w > h && h < 500 ? 0.96 : 1;
+  return Math.min(0.092, Math.max(0.075, base * byEntities * big * shortLand));
+}
+
 export function setViewport(w, h, dpr) {
   G.W = w;
   G.H = h;
@@ -50,6 +68,7 @@ export function setViewport(w, h, dpr) {
   // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
   // resto); en PC quedan igual (1).
   G.ES = Math.min(phonePortrait ? 1.42 : 1.3, Math.max(1, Math.sqrt(820 / G.U)));
+  G.planetR = planetRadius(w, h, G.U, G.ES);
   G.cx = w / 2;
   G.cy = h / 2;
   G.halfW = w / 2 / G.U;

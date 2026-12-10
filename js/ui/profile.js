@@ -1,8 +1,20 @@
-// Perfil de piloto: indicativo (nombre) editable, fecha de alta y cifras de carrera.
-// Vive en la tarjeta de piloto (Misiones y Ranking): el perfil es la progresión del piloto
-// (rango y XP), así que va junto a ella y no como otra sección del menú.
-import { t } from '../core/i18n.js';
+// Perfil de piloto. Sistema ÚNICO del nombre: se edita solo aquí (pantalla Perfil) y se
+// lee en el menú, Misiones y Ranking. Todo sale del guardado existente (ds2:save → pilot,
+// stats, best, mis.xp, ach, unlocked); no hay otro almacenamiento.
+//
+// Recuperado de la V1 (comprobado en su index.html: #profilePanel, PlayerID, DailyStreak):
+//  · sección propia de perfil con acceso desde el menú principal
+//  · tarjeta de identidad: insignia, nombre editable, título activo
+//  · récord personal, nivel/rango y XP, colección de títulos que se pueden equipar
+//  · racha de días seguidos (la V1 la contaba al abrir el juego)
+// Adaptado a la V2: el «nivel» es el rango de piloto (XP de misiones) y los «títulos» son
+// los rangos alcanzados; se muestran solo cifras que el juego registra de verdad.
+import { t, getLang } from '../core/i18n.js';
 import { save as persist } from '../core/storage.js';
+import { RANKS, rankOf } from '../config/missions.js';
+import { SKINS, getSkin, isUnlocked } from '../config/skins.js';
+import { ACHIEVEMENTS } from '../config/achievements.js';
+import { lifeIcon } from './lifeIcons.js';
 
 const MAX = 16;
 const MIN = 3;
@@ -39,14 +51,45 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>
 const num = (n) => n.toLocaleString();
 
 // Cabecera del perfil (dentro de la tarjeta de piloto): indicativo + lápiz + fecha de alta
-export function pilotHead(save) {
+// edit = true solo en la pantalla Perfil; en Misiones y Ranking el nombre lleva al perfil
+export function pilotHead(save, edit = false) {
   const p = ensurePilot(save);
   const since = new Date(p.since).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+  const title = titleOf(save);
+  const tool = edit
+    ? `<button class="pf-edit" data-pf-edit aria-label="${t('pf.edit')}" title="${t('pf.edit')}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>`
+    : `<button class="pf-edit pf-go" data-action="open" data-target="profile" aria-label="${t('pf.open')}" title="${t('pf.open')}"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg></button>`;
   return `<div class="pf-head" data-pf>
     <b class="pf-name" data-pf-name>${esc(p.name)}</b>
-    <button class="pf-edit" data-pf-edit aria-label="${t('pf.edit')}" title="${t('pf.edit')}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
+    ${tool}
+    <span class="pf-title mono" style="--tc:${title.col}">${esc(title.name)}</span>
     <span class="pf-since mono">${t('pf.since')} ${since}</span>
   </div>`;
+}
+
+// ─── Títulos (de la V1): los rangos alcanzados; se puede mostrar uno de ellos ─────────
+const rankName = (r) => r.n[getLang()] ?? r.n.en;
+export function titleOf(save) {
+  const R = rankOf(save.mis.xp);
+  const want = save.pilot.title;
+  const i = want >= 0 && want <= R.i ? want : R.i; // nunca un rango no alcanzado
+  return { i, name: rankName(RANKS[i]), col: RANKS[i].col, auto: !(want >= 0 && want <= R.i) };
+}
+
+// ─── Racha diaria (de la V1: DailyStreak.check al abrir el juego) ─────────────────────
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function touchStreak(save) {
+  const p = save.pilot;
+  const now = new Date();
+  const today = dayKey(now);
+  if (p.day === today) return p;
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  p.streak = p.day === dayKey(y) ? p.streak + 1 : 1;
+  p.day = today;
+  p.bestStreak = Math.max(p.bestStreak, p.streak);
+  persist();
+  return p;
 }
 
 // Cifras rápidas de carrera (en Misiones; el Ranking ya muestra las suyas)
@@ -130,4 +173,93 @@ export function wireProfile(container, getSave, onChange) {
       else close(false);
     }, 120));
   });
+}
+
+// ─── Pantalla Perfil ─────────────────────────────────────────────────────────────────
+// Tarjeta de identidad (con edición del nombre) · récords · carrera · colección · títulos.
+// pilotCard llega por parámetro para no crear una dependencia circular con missions.js.
+export function createProfile(root, getSave, { pilotCard, onName }) {
+  const body = root.querySelector('[data-pf="body"]');
+  wireProfile(body, getSave, (v) => {
+    onName?.(v);
+    render();
+  });
+  // Equipar título: tocar un rango alcanzado (tocar el equipado vuelve al automático)
+  body.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pf-title]');
+    if (!b || b.disabled) return;
+    const save = getSave();
+    const i = Number(b.dataset.pfTitle);
+    save.pilot.title = save.pilot.title === i ? -1 : i;
+    persist();
+    onName?.(save.pilot.name);
+    render();
+  });
+
+  const time = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return h ? `${h}h ${m}m` : `${m}m`;
+  };
+  const tile = (k, v, sub = '', col = '') => `<li${col ? ` style="--c:${col}"` : ''}><span class="label mono">${t(k)}</span><b class="mono">${v}</b>${sub ? `<small class="mono">${sub}</small>` : ''}</li>`;
+
+  function render() {
+    const s = getSave();
+    const a = s.ach.s;
+    const st = s.stats;
+    const p = s.pilot;
+    const R = rankOf(s.mis.xp);
+    const T = titleOf(s);
+    const units = SKINS.filter((k) => isUnlocked(k, s)).length;
+    const eq = getSkin(s.skin);
+    const records = [
+      tile('mode.normal', num(s.best.normal ?? 0), '', 'var(--accent)'),
+      tile('mode.caos', num(s.best.caos ?? 0), '', '#f43f5e'),
+      tile('mode.blitz', num(s.best.blitz ?? 0), '', '#fbbf24'),
+      tile('rk.wave', num(Math.max(a.best_wave ?? 0, st.bestWave ?? 0))),
+      tile('pf.caosWave', num(st.caosWave ?? 0)),
+      tile('rk.combo', `x${num(Math.max(a.best_combo ?? 0, st.bestCombo ?? 0))}`),
+    ].join('');
+    const career = [
+      tile('rk.games', num(a.games ?? st.games ?? 0)),
+      tile('rk.time', time(a.seconds ?? 0)),
+      tile('pf.expelled', num(st.expelled ?? 0)),
+      tile('pf.absorbed', num(st.absorbed ?? 0)),
+      tile('pf.distance', `${num(Math.floor(st.distance ?? 0))} km`),
+      tile('pf.streak', t('pf.days', { n: p.streak || 1 }), t('pf.bestStreak', { n: p.bestStreak || 1 })),
+    ].join('');
+    const titles = RANKS.map((r, i) => {
+      const got = i <= R.i;
+      const on = got && i === T.i;
+      return `<button class="pf-tt${on ? ' is-on' : ''}" data-pf-title="${i}" ${got ? '' : 'disabled'} style="--tc:${r.col}">
+        <i></i><b>${esc(rankName(r))}</b><small class="mono">${got ? (on ? t(T.auto ? 'pf.tAuto' : 'pf.tOn') : t('pf.tGot')) : `${num(r.xp)} XP`}</small>
+      </button>`;
+    }).join('');
+    body.innerHTML = `
+      <div class="pf-top">
+        ${pilotCard('pilot--pf', s, false, true)}
+        <ul class="pf-coll">
+          <li><span class="label mono">${t('pf.units')}</span><b class="mono">${units}<small>/${SKINS.length}</small></b>
+            <span class="pf-eq"><svg class="life" viewBox="0 0 24 24" style="color:${eq.colors.a};--accent-2:${eq.colors.b}">${lifeIcon(eq.model)}</svg>${esc(eq.name)}</span></li>
+          <li><span class="label mono">${t('rk.ach')}</span><b class="mono">${s.ach.done.length}<small>/${ACHIEVEMENTS.length}</small></b>
+            <i class="pf-bar"><i style="width:${((s.ach.done.length / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></i></li>
+          <li><span class="label mono">${t('mis.rank')}</span><b class="mono">${R.i + 1}<small>/${RANKS.length}</small></b>
+            <i class="pf-bar" style="--c:${R.cur.col}"><i style="width:${(((R.i + R.p) / (RANKS.length - 1)) * 100).toFixed(1)}%"></i></i></li>
+        </ul>
+      </div>
+      <section class="pf-sec"><h3 class="label mono">${t('pf.records')}</h3><ul class="pf-grid">${records}</ul></section>
+      <section class="pf-sec"><h3 class="label mono">${t('pf.career')}</h3><ul class="pf-grid">${career}</ul></section>
+      <section class="pf-sec"><h3 class="label mono">${t('pf.titles')}<small>${t('pf.titlesHint')}</small></h3><div class="pf-tts">${titles}</div></section>`;
+  }
+  return { open: render };
+}
+
+// Chip del piloto en el menú principal (acceso al perfil): insignia + nombre + título
+export function menuPilot(el, save, insignia) {
+  if (!el) return;
+  const p = ensurePilot(save);
+  const T = titleOf(save);
+  el.style.setProperty('--rc', T.col);
+  el.innerHTML = `${insignia(rankOf(save.mis.xp).i, rankOf(save.mis.xp).cur.col, 34)}
+    <span class="mpilot__txt"><b>${esc(p.name)}</b><small class="mono">${esc(T.name)}</small></span>`;
 }

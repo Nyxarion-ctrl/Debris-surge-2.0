@@ -35,7 +35,7 @@ export function updateOrbits(G, dt) {
       if (r > G.viewR + 0.12) d.dead = true;
       continue;
     }
-    if (r < GEO.planetR + d.r * 0.5) {
+    if (r < G.planetR + d.r * 0.5) {
       impact(G, d);
       continue;
     }

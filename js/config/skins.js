@@ -8,7 +8,13 @@
 //  motion   follow (seguimiento del puntero) · speed (teclado) · bank (alabeo) · idle (animación
 //           en reposo: bob | hover | sway | spin | pulse | drift | tick | float)
 //           steer + turn: naves con propulsores que giran la proa hacia donde van (rad/s)
-//  stats    field · pulse · energy (multiplicadores, 1 = base)
+//  stats    field · pulse · energy (multiplicadores, 1 = base: Orbital Recon)
+//           field  → radio del campo de absorción (player.js) · pulse → fuerza del pulso
+//           energy → recarga de la energía del pulso · motion.follow/speed → movilidad
+//           Presupuesto por rareza (suma de desvíos sobre 1, con movilidad incluida):
+//           común 0 · rara ≈ +0.05 · épica ≈ +0.08 · legendaria ≈ +0.1 · mítica ≈ +0.15.
+//           Toda unidad, salvo Recon, tiene al menos un punto débil (< 1); las de habilidad
+//           más fuerte (Titan) gastan menos presupuesto en atributos.
 //  charge   velocidad de carga del medidor SURGE (la "recarga" de la habilidad)
 //  ability  id de js/game/abilities.js + parámetros (dur s, radius u, …)
 //  death    secuencia de destrucción (js/game/shipfx.js)
@@ -42,7 +48,7 @@ export const SKINS = [
     colors: { body: '#2a1205', a: '#fbbf24', b: '#f97316', glow: '#f59e0b', flame: '#fde68a', leak: '#fb923c' },
     style: { aura: 'sun' },
     motion: { follow: 0.95, speed: 0.95, bank: 0.5, idle: 'spin' },
-    stats: { field: 1.15, pulse: 0.95, energy: 1 },
+    stats: { field: 1.18, pulse: 0.92, energy: 1 },
     charge: 0.9,
     ability: { id: 'plasma', dur: 5, radius: 0.15, burn: 0.18 },
     death: 'solarflare', voice: 'nova', trail: 'flare',
@@ -52,8 +58,8 @@ export const SKINS = [
     id: 'phantom', name: 'Phantom Wraith', cls: 'ship', rarity: 'rare', model: 'phantom',
     colors: { body: '#0b1220', a: '#e2e8f0', b: '#67e8f9', glow: '#a5f3fc', flame: '#67e8f9', leak: '#67e8f9' },
     style: { aura: 'ghost' },
-    motion: { follow: 1.35, speed: 1.15, bank: 1.4, idle: 'sway', steer: true, turn: 11 },
-    stats: { field: 0.92, pulse: 0.95, energy: 1.2 },
+    motion: { follow: 1.3, speed: 1.14, bank: 1.4, idle: 'sway', steer: true, turn: 11 },
+    stats: { field: 0.9, pulse: 0.93, energy: 1 },
     charge: 0.95,
     ability: { id: 'phase', dur: 4.5, radius: 0.055 },
     death: 'glitch', voice: 'phantom', trail: 'contrail',
@@ -63,8 +69,8 @@ export const SKINS = [
     id: 'aurora', name: 'Aurora Prism', cls: 'entity', rarity: 'rare', model: 'aurora',
     colors: { body: '#062a27', a: '#34d399', b: '#f472b6', glow: '#5eead4', flame: '#a7f3d0', leak: '#f472b6' },
     style: { aura: 'prism' },
-    motion: { follow: 1.05, speed: 1, bank: 0.3, idle: 'float' },
-    stats: { field: 1.05, pulse: 1, energy: 1.15 },
+    motion: { follow: 0.95, speed: 0.9, bank: 0.3, idle: 'float' },
+    stats: { field: 1.08, pulse: 0.95, energy: 1.1 },
     charge: 0.92,
     ability: { id: 'contain', dur: 4, radius: 0.3 },
     death: 'shatter', voice: 'aurora', trail: 'prism',
@@ -74,8 +80,8 @@ export const SKINS = [
     id: 'chrono', name: 'Chrono Bastion', cls: 'satellite', rarity: 'epic', model: 'chrono',
     colors: { body: '#0a1a30', a: '#38bdf8', b: '#2dd4bf', glow: '#7dd3fc', flame: '#bae6fd', leak: '#7dd3fc' },
     style: { aura: 'clock' },
-    motion: { follow: 0.9, speed: 0.95, bank: 0.4, idle: 'tick' },
-    stats: { field: 1, pulse: 1.1, energy: 1.1 },
+    motion: { follow: 0.88, speed: 0.88, bank: 0.4, idle: 'tick' },
+    stats: { field: 1, pulse: 1.05, energy: 1.15 },
     charge: 0.84,
     ability: { id: 'stasis', dur: 5, radius: 0.32, time: 0.45 },
     death: 'rewind', voice: 'chrono', trail: 'ticks',
@@ -85,8 +91,8 @@ export const SKINS = [
     id: 'warden', name: 'Swarm Matriarch', cls: 'drone', rarity: 'epic', model: 'warden',
     colors: { body: '#111a14', a: '#84cc16', b: '#f59e0b', glow: '#bef264', flame: '#d9f99d', leak: '#f59e0b' },
     style: { aura: 'none' },
-    motion: { follow: 0.9, speed: 0.95, bank: 0.5, idle: 'drift', steer: true, turn: 7 },
-    stats: { field: 1, pulse: 1.05, energy: 1.1 },
+    motion: { follow: 0.9, speed: 0.9, bank: 0.5, idle: 'drift', steer: true, turn: 7 },
+    stats: { field: 1.1, pulse: 1, energy: 1.08 },
     charge: 0.82,
     ability: { id: 'drones', dur: 7, count: 6, speed: 1.15, range: 0.65 },
     death: 'scatter', voice: 'warden', trail: 'hive',
@@ -96,8 +102,8 @@ export const SKINS = [
     id: 'volt', name: 'Arc Tempest', cls: 'ship', rarity: 'epic', model: 'volt',
     colors: { body: '#0c1630', a: '#60a5fa', b: '#facc15', glow: '#93c5fd', flame: '#bfdbfe', leak: '#facc15' },
     style: { aura: 'none' },
-    motion: { follow: 1.25, speed: 1.12, bank: 1.2, idle: 'sway', steer: true, turn: 9.5 },
-    stats: { field: 0.95, pulse: 1.1, energy: 1.05 },
+    motion: { follow: 1.2, speed: 1.08, bank: 1.2, idle: 'sway', steer: true, turn: 9.5 },
+    stats: { field: 0.9, pulse: 1.12, energy: 0.92 },
     charge: 0.88,
     ability: { id: 'emp', dur: 1.1, radius: 0.5, targets: 8, hop: 0.085 },
     death: 'overload', voice: 'volt', trail: 'storm',
@@ -107,8 +113,8 @@ export const SKINS = [
     id: 'quantum', name: 'Quantum Void', cls: 'entity', rarity: 'legendary', model: 'quantum',
     colors: { body: '#0d0420', a: '#a78bfa', b: '#ec4899', glow: '#8b5cf6', flame: '#c4b5fd', leak: '#ec4899' },
     style: { aura: 'orbitals' },
-    motion: { follow: 1.1, speed: 1.05, bank: 0.2, idle: 'pulse' },
-    stats: { field: 1.1, pulse: 1.1, energy: 1 },
+    motion: { follow: 0.98, speed: 0.92, bank: 0.2, idle: 'pulse' },
+    stats: { field: 1.2, pulse: 1.05, energy: 0.9 },
     charge: 0.75,
     ability: { id: 'singularity', dur: 3.5, radius: 0.5, pull: 2.6, eat: 0.05 },
     death: 'collapse', voice: 'quantum', trail: 'warp',
@@ -118,8 +124,8 @@ export const SKINS = [
     id: 'titan', name: 'Golden Titan', cls: 'ship', rarity: 'legendary', model: 'titan',
     colors: { body: '#1c1408', a: '#facc15', b: '#d97706', glow: '#fde047', flame: '#fb923c', leak: '#f97316' },
     style: { aura: 'ring' },
-    motion: { follow: 0.78, speed: 0.85, bank: 0.7, idle: 'pulse', steer: true, turn: 6.2 },
-    stats: { field: 0.9, pulse: 1.3, energy: 0.9 },
+    motion: { follow: 0.78, speed: 0.86, bank: 0.7, idle: 'pulse', steer: true, turn: 6.2 },
+    stats: { field: 0.9, pulse: 1.32, energy: 0.98 },
     charge: 0.8,
     ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.9, life: 1.6, blast: 0.075, force: 0.85 },
     death: 'reactor', voice: 'titan', trail: 'exhaust',
@@ -129,8 +135,8 @@ export const SKINS = [
     id: 'seraph', name: 'Seraph Ascendant', cls: 'entity', rarity: 'mythic', model: 'seraph',
     colors: { body: '#1a1206', a: '#fde68a', b: '#f0abfc', glow: '#fbbf24', flame: '#fffbeb', leak: '#f0abfc' },
     style: { aura: 'halo' },
-    motion: { follow: 1.15, speed: 1.1, bank: 0.35, idle: 'float' },
-    stats: { field: 1.15, pulse: 1.15, energy: 1.15 },
+    motion: { follow: 1, speed: 0.92, bank: 0.35, idle: 'float' },
+    stats: { field: 1.1, pulse: 0.97, energy: 1.12 },
     charge: 0.7,
     ability: { id: 'constellation', dur: 6.5, nodes: 7, ring: 0.26, spin: 0.42, rise: 0.6, lift: 1.05 },
     death: 'ascend', voice: 'seraph', trail: 'feathers',

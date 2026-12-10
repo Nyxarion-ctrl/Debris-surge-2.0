@@ -6,7 +6,8 @@ import { buildCatalog } from './catalog.js';
 import { createAchievementsScreen } from './achievements.js';
 import { medal } from './achIcons.js';
 import { createHowto } from './howto.js';
-import { createMissions } from './missions.js';
+import { createMissions, pilotCard, insignia } from './missions.js';
+import { createProfile, menuPilot, touchStreak } from './profile.js';
 import { createRanking } from './ranking.js';
 import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
@@ -26,6 +27,11 @@ export function createScreens(cb, G) {
   const missions = createMissions(screens.missions, cb.getSave);
   const ranking = createRanking(screens.ranking, cb.getSave);
   const pauseUi = createPause(screens.pause, G, cb.getSave);
+  // Perfil: racha diaria (se cuenta al abrir el juego, como en la V1) y chip del menú
+  touchStreak(cb.getSave());
+  const pilotChip = () => menuPilot($('[data-menu-pilot]'), cb.getSave(), insignia);
+  const profile = createProfile(screens.profile, cb.getSave, { pilotCard, onName: pilotChip });
+  pilotChip();
   let wipeArmed = 0;
   let current = null;
   // Pila de navegación: cada «abrir» apila la pantalla actual y «volver» la desapila.
@@ -48,8 +54,12 @@ export function createScreens(cb, G) {
     if (name === 'pause') pauseUi.open();
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
+    if (name === 'profile') profile.open();
     if (name === 'settings') screens.settings.scrollTop = 0;
-    if (name === 'menu') badge();
+    if (name === 'menu') {
+      badge();
+      pilotChip();
+    }
     if (name === 'archive') buildCatalog($('[data-list="archive"]'), $('[data-count="archive"]'), cb.getSave());
   }
 
@@ -113,6 +123,7 @@ export function createScreens(cb, G) {
   function refresh() {
     const save = cb.getSave();
     setMode(mode);
+    pilotChip();
     const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b.dataset[attr] === val));
     mark('[data-action="lang"]', 'lang', getLang());
     mark('[data-action="quality"]', 'q', save.quality);
