@@ -50,6 +50,8 @@ export const BALANCE = Object.freeze({
 
   modes: {
     normal: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {} },
+    // TUTORIAL: sin oleadas (tutorial.js prepara cada escena), sin perder vidas, no puntúa en récords
+    tutorial: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {}, tutorial: true },
     // CAOS: supervivencia extrema. Más piezas, casi la mitad o más son peligros, cascos desde
     // la 1.ª oleada y núcleos desde la 2.ª, y pesados más seguidos.
     caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, hz: 0.16, hzMax: 0.62, hulkFrom: 1, coreFrom: 2, heavyEvery: 3 } },
