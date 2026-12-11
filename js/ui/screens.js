@@ -100,6 +100,7 @@ export function createScreens(cb, G) {
       }, 4000);
     },
     howtoDone: () => { cb.howtoDone(); actions.back(); },
+    tutorial: () => cb.startTutorial(),
     pick: (b) => hangar.select(b.dataset.id),
     hview: (b) => hangar.view(b.dataset.view),
     equip: () => hangar.equip(),
