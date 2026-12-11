@@ -44,7 +44,8 @@ export const TYPES = {
   // esMax: tope del aumento por pantalla pequeña (son piezas grandes: en celular no deben tapar la órbita)
   // Tamaño: el casco se lee claramente más grande que el debris (≈1,5× en PC, ≈1,3× en celular,
   // donde el debris ya crece para tocarse bien) sin tapar el anillo
-  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, color: '#a78bfa', minWave: 2, designs: 8, animV: HULK_ANIM },
+  // hits: golpes que resiste antes de partirse (embestidas, pulsos cargados, borde del anillo)
+  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, hits: 3, color: '#a78bfa', minWave: 2, designs: 8, animV: HULK_ANIM },
   // Fragmento de casco (no aparece solo: sale al partir un casco a embestidas). Recolectable;
   // variante = diseño del casco × 3 + pieza (art/hulkfrag.js)
   hulk_frag: { id: 'hulk_frag', r: 0.029 * FRAG_K, esMax: 1.15, mass: 0.7, pts: 45, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,
@@ -105,7 +106,8 @@ function reset(d) {
   d.state = '';
   d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
   d.dmg = d.bornT = 0;
-  d.ramAt = d.joltT = d.shoveAt = -9;
+  d.ramAt = d.joltT = d.shoveAt = d.hitAt = -9;
+  d.tutId = 0;
   d.crit = d.tickT = d.joltK = 0;
   d.shattered = d.exploded = false;
   d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;

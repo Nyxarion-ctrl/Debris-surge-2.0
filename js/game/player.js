@@ -2,18 +2,19 @@
 // y habilidad especial de la unidad (js/game/abilities.js sobre el debris del juego).
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
-import { clamp, radialImpulse, attract, damp } from './physics.js';
+import { clamp, attract, damp } from './physics.js';
 import { mod, hasMod, addMod } from './modifiers.js';
 import { onAbsorb, onDestroy, damage, newChain } from './scoring.js';
 import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
 import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 import { absorbStart, absorbStep, absorbReach } from './absorb.js';
-import { ramHeavy } from './heavyhit.js';
+import { ramHeavy, hitHulk } from './heavyhit.js';
 
 const S = B.sat;
 const F = B.field;
 const P = B.pulse;
+const PULSE = P.scale;
 // Táctil: sensibilidad del arrastre (ajuste) y márgenes de tolerancia. Con el dedo se tapa
 // lo que se toca y no hay la precisión del ratón: el campo recoge un poco más lejos y el
 // contacto con los peligros perdona un poco más (invisible, pero se siente justo)
@@ -198,19 +199,34 @@ export function firePulse(G, opts = {}) {
     if (s.energy < P.cost) return emit('pulseFail');
     s.energy -= P.cost;
   }
+  // FUERZA DEL PULSO = carga × velocidad de la nave × masa del objeto, con tope.
+  //   carga: la energía que había al disparar (mínima → ×0,55 · media → ×1 · llena → ×1,5)
+  //   velocidad: la nave en movimiento aporta parte de su inercia (hasta +30 %)
+  //   masa: lo pesado responde menos, pero ya no casi nada (masa^0,65 en vez de masa)
+  //   tope: ningún objeto sale a más de PULSE.maxDv por pulso (sin aceleraciones absurdas)
+  const charge = opts.free ? 1 : (s.energy + (free ? 0 : P.cost) - P.cost) / (1 - P.cost);
+  const kc = PULSE.cMin + (PULSE.cMax - PULSE.cMin) * Math.max(0, Math.min(1, charge));
+  const ks = 1 + Math.min(PULSE.speedMax, Math.hypot(s.vx, s.vy) * PULSE.speedK);
   s.cd = P.cooldown;
   const R = P.r * (opts.radius ?? 1) * mod(G, 'pulseRadius');
-  const force = P.force * (opts.force ?? 1) * G.skin.stats.pulse * mod(G, 'pulseForce');
+  const force = P.force * (opts.force ?? 1) * G.skin.stats.pulse * mod(G, 'pulseForce') * kc * ks;
   const id = newChain(G);
   let hits = 0;
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
-    if (radialImpulse(d, s.x, s.y, R, force) > 0) {
-      launch(d, id, 'pulse');
-      hits++;
-    }
+    const dx = d.x - s.x;
+    const dy = d.y - s.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist >= R || dist < 1e-6) continue;
+    const dv = Math.min(PULSE.maxDv, (force * (1 - dist / R)) / d.mass ** PULSE.massExp);
+    d.vx += (dx / dist) * dv;
+    d.vy += (dy / dist) * dv;
+    launch(d, id, 'pulse');
+    hits++;
+    // un pulso bien cargado y cercano es un golpe para el casco (cuenta 1, como una embestida)
+    if (d.type.id === 'hulk' && dv >= PULSE.hulkHit) hitHulk(G, d, d.x - (dx / dist) * d.r, d.y - (dy / dist) * d.r, Math.atan2(-dy, -dx), dx / dist, dy / dist, dv);
   }
-  emit('pulse', { x: s.x, y: s.y, r: R, hits, color: G.skin.colors.a });
+  emit('pulse', { x: s.x, y: s.y, r: R, hits, color: G.skin.colors.a, charge: kc });
   if (!opts.free) cargoRelease(); // cada unidad usa su carga a su manera
 }
 

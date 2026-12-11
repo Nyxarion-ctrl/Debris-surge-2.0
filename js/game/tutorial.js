@@ -1,25 +1,31 @@
 // TUTORIAL INTERACTIVO — se aprende jugando, un paso cada vez.
 //
-// Es una partida especial (modo 'tutorial'): no hay oleadas, no se pierden vidas y nada
-// cuenta para logros ni misiones. Cada paso prepara su escena (coloca justo las piezas que
-// hacen falta), explica UNA idea en una línea, marca en pantalla qué mirar y avanza solo
-// cuando el jugador lo consigue. Si un paso se resiste, a los 20 s aparece «Siguiente».
+// Partida especial (modo 'tutorial'): sin oleadas, sin perder vidas y nada cuenta para
+// logros ni misiones. Cada paso prepara su escena, explica UNA idea y se completa cuando el
+// jugador lo consigue. Después, la tarjeta SE QUEDA (marcada como completada) hasta que el
+// jugador pulsa «Continuar»: cada cual avanza a su ritmo.
 //
-//   1 moverse · 2 absorber · 3 pulso y expulsar · 4 carambola · 5 saturación
-//   6 peligros · 7 casco pesado · 8 núcleo inestable · 9 mejoras · 10 habilidad
+// Dos estados separados (así volver a leer nunca reinicia nada):
+//   ETAPA  (A = paso activo, stage[i].done) — lo que el juego está pidiendo y su progreso
+//   TARJETA (V = paso que se está leyendo)  — puede ser un paso anterior (repaso) sin tocar
+//          la escena ni los contadores de la etapa activa
 //
-// Reutiliza los sistemas del juego (spawn, eventos, HUD): no duplica física ni reglas.
+// Contabilidad exacta: cada pieza que coloca un paso lleva su etiqueta (d.tutId). Solo esas
+// cuentan: nada generado por otros sistemas, duplicado o ajeno a la etapa altera el progreso.
+//
+//   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 carambola (~30 piezas, por
+//   tandas) · 5 saturación · 6 peligros · 7 casco pesado · 8 núcleo · 9 mejoras · 10 habilidad
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { spawn, pickOf, TYPES } from './entities.js';
 
 const GEO = B.geo;
-const SKIP_AFTER = 20; // s hasta ofrecer «Siguiente» en un paso que se resiste
-const T = { G: null, i: -1, k: 0, done: 0, time: 0, c: {}, el: null, cb: null, peak: false, spawnT: 0, list: [] };
+const SKIP_AFTER = 25; // s hasta ofrecer «Saltar paso» si un paso se resiste
+const SWAP = 220; // ms de la animación de salida de la tarjeta
+const T = { G: null, A: -1, V: -1, stage: [], c: {}, el: null, cb: null, time: 0, run: 0, spawned: 0, peak: false, spawnT: 0, busy: false, collapsed: false };
 
 // ─── utilidades de escena ─────────────────────────────────────────────────────────
-// Coloca una pieza en el anillo, en el ángulo a y radio r, girando con la órbita
 function ringAt(d, a, r) {
   const v = B.orbit.speed * Math.sqrt(GEO.ringIn / r);
   d.x = Math.cos(a) * r;
@@ -29,18 +35,25 @@ function ringAt(d, a, r) {
   d.state = 'orbit';
   return d;
 }
+const tag = () => T.run * 100 + T.A + 1; // etiqueta de la etapa activa en esta partida
 const shipAngle = () => Math.atan2(T.G.sat.y, T.G.sat.x);
 const rand = (a, b) => a + Math.random() * (b - a);
 function put(type, a, r) {
   const d = spawn(T.G, type, true, true);
   if (!d) return null;
-  T.list.push(d);
+  d.tutId = tag();
+  T.spawned++;
   return ringAt(d, a, r);
 }
+const putCol = (a, r) => put(pickOf(T.G, 'collect'), a, r);
+// ángulo a un lado de la nave (fuera del alcance de su campo: que haya que ir a por ellas)
+const away = (min, max) => shipAngle() + (Math.random() < 0.5 ? -1 : 1) * rand(min, max);
 const collectibles = (n, spread = 0.6, a0 = shipAngle()) => {
-  for (let i = 0; i < n; i++) put(pickOf(T.G, 'collect'), a0 + rand(-spread, spread), rand(GEO.ringIn * 1.3, GEO.ringOut * 0.9));
+  for (let i = 0; i < n; i++) putCol(a0 + rand(-spread, spread), rand(GEO.ringIn * 1.3, GEO.ringOut * 0.9));
 };
-const alive = (pred) => T.G.debris.filter((d) => !d.dead && d.state !== 'absorbing' && pred(d));
+const mine = (d) => d && d.tutId === tag();
+const alive = (pred) => T.G.debris.filter((d) => !d.dead && d.state !== 'absorbing' && d.state !== 'expelled' && mine(d) && pred(d));
+const isCol = (d) => !!d.type.cat;
 const nearest = (list) => {
   const s = T.G.sat;
   let best = null;
@@ -54,13 +67,11 @@ const nearest = (list) => {
   }
   return best;
 };
-const isCol = (d) => !!d.type.cat;
-const gone = (h) => h.d.dead || h.d.seed !== h.seed || h.d.state === 'expelled';
 const mark = (d) => (d ? { x: d.x, y: d.y, r: d.r } : null);
 
 // ─── pasos ────────────────────────────────────────────────────────────────────────
-// setup: prepara la escena · need: cuánto hay que lograr · cur: progreso · tick: mantiene la
-// escena (repone piezas) · target: qué señalar en el mundo · hud: qué resaltar del HUD
+// setup: escena · need: meta · cur: progreso · tick: mantiene la escena · target: qué
+// señalar en el mundo · hud: qué resaltar del HUD · goal: texto de progreso propio
 const STEPS = [
   {
     id: 'move',
@@ -70,40 +81,46 @@ const STEPS = [
     pct: true,
   },
   {
+    // exactamente 2 piezas; si una se pierde sin absorber (cae al planeta, sale), se repone
     id: 'absorb',
-    setup() { collectibles(4, 0.5); },
-    need: 3,
+    setup() { collectibles(2, 0.15, away(0.9, 1.3)); },
+    need: 2,
     cur: () => T.c.absorb,
-    tick() { if (alive(isCol).length < 2) collectibles(2, 0.5); },
+    tick() {
+      const missing = 2 - T.c.absorb - alive(isCol).length;
+      if (missing > 0) collectibles(missing, 0.15, away(0.9, 1.3));
+    },
     target: () => mark(nearest(alive(isCol))),
   },
   {
+    // exactamente 5 piezas que hay que expulsar con el pulso
     id: 'pulse',
-    setup() { collectibles(3, 0.35); },
-    need: 2,
+    setup() { collectibles(5, 0.3, away(0.8, 1.1)); },
+    need: 5,
     cur: () => T.c.expel,
-    tick() { if (alive(isCol).length < 2) collectibles(2, 0.35); },
+    tick() {
+      const missing = 5 - T.c.expel - alive(isCol).length;
+      if (missing > 0) collectibles(missing, 0.3, away(0.8, 1.1));
+    },
     target: () => mark(nearest(alive(isCol))),
     hud: 'energy',
   },
   {
+    // ~30 piezas en tandas de 5, agrupadas para que choquen entre sí
     id: 'carom',
-    setup() {
-      const a = shipAngle() + 0.15;
-      for (let i = 0; i < 5; i++) put(pickOf(T.G, 'collect'), a + (i % 2 ? 0.05 : -0.05) + i * 0.035, GEO.ringIn * 1.25 + i * 0.022);
-    },
-    need: 1,
+    setup() { T.spawned = 0; cluster(); },
+    need: 2,
     cur: () => T.c.carom,
-    tick() { if (alive(isCol).length < 3) collectibles(4, 0.12); },
+    tick() { if (alive(isCol).length < 3 && T.spawned < 30) cluster(); },
     target: () => mark(nearest(alive(isCol))),
+    goal: () => `${Math.min(2, T.c.carom)}/2 · ${Math.min(30, T.spawned)}/30`,
   },
   {
     id: 'sat',
     setup() { T.peak = false; T.spawnT = 0; },
     need: 1,
     cur: () => (T.peak && T.G.saturation < 0.25 ? 1 : 0),
-    // llena el anillo hasta ~55 % (por el lado opuesto a la nave, para que no lo recoja
-    // todo su campo) y luego hay que vaciarlo
+    // llena el anillo hasta ~55 % por el lado opuesto a la nave y luego hay que vaciarlo
     tick(dt) {
       if (T.G.saturation >= 0.55) T.peak = true;
       if (!T.peak && (T.spawnT -= dt) <= 0) {
@@ -118,9 +135,8 @@ const STEPS = [
     id: 'hazard',
     setup() {
       const m = spawn(T.G, pickOf(T.G, 'meteor'), false, true);
-      const x = spawn(T.G, pickOf(T.G, 'toxic'), true, true);
-      if (x) ringAt(x, shipAngle() - 0.7, GEO.ringOut * 0.85);
-      // (se guarda la semilla: las piezas se reciclan del pool y la referencia sola no basta)
+      if (m) m.tutId = tag();
+      const x = put(pickOf(T.G, 'toxic'), shipAngle() - 0.7, GEO.ringOut * 0.85);
       T.haz = [m, x].filter(Boolean).map((d) => ({ d, seed: d.seed }));
     },
     need: 2,
@@ -129,11 +145,11 @@ const STEPS = [
   },
   {
     id: 'hulk',
-    setup() { T.h = put(TYPES.hulk, shipAngle() - 0.45, GEO.ringIn * 1.6); },
+    setup() { put(TYPES.hulk, shipAngle() - 0.45, GEO.ringIn * 1.6); },
     need: 1,
     cur: () => T.c.hulk,
-    tick() { if (!alive((d) => d.type.id === 'hulk').length && !T.c.hulk) T.h = put(TYPES.hulk, shipAngle() + 1.2, GEO.ringIn * 1.6); },
-    target: () => mark(alive((d) => d.type.id === 'hulk')[0]),
+    tick() { if (!T.c.hulk && !alive((d) => d.type.id === 'hulk').length) put(TYPES.hulk, shipAngle() + 1.2, GEO.ringIn * 1.6); },
+    target: () => mark(alive((d) => d.type.id === 'hulk' || d.type.id === 'hulk_frag')[0]),
   },
   {
     id: 'core',
@@ -143,7 +159,7 @@ const STEPS = [
     },
     need: 1,
     cur: () => T.c.boom,
-    tick() { if (!alive((d) => d.type.fuse).length && !T.c.boom) put(TYPES.unstable, shipAngle() + 1.4, GEO.ringIn * 1.7); },
+    tick() { if (!T.c.boom && !alive((d) => d.type.fuse).length) put(TYPES.unstable, shipAngle() + 1.4, GEO.ringIn * 1.7); },
     target: () => mark(alive((d) => d.type.fuse)[0]),
   },
   {
@@ -151,7 +167,7 @@ const STEPS = [
     setup() { put(TYPES.pu_field, shipAngle() + 0.5, GEO.ringIn * 1.9); },
     need: 1,
     cur: () => T.c.pu,
-    tick() { if (!alive((d) => d.type.pu).length && !T.c.pu) put(TYPES.pu_shield, shipAngle() - 0.6, GEO.ringIn * 1.9); },
+    tick() { if (!T.c.pu && !alive((d) => d.type.pu).length) put(TYPES.pu_shield, shipAngle() - 0.6, GEO.ringIn * 1.9); },
     target: () => mark(alive((d) => d.type.pu)[0]),
   },
   {
@@ -163,42 +179,59 @@ const STEPS = [
     },
     need: 1,
     cur: () => T.c.ability,
-    tick() { if (T.G.sat.surge < 1 && !T.G.ability && !T.c.ability) T.G.sat.surge = 1; },
+    tick() { if (!T.c.ability && T.G.sat.surge < 1 && !T.G.ability) T.G.sat.surge = 1; },
     hud: 'ability',
   },
 ];
+const gone = (h) => h.d.dead || h.d.seed !== h.seed || h.d.state === 'expelled';
+function cluster() {
+  const a = away(0.8, 1.4);
+  const r = rand(GEO.ringIn * 1.3, GEO.ringOut * 0.75);
+  for (let i = 0; i < 5; i++) putCol(a + (i - 2) * 0.05, r + (i % 2 ? 0.018 : -0.018));
+}
 
 // ─── ciclo ────────────────────────────────────────────────────────────────────────
 export function initTutorial(G, callbacks) {
   T.G = G;
   T.cb = callbacks;
-  const tut = (fn) => (e) => G.mode === 'tutorial' && G.phase === 'playing' && fn(e);
-  on('absorb', tut(() => T.c.absorb++));
-  on('expel', tut(() => T.c.expel++));
-  on('carom', tut(() => T.c.carom++));
-  on('hulkBreak', tut(() => T.c.hulk++));
-  on('explode', tut(() => T.c.boom++));
-  on('powerup', tut(() => T.c.pu++));
-  on('ability', tut(() => T.c.ability++));
+  // solo cuentan los eventos de piezas de la etapa activa (y en partida de tutorial)
+  const live = () => G.mode === 'tutorial' && G.phase === 'playing' && T.A >= 0 && !T.stage[T.A]?.done;
+  const of = (k) => (e) => live() && mine(e.d) && T.c[k]++;
+  on('absorb', of('absorb'));
+  on('expel', of('expel'));
+  on('carom', of('carom'));
+  on('hulkBreak', of('hulk'));
+  on('explode', of('boom'));
+  on('powerup', of('pu'));
+  on('ability', () => live() && T.c.ability++);
   const el = (T.el = document.querySelector('[data-tut]'));
   if (!el) return;
-  el.querySelector('[data-tut-skip]').addEventListener('click', () => finish(false));
-  el.querySelector('[data-tut-next]').addEventListener('click', () => advance());
-  el.querySelector('[data-tut-play]').addEventListener('click', () => T.cb.play());
-  el.querySelector('[data-tut-menu]').addEventListener('click', () => T.cb.menu());
-  const dots = el.querySelector('[data-tut-dots]');
-  dots.innerHTML = STEPS.map(() => '<i></i>').join('');
+  const q = (s) => el.querySelector(s);
+  q('[data-tut-skip]').addEventListener('click', () => finish(false));
+  q('[data-tut-next]').addEventListener('click', onNext);
+  q('[data-tut-prev]').addEventListener('click', () => go(T.V - 1));
+  q('[data-tut-pass]').addEventListener('click', () => complete());
+  q('[data-tut-min]').addEventListener('click', () => {
+    T.collapsed = !T.collapsed;
+    el.classList.toggle('is-min', T.collapsed);
+  });
+  q('[data-tut-play]').addEventListener('click', () => T.cb.play());
+  q('[data-tut-menu]').addEventListener('click', () => T.cb.menu());
+  q('[data-tut-again]').addEventListener('click', () => T.cb.restart());
+  q('[data-tut-dots]').innerHTML = STEPS.map(() => '<i></i>').join('');
 }
 
 export function startTutorial() {
-  T.i = -1;
-  T.k = 0;
-  T.list.length = 0;
+  T.run++;
+  T.A = -1;
+  T.V = -1;
+  T.stage = STEPS.map(() => ({ done: false }));
   T.G.tut = { target: null };
+  T.collapsed = false;
+  T.el.classList.remove('is-min', 'is-out');
   document.body.classList.add('is-tut');
   T.el.hidden = false;
-  T.el.dataset.state = 'step';
-  advance();
+  activate(0);
 }
 
 export function stopTutorial() {
@@ -206,21 +239,43 @@ export function stopTutorial() {
   T.el.hidden = true;
   document.body.classList.remove('is-tut');
   focusHud(null);
+  T.A = -1;
   if (T.G) T.G.tut = null;
 }
 
-function advance() {
-  T.i++;
-  if (T.i >= STEPS.length) return finish(true);
+// Activa la etapa i: retira la escena anterior (lo ya recogido se queda en la carga),
+// prepara la nueva y muestra su tarjeta
+function activate(i) {
+  for (const d of T.G.debris) if (d.tutId && d.tutId !== T.run * 100 + i + 1 && !d.dead && d.state !== 'absorbing') d.dead = true;
+  T.A = i;
   T.c = { absorb: 0, expel: 0, carom: 0, hulk: 0, boom: 0, pu: 0, ability: 0 };
   T.time = 0;
-  T.done = 0;
-  // la escena anterior se retira (salvo lo que el jugador ya lleva en su carga)
-  for (const d of T.list) if (d.type && !d.dead && d.state !== 'absorbing') d.dead = true;
-  T.list.length = 0;
-  const S = STEPS[T.i];
-  S.setup();
-  render(S);
+  STEPS[i].setup();
+  swapTo(i);
+}
+
+// Botón principal: en repaso vuelve hacia la etapa activa; en una etapa completada, avanza
+function onNext() {
+  if (T.busy) return;
+  if (T.V < T.A) return go(T.V + 1);
+  if (!T.stage[T.A].done) return;
+  if (T.A + 1 >= STEPS.length) return finish(true);
+  activate(T.A + 1);
+}
+
+function go(v) {
+  if (T.busy || v < 0 || v > T.A) return;
+  swapTo(v);
+}
+
+// La etapa activa se da por lograda (o se salta): queda registrada y espera «Continuar»
+function complete() {
+  const st = T.stage[T.A];
+  if (st.done) return;
+  st.done = true;
+  T.G.tut.target = null;
+  emit('tutStep', { i: T.A });
+  if (T.V === T.A) render();
 }
 
 function finish(ok) {
@@ -228,12 +283,21 @@ function finish(ok) {
   if (!ok) return T.cb.menu();
   T.G.tut.target = null;
   focusHud(null);
-  T.el.dataset.state = 'end';
-  T.el.querySelector('[data-tut-step]').textContent = '✓';
-  T.el.querySelector('[data-tut-title]').textContent = t('tut.end.t');
-  T.el.querySelector('[data-tut-text]').textContent = t('tut.end.d');
-  T.el.querySelector('[data-tut-goal]').textContent = '';
-  T.el.querySelectorAll('[data-tut-dots] i').forEach((d) => (d.className = 'is-done'));
+  T.V = STEPS.length;
+  swapTo(STEPS.length);
+}
+
+// Transición de tarjeta: sale (se desvanece y sube un poco), cambia el contenido y entra
+function swapTo(v) {
+  const el = T.el;
+  T.busy = true;
+  el.classList.add('is-out');
+  setTimeout(() => {
+    T.V = v;
+    render();
+    el.classList.remove('is-out');
+    T.busy = false;
+  }, el.hidden ? 0 : SWAP);
 }
 
 const touch = () => document.body.classList.contains('is-touch');
@@ -243,16 +307,24 @@ function txt(key) {
   return s === k ? t(key) : s;
 }
 
-function render(S) {
+function render() {
   const el = T.el;
-  el.dataset.state = 'step';
-  el.querySelector('[data-tut-step]').textContent = `${T.i + 1}/${STEPS.length}`;
-  el.querySelector('[data-tut-title]').textContent = t(`tut.${S.id}.t`);
-  el.querySelector('[data-tut-text]').textContent = txt(`tut.${S.id}.d`);
-  el.querySelector('[data-tut-next]').hidden = true;
-  el.querySelectorAll('[data-tut-dots] i').forEach((d, i) => (d.className = i < T.i ? 'is-done' : i === T.i ? 'is-now' : ''));
-  el.classList.remove('is-ok');
-  focusHud(S.hud ?? null);
+  const q = (s) => el.querySelector(s);
+  const end = T.V >= STEPS.length;
+  const review = !end && T.V < T.A;
+  const done = !end && (review || T.stage[T.V].done);
+  el.dataset.state = end ? 'end' : review ? 'review' : done ? 'done' : 'step';
+  q('[data-tut-step]').textContent = end ? '✓' : `${T.V + 1}/${STEPS.length}`;
+  q('[data-tut-title]').textContent = end ? t('tut.end.t') : t(`tut.${STEPS[T.V].id}.t`);
+  q('[data-tut-text]').textContent = end ? t('tut.end.d') : txt(`tut.${STEPS[T.V].id}.d`);
+  q('[data-tut-prev]').hidden = end || T.V === 0;
+  q('[data-tut-pass]').hidden = true;
+  const next = q('[data-tut-next]');
+  next.hidden = end || !(done || review);
+  next.textContent = review ? t('tut.back', { n: T.A + 1 }) : T.A + 1 >= STEPS.length ? t('tut.finish') : t('tut.continue');
+  q('[data-tut-goal]').textContent = done ? t('tut.ok') : '';
+  el.querySelectorAll('[data-tut-dots] i').forEach((d, i) => (d.className = end || T.stage[i]?.done ? 'is-done' : i === T.V ? 'is-now' : ''));
+  focusHud(!end && !review && !done ? STEPS[T.V].hud ?? null : null);
 }
 
 let hudEl = null;
@@ -267,27 +339,22 @@ function focusHud(id) {
 
 // Una vez por fotograma de juego (en lugar de las oleadas)
 export function updateTutorial(G, dt) {
-  if (T.i < 0 || T.i >= STEPS.length || !T.el || T.el.dataset.state === 'end') return;
-  const S = STEPS[T.i];
-  T.time += dt;
-  if (T.done) {
-    // paso logrado: un instante de «¡Bien!» y al siguiente
-    if ((T.done -= dt) <= 0) advance();
+  if (T.A < 0 || T.A >= STEPS.length || !T.el) return;
+  const S = STEPS[T.A];
+  const st = T.stage[T.A];
+  if (st.done) {
+    G.tut.target = null;
     return;
   }
+  T.time += dt;
   S.tick?.(dt);
   const cur = Math.min(S.need, S.cur());
+  G.tut.target = S.target ? S.target() : null;
+  if (cur >= S.need) return complete();
+  if (T.V !== T.A) return; // repasando otra tarjeta: la etapa sigue, la tarjeta no cambia
   const goal = T.el.querySelector('[data-tut-goal]');
   const g = S.goal ? S.goal() : S.pct ? `${Math.round((cur / S.need) * 100)}%` : `${Math.floor(cur)}/${S.need}`;
   if (goal.textContent !== g) goal.textContent = g;
-  G.tut.target = S.target ? S.target() : null;
-  if (cur >= S.need) {
-    T.done = 1.1;
-    G.tut.target = null;
-    T.el.classList.add('is-ok');
-    goal.textContent = t('tut.ok');
-    emit('tutStep', { i: T.i });
-    return;
-  }
-  if (T.time > SKIP_AFTER) T.el.querySelector('[data-tut-next]').hidden = false;
+  const pass = T.el.querySelector('[data-tut-pass]');
+  if (T.time > SKIP_AFTER && pass.hidden) pass.hidden = false;
 }

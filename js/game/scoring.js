@@ -73,9 +73,9 @@ export function onAbsorb(G, d, fromAbility = false) {
   const pu = d.type.pu;
   if (pu) {
     addMod(G, `pu:${pu}`, POWERUPS[pu].mods, POWERUPS[pu].dur);
-    emit('powerup', { id: pu, x: d.x, y: d.y, color: d.type.color });
+    emit('powerup', { id: pu, x: d.x, y: d.y, color: d.type.color, d });
   }
-  emit('absorb', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, pts, color: d.type.color, combo: G.combo.n });
+  emit('absorb', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, pts, color: d.type.color, combo: G.combo.n, d });
 }
 
 // Devuelve true si la expulsión puntuó (la pieza se destruye en el borde de la órbita).
@@ -91,7 +91,7 @@ export function onExpel(G, d) {
   if (n >= 2) {
     G.stats.caroms++;
     addSurge(G, SG.carom * (n - 1));
-    emit('carom', { x: d.x, y: d.y, n });
+    emit('carom', { x: d.x, y: d.y, n, d });
   }
   emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
   return true;

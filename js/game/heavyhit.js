@@ -28,11 +28,7 @@ export function ramHeavy(G, d, nx, ny, speed, hx, hy) {
   d.ramAt = G.t;
   if (d.type.id === 'hulk') {
     recoil(G, nx, ny, speed);
-    d.dmg = (d.dmg ?? 0) + 1;
-    if (d.dmg >= 3) {
-      shatterHulk(G, d, 'ram', nx, ny, speed);
-      bonus(G, d.type.pts * 0.5);
-    } else emit('hulkCrack', { x: hx, y: hy, a: Math.atan2(ny, nx), stage: d.dmg, k: Math.min(1, speed) });
+    hitHulk(G, d, hx, hy, Math.atan2(ny, nx), nx, ny, speed);
     return true;
   }
   if (d.type.fuse && d.state === 'orbit') {
@@ -41,6 +37,26 @@ export function ramHeavy(G, d, nx, ny, speed, hx, hy) {
     return true;
   }
   return false;
+}
+
+// ─── RESISTENCIA DEL CASCO ───────────────────────────────────────────────────────
+// Un solo punto donde el casco recibe daño, venga de donde venga: embestida fuerte, pulso
+// cargado, choque contra el borde del anillo o golpe de otra pieza lanzada. Cada golpe
+// resta exactamente 1 (d.dmg: 0 intacto → 1 → 2 agrietado) y hay un respiro de 0,35 s por
+// casco: un mismo contacto físico (varios fotogramas, o pulso + choque en el mismo instante)
+// nunca cuenta dos veces. Se parte al llegar a type.hits (3), ni antes ni después.
+// Los fragmentos son otro tipo (hulk_frag): no heredan esta resistencia.
+export const HIT_COOL = 0.35;
+export function hitHulk(G, d, x = d.x, y = d.y, a = 0, nx = 0, ny = 0, speed = 0) {
+  if (d.dead || d.shattered || d.type.id !== 'hulk') return false;
+  if (G.t - (d.hitAt ?? -9) < HIT_COOL) return false;
+  d.hitAt = G.t;
+  d.dmg = (d.dmg ?? 0) + 1;
+  if (d.dmg >= (d.type.hits ?? 3)) {
+    shatterHulk(G, d, 'break', nx, ny, speed);
+    bonus(G, d.type.pts);
+  } else emit('hulkCrack', { x, y, a, stage: d.dmg, k: Math.min(1, speed || 0.6) });
+  return true;
 }
 
 // Núcleo sacudido (embestida o choque fuerte con otra pieza): salta a la cuenta crítica

@@ -13,7 +13,7 @@ import { mod } from './modifiers.js';
 import { onExpel, damage, newChain } from './scoring.js';
 import { kindOf } from './entities.js';
 import { shatterHulk } from './shatter.js';
-import { jolt, CRIT } from './heavyhit.js';
+import { jolt, CRIT, hitHulk } from './heavyhit.js';
 
 const O = B.orbit;
 const GEO = B.geo;
@@ -29,6 +29,11 @@ export function updateOrbits(G, dt) {
     d.rot += d.vr * ts;
     const r = (d.dist = Math.hypot(d.x, d.y));
 
+    // limpieza de seguridad: nada queda vagando para siempre fuera de la pantalla
+    if (r > G.viewR + 0.35) {
+      d.dead = true;
+      continue;
+    }
     if (d.state === 'incoming') {
       if (r < GEO.escape) d.state = 'orbit';
       continue;
@@ -41,13 +46,27 @@ export function updateOrbits(G, dt) {
       impact(G, d);
       continue;
     }
+    // El casco no se expulsa de un empujón: rebota en el borde del anillo y eso cuenta como
+    // UN golpe (heavyhit.hitHulk). Solo sale entero si lo arrastra la onda de la sobrecarga.
+    if (d.type.id === 'hulk' && !d.noScore && r > GEO.escape * 0.985 && d.x * d.vx + d.y * d.vy > 0) {
+      const ux = d.x / r;
+      const uy = d.y / r;
+      const vn = d.vx * ux + d.vy * uy;
+      // rebota hacia dentro suave (que no salga disparado contra el planeta)
+      const back = vn + Math.min(vn * 0.35, 0.08);
+      d.vx -= ux * back;
+      d.vy -= uy * back;
+      d.x = ux * GEO.escape * 0.98;
+      d.y = uy * GEO.escape * 0.98;
+      hitHulk(G, d, d.x, d.y, Math.atan2(-uy, -ux), ux, uy, vn);
+      continue;
+    }
     if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0) {
       d.state = 'expelled';
       if (onExpel(G, d)) {
         d.dead = true;
         // lo pesado no "desaparece": el casco se parte y el núcleo estalla en el borde
-        if (d.type.id === 'hulk') shatterHulk(G, d, 'expel');
-        else if (d.type.fuse) explode(G, d);
+        if (d.type.fuse) explode(G, d);
       }
       continue;
     }
@@ -137,7 +156,7 @@ function explode(G, d) {
     if (o === d || o.dead || o.state !== 'orbit') continue;
     if (radialImpulse(o, d.x, d.y, U.r, U.force) > 0) launch(o, id, 'blast');
   }
-  emit('explode', { x: d.x, y: d.y, r: U.r });
+  emit('explode', { x: d.x, y: d.y, r: U.r, d });
   const s = G.sat;
   if (G.phase === 'playing' && Math.hypot(s.x - d.x, s.y - d.y) < U.r * 0.6) damage(G, s.x, s.y);
 }
@@ -159,6 +178,9 @@ function collide(G) {
         if (j > 0.3) {
           if (a.type.fuse) jolt(a, CRIT.t);
           if (b.type.fuse) jolt(b, CRIT.t);
+          // una pieza lanzada con fuerza contra un casco también lo golpea
+          if (a.type.id === 'hulk') hitHulk(G, a, (a.x + b.x) / 2, (a.y + b.y) / 2);
+          if (b.type.id === 'hulk') hitHulk(G, b, (a.x + b.x) / 2, (a.y + b.y) / 2);
         }
         launch(b, a.chain);
         b.pushT = O.pushFree * 0.8;
