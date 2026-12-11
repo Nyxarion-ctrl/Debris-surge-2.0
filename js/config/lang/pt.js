@@ -15,7 +15,7 @@ export default {
   'mode.blitz.d': "90 segundos de pontuação pura. Cada onda limpa soma 4 s; cada impacto tira 6 s.",
   "mode.tutorial": "Tutorial",
   "tut.launch": "Tutorial interativo",
-  "tut.launchBig": "Aprender jogando · tutorial",
+  "tut.launchBig": "Iniciar treinamento guiado",
   "tut.skip": "Pular",
   "tut.next": "Próximo ›",
   "tut.menu": "Menu",

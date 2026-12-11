@@ -2,7 +2,7 @@
 // Escucha los mismos eventos que los logros. Guarda en save.mis (xp + medidas s) y en
 // save.runs (mejores partidas por modo, como texto compacto).
 import { on as onEvent, emit } from '../core/events.js';
-import { MISSION_TEMPLATES, MISSION_BY_ID, XP, rankOf } from '../config/missions.js';
+import { MISSION_TEMPLATES, MISSION_BY_ID, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
 const KINDS = new Set(['satellite', 'military', 'special', 'ancient']);
@@ -107,6 +107,12 @@ export function initMissions(game, saveData, saveFn) {
   save = saveData;
   S = save.mis.s;
   persist = saveFn;
+  // Nueva escala de XP: la XP guardada se convierte una sola vez (mismo rango y progreso)
+  if (!save.mis.v2) {
+    save.mis.xp = migrateXp(save.mis.xp ?? 0);
+    save.mis.v2 = 1;
+    persist();
+  }
   roll();
   // Historial: si aún no hay partidas guardadas, el mejor puntaje previo cuenta como una
   if (!save.runs.length) {
@@ -169,7 +175,7 @@ export function endRunMissions(result) {
   add('games');
   add('total', result.score);
   if (G.mode === 'blitz') add('blitz');
-  runXp = Math.min(30, Math.floor(result.score / 400));
+  runXp = Math.min(RUN_XP.max, Math.floor(result.score / RUN_XP.per));
   save.mis.xp += runXp;
   recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id);
   persist();

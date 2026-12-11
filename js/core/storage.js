@@ -16,7 +16,7 @@ const DEFAULTS = {
   unlocked: [], // unidades del hangar ganadas (persistente)
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
   ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
-  mis: { xp: 0, s: {} }, // misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
+  mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
   // perfil: indicativo, fecha de alta, título mostrado (índice de rango; -1 = el actual) y
   // racha de días seguidos abriendo el juego (como la racha diaria de la V1)
   pilot: { name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0 },

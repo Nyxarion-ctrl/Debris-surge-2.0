@@ -15,7 +15,7 @@ export default {
   'mode.blitz.d': "90秒のスコアアタック。ウェーブをクリアで+4秒、被弾で-6秒。",
   "mode.tutorial": "チュートリアル",
   "tut.launch": "インタラクティブ・チュートリアル",
-  "tut.launchBig": "遊んで覚える・チュートリアル",
+  "tut.launchBig": "ガイド付きトレーニングを始める",
   "tut.skip": "スキップ",
   "tut.next": "次へ ›",
   "tut.menu": "メニュー",

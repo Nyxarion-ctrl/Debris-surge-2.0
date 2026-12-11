@@ -15,7 +15,7 @@ export default {
   'mode.blitz.d': "90 segundos de puntaje puro. Cada oleada limpia suma 4 s; cada impacto resta 6 s.",
   "mode.tutorial": "Tutorial",
   "tut.launch": "Tutorial interactivo",
-  "tut.launchBig": "Aprender jugando · tutorial",
+  "tut.launchBig": "Iniciar entrenamiento guiado",
   "tut.skip": "Saltar",
   "tut.next": "Siguiente ›",
   "tut.menu": "Menú",

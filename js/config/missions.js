@@ -54,23 +54,41 @@ export const MISSION_TEMPLATES = [
 
 export const MISSION_BY_ID = Object.fromEntries(MISSION_TEMPLATES.map((m) => [m.id, m]));
 
-// XP por dificultad · semanal · bono por completar las 3 diarias
-export const XP = { day: [40, 70, 110], week: [220, 280, 360], dailyBonus: 60, weeklyBonus: 200 };
+// XP por dificultad · semanal · bono por completar las 3 diarias / las 3 semanales.
+// Balance (jugador habitual: ~2 diarias al día, 2 de 3 semanales y unas partidas):
+// ≈ 330 XP como máximo al día con misiones y ≈ 2.500 XP a la semana en total.
+// Con eso: Recluta el primer día completo, Piloto en ~3 días, Piloto veterano en ~1 semana,
+// Capitán en ~2,5 semanas, Comandante en ~6 y Leyenda orbital en ~3 meses y medio.
+export const XP = { day: [50, 80, 120], week: [300, 400, 500], dailyBonus: 80, weeklyBonus: 300 };
+// XP de vuelo por partida: 1 cada 350 puntos, máximo 40
+export const RUN_XP = { per: 350, max: 40 };
 
-// Rangos de piloto (XP mínima). Insignia: nº de galones y color.
+// Rangos de piloto (XP mínima). Insignia: nº de galones y color. Cada salto pide algo más
+// que el anterior: 300 · 700 · 1.200 · 1.800 · 2.500 · 3.500 · 4.500 · 5.500 · 7.000 · 9.000
 export const RANKS = [
   { xp: 0, col: '#94a3b8', n: { es: 'Cadete', en: 'Cadet', pt: 'Cadete' } },
-  { xp: 150, col: '#a3a3a3', n: { es: 'Recluta', en: 'Recruit', pt: 'Recruta' } },
-  { xp: 400, col: '#22d3ee', n: { es: 'Piloto', en: 'Pilot', pt: 'Piloto' } },
-  { xp: 800, col: '#38bdf8', n: { es: 'Piloto veterano', en: 'Veteran pilot', pt: 'Piloto veterano' } },
-  { xp: 1400, col: '#34d399', n: { es: 'Teniente', en: 'Lieutenant', pt: 'Tenente' } },
-  { xp: 2200, col: '#a3e635', n: { es: 'Capitán', en: 'Captain', pt: 'Capitão' } },
-  { xp: 3300, col: '#fbbf24', n: { es: 'Mayor', en: 'Major', pt: 'Major' } },
-  { xp: 4700, col: '#fb923c', n: { es: 'Comandante', en: 'Commander', pt: 'Comandante' } },
-  { xp: 6500, col: '#f472b6', n: { es: 'Coronel', en: 'Colonel', pt: 'Coronel' } },
-  { xp: 9000, col: '#c084fc', n: { es: 'Almirante', en: 'Admiral', pt: 'Almirante' } },
-  { xp: 12500, col: '#fde68a', n: { es: 'Leyenda orbital', en: 'Orbital legend', pt: 'Lenda orbital' } },
+  { xp: 300, col: '#a3a3a3', n: { es: 'Recluta', en: 'Recruit', pt: 'Recruta' } },
+  { xp: 1000, col: '#22d3ee', n: { es: 'Piloto', en: 'Pilot', pt: 'Piloto' } },
+  { xp: 2200, col: '#38bdf8', n: { es: 'Piloto veterano', en: 'Veteran pilot', pt: 'Piloto veterano' } },
+  { xp: 4000, col: '#34d399', n: { es: 'Teniente', en: 'Lieutenant', pt: 'Tenente' } },
+  { xp: 6500, col: '#a3e635', n: { es: 'Capitán', en: 'Captain', pt: 'Capitão' } },
+  { xp: 10000, col: '#fbbf24', n: { es: 'Mayor', en: 'Major', pt: 'Major' } },
+  { xp: 14500, col: '#fb923c', n: { es: 'Comandante', en: 'Commander', pt: 'Comandante' } },
+  { xp: 20000, col: '#f472b6', n: { es: 'Coronel', en: 'Colonel', pt: 'Coronel' } },
+  { xp: 27000, col: '#c084fc', n: { es: 'Almirante', en: 'Admiral', pt: 'Almirante' } },
+  { xp: 36000, col: '#fde68a', n: { es: 'Leyenda orbital', en: 'Orbital legend', pt: 'Lenda orbital' } },
 ];
+
+// Umbrales de la versión anterior: al cargar una partida guardada antigua, su XP se
+// convierte a la nueva escala conservando el rango y el progreso dentro de él (nadie baja)
+const OLD = [0, 150, 400, 800, 1400, 2200, 3300, 4700, 6500, 9000, 12500];
+export function migrateXp(xp) {
+  let i = 0;
+  while (i < OLD.length - 1 && xp >= OLD[i + 1]) i++;
+  if (i === OLD.length - 1) return Math.round(RANKS[i].xp + (xp - OLD[i]) * (RANKS[i].xp / OLD[i]));
+  const f = (xp - OLD[i]) / (OLD[i + 1] - OLD[i]);
+  return Math.round(RANKS[i].xp + f * (RANKS[i + 1].xp - RANKS[i].xp));
+}
 
 export function rankOf(xp) {
   let i = 0;

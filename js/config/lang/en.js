@@ -15,7 +15,7 @@ export default {
   'mode.blitz.d': "90 seconds of pure score. Each cleared wave adds 4 s; each hit costs 6 s.",
   "mode.tutorial": "Tutorial",
   "tut.launch": "Interactive tutorial",
-  "tut.launchBig": "Learn by playing · tutorial",
+  "tut.launchBig": "Start guided training",
   "tut.skip": "Skip",
   "tut.next": "Next ›",
   "tut.menu": "Menu",
