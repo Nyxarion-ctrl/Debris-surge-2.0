@@ -66,7 +66,8 @@ export const BALANCE = Object.freeze({
   //    un meteoro rápido llegaba en 2,4 s. Vale también en PC con un tope algo menor.
   //  · esMin: tamaño mínimo de las piezas en tablet (antes ×1: piezas pequeñas para el dedo)
   //  · bigMax: tope del aumento de tamaño de los meteoros grandes en pantallas pequeñas
-  //  · hazard: peligros que sueltan los tóxicos, más legibles y esquivables
+  //  · hazard: peligros que sueltan los tóxicos, más legibles y esquivables (ácido y ondas
+  //    más lentos, gotas más grandes, contacto más permisivo)
   touch: {
     // meteoros bastante más lentos con el dedo: hay que llegar, colocarse y desviarlos
     speed: { meteor: 0.72, toxic: 0.85, unstable: 0.9, hulk: 0.92, other: 0.95 },
@@ -75,7 +76,7 @@ export const BALANCE = Object.freeze({
     pulseSpeed: 1.4, // el impulso extra por moverse al pulsar se alcanza antes con el dedo
     esMin: 1.12,
     bigMax: 1.22,
-    hazard: { nanite: 0.13, acid: 0.85, wave: 0.24, hit: 0.85, size: 1.25 },
+    hazard: { acid: 0.85, wave: 0.24, hit: 0.85, size: 1.25 },
   },
   desk: { reach: { meteor: 2.8, other: 2.4 } },
 
