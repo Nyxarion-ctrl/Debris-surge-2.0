@@ -13,7 +13,7 @@ import { debrisSprite, SPRITE_PAD, glowDot } from '../game/sprites.js';
 import { drawSatellite } from '../game/ship.js';
 
 const TAU = Math.PI * 2;
-const SCENE = 4.6; // s por escena
+const SCENE = 5.2; // s por escena
 const N = 4;
 const R = { planet: 17, in: 32, ring: 58, out: 76, esc: 104 };
 const SCENES = [
@@ -22,7 +22,7 @@ const SCENES = [
   { key: 'carom', col: '#f0abfc' },
   { key: 'crash', col: '#fb923c' },
 ];
-const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const lerp = (a, b, k) => a + (b - a) * k;
 const pol = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
 
@@ -31,6 +31,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
   let t0 = 0;
   let shown = -1;
   const g = canvas.getContext('2d');
+  let actors = 1; // opacidad de las piezas de la escena (fundido entre escenas)
 
   function sprite(id, x, y, r, rot = 0, a = 1) {
     const T = TYPES[id];
@@ -39,7 +40,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
     const img = debrisSprite(T, 0, r * dpr * 1.2);
     const hs = SPRITE_PAD * r;
     g.save();
-    g.globalAlpha = a;
+    g.globalAlpha = a * actors;
     g.translate(x, y);
     g.rotate(rot);
     g.drawImage(img, -hs, -hs, hs * 2, hs * 2);
@@ -59,7 +60,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
       const am = (a0 + a1) / 2;
       const d = ease(k) * r * 2.6;
       g.save();
-      g.globalAlpha = 1 - k;
+      g.globalAlpha = (1 - k) * actors;
       g.translate(x + Math.cos(am) * d, y + Math.sin(am) * d);
       g.rotate(k * (i % 2 ? 2 : -2.4));
       g.beginPath();
@@ -85,14 +86,14 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
 
   function glow(col, x, y, s, a) {
     g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = a;
+    g.globalAlpha = a * (stageDraw ? 1 : actors);
     g.drawImage(glowDot(col), x - s, y - s, s * 2, s * 2);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
   }
   function ringFx(col, x, y, r, a, w = 1.5) {
     g.strokeStyle = col;
-    g.globalAlpha = a;
+    g.globalAlpha = a * (stageDraw ? 1 : actors);
     g.lineWidth = w;
     g.beginPath();
     g.arc(x, y, r, 0, TAU);
@@ -101,7 +102,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
   }
   function pop(txt, x, y, k, col = '#fde68a') {
     if (k <= 0 || k >= 1) return;
-    g.globalAlpha = Math.min(1, (1 - k) * 2.5);
+    g.globalAlpha = Math.min(1, (1 - k) * 2.5) * actors;
     g.font = '700 11px "JetBrains Mono", monospace';
     g.textAlign = 'center';
     g.fillStyle = col;
@@ -109,6 +110,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
     g.globalAlpha = 1;
   }
   function ship(x, y, rot, pulseK = -1, field = 1) {
+    g.globalAlpha = actors;
     // campo de absorción
     g.fillStyle = 'rgba(34,211,238,.08)';
     g.strokeStyle = 'rgba(34,211,238,.55)';
@@ -121,6 +123,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
     g.setLineDash([]);
     if (pulseK >= 0 && pulseK < 1) ringFx('#67e8f9', x, y, 8 + pulseK * 34, 1 - pulseK, 2.5);
     g.save();
+    g.globalAlpha = actors;
     g.translate(x, y);
     g.rotate(rot);
     g.scale(3.4, 3.4);
@@ -128,7 +131,9 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
     g.restore();
   }
 
+  let stageDraw = false;
   function stage(rt) {
+    stageDraw = true;
     // fondo: radio de escape, zona orbital (saturación), interior y planeta
     g.save();
     g.setLineDash([3, 6]);
@@ -156,6 +161,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
     g.ellipse(-4, -3, 6, 4, 0.5, 0, TAU);
     g.ellipse(6, 5, 4, 3, -0.3, 0, TAU);
     g.fill();
+    stageDraw = false;
   }
 
   // Chatarra de fondo que orbita en la zona (da vida a todas las escenas)
@@ -183,15 +189,30 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
       capEl.innerHTML = `<b>${sc + 1} · ${t(`ht.a.${S.key}`)}</b><span>${t(`ht.a.${S.key}.d`)}</span>`;
       dotsEl.querySelectorAll('i').forEach((d, i) => d.classList.toggle('is-on', i === sc));
     }
+    // El lienzo nace con 300×150 por defecto: se ajustan SIEMPRE ancho y alto a su tamaño
+    // real en pantalla (antes, con densidad 1, el alto se quedaba en 150 y se veía la mitad)
     const dpr = Math.min(2, devicePixelRatio || 1);
     const w = canvas.clientWidth;
-    if (canvas.width !== Math.round(w * dpr)) canvas.width = canvas.height = Math.round(w * dpr);
+    const h = canvas.clientHeight || w;
+    if (!w) return;
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    const k = (w / 240) * dpr;
-    g.setTransform(k, 0, 0, k, (w * dpr) / 2, (w * dpr) / 2);
+    g.clearRect(0, 0, W, H);
+    const k = (Math.min(w, h) / 240) * dpr;
+    g.setTransform(k, 0, 0, k, W / 2, H / 2);
     stage(rt);
+    // transición suave entre escenas: las piezas y la nave se funden al cambiar
+    const fade = Math.min(1, u / 0.45, (SCENE - u) / 0.45);
+    g.globalAlpha = 1;
+    g.save();
+    actors = Math.max(0, fade);
     SCENE_FN[sc](u, rt);
+    g.restore();
   }
 
   const SCENE_FN = [
