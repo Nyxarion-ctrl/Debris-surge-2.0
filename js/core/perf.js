@@ -1,30 +1,52 @@
 // Gobernador de rendimiento (calidad «Automática»): mide el tiempo real entre fotogramas
 // y ajusta el coste de dibujo para mantener la fluidez sin renunciar al detalle.
-//   nivel 0  detalle alto, resolución completa
-//   nivel 1  detalle alto, resolución interna al 82 %
-//   nivel 2  detalle alto, resolución interna al 68 %
-//   nivel 3  detalle bajo (menos partículas y fondo más simple), resolución al 72 % de su tope
-// Los tres primeros niveles solo cambian la resolución interna (cambio instantáneo, sin
-// regenerar cielo ni texturas): antes el nivel 2 pasaba a detalle bajo con resolución
-// completa, regeneraba todo el fondo (tirón visible) y apenas ahorraba píxeles.
-// Baja enseguida si la media cae por debajo de ~49 FPS durante 2 s; sube solo tras un buen
-// rato estable y nunca vuelve a un nivel del que tuvo que bajar hace poco (sin vaivenes).
-// El nivel elegido se recuerda para la próxima sesión.
+//
+//   nivel 0  ULTRA  más nitidez en pantallas densas y más partículas (solo gama alta)
+//   nivel 1  alto, resolución completa
+//   2–5      alto, resolución interna al 90 · 82 · 74 · 66 % (escalones finos: casi no se nota)
+//   nivel 6  detalle bajo (menos partículas, fondo más simple), resolución al 72 % de su tope
+//
+// Tasa de la pantalla: el juego no tiene tope de 60; dibuja a la tasa de la pantalla (60, 90,
+// 120, 144 Hz…). El gobernador la estima con los intervalos más cortos entre fotogramas y:
+//   · ULTRA se mantiene solo si el equipo sostiene la tasa de SU pantalla (120 en una de 120)
+//   · la resolución solo se baja para proteger ~50 FPS: nunca se sacrifica nitidez por
+//     perseguir 120 (si un equipo da 90 en una pantalla de 120, se queda en 90 y nítido)
+// Baja rápido ante caídas sostenidas, sube solo tras un rato estable y no vuelve enseguida a
+// un nivel del que tuvo que bajar (sin vaivenes). El nivel se recuerda para la próxima sesión.
 export const PERF_LEVELS = [
+  { q: 'high', scale: 1, ultra: true },
   { q: 'high', scale: 1 },
+  { q: 'high', scale: 0.9 },
   { q: 'high', scale: 0.82 },
-  { q: 'high', scale: 0.68 },
+  { q: 'high', scale: 0.74 },
+  { q: 'high', scale: 0.66 },
   { q: 'low', scale: 0.72 },
 ];
 
-export function createGovernor({ level = 0, onChange }) {
-  let L = Math.max(0, Math.min(PERF_LEVELS.length - 1, level));
+// Nivel inicial según la gama del dispositivo (device.js)
+export function startLevel({ tier, touch, small }) {
+  if (tier === 'high') return 0;
+  if (tier === 'low') return touch ? 3 : 2;
+  return touch && small ? 2 : 1;
+}
+
+const HZ = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
+const snapHz = (ms) => HZ.reduce((b, h) => (Math.abs(1000 / h - ms) < Math.abs(1000 / b - ms) ? h : b), 60);
+const FLOOR_MS = 20.5; // ~49 FPS: por debajo se baja resolución
+const GOOD_MS = 17.6; // ~57 FPS: por encima (más rápido) se puede subir
+
+export function createGovernor({ level = 1, allowUltra = false, onChange, onHz }) {
+  let L = Math.max(allowUltra ? 0 : 1, Math.min(PERF_LEVELS.length - 1, level));
   let ema = 16.7;
   let last = 0;
   let slow = 0;
   let good = 0;
   let grace = 3;
+  const win = new Array(90).fill(16.7); // últimos intervalos (para estimar el refresco)
+  let wi = 0;
+  let hz = 60;
   const banned = new Map(); // nivel → instante hasta el que no se puede volver a él
+  const drops = new Map(); // nivel → veces que hubo que dejarlo
   let now = 0;
 
   const set = (n) => {
@@ -36,19 +58,42 @@ export function createGovernor({ level = 0, onChange }) {
 
   return {
     get level() { return L; },
+    get hz() { return hz; },
     // Pausa la medición (cambio de pantalla, pestaña oculta, carga): evita falsos picos
     hold(s = 2) {
       grace = Math.max(grace, s);
       last = 0;
     },
-    // Llamar una vez por fotograma con el reloj real (ms) mientras se juega
-    tick(t) {
+    // Llamar una vez por fotograma con el reloj real (ms)
+    tick(t, measure = true) {
       if (!last) {
         last = t;
         return;
       }
-      const ms = Math.min(250, t - last);
+      const raw = t - last;
       last = t;
+      if (raw > 250) {
+        grace = Math.max(grace, 1); // vuelta de otra pestaña o pausa larga: no es lentitud
+        return;
+      }
+      const ms = raw;
+      // refresco: percentil 15 de los últimos 90 intervalos (robusto a fotogramas sueltos
+      // muy cortos o muy largos); se recalcula cada 30 fotogramas
+      win[wi++ % win.length] = ms;
+      if (wi % 30 === 0 && wi >= win.length) {
+        const sorted = win.slice().sort((x, y) => x - y);
+        const h = snapHz(sorted[Math.floor(sorted.length * 0.15)]);
+        // en partida (dibujo pesado) solo puede subir: un equipo lento no es una pantalla lenta.
+        // En los menús (dibujo ligero) la medida manda y también puede bajar.
+        if (h !== hz && (h > hz || !measure)) {
+          hz = h;
+          onHz?.(hz);
+        }
+      }
+      if (!measure) {
+        grace = Math.max(grace, 1.5); // al volver a medir, unos segundos de margen
+        return;
+      }
       const dt = ms / 1000;
       now += dt;
       if (grace > 0) {
@@ -56,17 +101,29 @@ export function createGovernor({ level = 0, onChange }) {
         return;
       }
       ema += (ms - ema) * 0.08;
-      if (ema > 20.5) {
+      const budget = 1000 / hz;
+      // umbral para bajar: ULTRA debe sostener la tasa de la pantalla; el resto, ~49 FPS
+      const slowMs = L === 0 ? Math.max(budget * 1.25, 1000 / 144) : FLOOR_MS;
+      if (ema > slowMs) {
         good = 0;
-        // cambiar de resolución ya no regenera nada: se puede reaccionar antes (1.2 s)
-        if ((slow += dt) > (PERF_LEVELS[L + 1]?.q === PERF_LEVELS[L].q ? 1.2 : 2) && L < PERF_LEVELS.length - 1) {
-          banned.set(L, now + 60);
+        const next = PERF_LEVELS[L + 1];
+        // pasos de resolución: reaccionan en 0,8 s; quitar ULTRA o pasar a detalle bajo, en 1,6 s
+        const wait = next && next.q === PERF_LEVELS[L].q && !PERF_LEVELS[L].ultra ? 0.8 : 1.6;
+        if ((slow += dt) > wait && next) {
+          // cada vez que hay que dejar un nivel, se tarda el doble en volver a probarlo
+          const n = (drops.get(L) ?? 0) + 1;
+          drops.set(L, n);
+          banned.set(L, now + (L === 0 ? 120 : 30) * 2 ** (n - 1));
           set(L + 1);
         }
       } else {
         slow = Math.max(0, slow - dt * 0.5);
-        if (ema < 17.6 && L > 0 && (banned.get(L - 1) ?? 0) < now) {
-          if ((good += dt) > 10) set(L - 1);
+        const up = L - 1;
+        const okMs = up === 0 ? budget * 1.06 : GOOD_MS;
+        const allowed = up > 0 || allowUltra;
+        if (L > 0 && allowed && ema < okMs && (banned.get(up) ?? 0) < now) {
+          // subir resolución: 5 s estable; volver a ULTRA: 12 s
+          if ((good += dt) > (up === 0 ? 12 : 5)) set(up);
         } else good = 0;
       }
     },

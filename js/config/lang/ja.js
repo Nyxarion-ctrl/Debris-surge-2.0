@@ -156,6 +156,7 @@ export default {
   'on': 'オン',
   'off': 'オフ',
   'q.auto': '自動',
+  "q.ultra": "ウルトラ",
   'q.high': '高',
   'q.low': '軽量',
 

@@ -156,6 +156,7 @@ export default {
   'on': 'Ligado',
   'off': 'Desligado',
   'q.auto': 'Auto',
+  "q.ultra": "Ultra",
   'q.high': 'Alta',
   'q.low': 'Leve',
 

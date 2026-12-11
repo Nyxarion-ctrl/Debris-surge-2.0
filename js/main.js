@@ -4,7 +4,8 @@ import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks } from './config/sk
 import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
-import { createGovernor, PERF_LEVELS as PERF } from './core/perf.js';
+import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
+import { detectTier } from './core/device.js';
 import { initInput, poll, press, flush, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
 import { on } from './core/events.js';
@@ -83,24 +84,30 @@ on('explode', () => buzz(40));
 on('planetShield', () => buzz(30));
 on('overload', () => buzz([50, 30, 50]));
 
-// Calidad: «Automática» la decide el gobernador de rendimiento (empieza en detalle alto;
-// en táctiles con poca memoria, con algo menos de resolución) y se adapta al dispositivo.
+// Calidad: «Automática» la decide el gobernador de rendimiento. Empieza según la gama del
+// dispositivo (baja · media · alta, device.js) y se adapta a lo que rinde de verdad y a la
+// tasa de refresco de la pantalla (60–144 Hz). ULTRA solo se ofrece en gama alta.
+const DEV = detectTier();
+G.tier = DEV.tier;
+G.gpu = DEV.gpu;
+G.hz = 60;
 const gov = createGovernor({
-  // Teléfonos (táctil y pantalla pequeña): empiezan con algo menos de resolución interna,
-  // que en pantallas de alta densidad no se nota y libera mucho trabajo de GPU
-  level: save.perfLevel >= 0 ? save.perfLevel : isTouch && (Math.min(screen.width, screen.height) < 600 || (navigator.deviceMemory ?? 4) <= 3) ? 1 : 0,
+  level: save.perfLv >= 0 ? save.perfLv : startLevel(DEV),
+  allowUltra: DEV.tier === 'high',
   onChange: (lv) => {
-    store.set('perfLevel', lv);
+    store.set('perfLv', lv);
     if (save.quality === 'auto') applyQuality();
   },
+  onHz: (hz) => { G.hz = hz; },
 });
 function applyQuality() {
   const auto = save.quality === 'auto';
   const lv = auto ? PERF[gov.level] : null;
-  const q = auto ? lv.q : save.quality;
+  const q = auto ? lv.q : save.quality === 'ultra' ? 'high' : save.quality;
   G.dprScale = auto ? lv.scale : 1;
   G.quality = q;
-  Object.assign(G.limits, B.limits[q]);
+  G.ultra = auto ? !!lv.ultra : save.quality === 'ultra';
+  Object.assign(G.limits, B.limits[G.ultra ? 'ultra' : q]);
   setParticleCap(G.limits.particles);
   document.body.classList.toggle('lowfx', q === 'low');
   renderer.resize();
@@ -256,8 +263,9 @@ function render(dt) {
   // Se mide donde se dibuja el cielo completo (partida y portada del menú); las secciones
   // del menú lo tapan y siempre van sobradas, así que no cuentan
   const heavy = G.phase === 'playing' || (G.phase === 'menu' && document.body.dataset.screen === 'menu');
+  // la tasa de la pantalla se estima siempre; la calidad solo se ajusta en «Automática»
   if (heavy && save.quality === 'auto' && !loop.paused) gov.tick(performance.now());
-  else gov.hold(1.5);
+  else gov.tick(performance.now(), false);
   if (save.fps) {
     fpsN++;
     if ((fpsT += dt) >= 0.5) {

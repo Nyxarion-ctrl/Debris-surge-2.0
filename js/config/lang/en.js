@@ -156,6 +156,7 @@ export default {
   'on': 'On',
   'off': 'Off',
   'q.auto': 'Auto',
+  "q.ultra": "Ultra",
   'q.high': 'High',
   'q.low': 'Light',
 

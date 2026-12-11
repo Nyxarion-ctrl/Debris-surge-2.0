@@ -1,7 +1,8 @@
 // Parámetros ajustables del juego en un solo lugar.
 // Unidades de mundo: 1 u = min(ancho, alto) de la pantalla. Origen = centro del planeta.
 export const BALANCE = Object.freeze({
-  view: { dprHigh: 2, dprLow: 1.5, dtMax: 1 / 20 },
+  // dprUltra: nitidez extra en pantallas muy densas (celulares/tablets de gama alta, 4K)
+  view: { dprUltra: 2.75, dprHigh: 2, dprLow: 1.5, dtMax: 1 / 20 },
 
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 
@@ -35,6 +36,7 @@ export const BALANCE = Object.freeze({
   unstable: { fuse: 7, r: 0.2, force: 0.5 },
 
   limits: {
+    ultra: { debris: 70, particles: 560 }, // solo más efectos: la partida es la misma
     high: { debris: 70, particles: 420 },
     low: { debris: 45, particles: 200 },
   },
