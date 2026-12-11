@@ -320,6 +320,8 @@ async function start() {
     done: (ok) => { store.set('tutorial', true); if (ok) store.set('tutorialDone', true); },
     play: () => { stopTutorial(); startRun('normal'); },
     menu: () => toMenu(),
+    // repetir: partida de tutorial nueva desde el paso 1 (no toca estadísticas ni la cuenta)
+    restart: () => startRun('tutorial'),
   });
   applyOpts();
   initMilestones(document.getElementById('hud'));
