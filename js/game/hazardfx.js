@@ -19,6 +19,7 @@ import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
 import { onDestroy, damage, newChain } from './scoring.js';
 import { spawn, TYPES } from './entities.js';
+import { setSpeed, clampSpeed, METEOR_CLASS } from '../config/speeds.js';
 
 let G = null;
 const SHARDS = []; // esquirlas peligrosas de los meteoros 'shrapnel'
@@ -69,9 +70,8 @@ export function initHazard(game, d, inRing) {
   d.vr *= c.spin * rand(0.8, 1.2);
   d.wob = [c.wob[0] * rand(0.7, 1.3), c.wob[1] * rand(0.8, 1.25), rand(0, TAU)];
   if (!inRing && d.ballistic) {
-    const k = c.speed * rand(0.9, 1.1);
-    d.vx *= k;
-    d.vy *= k;
+    // ajuste suave por tamaño, siempre dentro de los límites de los meteoros (config/speeds.js)
+    setSpeed(d, clampSpeed(Math.hypot(d.vx, d.vy) * METEOR_CLASS[d.cls], d.type));
   }
   if (G.wave?.n >= 5 && Math.random() < 0.22) {
     const list = d.cls === 'small' ? SPECIALS.filter(([k]) => k !== 'splitter') : SPECIALS;
@@ -102,14 +102,15 @@ export function updateHazardFx(dt) {
       d.vx += px * (off - d.wo);
       d.vy += py * (off - d.wo);
       d.wo = off;
-      // el grande suelta brasas y humo; el pequeño chispas finas
-      if (d.cls === 'large' && Math.random() < dt * 4) burst(d.x, d.y, '#fb923c', 1, 0.03, d.r * 0.25, 0.5, -d.vx * 0.3, -d.vy * 0.3);
-      if (d.cls === 'large' && Math.random() < dt * 1.2) cloud(d.x, d.y, -d.vx * 0.15, -d.vy * 0.15, d.r * 0.3, d.r * 1.4, '#57534e', 0.9, 0.18);
-      if (d.cls === 'small' && Math.random() < dt * 3) burst(d.x, d.y, '#fde68a', 1, 0.02, d.r * 0.2, 0.25, -d.vx * 0.4, -d.vy * 0.4);
+      // el grande suelta brasas y humo; el pequeño chispas finas (en calidad Ligera, menos)
+      const fx = G.quality === 'low' ? 0.35 : 1;
+      if (d.cls === 'large' && Math.random() < dt * 4 * fx) burst(d.x, d.y, '#fb923c', 1, 0.03, d.r * 0.25, 0.5, -d.vx * 0.3, -d.vy * 0.3);
+      if (d.cls === 'large' && fx === 1 && Math.random() < dt * 1.2) cloud(d.x, d.y, -d.vx * 0.15, -d.vy * 0.15, d.r * 0.3, d.r * 1.4, '#57534e', 0.9, 0.18);
+      if (d.cls === 'small' && Math.random() < dt * 3 * fx) burst(d.x, d.y, '#fde68a', 1, 0.02, d.r * 0.2, 0.25, -d.vx * 0.4, -d.vy * 0.4);
     }
     // tóxicos: fugas de gas periódicas mientras vuelan (más si están dañados)
     if (d.type.group === 'toxic' && d.state !== 'expelled' && (d.leakT -= dt * (d.awake ? 2.5 : 1)) <= 0) {
-      d.leakT = rand(0.7, 1.4);
+      d.leakT = rand(0.7, 1.4) * (G.quality === 'low' ? 2 : 1);
       const a = d.rot + rand(0, TAU);
       cloud(d.x + Math.cos(a) * d.r * 0.6, d.y + Math.sin(a) * d.r * 0.6, Math.cos(a) * 0.012 + d.vx * 0.4, Math.sin(a) * 0.012 + d.vy * 0.4, d.r * 0.2, d.r * 1.3, TOXIC[d.type.id]?.gas ?? '#84cc16', 1, 0.16);
     }

@@ -14,6 +14,11 @@ export const A = {
   delay: null,
   delayIn: null,
   noise: null,
+  // Celulares y tablets: el hilo de audio comparte una CPU modesta con el juego. Si el audio
+  // no llega a llenar su búfer a tiempo se oye estática o microcortes (eso pasaba al caer los
+  // FPS). En táctil: búfer de salida más holgado, reverbs más cortas (la convolución es lo
+  // más caro del audio) y voces con menos osciladores (synth.js). El sonido es el mismo.
+  low: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
   sfxOn: true,
   musicOn: true,
   musicVol: 0.8, // volúmenes del jugador (0..1)
@@ -60,7 +65,7 @@ export function prepareAudio() {
   if (A.ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  const ctx = (A.ctx = new AC({ latencyHint: 'interactive' }));
+  const ctx = (A.ctx = new AC({ latencyHint: A.low ? 'balanced' : 'interactive' }));
 
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14;
@@ -87,8 +92,9 @@ export function prepareAudio() {
   A.sfx.gain.value = sg();
   A.sfx.connect(A.master);
 
-  A.revMusic = reverb(ctx, 3.2, 2.6, A.music, 0.9);
-  A.revSfx = reverb(ctx, 1.4, 3, A.sfx, 0.7);
+  // (en táctil más cortas: casi no cambia el carácter y cuesta la mitad de CPU de audio)
+  A.revMusic = reverb(ctx, A.low ? 1.8 : 3.2, A.low ? 2.2 : 2.6, A.music, 0.9);
+  A.revSfx = reverb(ctx, A.low ? 0.8 : 1.4, 3, A.sfx, 0.7);
 
   // Eco de la música (tiempo ajustable por pista) con realimentación filtrada
   A.delayIn = ctx.createGain();

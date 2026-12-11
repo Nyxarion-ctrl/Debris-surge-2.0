@@ -8,8 +8,13 @@ import { A, onReady, channel, setDelayTime } from './engine.js';
 import { voice } from './synth.js';
 import { TRACKS } from './tracks.js';
 
-const LOOKAHEAD = 0.14; // s que se programan por adelantado
-const TICK = 30; // ms entre revisiones del planificador
+// El planificador corre en el hilo principal (setInterval): si un fotograma pesado lo
+// retrasa más que el margen programado, las notas llegaban tarde y empezaban "en el pasado":
+// su envolvente saltaba de golpe al volumen → chasquidos y estática cada vez que caían los
+// FPS. Ahora: margen amplio (en táctil 0,4 s, que cubre cualquier tirón normal) y las
+// notas que aun así llegasen tarde se omiten en vez de sonar cortadas.
+const LOOKAHEAD = A.low ? 0.4 : 0.22; // s que se programan por adelantado
+const TICK = 25; // ms entre revisiones del planificador
 
 const S = {
   want: null, // pista pedida (aunque el audio aún no esté desbloqueado)
@@ -129,7 +134,7 @@ function tickSched() {
   // Si nos quedamos atrás (pestaña lenta), saltamos al presente sin ráfaga de notas
   if (S.nextT < A.ctx.currentTime - 0.25) S.nextT = A.ctx.currentTime + 0.05;
   while (S.nextT < horizon) {
-    playStep(S.nextT);
+    if (S.nextT >= A.ctx.currentTime + 0.004) playStep(S.nextT);
     S.nextT += stepDur;
     S.step++;
   }

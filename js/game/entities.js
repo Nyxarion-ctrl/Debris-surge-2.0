@@ -7,6 +7,7 @@ import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js'
 import { HULK_ANIM, CORE_ANIM, HULKS } from './art/heavy.js';
 import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
 import { initHazard } from './hazardfx.js';
+import { entrySpeed, setSpeed } from '../config/speeds.js';
 
 // Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js).
 // vs: los diseños finos (cables, varillas, viales…) se agrandan para verse bien; su masa
@@ -105,14 +106,17 @@ function reset(d) {
   d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
   d.dmg = d.bornT = 0;
   d.ramAt = d.joltT = d.shoveAt = -9;
+  d.crit = d.tickT = d.joltK = 0;
+  d.shattered = d.exploded = false;
   d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
   return d;
 }
 
 const pool = createPool(() => reset({}), reset, 60);
 
-export function spawn(G, type, inRing = false) {
-  if (G.debris.length >= G.limits.debris) return null;
+// force: ignora el tope de piezas (fragmentos de un casco: nacen de una pieza que se va)
+export function spawn(G, type, inRing = false, force = false) {
+  if (!force && G.debris.length >= G.limits.debris) return null;
   const d = pool.acquire();
   d.type = type;
   d.r = type.r * Math.min(G.ES, type.esMax ?? G.ES);
@@ -160,6 +164,9 @@ export function spawn(G, type, inRing = false) {
       d.vy = -sa * v + ca * tv;
     }
   }
+  // velocidad de entrada controlada por familia y nivel (config/speeds.js); la dirección
+  // (hacia el planeta con algo de giro) se conserva
+  if (!inRing) setSpeed(d, entrySpeed(d, type, G.wave?.n ?? 1));
   initHazard(G, d, inRing);
   G.debris.push(d);
   return d;

@@ -2,7 +2,7 @@
 // Unidades de mundo: 1 u = min(ancho, alto) de la pantalla. Origen = centro del planeta.
 export const BALANCE = Object.freeze({
   // dprUltra: nitidez extra en pantallas muy densas (celulares/tablets de gama alta, 4K)
-  view: { dprUltra: 2.75, dprHigh: 2, dprLow: 1.5, dtMax: 1 / 20 },
+  view: { dprUltra: 2.75, dprHigh: 2, dprLow: 1.25, dtMax: 1 / 20 },
 
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 
@@ -36,9 +36,12 @@ export const BALANCE = Object.freeze({
   unstable: { fuse: 7, r: 0.2, force: 0.5 },
 
   limits: {
-    ultra: { debris: 70, particles: 560 }, // solo más efectos: la partida es la misma
+    // El tope de piezas es el MISMO en todas las calidades: es parte de la partida (antes la
+    // calidad Ligera dejaba menos piezas en pantalla y cambiaba la dificultad). La calidad
+    // solo cambia lo visual: partículas, nitidez, efectos ambientales y animaciones secundarias.
+    ultra: { debris: 70, particles: 560 },
     high: { debris: 70, particles: 420 },
-    low: { debris: 45, particles: 200 },
+    low: { debris: 70, particles: 160 },
   },
   ambient: 10, // debris decorativo en el menú
 

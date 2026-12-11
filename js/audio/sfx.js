@@ -252,6 +252,11 @@ export const SFX = {
     for (let i = 0; i < 3; i++) voice(WET, t + 0.08 + i * 0.07, { wave: 'triangle', f: R(260, 520), fm: [2.76, 3, 0.2], d: 0.3, vol: 0.03, pan: p });
   },
   // Núcleo alterado: descarga eléctrica y pitido de alarma doble
+  // Cuenta crítica del núcleo: pitido corto que sube de tono y se acelera hasta estallar
+  coreTick(x, p = 0) {
+    if (!ok()) return;
+    blip(now(), 84 + Math.round(p * 10), 0.05, 0.035 + p * 0.02, 'square');
+  },
   coreJolt(x) {
     if (!ok()) return;
     const t = now();

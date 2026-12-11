@@ -3,6 +3,8 @@ import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { mod, hasMod, dropMod, addMod } from './modifiers.js';
 import { POWERUPS, kindOf } from './entities.js';
+import { shatterHulk } from './shatter.js';
+import { detonate } from './orbital.js';
 
 const C = B.combo;
 const SG = B.surge;
@@ -103,6 +105,8 @@ export function onDestroy(G, d) {
   G.stats.expelled++;
   const pts = award(G, d.type.pts * B.score.expelMul);
   emit('expel', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
+  if (d.type.id === 'hulk') shatterHulk(G, d, 'ability');
+  else if (d.type.fuse) detonate(G, d);
 }
 
 export function onClean(G) {

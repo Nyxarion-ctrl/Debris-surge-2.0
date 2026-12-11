@@ -20,6 +20,7 @@ import { drawHazardMarks } from './hazardmarks.js';
 import { drawPowerupMarks } from './pumarks.js';
 import { damageAnim } from './art/hulkfrag.js';
 import { HULKS } from './art/heavy.js';
+import { CRIT } from './heavyhit.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -28,6 +29,7 @@ import { TAU } from './physics.js';
 
 const GEO = B.geo;
 const SH = { x: 0, y: 0, r: 0, z: 0 };
+const SCR = [0, 0];
 
 // Vista mínima del mundo para dibujar habilidades (misma forma que su adaptador)
 const ABILITY_VIEW = {
@@ -61,7 +63,13 @@ export function createRenderer(canvas, G) {
   const HAZARD_VIEW = {
     G,
     world,
-    toScreen: (x, y) => [M.e + M.a * x + M.c * y, M.f + M.b * x + M.d * y],
+    // devuelve siempre el mismo par (sin crear un arreglo por pieza y fotograma: menos
+    // trabajo para el recolector de memoria, que en móvil provoca tirones)
+    toScreen: (x, y) => {
+      SCR[0] = M.e + M.a * x + M.c * y;
+      SCR[1] = M.f + M.b * x + M.d * y;
+      return SCR;
+    },
     get cw() { return canvas.width; },
     get ch() { return canvas.height; },
   };
@@ -142,14 +150,27 @@ export function createRenderer(canvas, G) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     // Sprites con rotación aplicada directamente en la matriz (sin save/restore)
+    const lowFx = G.quality === 'low';
     for (const d of G.debris) {
       if (d.dead || d.state === 'absorbing') continue; // la absorción la dibuja absorb.js
       const scale = 1;
       const img = debrisSprite(d.type, d.variant, d.r * DV * k, d.dmg);
       const hs = SPRITE_PAD * scale;
       const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
+      // núcleo en cuenta crítica: tiembla y late cada vez más fuerte antes de estallar
+      const crit = d.type.fuse && d.fuse < CRIT.t ? 1 - d.fuse / CRIT.t : 0;
+      let px = d.x;
+      let py = d.y;
+      let sc = d.r * DV;
+      if (crit) {
+        drawCritical(ctx, d, rt, crit, lw, true);
+        const j = d.r * 0.22 * crit;
+        px += Math.sin(rt * 91 + d.seed * 40) * j;
+        py += Math.cos(rt * 83 + d.seed * 30) * j;
+        sc *= 1 + 0.1 * crit * Math.sin(rt * (12 + 34 * crit));
+      }
       ctx.globalAlpha = a;
-      place(d.x, d.y, d.rot, d.r * DV);
+      place(px, py, d.rot, sc);
       // solo la parte visible del sprite (ver sprites.trimBox): mismo resultado, menos píxeles
       const [tx, ty, tw] = img.trim;
       const u = (hs * 2) / img.width;
@@ -157,15 +178,78 @@ export function createRenderer(canvas, G) {
       const an = d.type.animV?.[d.variant] ?? d.type.anim;
       // fragmentos de casco: la brasa de la rotura se enfría en ~6 s
       const heat = d.bornT ? Math.max(0.3, 1 - (G.t - d.bornT) / 6) : 1;
-      if (an) drawAnim(ctx, an, rt, d.seed, a * heat);
+      // calidad Ligera: el debris recolectable no anima sus luces (es decorativo); peligros,
+      // pesados y mejoras sí, porque su animación avisa de algo
+      if (an && (!lowFx || d.type.hazard || d.type.heavy || d.type.pu || d.type.fuse)) drawAnim(ctx, an, rt, d.seed, a * heat);
       // casco agrietado: chispas en las grietas (y humo en la etapa 2)
       if (d.dmg) drawAnim(ctx, damageAnim(d.variant % HULKS.length, d.dmg), rt, d.seed, a);
+      if (crit || d.joltK) drawCritical(ctx, d, rt, crit, lw, false);
     }
     ctx.globalAlpha = 1;
     world();
     drawHazardFx(ctx, rt, lw);
     drawHazardMarks(ctx, HAZARD_VIEW, rt, lw);
     drawPowerupMarks(ctx, HAZARD_VIEW, rt, lw);
+  }
+
+  // Núcleo inestable alterado: detrás, un resplandor rojo que crece; delante, el núcleo al
+  // blanco, arcos de energía que saltan (cambian ~16 veces por segundo) y, en el último
+  // cuarto de segundo, una implosión (anillo que se cierra) justo antes de la explosión.
+  // Todo con drawImage/trazos 'lighter': pocos núcleos a la vez, coste mínimo.
+  function drawCritical(ctx, d, rt, p, lw, behind) {
+    world();
+    ctx.globalCompositeOperation = 'lighter';
+    if (behind) {
+      const R = d.r * (2.2 + 2.6 * p);
+      ctx.globalAlpha = (0.15 + 0.55 * p) * (0.65 + 0.35 * Math.sin(rt * (8 + 30 * p)));
+      ctx.drawImage(glowDot('#f43f5e'), d.x - R, d.y - R, R * 2, R * 2);
+    } else {
+      if (d.joltK) {
+        const R = d.r * (1.6 + 1.4 * (1 - d.joltK));
+        ctx.globalAlpha = d.joltK;
+        ctx.drawImage(glowDot('#ffffff'), d.x - R, d.y - R, R * 2, R * 2);
+      }
+      if (p > 0) {
+        const R = d.r * (0.5 + 0.9 * p);
+        ctx.globalAlpha = p * (0.7 + 0.3 * Math.sin(rt * 40));
+        ctx.drawImage(glowDot('#fff1f2'), d.x - R, d.y - R, R * 2, R * 2);
+        // arcos de energía
+        const n = 2 + Math.floor(p * 3);
+        const f = Math.floor(rt * 16);
+        ctx.strokeStyle = '#fda4af';
+        ctx.lineWidth = lw * (0.9 + 0.6 * p);
+        ctx.globalAlpha = 0.4 + 0.4 * p;
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          let h = Math.sin((f + i * 7.3) * 12.9898 + d.seed * 78.2) * 43758.5;
+          const a0 = (h - Math.floor(h)) * TAU;
+          const L = d.r * (0.8 + 1.0 * p);
+          let x = d.x + Math.cos(a0) * d.r * 0.5;
+          let y = d.y + Math.sin(a0) * d.r * 0.5;
+          ctx.moveTo(x, y);
+          for (let k = 1; k <= 4; k++) {
+            h = Math.sin((f + i * 3.1 + k) * 78.233) * 43758.5;
+            const off = (h - Math.floor(h) - 0.5) * 1.3;
+            x = d.x + Math.cos(a0 + off) * (d.r * 0.5 + (L * k) / 4);
+            y = d.y + Math.sin(a0 + off) * (d.r * 0.5 + (L * k) / 4);
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+        // implosión final
+        if (d.fuse < 0.25) {
+          const k = d.fuse / 0.25;
+          ctx.globalAlpha = 1 - k;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = lw * 2.5;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r * (1 + 3.2 * k), 0, TAU);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // Escudo planetario activo: cúpula de energía alrededor del planeta. Dos arcos y un
@@ -240,23 +324,30 @@ export function createRenderer(canvas, G) {
     return [s.x - Math.sin(s.rot) * ey, s.y + Math.cos(s.rot) * ey, twin];
   }
 
+  let fieldKey = '';
+  let fieldGrad = null;
   function drawPlayer(ctx, rt) {
     const s = G.sat;
     const sk = G.skin;
     const col = G.danger ? '#f43f5e' : sk.colors.a;
     const lw = 1 / G.S;
 
-    // Campo de absorción
+    // Campo de absorción (degradado en coordenadas locales y guardado: antes se creaba un
+    // degradado nuevo en cada fotograma, basura para el recolector de memoria)
     const fr = G.fieldR;
-    const gr = ctx.createRadialGradient(s.x, s.y, fr * 0.2, s.x, s.y, fr);
-    gr.addColorStop(0, rgba(col, 0));
-    gr.addColorStop(1, rgba(col, G.danger ? 0.16 : 0.1));
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, fr, 0, TAU);
-    ctx.fill();
     ctx.save();
     ctx.translate(s.x, s.y);
+    const gk = `${col}:${G.danger}:${fr}`;
+    if (gk !== fieldKey) {
+      fieldKey = gk;
+      fieldGrad = ctx.createRadialGradient(0, 0, fr * 0.2, 0, 0, fr);
+      fieldGrad.addColorStop(0, rgba(col, 0));
+      fieldGrad.addColorStop(1, rgba(col, G.danger ? 0.16 : 0.1));
+    }
+    ctx.fillStyle = fieldGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, fr, 0, TAU);
+    ctx.fill();
     ctx.rotate(rt * 0.8);
     ctx.setLineDash([0.01, 0.014]);
     ctx.strokeStyle = rgba(col, 0.45);

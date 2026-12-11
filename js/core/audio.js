@@ -50,7 +50,8 @@ export function initAudio(sound, music) {
   on('explode', (e) => SFX.explode(e.x));
   on('hulkCrack', (e) => SFX.hulkCrack(e.x, e.stage));
   on('hulkBreak', (e) => SFX.hulkBreak(e.x));
-  on('coreJolt', (e) => !e.blast && SFX.coreJolt(e.x));
+  on('coreJolt', (e) => SFX.coreJolt(e.x));
+  on('coreTick', (e) => SFX.coreTick(e.x, e.p));
   on('powerup', (e) => SFX.powerup(e.id));
   // Habilidades: cada unidad suena distinta al activar, al actuar y al terminar
   on('ability', () => SHIP_SFX.abilityStart(G.skin));

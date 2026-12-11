@@ -104,11 +104,11 @@ const BREAK = {
       burst(e.x, e.y, '#fff7ed', 8, 0.4, 0.004, 0.3, (e.vx ?? 0) * 0.5, (e.vy ?? 0) * 0.5);
     }
   },
-  hulk(e) {
-    spray(e, 8, 0.25, 0.01, ['#a78bfa', '#4c1d95', '#64748b'], ['plate', 'quad', 'rib'], 1.1);
-    burst(e.x, e.y, '#c4b5fd', 10, 0.3, 0.012, 0.5);
-    ring(e.x, e.y, '#a78bfa', 0.01, 0.3, 0.5, 0.008);
-  },
+  // Casco: ya no se deshace en partículas genéricas. Toda destrucción lo parte en fragmentos
+  // físicos (shatter.js) y su efecto es el de la ruptura (hulkBreak, más abajo)
+  hulk() {},
+  // Núcleo: siempre estalla (orbital.explode); su efecto es el de la explosión (coreBlast)
+  unstable() {},
   // fragmento de casco: chapa violeta y la última brasa de su rotura
   hulk_frag(e) {
     spray(e, 5, 0.22, 0.007, ['#a78bfa', '#4c1d95', '#64748b'], ['plate', 'quad'], 0.9);
@@ -227,6 +227,13 @@ function coreBlast(e) {
   spray(e, 10, R * 2.6, 0.006, ['#fb7185', '#fde68a'], 'sliver', 0.8, true, 0.1);
   cloud(e.x, e.y, 0, 0, R * 0.1, R * 0.7, '#4c0519', 1.4, 0.45);
   cloud(e.x, e.y, 0, 0, R * 0.05, R * 0.45, '#3f3f46', 1.8, 0.3);
+  // arcos de energía que salen disparados en todas direcciones
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + rand(-0.15, 0.15);
+    const v = R * rand(2.2, 3.4);
+    shard(e.x, e.y, Math.cos(a) * v, Math.sin(a) * v, R * 0.05, i % 3 ? '#f43f5e' : '#fecdd3', 'ray', 0.45, true);
+  }
+  burst(e.x, e.y, '#ffe4e6', 14, R * 3, R * 0.025, 0.5);
   ring(e.x, e.y, '#f43f5e', 0.01, R / 0.32, 0.32, 0.012); // onda: llega a R en ~0,3 s
   ring(e.x, e.y, '#fecdd3', 0.01, R / 0.5, 0.5, 0.004);
   ring(e.x, e.y, '#fb923c', R * 0.2, R * 0.6, 0.9, 0.003); // eco lento
@@ -251,7 +258,7 @@ export function initFx() {
   });
   // Un peligro o un casco choca contra el planeta: su destrucción + golpe rojo
   on('impact', (e) => {
-    (BREAK[e.kind] ?? BREAK.hulk)(e);
+    (BREAK[e.kind] ?? BREAK.normal)(e);
     ring(e.x, e.y, '#fb7185', 0.01, 0.3, 0.6, 0.01);
   });
 }

@@ -88,14 +88,20 @@ export function voice(dest, t, p) {
     return;
   }
 
-  const [nv, cents] = p.uni ?? [1, 0];
+  // táctil: unísono de 2 voces como máximo y sin vibrato (menos nodos por nota → el hilo de
+  // audio no se satura; el timbre se mantiene)
+  let [nv, cents] = p.uni ?? [1, 0];
+  if (A.low && nv > 2) {
+    cents *= 0.8;
+    nv = 2;
+  }
   for (let i = 0; i < nv; i++) {
     const o = ctx.createOscillator();
     o.type = p.wave ?? 'sine';
     o.frequency.setValueAtTime(f, t);
     if (p.f2) o.frequency.exponentialRampToValueAtTime(p.f2, t + (p.pt ?? d));
     if (nv > 1) o.detune.value = (i / (nv - 1) - 0.5) * 2 * cents;
-    if (p.vib) {
+    if (p.vib && !A.low) {
       const l = ctx.createOscillator();
       const lg = ctx.createGain();
       l.frequency.value = p.vib[0];

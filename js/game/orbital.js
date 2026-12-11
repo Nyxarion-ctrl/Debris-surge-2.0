@@ -12,6 +12,8 @@ import { radialImpulse, resolveCollision, damp } from './physics.js';
 import { mod } from './modifiers.js';
 import { onExpel, damage, newChain } from './scoring.js';
 import { kindOf } from './entities.js';
+import { shatterHulk } from './shatter.js';
+import { jolt, CRIT } from './heavyhit.js';
 
 const O = B.orbit;
 const GEO = B.geo;
@@ -41,12 +43,26 @@ export function updateOrbits(G, dt) {
     }
     if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0) {
       d.state = 'expelled';
-      if (onExpel(G, d)) d.dead = true;
+      if (onExpel(G, d)) {
+        d.dead = true;
+        // lo pesado no "desaparece": el casco se parte y el núcleo estalla en el borde
+        if (d.type.id === 'hulk') shatterHulk(G, d, 'expel');
+        else if (d.type.fuse) explode(G, d);
+      }
       continue;
     }
-    if (d.type.fuse && (d.fuse -= ts) <= 0) {
-      explode(G, d);
-      continue;
+    if (d.type.fuse) {
+      if (d.joltK > 0) d.joltK = Math.max(0, d.joltK - ts * 2.5);
+      if ((d.fuse -= ts) <= 0) {
+        explode(G, d);
+        continue;
+      }
+      // cuenta crítica: pitidos cada vez más seguidos (el dibujo usa d.fuse para temblar)
+      if (d.fuse < CRIT.t && (d.tickT -= ts) <= 0) {
+        const p = 1 - d.fuse / CRIT.t;
+        d.tickT = 0.07 + 0.3 * (1 - p);
+        emit('coreTick', { x: d.x, y: d.y, p });
+      }
     }
     if (r < GEO.ringOut && !d.type.pu) ringMass += d.mass;
   }
@@ -101,14 +117,19 @@ function impact(G, d) {
   const harmful = d.type.heavy || d.type.hazard;
   emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color });
   if (harmful) damage(G, d.x, d.y, true);
+  // el casco se parte contra el planeta (sus trozos rebotan) y el núcleo estalla
+  if (d.type.id === 'hulk') shatterHulk(G, d, 'impact');
+  else if (d.type.fuse) explode(G, d);
 }
 
 // El núcleo estalla (mecha agotada o embestida muy fuerte con la mecha corta)
 export function detonate(G, d) {
-  if (!d.dead) explode(G, d);
+  explode(G, d);
 }
 
 function explode(G, d) {
+  if (d.exploded) return; // un solo estallido por núcleo (mecha, borde, planeta o habilidad)
+  d.exploded = true;
   d.dead = true;
   const U = B.unstable;
   const id = newChain(G);
@@ -132,7 +153,13 @@ function collide(G) {
       const dy = b.y - a.y;
       const rr = a.r + b.r;
       if (dx * dx + dy * dy >= rr * rr) continue;
-      if (resolveCollision(a, b, 0.9) > 0.04) {
+      const j = resolveCollision(a, b, 0.9);
+      if (j > 0.04) {
+        // un núcleo golpeado con fuerza por otra pieza también entra en cuenta crítica
+        if (j > 0.3) {
+          if (a.type.fuse) jolt(a, CRIT.t);
+          if (b.type.fuse) jolt(b, CRIT.t);
+        }
         launch(b, a.chain);
         b.pushT = O.pushFree * 0.8;
         emit('clank', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
