@@ -18,7 +18,13 @@ export const BALANCE = Object.freeze({
 
   sat: { r: 0.022, follow: 16, keySpeed: 0.75, touchGain: 1.25, invuln: 1.6, edge: 0.03 },
   field: { r: 0.1, pull: 1.8 },
-  pulse: { r: 0.21, force: 0.6, cost: 0.34, regen: 0.26, cooldown: 0.22 },
+  // pulso: la fuerza depende de la carga al disparar, de la velocidad de la nave y de la masa
+  // del objeto (player.firePulse). Recarga algo más lenta (0,26 → 0,21/s) para que haya que
+  // planificar: de vacío a lleno ≈ 4,8 s.
+  pulse: {
+    r: 0.21, force: 0.6, cost: 0.34, regen: 0.21, cooldown: 0.22,
+    scale: { cMin: 0.55, cMax: 1.5, speedK: 0.35, speedMax: 0.3, massExp: 0.65, maxDv: 1.15, hulkHit: 0.34 },
+  },
 
   combo: { window: 2.4, step: 5, multStep: 0.5, multMax: 6, expelGain: 2 },
   // Hitos de combo (x5…x25; después cada 25 repite el nivel máximo)
