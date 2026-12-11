@@ -5,6 +5,7 @@ import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
 import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
+import { initTutorial, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
 import { detectTier } from './core/device.js';
 import { initInput, poll, press, flush, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
@@ -58,6 +59,7 @@ const ui = createScreens({
   toggleMusic: () => { store.set('music', !save.music); setMusic(save.music); },
   setQuality: (q) => { store.set('quality', q); applyQuality(); },
   howtoDone: () => store.set('tutorial', true),
+  startTutorial: () => startRun('tutorial'),
   setOpt: (k, v) => { store.set(k, v); applyOpts(); },
   wipe: () => { store.wipe(); location.reload(); },
 }, G);
@@ -138,6 +140,7 @@ function startRun(mode) {
   resetTrail(G.sat.x, G.sat.y);
   resetCargo();
   clearHazardFx();
+  stopTutorial();
   beginRun(mode, G.skin);
   beginRunMissions();
   flush();
@@ -148,8 +151,9 @@ function startRun(mode) {
   loop.setPaused(false);
   resetMusicState();
   muffleMusic(false);
-  playMusic(mode);
+  playMusic(mode === 'tutorial' ? 'normal' : mode);
   if (save.engine) startEngine(G.skin);
+  if (mode === 'tutorial') startTutorial();
 }
 
 function pause() {
@@ -172,6 +176,7 @@ function resume() {
 }
 
 function toMenu() {
+  stopTutorial();
   stopAbility(G);
   stopEngine();
   G.death = null;
@@ -246,7 +251,8 @@ function update(rawDt) {
     updatePlayer(G, inp, dt);
     updateCargo(dt);
     updateHazardFx(dt);
-    updateWaves(G, dt);
+    if (G.modeCfg.tutorial) updateTutorial(G, dt);
+    else updateWaves(G, dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
   } else if (G.phase === 'over') {
@@ -310,6 +316,11 @@ async function start() {
   initAchievements(G, save, () => store.save());
   initMissions(G, save, () => store.save());
   initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  initTutorial(G, {
+    done: (ok) => { store.set('tutorial', true); if (ok) store.set('tutorialDone', true); },
+    play: () => { stopTutorial(); startRun('normal'); },
+    menu: () => toMenu(),
+  });
   applyOpts();
   initMilestones(document.getElementById('hud'));
   initInput(canvas);
