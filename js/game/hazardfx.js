@@ -83,7 +83,8 @@ export function initHazard(game, d, inRing) {
   const big = d.type.r >= 0.024; // bólidos y binarios ya son grandes por diseño
   d.cls = d.type.r <= 0.014 ? 'small' : big ? (roll < 0.5 ? 'large' : 'medium') : roll < 0.3 ? 'small' : roll < 0.78 ? 'medium' : 'large';
   const c = CLASSES[d.cls];
-  d.r *= c.r;
+  // en pantallas pequeñas el meteoro grande crece menos (ya viene aumentado por G.ES)
+  d.r *= d.cls === 'large' && G.ES > 1.2 ? B.touch.bigMax : c.r;
   d.mass *= c.mass;
   d.vr *= c.spin * rand(0.8, 1.2);
   d.wob = [c.wob[0] * rand(0.7, 1.3), c.wob[1] * rand(0.8, 1.25), rand(0, TAU)];
@@ -491,7 +492,7 @@ function meteorEffect(d) {
     for (let i = 0; i < n; i++) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread : 0) + rand(-0.05, 0.05);
       const sp = v * rand(0.85, 1.15);
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r, t: 0, life: 1.6, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * Math.max(1, G.ES), t: 0, life: 1.6, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra });
     }
   };
   switch (id) {
@@ -553,6 +554,8 @@ function meteorEffect(d) {
 }
 
 function updateMeteorFx(dt) {
+  if (PELLETS.length > CAP.pellets) PELLETS.splice(0, PELLETS.length - CAP.pellets);
+  if (SOOT.length > CAP.soot) SOOT.splice(0, SOOT.length - CAP.soot);
   for (const p of PELLETS) {
     p.t += dt;
     p.x += p.vx * dt;
@@ -715,6 +718,11 @@ function drawMeteorFx2(ctx, rt, lw) {
 // Los peligros que quitan vida se ven venir y se pueden esquivar; otros empujan, congelan
 // (frenan la nave) o drenan la energía del pulso. En el tutorial no cuestan vidas.
 const TOX_ACT = 0.38;
+// En pantallas táctiles los peligros de los tóxicos son más legibles y esquivables
+// (balance.touch.hazard): nanitos más lentos, ácido y ondas más lentos, gotas más grandes
+// a la vista y contacto algo más permisivo
+const TH = () => (G.touch ? B.touch.hazard : { nanite: 0.17, acid: 1, wave: 0.3, hit: 1, size: 1 });
+const CAP = { zones: 10, globs: 60, pellets: 40, soot: 4 };
 const TOX_SP = {
   t_biobag: { col: '#a3b13a', swell: 0.18 },
   t_canister: { col: '#e2e8f0', shake: 2 },
@@ -786,7 +794,7 @@ function toxicRelease(s) {
       // salpicadura de ácido: abanico de gotas hacia dentro que queman al tocar
       for (let i = 0; i < 9; i++) {
         const a = base + (i - 4) * 0.2 + rand(-0.06, 0.06);
-        const v = rand(0.2, 0.3);
+        const v = rand(0.2, 0.3) * TH().acid;
         GLOBS.push({ k: 'acid', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0055, t: 0, life: 1.7, drag: 0.4 });
       }
       burst(s.x, s.y, '#d9f99d', 10, 0.3, 0.006, 0.4);
@@ -831,9 +839,12 @@ function toxicRelease(s) {
 
 function updateToxic(dt) {
   const sat = G.sat;
-  const sr = B.sat.r * G.ES * 0.7;
+  const sr = B.sat.r * G.ES * 0.7 * TH().hit;
   const live = G.phase === 'playing';
   if (sat.frz > 0) sat.frz -= dt;
+  // topes: una cadena de reacciones no llena la pantalla de peligros (ni hunde el rendimiento)
+  if (ZONES.length > CAP.zones) ZONES.splice(0, ZONES.length - CAP.zones);
+  if (GLOBS.length > CAP.globs) GLOBS.splice(0, GLOBS.length - CAP.globs);
   for (const z of ZONES) {
     z.t += dt;
     if (z.t < 0) continue;
@@ -841,7 +852,7 @@ function updateToxic(dt) {
     z.y += z.vy * dt;
     const dist = Math.hypot(sat.x - z.x, sat.y - z.y);
     if (z.k === 'wave') {
-      z.r = 0.01 + z.t * 0.3;
+      z.r = 0.01 + z.t * TH().wave;
       const band = 0.011 + sr * 0.6;
       if (live && !z.w.hit && z.t > 0.05 && Math.abs(dist - z.r) < band) {
         z.w.hit = true;
@@ -880,8 +891,8 @@ function updateToxic(dt) {
       if (p.t > 0.5 && !p.sw.hit && live) {
         const a = Math.atan2(sat.y - p.y, sat.x - p.x) + Math.sin(p.t * 6 + p.ph) * 0.5;
         const k = Math.min(1, dt * 2.4);
-        p.vx += (Math.cos(a) * 0.17 - p.vx) * k;
-        p.vy += (Math.sin(a) * 0.17 - p.vy) * k;
+        p.vx += (Math.cos(a) * TH().nanite - p.vx) * k;
+        p.vy += (Math.sin(a) * TH().nanite - p.vy) * k;
       } else {
         const f = Math.exp(-1.5 * dt);
         p.vx *= f;
@@ -894,7 +905,7 @@ function updateToxic(dt) {
     }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (live && p.t > 0.12 && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r) {
+    if (live && p.t > 0.12 && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r * Math.max(1, G.ES) * 0.85) {
       p.life = 0;
       if (p.k === 'nano') {
         if (!p.sw.hit) {
@@ -1047,14 +1058,15 @@ function drawToxicHazards(ctx, rt, lw) {
       ctx.stroke();
     }
   }
+  const gk = Math.max(1, G.ES) * TH().size; // tamaño visible de las gotas según la pantalla
   for (const p of GLOBS) {
     const fade = Math.min(1, (p.life - p.t) * 3);
     if (p.k === 'nano') {
       ctx.globalAlpha = fade * 0.5;
-      ctx.drawImage(glowDot('#84cc16'), p.x - 0.008, p.y - 0.008, 0.016, 0.016);
+      ctx.drawImage(glowDot('#84cc16'), p.x - 0.008 * gk, p.y - 0.008 * gk, 0.016 * gk, 0.016 * gk);
       ctx.globalAlpha = fade;
       ctx.fillStyle = '#ecfccb';
-      const q = p.r * (0.8 + 0.3 * Math.sin(rt * 20 + p.ph));
+      const q = p.r * gk * (0.8 + 0.3 * Math.sin(rt * 20 + p.ph));
       ctx.fillRect(p.x - q, p.y - q, q * 2, q * 2);
       continue;
     }
@@ -1062,13 +1074,13 @@ function drawToxicHazards(ctx, rt, lw) {
     // estela
     ctx.globalAlpha = fade * 0.5;
     ctx.strokeStyle = acid ? '#a3e635' : '#4d7c0f';
-    ctx.lineWidth = p.r * 1.2;
+    ctx.lineWidth = p.r * gk * 1.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(p.x - p.vx * 0.12, p.y - p.vy * 0.12);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
-    const g = p.r * 2.4;
+    const g = p.r * gk * 2.4;
     ctx.globalAlpha = fade * 0.6;
     ctx.drawImage(glowDot(acid ? '#a3e635' : '#65a30d'), p.x - g, p.y - g, g * 2, g * 2);
     ctx.globalCompositeOperation = 'source-over';
@@ -1076,12 +1088,12 @@ function drawToxicHazards(ctx, rt, lw) {
     ctx.fillStyle = acid ? '#d9f99d' : '#3f5a12';
     ctx.beginPath();
     const w = acid ? 1 : 1 + 0.12 * Math.sin(rt * 5 + p.ph);
-    ctx.ellipse(p.x, p.y, p.r * w, p.r / w, rt + (p.ph ?? 0), 0, TAU);
+    ctx.ellipse(p.x, p.y, p.r * gk * w, (p.r * gk) / w, rt + (p.ph ?? 0), 0, TAU);
     ctx.fill();
     if (!acid) {
       ctx.fillStyle = 'rgba(190,220,110,.75)';
       ctx.beginPath();
-      ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.32, 0, TAU);
+      ctx.arc(p.x - p.r * gk * 0.3, p.y - p.r * gk * 0.3, p.r * gk * 0.32, 0, TAU);
       ctx.fill();
     }
     ctx.globalCompositeOperation = 'lighter';

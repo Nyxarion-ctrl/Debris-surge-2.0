@@ -70,6 +70,8 @@ export function setViewport(w, h, dpr) {
   // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
   // resto); en PC quedan igual (1).
   G.ES = Math.min(phonePortrait ? 1.42 : 1.3, Math.max(1, Math.sqrt(820 / G.U)));
+  // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de ×1,12
+  if (G.touch) G.ES = Math.max(G.ES, B.touch.esMin);
   G.planetR = planetRadius(w, h, G.U, G.ES);
   G.cx = w / 2;
   G.cy = h / 2;

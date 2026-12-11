@@ -538,9 +538,9 @@ function drawStation(ctx, x, y, s, rt, a) {
   light(0, -s * 0.6, '#ffffff', blink(0.3, 0.08), s * 0.35);
   light(0, -s * 0.55, '#38bdf8', 0.5 + 0.3 * Math.sin(rt * 2), s * 0.12);
   ctx.restore();
-  // lanzadera: cada 14 s sale del puerto, se aleja y vuelve
+  // lanzadera: cada 14 s sale del puerto, se aleja y vuelve (no en calidad Ligera: fondo quieto)
   const T = (rt % 14) / 14;
-  if (T < 0.8) {
+  if (T < 0.8 && rt !== 8) {
     const k = Math.sin((T / 0.8) * Math.PI);
     const dx = Math.cos(tilt - Math.PI / 2);
     const dy = Math.sin(tilt - Math.PI / 2);

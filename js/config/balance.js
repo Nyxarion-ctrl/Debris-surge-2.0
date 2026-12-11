@@ -44,6 +44,24 @@ export const BALANCE = Object.freeze({
   },
   unstable: { fuse: 7, r: 0.2, force: 0.5 },
 
+  // AJUSTE POR DISPOSITIVO (celular y tablet). Con el dedo se apunta peor, el propio dedo tapa
+  // parte de la pantalla y la reacción es más lenta, así que en pantallas táctiles:
+  //  · speed: los peligros entran algo más lentos (por familia)
+  //  · reach: tiempo MÍNIMO (s) que tarda en llegar al planeta lo que entra desde el borde.
+  //    En tablets el borde está más cerca del planeta (pantalla casi cuadrada): sin este tope
+  //    un meteoro rápido llegaba en 2,4 s. Vale también en PC con un tope algo menor.
+  //  · esMin: tamaño mínimo de las piezas en tablet (antes ×1: piezas pequeñas para el dedo)
+  //  · bigMax: tope del aumento de tamaño de los meteoros grandes en pantallas pequeñas
+  //  · hazard: peligros que sueltan los tóxicos, más legibles y esquivables
+  touch: {
+    speed: { meteor: 0.86, toxic: 0.9, unstable: 0.92, hulk: 0.94, other: 0.96 },
+    reach: { meteor: 3.3, other: 2.8 },
+    esMin: 1.12,
+    bigMax: 1.22,
+    hazard: { nanite: 0.13, acid: 0.85, wave: 0.24, hit: 0.85, size: 1.25 },
+  },
+  desk: { reach: { meteor: 2.8, other: 2.4 } },
+
   limits: {
     // El tope de piezas es el MISMO en todas las calidades: es parte de la partida (antes la
     // calidad Ligera dejaba menos piezas en pantalla y cambiaba la dificultad). La calidad

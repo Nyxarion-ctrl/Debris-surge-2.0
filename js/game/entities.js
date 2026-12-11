@@ -7,7 +7,7 @@ import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js'
 import { HULK_ANIM, CORE_ANIM, HULKS } from './art/heavy.js';
 import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
 import { initHazard } from './hazardfx.js';
-import { entrySpeed, setSpeed } from '../config/speeds.js';
+import { entrySpeed, setSpeed, familyOf } from '../config/speeds.js';
 
 // Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js).
 // vs: los diseños finos (cables, varillas, viales…) se agrandan para verse bien; su masa
@@ -31,6 +31,9 @@ for (const d of HAZARD_DESIGNS) {
     id: d.id, group: d.group, r: d.r * (d.vs ?? 1), mass: hazardMass(d), pts: d.pts, w: d.w,
     hazard: grp.hazard, ballistic: grp.ballistic, color: grp.color,
     speed: d.speed ?? 1, tail: d.tail, anim: d.anim,
+    // los meteoros grandes (magma, binario, bólido) no crecen tanto en pantallas pequeñas:
+    // con el aumento completo tapaban media órbita en un celular
+    esMax: d.group === 'meteor' && d.r >= 0.024 ? 1.25 : undefined,
   };
   HAZARDS[d.id] = t;
   (BY_GROUP[d.group] ??= []).push(t);
@@ -119,6 +122,17 @@ function reset(d) {
 
 const pool = createPool(() => reset({}), reset, 60);
 
+// Ajuste por dispositivo de la velocidad de entrada (config/balance.js → touch / desk):
+// más lento con el dedo y nunca tan rápido como para llegar al planeta antes de `reach` s
+function fitSpeed(G, d, type) {
+  const fam = familyOf(type);
+  let v = Math.hypot(d.vx, d.vy);
+  if (G.touch) v *= B.touch.speed[fam] ?? 1;
+  const reach = (G.touch ? B.touch.reach : B.desk.reach)[fam === 'meteor' ? 'meteor' : 'other'];
+  const dist = Math.max(0.1, G.viewR + 0.06 - (G.planetR ?? B.geo.planetR));
+  setSpeed(d, Math.min(v, dist / reach));
+}
+
 // force: ignora el tope de piezas (fragmentos de un casco: nacen de una pieza que se va)
 export function spawn(G, type, inRing = false, force = false) {
   if (!force && G.debris.length >= G.limits.debris) return null;
@@ -173,6 +187,7 @@ export function spawn(G, type, inRing = false, force = false) {
   // (hacia el planeta con algo de giro) se conserva
   if (!inRing) setSpeed(d, entrySpeed(d, type, G.wave?.n ?? 1));
   initHazard(G, d, inRing);
+  if (!inRing) fitSpeed(G, d, type);
   G.debris.push(d);
   return d;
 }

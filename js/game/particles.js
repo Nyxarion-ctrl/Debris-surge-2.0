@@ -18,14 +18,20 @@ const clouds = [];
 const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, life: 0, max: 1, color: '', shape: null, glow: false, fl: 0, fs: 0 }), null, 120);
 // Trozos del dibujo real de una pieza al romperse (ver chunkify)
 const chunks = [];
-const CHUNK_MAX = 64;
+let CHUNK_MAX = 48; // trozos a la vez: sigue a la calidad (setParticleCap)
+const BAKE_FRAME = 10; // trozos nuevos horneados como máximo por fotograma
+let bakeAt = 0;
+let bakeN = 0;
 const cloudPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, r0: 0, r1: 0, life: 0, max: 1, color: '', a: 0.5 }), null, 24);
 let cap = 400;
 const FONTS = {}; // tamaño → cadena de fuente ya construida
 // Destellos del escudo de proa al empujar algo pesado (pocos a la vez: no hace falta pool)
 const shoves = [];
 
-export const setParticleCap = (n) => { cap = n; };
+export const setParticleCap = (n) => {
+  cap = n;
+  CHUNK_MAX = Math.max(12, Math.round(n * 0.11)); // Ligera 18 · Alta 46 · Ultra 62
+};
 // Más chispas por explosión en Ultra y menos en Ligera (solo lo visual)
 let fxMul = 1;
 export const setParticleDensity = (k) => { fxMul = k; };
@@ -129,7 +135,7 @@ export function updateParticles(dt) {
     c.vx *= fs;
     c.vy *= fs;
     c.rot += c.vr * dt;
-    if (c.hot && Math.random() < dt * 14) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
+    if (c.hot && fxMul >= 1 && Math.random() < dt * 14) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
   }
   const fc = Math.exp(-1.6 * dt);
   tick(clouds, cloudPool, dt, (c) => { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= fc; c.vy *= fc; });
@@ -161,6 +167,7 @@ function drawShard(ctx, p) {
   path();
   ctx.fillStyle = p.color;
   ctx.fill();
+  if (fxMul < 1 && !p.glow) return; // calidad Ligera: esquirla plana (sin sombra ni destello)
   if (p.glow) {
     // núcleo caliente/brillante
     const g = s * 0.9;
@@ -202,6 +209,14 @@ function drawShard(ctx, p) {
 export function chunkify(e, o = {}) {
   const type = e.d?.type ?? e.type;
   if (!type || !G || chunks.length >= CHUNK_MAX) return;
+  // presupuesto por fotograma: en una cadena de roturas, las que no caben se quedan con sus
+  // esquirlas y su polvo (sin trozos) en vez de frenar el fotograma
+  const now = performance.now();
+  if (now - bakeAt > 12) {
+    bakeAt = now;
+    bakeN = 0;
+  }
+  if (bakeN >= BAKE_FRAME) return;
   const img = debrisSprite(type, e.d?.variant ?? e.variant ?? 0, (e.r ?? 0.015) * G.S * G.dpr);
   if (!img) return;
   const r = e.r ?? 0.015;
@@ -251,6 +266,7 @@ export function chunkify(e, o = {}) {
     const cut = [A.slice(0, 6), B.slice(0, 6)];
     const tex = bake(img, poly, cut, pxU, o.hot);
     if (!tex) continue;
+    bakeN++;
     chunks.push({
       tex, cx: lx, cy: ly, r,
       x: e.x + wx * r, y: e.y + wy * r,
