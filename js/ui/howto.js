@@ -4,16 +4,20 @@ import { t } from '../core/i18n.js';
 import { TYPES } from '../game/entities.js';
 import { DESIGNS, CATEGORIES } from '../config/debris.js';
 import { debrisSprite, SPRITE_PAD } from '../game/sprites.js';
+import { createHowtoAnim } from './howtoAnim.js';
 
 // Pieza representativa de cada familia
 const CATS = [['normal', 'n_hull'], ['satellite', 's_cubesat'], ['military', 'm_drone'], ['special', 'x_qchip'], ['ancient', 'a_mask'], ['legendary', 'l_heart']];
 const HAZ = [['toxic', 't_drum', '#a3e635'], ['meteor', 'h_magma', '#fb923c'], ['hulk', 'hulk', '#a78bfa'], ['unstable', 'unstable', '#f43f5e']];
+const TOX = ['t_biobag', 't_canister', 't_drum', 't_nano', 't_coolant', 't_sludge', 't_rtg', 't_rod'];
+const MET = ['h_pebble', 'h_iron', 'h_pallasite', 'h_carbon', 'h_comet', 'h_magma', 'h_binary', 'h_bolide'];
+// Química de los choques: par de piezas y clave del texto (chemistry.js)
+const CHEM = [['h_iron', 'h_pebble', 'mm'], ['h_magma', 't_drum', 'mt'], ['h_iron', 'hulk', 'mh'], ['h_carbon', 'unstable', 'mu'], ['t_drum', 't_rtg', 'tt'], ['t_sludge', 'hulk', 'th'], ['t_nano', 'unstable', 'tu'], ['hulk', 'hulk', 'hh'], ['hulk', 'unstable', 'hu'], ['unstable', 'unstable', 'uu']];
 const PU = [['field', 'pu_field', '#22d3ee'], ['shield', 'pu_shield', '#34d399'], ['overcharge', 'pu_over', '#fde047'], ['slow', 'pu_slow', '#c084fc'], ['double', 'pu_double', '#f59e0b'], ['planet', 'pu_planet', '#60a5fa']];
 
-function paint(cv, id) {
+function paint(cv, id, S = 76) {
   const type = TYPES[id];
   if (!type) return;
-  const S = 76;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = cv.height = S * dpr;
   const g = cv.getContext('2d');
@@ -35,6 +39,7 @@ const range = (cat) => {
 export function createHowto(root, getSkin) {
   const $ = (s) => root.querySelector(s);
   let built = '';
+  const anim = createHowtoAnim($('[data-ht="anim"]'), $('[data-ht="cap"]'), $('[data-ht="dots"]'), getSkin);
 
   function build() {
     const lang = document.documentElement.lang;
@@ -54,12 +59,21 @@ export function createHowto(root, getSkin) {
       root.querySelectorAll('[data-ht="cats"] canvas').forEach((cv, i) => paint(cv, CATS[i][1]));
       root.querySelectorAll('[data-ht="haz"] canvas').forEach((cv, i) => paint(cv, HAZ[i][1]));
       root.querySelectorAll('[data-ht="pu"] canvas').forEach((cv, i) => paint(cv, PU[i][1]));
+      // choques y destrucción: qué suelta cada tóxico, qué hace cada meteoro y la química
+      const mini = (ids, k) => ids.map((id) => `<li><canvas></canvas><b>${t(`ht.n.${id}`)}</b><p>${t(`ht.${k}.${id}`)}</p></li>`).join('');
+      $('[data-ht="tox"]').innerHTML = mini(TOX, 'tox');
+      $('[data-ht="met"]').innerHTML = mini(MET, 'met');
+      $('[data-ht="chem"]').innerHTML = CHEM.map(([, , k]) => `<li><span class="ht-chem__pair"><canvas></canvas><i>+</i><canvas></canvas></span><p>${t(`ht.chem.${k}`)}</p></li>`).join('');
+      root.querySelectorAll('[data-ht="tox"] canvas').forEach((cv, i) => paint(cv, TOX[i], 44));
+      root.querySelectorAll('[data-ht="met"] canvas').forEach((cv, i) => paint(cv, MET[i], 44));
+      root.querySelectorAll('[data-ht="chem"] li').forEach((li, i) => li.querySelectorAll('canvas').forEach((cv, j) => paint(cv, CHEM[i][j], 36)));
     }
+    anim.start();
     const sk = getSkin();
     $('[data-ht="ability"]').textContent = `${sk.name} · ${t(`ab.${sk.ability.id}`)}`;
     $('[data-ht="cargo"]').textContent = `${t(`cargo.${sk.model}`)} — ${t(`cargo.${sk.model}.d`)}`;
     root.scrollTop = 0;
   }
 
-  return { open: build };
+  return { open: build, anim };
 }

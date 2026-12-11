@@ -1018,22 +1018,16 @@
             <li><b>x25</b><span data-i18n="ht.s.combo"></span></li>
           </ul>
         </div>
-        <!-- Esquema de la órbita -->
+        <!-- Mini partida animada: absorbe · expulsa · carambola · choques (js/ui/howtoAnim.js) -->
         <figure class="ht-orbit">
-          <svg viewBox="0 0 240 240" aria-hidden="true">
-            <defs><radialGradient id="htPl" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#67e8f9"/><stop offset=".6" stop-color="#0e7490"/><stop offset="1" stop-color="#042f3a"/></radialGradient></defs>
-            <circle class="ht-o__esc" cx="120" cy="120" r="108"/>
-            <circle class="ht-o__ring" cx="120" cy="120" r="76"/>
-            <circle class="ht-o__in" cx="120" cy="120" r="38"/>
-            <circle cx="120" cy="120" r="17" fill="url(#htPl)"/>
-            <g class="ht-o__ship"><circle r="15" class="ht-o__field"/><path d="M0-7 5 5 0 2-5 5z" class="ht-o__sat"/></g>
-            <g class="ht-o__deb"><rect x="-3" y="-3" width="6" height="6" rx="1"/></g>
-            <g class="ht-o__haz"><circle r="5"/></g>
-          </svg>
+          <canvas class="ht-anim" data-ht="anim" aria-hidden="true"></canvas>
+          <div class="ht-anim__steps" data-ht="dots"><i></i><i></i><i></i><i></i></div>
+          <p class="ht-anim__cap" data-ht="cap"></p>
           <figcaption>
             <span style="--c:var(--accent)"><i></i><b data-i18n="ht.o.field"></b></span>
             <span style="--c:#fbbf24"><i></i><b data-i18n="ht.o.ring"></b></span>
             <span style="--c:#c084fc"><i></i><b data-i18n="ht.o.escape"></b></span>
+            <span style="--c:#fb923c"><i></i><b data-i18n="ht.o.haz"></b></span>
           </figcaption>
         </figure>
       </div>
@@ -1082,7 +1076,21 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">05</span><b data-i18n="ht.combo"></b></h3>
+        <h3 class="ht-h ht-h--danger"><span class="mono">05</span><b data-i18n="ht.crash"></b><small class="mono" data-i18n="ht.crash.s"></small></h3>
+        <div class="ht-crash">
+          <p data-i18n="ht.crash.d"></p>
+          <h4 class="ht-sub" style="--c:#a3e635" data-i18n="ht.crash.tox"></h4>
+          <ul class="ht-mini" data-ht="tox"></ul>
+          <h4 class="ht-sub" style="--c:#fb923c" data-i18n="ht.crash.met"></h4>
+          <ul class="ht-mini" data-ht="met"></ul>
+          <h4 class="ht-sub" style="--c:#f472b6" data-i18n="ht.crash.chem"></h4>
+          <ul class="ht-chem" data-ht="chem"></ul>
+          <p class="ht-note" data-i18n="ht.crash.pts"></p>
+        </div>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">06</span><b data-i18n="ht.combo"></b></h3>
         <div class="ht-combo">
           <p data-i18n="ht.combo.d"></p>
           <ol class="ht-ms mono">
@@ -1097,7 +1105,7 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">06</span><b data-i18n="ht.ability"></b></h3>
+        <h3 class="ht-h"><span class="mono">07</span><b data-i18n="ht.ability"></b></h3>
         <div class="ht-ability">
           <span class="ht-ability__btn"><svg class="i"><use href="#i-bolt"/></svg></span>
           <div><p data-i18n="ht.ability.d"></p><p class="ht-note"><span data-i18n="ht.ability.yours"></span> <b data-ht="ability"></b></p></div>
@@ -1109,12 +1117,12 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">07</span><b data-i18n="ht.pu"></b><small class="mono" data-i18n="ht.pu.s"></small></h3>
+        <h3 class="ht-h"><span class="mono">08</span><b data-i18n="ht.pu"></b><small class="mono" data-i18n="ht.pu.s"></small></h3>
         <ul class="ht-cards ht-cards--pu" data-ht="pu"></ul>
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">08</span><b data-i18n="ht.modes"></b></h3>
+        <h3 class="ht-h"><span class="mono">09</span><b data-i18n="ht.modes"></b></h3>
         <ul class="ht-modes">
           <li style="--c:#a78bfa"><b data-i18n="mode.normal"></b><p data-i18n="mode.normal.d"></p></li>
           <li style="--c:#f43f5e"><b data-i18n="mode.caos"></b><p data-i18n="mode.caos.d"></p></li>
@@ -1123,7 +1131,7 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">09</span><b data-i18n="ht.tips"></b></h3>
+        <h3 class="ht-h"><span class="mono">10</span><b data-i18n="ht.tips"></b></h3>
         <ul class="ht-tips">
           <li data-i18n="ht.tip1"></li>
           <li data-i18n="ht.tip2"></li>

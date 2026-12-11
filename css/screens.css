@@ -763,18 +763,13 @@ body[data-mode='caos'] .record b { color: var(--danger); }
 
 /* Esquema animado de la órbita */
 .ht-orbit { display: grid; gap: 10px; justify-items: center; }
-.ht-orbit svg { width: min(250px, 100%); aspect-ratio: 1; overflow: visible; }
-.ht-o__esc { fill: none; stroke: #c084fc; stroke-opacity: .5; stroke-width: 1.2; stroke-dasharray: 3 6; transform-origin: 120px 120px; animation: spin 60s linear infinite; }
-.ht-o__ring { fill: color-mix(in srgb, #fbbf24 6%, transparent); stroke: #fbbf24; stroke-opacity: .45; stroke-width: 1.2; }
-.ht-o__in { fill: #050816; stroke: rgba(148, 163, 184, .2); }
-.ht-o__ship { animation: ht-orbit 9s linear infinite; offset-path: path('M120 63 a57 57 0 1 1 -0.1 0'); offset-rotate: auto 90deg; }
-.ht-o__field { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: var(--accent); stroke-opacity: .6; }
-.ht-o__sat { fill: var(--accent); }
-.ht-o__deb { fill: #cbd5e1; animation: ht-orbit 14s linear infinite reverse; offset-path: path('M120 70 a50 50 0 1 1 -0.1 0'); }
-.ht-o__haz { fill: #f43f5e; animation: ht-out 4s ease-in infinite; }
-.ht-o__haz circle { filter: drop-shadow(0 0 4px #f43f5e); }
-@keyframes ht-orbit { to { offset-distance: 100%; } }
-@keyframes ht-out { 0% { transform: translate(150px, 150px); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(226px, 226px); opacity: 0; } }
+.ht-anim { width: min(300px, 100%); aspect-ratio: 1; display: block; }
+.ht-anim__steps { display: flex; gap: 6px; }
+.ht-anim__steps i { width: 18px; height: 4px; border-radius: 2px; background: var(--line-2); transition: background .3s, width .3s; }
+.ht-anim__steps i.is-on { width: 28px; background: var(--accent); }
+.ht-anim__cap { min-height: 52px; max-width: 280px; display: grid; gap: 3px; text-align: center; font-size: 12px; line-height: 1.4; color: var(--ink-2); animation: ht-cap .4s ease; }
+.ht-anim__cap b { font: 700 12px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c, var(--accent)); }
+@keyframes ht-cap { from { opacity: 0; transform: translateY(4px); } }
 .ht-orbit figcaption { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; font-size: 11px; color: var(--ink-2); }
 .ht-orbit figcaption span { display: inline-flex; align-items: center; gap: 6px; }
 .ht-orbit figcaption i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 25%, transparent); }
@@ -830,6 +825,22 @@ kbd {
 .ht-card__pts { font-size: 10px; letter-spacing: .08em; color: var(--ink); }
 .ht-cards p { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
 .ht-cards--haz li { border-style: dashed; }
+
+/* Choques y destrucción */
+.ht-crash { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-md); border: 1px dashed rgba(244, 63, 94, .35); background: var(--surface-3); }
+.ht-crash > p:first-child { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.ht-sub { margin-top: 4px; font: 700 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
+.ht-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; list-style: none; }
+.ht-mini li { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 6, 23, .45); }
+.ht-mini canvas { grid-row: span 2; width: 44px; height: 44px; }
+.ht-mini b { font-size: 12px; color: var(--ink); }
+.ht-mini p { font-size: 11px; line-height: 1.35; color: var(--ink-2); }
+.ht-chem { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; list-style: none; }
+.ht-chem li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 6, 23, .45); }
+.ht-chem__pair { flex: none; display: flex; align-items: center; gap: 2px; }
+.ht-chem__pair canvas { width: 36px; height: 36px; }
+.ht-chem__pair i { font: 700 13px var(--font-mono); font-style: normal; color: var(--warn); }
+.ht-chem p { font-size: 12px; line-height: 1.35; color: var(--ink-2); }
 .ht-cards--haz .ht-card__pts { color: var(--danger); }
 
 .ht-combo { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-3); }
@@ -861,11 +872,14 @@ kbd {
   .ht-orbit { order: -1; }
   .ht-steps, .ht-ctrl, .ht-cards, .ht-modes, .ht-tips { grid-template-columns: 1fr; }
   .ht-cards--haz, .ht-cards--pu { grid-template-columns: 1fr 1fr; }
+  .ht-mini { grid-template-columns: 1fr 1fr; }
+  .ht-chem { grid-template-columns: 1fr; }
   .ht-ms { grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .ht-ms b { font-size: 15px; }
 }
 @media (max-width: 460px) {
   .ht-cards--haz, .ht-cards--pu { grid-template-columns: 1fr; }
+  .ht-mini { grid-template-columns: 1fr; }
   .ht-stats { grid-template-columns: repeat(3, 1fr); }
   .ht-ctrl li { flex-wrap: wrap; }
 }
