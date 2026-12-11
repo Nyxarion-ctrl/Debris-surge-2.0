@@ -166,8 +166,21 @@ function interact(G, dt) {
 // Golpe físico del satélite: aparta lo pesado y lo lanza con la velocidad del choque.
 function bounce(G, d, dist) {
   const s = G.sat;
-  const nx = (d.x - s.x) / (dist || 1e-6);
-  const ny = (d.y - s.y) / (dist || 1e-6);
+  const heavyBody = d.type.heavy && !d.type.hazard;
+  let nx = (d.x - s.x) / (dist || 1e-6);
+  let ny = (d.y - s.y) / (dist || 1e-6);
+  if (heavyBody) {
+    // Normal del choque desde donde estaba la nave el fotograma anterior: a mucha velocidad
+    // la nave se metía más allá del centro del casco, la normal se invertía y el casco
+    // «saltaba» al otro lado (parecía teletransportarse detrás o a otro ángulo)
+    const px = d.x - (s.px ?? s.x);
+    const py = d.y - (s.py ?? s.y);
+    const pl = Math.hypot(px, py);
+    if (pl > 1e-6) {
+      nx = px / pl;
+      ny = py / pl;
+    }
+  }
   const rel = (d.vx - s.vx) * nx + (d.vy - s.vy) * ny;
   // Lo pesado: un choque rápido agrieta el casco o altera el núcleo (heavyhit.js). Se evalúa
   // ANTES del empujón: si el casco se agrieta, la fuerza del golpe se va en romperlo y sale
@@ -186,9 +199,23 @@ function bounce(G, d, dist) {
     d.vx += nx * j;
     d.vy += ny * j;
   }
-  const push = S.r * G.ES * 1.1 + d.r - dist;
-  d.x += nx * push;
-  d.y += ny * push;
+  if (heavyBody) {
+    // Lo pesado no se aparta de golpe: es la NAVE la que retrocede hasta la superficie del
+    // casco (el casco solo cede un 15 % y el resto lo hace su velocidad). Antes el casco se
+    // desplazaba todo el solapamiento en un solo fotograma: un salto visible al embestir
+    const reach = S.r * G.ES * 1.1 + d.r;
+    const depth = reach - ((d.x - s.x) * nx + (d.y - s.y) * ny);
+    if (depth > 0) {
+      d.x += nx * depth * 0.15;
+      d.y += ny * depth * 0.15;
+      s.x -= nx * depth * 0.85;
+      s.y -= ny * depth * 0.85;
+    }
+  } else {
+    const push = S.r * G.ES * 1.1 + d.r - dist;
+    d.x += nx * push;
+    d.y += ny * push;
+  }
   launch(d, newChain(G), 'ram');
   // Lo pesado se empuja con el escudo de proa: destello y golpe sordo (una vez por contacto)
   if (heavy) {
