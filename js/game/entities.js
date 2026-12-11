@@ -117,10 +117,21 @@ function reset(d) {
   d.crit = d.tickT = d.joltK = d.iceT = 0;
   d.shattered = d.exploded = false;
   d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
+  d.traj = '';
   return d;
 }
 
 const pool = createPool(() => reset({}), reset, 60);
+
+const TJ = B.waves.traj;
+// Trayectoria de un meteoro según la oleada: la parte de directos crece con la oleada
+export function directShare(n) {
+  return Math.min(TJ.directMax, TJ.direct0 + Math.max(0, n - TJ.meteorFrom) * TJ.directGrow);
+}
+export function meteorTraj(n) {
+  if (Math.random() < directShare(n)) return 'direct';
+  return Math.random() < TJ.grazeShare ? 'graze' : 'cross';
+}
 
 // Ajuste por dispositivo de la velocidad de entrada (config/balance.js → touch / desk):
 // más lento con el dedo y nunca tan rápido como para llegar al planeta antes de `reach` s
@@ -137,6 +148,8 @@ function fitSpeed(G, d, type) {
 export function spawn(G, type, inRing = false, force = false) {
   if (!force && G.debris.length >= G.limits.debris) return null;
   const d = pool.acquire();
+  const tj = G.spawnTraj; // trayectoria pedida por el plan de la oleada (waves.js)
+  G.spawnTraj = null;
   d.type = type;
   d.r = type.r * Math.min(G.ES, type.esMax ?? G.ES);
   d.mass = type.mass;
@@ -166,16 +179,20 @@ export function spawn(G, type, inRing = false, force = false) {
     d.x = ca * R;
     d.y = sa * R;
     d.state = 'incoming';
-    if (type.ballistic) {
-      // Apunta al planeta con un pequeño desvío: hay que desviarlo antes del impacto.
-      const off = rand(-0.05, 0.05);
+    const traj = tj ?? (type.ballistic ? meteorTraj(G.wave?.n ?? 1) : type.id === 'hulk' && (G.wave?.n ?? 1) >= TJ.hulkFrom && Math.random() < TJ.hulkCalm ? 'direct' : '');
+    if (type.ballistic || traj === 'direct') {
+      // Trayectoria recta: directa al planeta (hay que desviarla), rasante o cruzada (pasa
+      // de largo si nadie la toca). El desvío es el punto al que apunta, de lado al planeta
+      const [lo, hi] = TJ.off[type.ballistic ? traj || 'direct' : 'direct'];
+      const off = rand(lo, hi) * (Math.random() < 0.5 ? -1 : 1);
+      d.traj = traj || 'direct';
       const dx = -sa * off - d.x;
       const dy = ca * off - d.y;
       const L = Math.hypot(dx, dy);
       const v = B.spawn.meteorSpeed * (type.speed ?? 1);
       d.vx = (dx / L) * v;
       d.vy = (dy / L) * v;
-      d.ballistic = true;
+      d.ballistic = true; // un casco directo también va en línea recta hasta que lo empujan
     } else {
       const v = B.spawn.speed + rand(-1, 1) * B.spawn.speedJitter;
       const tv = B.spawn.tangential * rand(0.6, 1.2);

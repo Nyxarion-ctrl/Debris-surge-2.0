@@ -11,13 +11,15 @@
 //   blitz   contrarreloj: muchas piezas y pocos peligros, barridos cortos y +s por limpiar
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
-import { spawn, pickType, pickOf } from './entities.js';
+import { spawn, pickType, pickOf, directShare } from './entities.js';
 import { onClean } from './scoring.js';
 
 const W = B.waves;
 const P = W.plan;
 const HAZ = new Set(['meteor', 'toxic', 'hulk', 'unstable']);
 const HEAVY = new Set(['hulk', 'unstable']);
+const famOf = (tok) => tok.split(':')[0];
+const TJ = W.traj;
 
 const mp = (G) => G.modeCfg.plan ?? {};
 
@@ -35,8 +37,12 @@ export function updateWaves(G, dt) {
     if (w.t <= 0) setPhase(G, 'surge');
   } else if (w.phase === 'surge') {
     if (w.spawnT <= 0) {
-      const fam = w.plan[w.planI];
+      // cada entrada del plan es «familia» o «familia:trayectoria» (p. ej. meteor:graze)
+      const tok = w.plan[w.planI];
+      const [fam, traj] = tok ? tok.split(':') : [];
+      if (fam) G.spawnTraj = traj ?? null;
       if (fam && spawn(G, pickOf(G, fam))) w.planI++;
+      G.spawnTraj = null;
       // los pesados dejan un respiro un poco mayor detrás
       w.spawnT = interval(G, W.surgeInterval, ramp) * (HEAVY.has(fam) ? 1.5 : 1);
     }
@@ -78,10 +84,24 @@ export function buildPlan(n, mode = {}) {
   const add = (f, k) => {
     for (let i = 0; i < k; i++) list.push(f);
   };
+  // meteoros: los directos crecen con la oleada; el resto, rasantes y cruzados
+  const nDirect = Math.round(nMet * directShare(n));
+  const nGraze = Math.round((nMet - nDirect) * TJ.grazeShare);
+  // cascos directos al planeta: de vez en cuando, más con las oleadas (máx. la mitad)
+  const hFrom = mode.hulkDirectFrom ?? TJ.hulkFrom;
+  // cada casco tiene una probabilidad de venir directo que crece con la oleada (25 % en la
+  // oleada `hulkFrom`, +3 % por oleada, tope 50 %): de vez en cuando al principio, más tarde
+  // uno de cada dos
+  const pH = n >= hFrom ? Math.min(TJ.hulkMax, TJ.hulk0 + (n - hFrom) * TJ.hulkGrow) : 0;
+  let nHulkDirect = 0;
+  for (let i = 0; i < nHulk; i++) if (Math.random() < pH) nHulkDirect++;
   add('collect', nCol);
-  add('meteor', nMet);
+  add('meteor:direct', nDirect);
+  add('meteor:graze', nGraze);
+  add('meteor:cross', nMet - nDirect - nGraze);
   add('toxic', nTox);
-  add('hulk', nHulk);
+  add('hulk', nHulk - nHulkDirect);
+  add('hulk:direct', nHulkDirect);
   add('unstable', nCore);
   shuffle(list);
   space(list);
@@ -103,15 +123,15 @@ function space(a) {
     let run = 0;
     let lastHeavy = -9;
     for (let i = 0; i < a.length; i++) {
-      const haz = HAZ.has(a[i]);
-      const bad = (haz && run >= 2) || (HEAVY.has(a[i]) && i - lastHeavy < 4);
+      const haz = HAZ.has(famOf(a[i]));
+      const bad = (haz && run >= 2) || (HEAVY.has(famOf(a[i])) && i - lastHeavy < 4);
       if (bad) {
         // intercambia con el siguiente recolectable
         const j = a.indexOf('collect', i + 1);
         if (j > 0) [a[i], a[j]] = [a[j], a[i]];
       }
-      run = HAZ.has(a[i]) ? run + 1 : 0;
-      if (HEAVY.has(a[i])) lastHeavy = i;
+      run = HAZ.has(famOf(a[i])) ? run + 1 : 0;
+      if (HEAVY.has(famOf(a[i]))) lastHeavy = i;
     }
   }
 }

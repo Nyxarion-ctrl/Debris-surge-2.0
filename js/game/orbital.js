@@ -62,6 +62,13 @@ export function updateOrbits(G, dt) {
       hitHulk(G, d, d.x, d.y, Math.atan2(-uy, -ux), ux, uy, vn);
       continue;
     }
+    if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0 && d.ballistic) {
+      // trayectoria recta que nadie tocó (meteoro rasante o cruzado): sigue de largo, sin
+      // puntos ni efecto (no es una expulsión del jugador)
+      d.state = 'expelled';
+      d.noScore = true;
+      continue;
+    }
     if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0) {
       d.state = 'expelled';
       if (onExpel(G, d)) {

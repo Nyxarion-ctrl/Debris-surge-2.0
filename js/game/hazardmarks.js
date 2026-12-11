@@ -45,7 +45,7 @@ const VISION = {
 
 export function threatOf(d) {
   if (d.type.fuse) return 'unstable';
-  if (d.type.group === 'meteor' || d.ballistic) return 'meteor';
+  if (d.type.group === 'meteor' || (d.ballistic && !d.type.heavy)) return 'meteor';
   if (d.type.group === 'toxic') return 'toxic';
   return null;
 }
@@ -303,7 +303,12 @@ export function drawHazardMarks(g, view, rt, lw) {
   list.sort((p, q) => q.u - p.u);
   view.world();
   // 0) Lo pesado que va a caer al planeta: trayectoria hasta el punto de impacto
-  for (const d of G.debris) if (d.type.heavy && !d.dead && d.state === 'orbit') fallPath(g, d, rt, lw);
+  for (const d of G.debris) {
+    if (!d.type.heavy || d.dead) continue;
+    // casco que viene DIRECTO al planeta: su recta hasta el impacto, en su color
+    if (d.ballistic && (d.state === 'orbit' || d.state === 'incoming')) meteorPath(g, d, { c: FALL_COL[d.type.id] ?? FALL_COL.hulk }, rt, lw, 0.6);
+    else if (d.state === 'orbit') fallPath(g, d, rt, lw);
+  }
   // 2) los no prioritarios primero (debajo): anillo fino del color del peligro
   for (let i = list.length - 1; i >= FOCUS; i--) {
     const { d, kind } = list[i];
@@ -443,7 +448,24 @@ function meteorPath(g, d, T, rt, lw, near) {
   const b = d.x * ux + d.y * uy;
   const cc = d.x * d.x + d.y * d.y - PR * PR;
   const disc = b * b - cc;
-  if (b > 0 || disc < 0) return; // se aleja o no lo toca: sin aviso de impacto
+  if (b > 0) return; // se aleja
+  if (disc < 0) {
+    // pasa de largo (rasante o cruzado): solo un tramo tenue de su recta, sin punto de
+    // impacto, para leer por dónde cruzará el anillo
+    const L = Math.min(0.5, -b + 0.15);
+    g.beginPath();
+    g.moveTo(d.x + ux * d.r * 1.8, d.y + uy * d.r * 1.8);
+    g.lineTo(d.x + ux * L, d.y + uy * L);
+    g.setLineDash([0.006, 0.012]);
+    g.lineDashOffset = -rt * 0.05;
+    g.globalAlpha = 0.3 + 0.15 * near;
+    g.strokeStyle = T.c;
+    g.lineWidth = lw * 1.1;
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = 1;
+    return;
+  }
   const s = -b - Math.sqrt(disc);
   const ix = d.x + ux * s;
   const iy = d.y + uy * s;

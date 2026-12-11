@@ -138,6 +138,7 @@ const STEPS = [
   {
     id: 'hazard',
     setup() {
+      T.G.spawnTraj = 'direct'; // en el tutorial el meteoro siempre va al planeta
       const m = spawn(T.G, pickOf(T.G, 'meteor'), false, true);
       if (m) m.tutId = tag();
       const x = put(pickOf(T.G, 'toxic'), shipAngle() - 0.7, GEO.ringOut * 0.85);

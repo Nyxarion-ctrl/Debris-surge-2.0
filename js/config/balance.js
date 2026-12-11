@@ -41,6 +41,20 @@ export const BALANCE = Object.freeze({
     // plan de cada oleada (waves.js): piezas = base + grow·n (tope max); fracción de peligros
     // = hz0 + hzGrow·n (tope hzMax). Oleada 1: 16 piezas · 5: 32 · 10: 52
     plan: { base: 12, grow: 4, max: 60, hz0: 0.16, hzGrow: 0.022, hzMax: 0.42 },
+    // TRAYECTORIAS DE ENTRADA (entities.spawn · waves.buildPlan)
+    //  meteoro: directo al planeta · rasante (cruza el anillo cerca del planeta y sigue de
+    //  largo) · cruzado (atraviesa el anillo por fuera). La parte de directos crece con la
+    //  oleada: 35 % en la 4.ª → 60 % desde la 12.ª. Los que no se tocan siguen de largo: no
+    //  dañan al planeta ni dan puntos, pero chocan con lo que encuentran en el anillo.
+    //  casco: casi siempre entra al anillo, pero desde la oleada `hulkFrom` alguno viene
+    //  DIRECTO al planeta: cada casco del plan tiene hulk0 (25 %) de probabilidad, +3 % por
+    //  oleada, tope 50 %. Fuera del plan (goteo): `hulkCalm` de probabilidad.
+    traj: {
+      direct0: 0.35, directGrow: 0.03, directMax: 0.6, meteorFrom: 4,
+      grazeShare: 0.55, // de los no directos: rasantes (el resto, cruzados)
+      off: { direct: [0, 0.05], graze: [0.12, 0.22], cross: [0.24, 0.36] },
+      hulkFrom: 5, hulk0: 0.25, hulkGrow: 0.03, hulkMax: 0.5, hulkCalm: 0.15,
+    },
   },
   unstable: { fuse: 7, r: 0.2, force: 0.5 },
 
@@ -81,7 +95,7 @@ export const BALANCE = Object.freeze({
     tutorial: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {}, tutorial: true },
     // CAOS: supervivencia extrema. Más piezas, casi la mitad o más son peligros, cascos desde
     // la 1.ª oleada y núcleos desde la 2.ª, y pesados más seguidos.
-    caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, hz: 0.16, hzMax: 0.62, hulkFrom: 1, coreFrom: 2, heavyEvery: 3 } },
+    caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, hz: 0.16, hzMax: 0.62, hulkFrom: 1, coreFrom: 2, heavyEvery: 3, hulkDirectFrom: 3 } },
     // BLITZ: contrarreloj de puntos. Muchas piezas que recoger y pocos peligros, barridos
     // cortos (4 s) y +4 s de tiempo por cada oleada limpia. Un golpe resta 6 s.
     blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, hz: -0.08, hzMax: 0.26, hulkFrom: 3, coreFrom: 6, clear: 4, cleanTime: 4 } },
