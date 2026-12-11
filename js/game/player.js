@@ -164,6 +164,7 @@ function interact(G, dt) {
 }
 
 // Golpe físico del satélite: aparta lo pesado y lo lanza con la velocidad del choque.
+// (11/12/2026: sin saltos del casco al embestirlo, ver más abajo)
 function bounce(G, d, dist) {
   const s = G.sat;
   const heavyBody = d.type.heavy && !d.type.hazard;

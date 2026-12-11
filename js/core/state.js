@@ -52,7 +52,8 @@ export function planetRadius(w, h, U, ES) {
   const big = 1 + 0.06 * Math.min(1, Math.max(0, (U - 900) / 700));
   const shortLand = w > h && h < 500 ? 0.96 : 1;
   // PC (ratón/teclado): el planeta algo más grande, +14 % (en pantallas grandes se veía
-  // pequeño frente al anillo). En táctil no cambia: allí ya crece con las piezas (ES)
+  // pequeño frente al anillo). En táctil no cambia: allí ya crece con las piezas (ES).
+  // (ajuste del 11/12/2026 · casco y planeta en PC)
   const desk = G.touch ? 1 : 1.14;
   return Math.min(G.touch ? 0.092 : 0.1, Math.max(0.075, base * byEntities * big * shortLand * desk));
 }
