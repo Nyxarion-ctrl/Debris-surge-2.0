@@ -42,7 +42,7 @@ export function createRenderer(canvas, G) {
   const ctx = canvas.getContext('2d', { alpha: false });
 
   function resize() {
-    const cap = G.quality === 'low' ? B.view.dprLow : G.ultra ? B.view.dprUltra : B.view.dprHigh;
+    const cap = G.quality === 'low' ? B.view.dprLow : B.view.dprHigh;
     const dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, cap) * (G.dprScale ?? 1));
     const w = window.innerWidth;
     const h = window.innerHeight;
