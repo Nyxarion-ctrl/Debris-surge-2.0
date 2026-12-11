@@ -22,6 +22,7 @@ import { damageAnim } from './art/hulkfrag.js';
 import { HULKS } from './art/heavy.js';
 import { CRIT } from './heavyhit.js';
 import { drawModeAtmosphere, drawBlitzClock } from './space/modeScene.js';
+import { drawPlanetHits } from './planethit.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -102,6 +103,7 @@ export function createRenderer(canvas, G) {
       drawBlitzClock(ctx, G, rt, GEO.escape, 1 / G.S);
       if (G.ultra) planetBloom(ctx, rt);
       drawPlanet(ctx, G, rt);
+      drawPlanetHits(ctx, 1 / G.S);
       drawPlanetShield(ctx, rt);
       drawDebris(ctx, rt);
       if (G.ability) {

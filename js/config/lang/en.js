@@ -23,6 +23,7 @@ export default {
   "tut.ok": "✓ Completed",
   "tut.min": "Minimize",
   "tut.again": "Replay tutorial",
+  "tut.reopen": "Show step instructions",
   "tut.pass": "Skip step",
   "tut.back": "Back to step {n} ›",
   "tut.finish": "Finish ›",

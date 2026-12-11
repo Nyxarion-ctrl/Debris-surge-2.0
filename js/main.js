@@ -6,6 +6,7 @@ import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
 import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
 import { initTutorial, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
+import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
 import { detectTier } from './core/device.js';
 import { initInput, poll, press, flush, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
@@ -140,6 +141,7 @@ function startRun(mode) {
   resetTrail(G.sat.x, G.sat.y);
   resetCargo();
   clearHazardFx();
+  clearPlanetHits();
   stopTutorial();
   beginRun(mode, G.skin);
   beginRunMissions();
@@ -263,6 +265,7 @@ function update(rawDt) {
   tickMissions(rawDt);
   sweep(G);
   updateParticles(dt);
+  tickPlanetHits(dt);
 }
 
 let fpsT = 0;
@@ -311,6 +314,7 @@ async function start() {
   initShipFx(G);
   initCargo(G);
   initHazardFx(G);
+  initPlanetHits(G);
   initAbsorb(G);
   await step(0.92, 's5');
   initAchievements(G, save, () => store.save());

@@ -35,7 +35,10 @@ export function initAudio(sound, music) {
   on('expel', (e) => SFX.destroy(e.kind, e.x, e.r, 1, e.id, e.cls));
   on('hz', (e) => SFX.hazard(e));
   on('burn', (e) => SFX.burn(e.x));
-  on('impact', (e) => SFX.destroy(e.kind, e.x, e.r, 1.4, e.id, e.cls));
+  on('impact', (e) => {
+    SFX.destroy(e.kind, e.x, e.r, 1.4, e.id, e.cls);
+    SFX.planetHit(e.x, e.r, e.cls);
+  });
   on('carom', (e) => SFX.carom(e.n, e.x));
   on('clank', (e) => SFX.clank(e.x));
   on('shove', (e) => SFX.shove(e.x, e.k));

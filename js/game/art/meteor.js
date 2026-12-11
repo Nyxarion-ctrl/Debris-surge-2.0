@@ -1,12 +1,35 @@
-// Peligro METEORO — rocas que entran en trayectoria balística hacia el planeta (naranja).
-// Cada tipo es un meteorito distinto de verdad: condrita, hierro, palasita, carbonáceo,
-// cometa, basalto fundido, binario de contacto y bólido. 8 diseños.
-import { TAU, poly, circle, jag, radial, halo, stroke, line, cracks } from './kit.js';
+// Peligro METEORO — rocas reales que entran en trayectoria balística hacia el planeta.
+// Rediseño: aspecto de roca natural (sin contornos de color ni brillos de fantasía).
+// Una sola receta de roca para todos y una identidad mineral propia para cada uno:
+//   · silueta irregular propia (lóbulos grandes + rugosidad fina), nada de círculos
+//   · luz desde arriba-izquierda: volumen con degradado, caras talladas, sombra propia
+//   · superficie: moteado de textura, cráteres con borde iluminado y fondo en sombra,
+//     grietas finas; borde con luz de contorno solo del lado iluminado
+//   · colores de rocas reales: condrita, hierro, palasita, carbonácea, hielo sucio,
+//     basalto caliente, binario de contacto y bólido con costra de fusión
+// Los tamaños (pequeño · mediano · grande) los da hazardfx.js por clase sobre cada diseño.
+import { TAU, circle, radial } from './kit.js';
 
-// Contorno de roca suave (curvas por los puntos medios: nada de polígono duro)
-function rockPath(g, pts, begin = true) {
+// Silueta: lóbulos de baja frecuencia + rugosidad fina (cada diseño con su forma)
+function shape(rnd, n, lobes, rough, sx = 1, sy = 1, ph = 0) {
+  const pts = [];
+  const lo = Array.from({ length: lobes.length }, () => rnd() * TAU);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + ph;
+    let r = 1;
+    lobes.forEach((amp, k) => (r += amp * Math.sin(a * (k + 2) + lo[k])));
+    r *= 1 - rough * rnd();
+    pts.push(Math.cos(a) * r * sx, Math.sin(a) * r * sy);
+  }
+  // normaliza para que la roca llene su radio (0,96)
+  let m = 0;
+  for (let i = 0; i < pts.length; i += 2) m = Math.max(m, Math.hypot(pts[i], pts[i + 1]));
+  return pts.map((v) => (v / m) * 0.96);
+}
+
+function path(g, pts) {
   const n = pts.length / 2;
-  if (begin) g.beginPath();
+  g.beginPath();
   for (let i = 0; i <= n; i++) {
     const a = i % n;
     const b = (i + 1) % n;
@@ -18,319 +41,296 @@ function rockPath(g, pts, begin = true) {
   g.closePath();
 }
 
-function rock(rnd, n, rough, sx = 1, sy = 1) {
-  return jag(rnd, n, rough, sx, sy);
-}
+// Cuerpo de roca completo. C = [luz, medio, sombra, moteado claro, moteado oscuro]
+function rock(g, rnd, pts, C, o = {}) {
+  // sombra de contacto muy suave (separa la roca del fondo sin halo de color)
+  g.save();
+  g.translate(0.04, 0.05);
+  path(g, pts);
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  g.fill();
+  g.restore();
 
-// Cráteres con borde iluminado arriba-izquierda y fondo en sombra
-function craters(g, rnd, n, rMin, rMax, rim, spread = 1.3) {
-  for (let i = 0; i < n; i++) {
-    const x = (rnd() - 0.5) * spread;
-    const y = (rnd() - 0.5) * spread;
-    const r = rMin + rnd() * (rMax - rMin);
+  path(g, pts);
+  g.fillStyle = radial(g, -0.38, -0.42, 1.55, [[0, C[0]], [0.42, C[1]], [1, C[2]]]);
+  g.fill();
+  g.save();
+  path(g, pts);
+  g.clip();
+  // caras talladas: planos de fractura algo más claros u oscuros
+  for (let i = 0; i < (o.facets ?? 4); i++) {
+    const a = rnd() * TAU;
+    const cx = Math.cos(a) * 0.45;
+    const cy = Math.sin(a) * 0.45;
+    g.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const b = a + (k - 1.5) * 0.7 + (rnd() - 0.5) * 0.3;
+      g.lineTo(cx + Math.cos(b) * (0.35 + rnd() * 0.25), cy + Math.sin(b) * (0.35 + rnd() * 0.25));
+    }
+    g.closePath();
+    const lit = Math.cos(a + 2.35) > 0; // cara mirando a la luz
+    g.fillStyle = lit ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.13)';
+    g.fill();
+  }
+  // moteado de textura (granos minerales)
+  for (let i = 0; i < (o.speck ?? 60); i++) {
+    const x = (rnd() - 0.5) * 2;
+    const y = (rnd() - 0.5) * 2;
+    const r = 0.012 + rnd() * 0.035;
     circle(g, x, y, r);
-    g.fillStyle = radial(g, x + r * 0.25, y + r * 0.25, r, [[0, 'rgba(0,0,0,.5)'], [0.8, 'rgba(0,0,0,.25)'], [1, 'rgba(0,0,0,0)']]);
+    g.fillStyle = rnd() < 0.5 ? C[3] : C[4];
+    g.fill();
+  }
+  if (o.inside) o.inside(g);
+  // cráteres: fondo en sombra del lado de la luz, borde iluminado del lado opuesto
+  for (let i = 0; i < (o.craters ?? 3); i++) {
+    const a = rnd() * TAU;
+    const d = rnd() * 0.55;
+    const x = Math.cos(a) * d;
+    const y = Math.sin(a) * d;
+    const r = (o.crMin ?? 0.08) + rnd() * ((o.crMax ?? 0.2) - (o.crMin ?? 0.08));
+    circle(g, x, y, r);
+    g.fillStyle = radial(g, x - r * 0.3, y - r * 0.3, r * 1.1, [[0, 'rgba(0,0,0,.42)'], [0.7, 'rgba(0,0,0,.2)'], [1, 'rgba(0,0,0,0)']]);
     g.fill();
     g.beginPath();
-    g.arc(x, y, r, Math.PI * 0.15, Math.PI * 1.05);
-    g.strokeStyle = rim;
-    g.lineWidth = r * 0.22;
+    g.arc(x, y, r, Math.PI * 0.05, Math.PI * 0.95);
+    g.strokeStyle = 'rgba(255,255,255,.16)';
+    g.lineWidth = r * 0.24;
+    g.stroke();
+    g.beginPath();
+    g.arc(x, y, r * 1.02, Math.PI * 1.1, Math.PI * 1.85);
+    g.strokeStyle = 'rgba(0,0,0,.25)';
+    g.lineWidth = r * 0.16;
     g.stroke();
   }
+  // grietas finas
+  g.strokeStyle = 'rgba(0,0,0,.45)';
+  g.lineCap = 'round';
+  g.lineWidth = 0.022;
+  g.beginPath();
+  for (let i = 0; i < (o.cracks ?? 2); i++) {
+    let x = (rnd() - 0.5) * 0.9;
+    let y = (rnd() - 0.5) * 0.9;
+    let a = rnd() * TAU;
+    g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) {
+      a += (rnd() - 0.5) * 1.2;
+      x += Math.cos(a) * 0.12;
+      y += Math.sin(a) * 0.12;
+      g.lineTo(x, y);
+    }
+  }
+  g.stroke();
+  // sombra propia (lado opuesto a la luz)
+  g.fillStyle = radial(g, -0.5, -0.55, 2, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.55)']]);
+  g.fillRect(-1.2, -1.2, 2.4, 2.4);
+  if (o.over) o.over(g);
+  g.restore();
+  // borde: oscuro fino y luz de contorno solo arriba-izquierda
+  path(g, pts);
+  g.strokeStyle = 'rgba(0,0,0,.55)';
+  g.lineWidth = 0.03;
+  g.stroke();
+  g.save();
+  path(g, pts);
+  g.clip();
+  path(g, pts);
+  const rl = g.createLinearGradient(-0.9, -0.9, 0.3, 0.3);
+  rl.addColorStop(0, o.rim ?? 'rgba(255,255,255,.4)');
+  rl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.strokeStyle = rl;
+  g.lineWidth = 0.07;
+  g.stroke();
+  g.restore();
 }
 
-// Cara caliente: el lado que entra en la atmósfera brilla (dirección -x local)
-function heatFace(g, a, col = '253,186,116') {
+// Calor de entrada atmosférica: el frente (-x local, contra la marcha) se pone al rojo
+function heat(g, pts, a, col = '251,146,60') {
   g.save();
-  g.globalCompositeOperation = 'source-atop';
-  const gr = g.createLinearGradient(-1, 0, 0.3, 0);
+  path(g, pts);
+  g.clip();
+  g.globalCompositeOperation = 'lighter';
+  const gr = g.createLinearGradient(-1, 0, 0.35, 0);
   gr.addColorStop(0, `rgba(${col},${a})`);
-  gr.addColorStop(0.35, `rgba(${col},${a * 0.35})`);
+  gr.addColorStop(0.4, `rgba(${col},${a * 0.3})`);
   gr.addColorStop(1, `rgba(${col},0)`);
   g.fillStyle = gr;
   g.fillRect(-1.2, -1.2, 2.4, 2.4);
   g.restore();
 }
 
-// Grietas de lava con núcleo blanco y halo naranja
-function lava(g, rnd, x, y, len, n, within, w = 0.05) {
-  cracks(g, rnd, x, y, len, n, 'rgba(249,115,22,.55)', w * 2.4, within);
-  cracks(g, rnd, x, y, len, n, '#fdba74', w, within);
-}
-
 export const METEOR = {
-  // Guijarro de condrita: pequeño, alargado y muy rápido
-  h_pebble(g, rnd, lw) {
-    halo(g, '#fdba74', 0.3, 1.25);
-    const pts = rock(rnd, 9, 0.22, 1, 0.68);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, -0.3, -0.3, 1.2, [[0, '#a8a29e'], [0.5, '#57534e'], [1, '#1c1917']]);
-    g.fill();
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    // Cóndrulos: granos redondeados claros
-    for (let i = 0; i < 16; i++) {
-      circle(g, (rnd() - 0.5) * 1.7, (rnd() - 0.5) * 1.1, 0.03 + rnd() * 0.05);
-      g.fillStyle = `rgba(231,229,228,${0.25 + rnd() * 0.3})`;
-      g.fill();
-    }
-    craters(g, rnd, 2, 0.1, 0.18, 'rgba(231,229,228,.35)', 1.1);
-    heatFace(g, 0.9);
-    g.restore();
-    rockPath(g, pts);
-    stroke(g, 'rgba(253,186,116,.75)', lw * 1.2);
+  // Condrita ordinaria: canto gris-beige algo alargado, con cóndrulos claros
+  h_pebble(g, rnd) {
+    const p = shape(rnd, 28, [0.07, 0.05], 0.05, 1, 0.8);
+    rock(g, rnd, p, ['#bcb5ab', '#857c72', '#2a2622', 'rgba(232,226,214,.22)', 'rgba(40,34,28,.25)'], {
+      craters: 2, crMin: 0.07, crMax: 0.15, cracks: 1,
+      inside(g2) {
+        for (let i = 0; i < 9; i++) {
+          circle(g2, (rnd() - 0.5) * 1.3, (rnd() - 0.5) * 1, 0.03 + rnd() * 0.03);
+          g2.fillStyle = 'rgba(245,240,230,.35)';
+          g2.fill();
+        }
+      },
+    });
   },
 
-  // Meteorito metálico (hierro-níquel): regmagliptos y cara cortada con Widmanstätten
-  h_iron(g, rnd, lw) {
-    halo(g, '#fcd34d', 0.3, 1.3);
-    const pts = rock(rnd, 11, 0.16, 1, 0.85);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, -0.35, -0.35, 1.25, [[0, '#a1a1aa'], [0.45, '#3f3f46'], [1, '#09090b']]);
-    g.fill();
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    // Regmagliptos: hoyuelos tipo "huella de pulgar"
-    for (let i = 0; i < 9; i++) {
-      const x = (rnd() - 0.5) * 1.5;
-      const y = (rnd() - 0.5) * 1.3;
-      g.beginPath();
-      g.ellipse(x, y, 0.13 + rnd() * 0.08, 0.08 + rnd() * 0.05, rnd() * Math.PI, 0, TAU);
-      g.fillStyle = 'rgba(0,0,0,.35)';
-      g.fill();
-      g.strokeStyle = 'rgba(228,228,231,.3)';
-      g.lineWidth = lw * 0.8;
-      g.stroke();
-    }
-    // Cara cortada y pulida con patrón de Widmanstätten
-    const cut = [0.05, -0.15, 0.7, -0.35, 0.85, 0.25, 0.25, 0.5];
-    poly(g, cut);
-    g.fillStyle = radial(g, 0.45, 0, 0.7, [[0, '#f4f4f5'], [1, '#a1a1aa']]);
-    g.fill();
-    g.save();
-    poly(g, cut);
-    g.clip();
-    g.strokeStyle = 'rgba(63,63,70,.38)';
-    g.lineWidth = lw * 0.7;
-    g.beginPath();
-    for (const ang of [0, Math.PI / 3, -Math.PI / 3]) {
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      for (let k = -1; k <= 1; k += 0.16) {
-        g.moveTo(0.45 + ca * -1 - sa * k, 0.05 + sa * -1 + ca * k);
-        g.lineTo(0.45 + ca * 1 - sa * k, 0.05 + sa * 1 + ca * k);
-      }
-    }
-    g.stroke();
-    g.restore();
-    // Decoloración térmica azul-dorada en el borde de ataque
-    heatFace(g, 0.75, '252,211,77');
-    g.restore();
-    rockPath(g, pts);
-    stroke(g, 'rgba(252,211,77,.7)', lw * 1.2);
+  // Sideritos (hierro-níquel): gris oscuro metálico con «huellas dactilares»
+  // (regmaglitos) de la fusión y manchas de óxido
+  h_iron(g, rnd) {
+    const p = shape(rnd, 30, [0.09, 0.06, 0.03], 0.04, 1, 0.88);
+    rock(g, rnd, p, ['#a8a29e', '#5b5651', '#17150f', 'rgba(220,220,225,.18)', 'rgba(20,18,14,.3)'], {
+      craters: 0, cracks: 0, speck: 30,
+      rim: 'rgba(240,240,245,.55)',
+      inside(g2) {
+        // regmaglitos: hoyuelos ovales poco profundos
+        for (let i = 0; i < 7; i++) {
+          const x = (rnd() - 0.5) * 1.2;
+          const y = (rnd() - 0.5) * 1.1;
+          g2.save();
+          g2.translate(x, y);
+          g2.rotate(rnd() * TAU);
+          g2.scale(1, 0.62);
+          circle(g2, 0, 0, 0.13 + rnd() * 0.07);
+          g2.fillStyle = radial(g2, -0.04, -0.04, 0.2, [[0, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']]);
+          g2.fill();
+          g2.restore();
+        }
+        // óxido
+        for (let i = 0; i < 4; i++) {
+          circle(g2, (rnd() - 0.5) * 1.2, (rnd() - 0.5) * 1.2, 0.08 + rnd() * 0.1);
+          g2.fillStyle = 'rgba(146,64,14,.28)';
+          g2.fill();
+        }
+      },
+      over(g2) {
+        // brillo metálico suave
+        g2.fillStyle = radial(g2, -0.35, -0.4, 0.5, [[0, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]);
+        g2.fillRect(-1, -1, 2, 2);
+      },
+    });
   },
 
-  // Palasita: matriz metálica con cristales de olivino verde-dorado
-  h_pallasite(g, rnd, lw) {
-    halo(g, '#fde68a', 0.3, 1.3);
-    const pts = rock(rnd, 10, 0.2);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, -0.3, -0.3, 1.2, [[0, '#e4e4e7'], [0.45, '#71717a'], [1, '#18181b']]);
-    g.fill();
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    // Cristales de olivino (translúcidos, facetados)
-    for (let i = 0; i < 11; i++) {
-      const x = (rnd() - 0.5) * 1.6;
-      const y = (rnd() - 0.5) * 1.6;
-      const s = 0.12 + rnd() * 0.13;
-      const c = [];
-      const k = 5 + ((rnd() * 2) | 0);
-      for (let j = 0; j < k; j++) {
-        const a = (j / k) * TAU + rnd() * 0.4;
-        const r = s * (0.7 + rnd() * 0.3);
-        c.push(x + Math.cos(a) * r, y + Math.sin(a) * r);
-      }
-      poly(g, c);
-      g.fillStyle = radial(g, x - s * 0.3, y - s * 0.3, s * 1.3, [[0, '#fef9c3'], [0.4, rnd() < 0.5 ? '#a3e635' : '#eab308'], [1, '#365314']]);
-      g.fill();
-      poly(g, c);
-      stroke(g, 'rgba(24,24,27,.6)', lw * 0.7);
-    }
-    heatFace(g, 0.6);
-    g.restore();
-    rockPath(g, pts);
-    stroke(g, 'rgba(253,230,138,.7)', lw * 1.2);
+  // Palasita: matriz metálica oscura con cristales de olivino verde oliva traslúcidos
+  h_pallasite(g, rnd) {
+    const p = shape(rnd, 30, [0.08, 0.07], 0.06, 0.95, 1);
+    rock(g, rnd, p, ['#8a8580', '#4a4642', '#14120f', 'rgba(210,210,200,.15)', 'rgba(15,12,10,.3)'], {
+      craters: 1, cracks: 1, speck: 25,
+      inside(g2) {
+        for (let i = 0; i < 11; i++) {
+          const x = (rnd() - 0.5) * 1.4;
+          const y = (rnd() - 0.5) * 1.4;
+          const r = 0.06 + rnd() * 0.08;
+          g2.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * TAU + rnd() * 0.5;
+            g2.lineTo(x + Math.cos(a) * r * (0.7 + rnd() * 0.4), y + Math.sin(a) * r * (0.7 + rnd() * 0.4));
+          }
+          g2.closePath();
+          g2.fillStyle = radial(g2, x - r * 0.3, y - r * 0.3, r * 1.3, [[0, 'rgba(214,211,120,.85)'], [0.6, 'rgba(132,140,52,.75)'], [1, 'rgba(58,62,20,.8)']]);
+          g2.fill();
+        }
+      },
+    });
   },
 
-  // Condrita carbonácea: casi negra, frágil, con inclusiones blancas
-  h_carbon(g, rnd, lw) {
-    halo(g, '#fb923c', 0.25, 1.3);
-    const pts = rock(rnd, 12, 0.3);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, -0.35, -0.35, 1.25, [[0, '#44403c'], [0.5, '#1c1917'], [1, '#050404']]);
-    g.fill();
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    // Inclusiones de calcio-aluminio (manchas blancas irregulares)
-    for (let i = 0; i < 7; i++) {
-      const x = (rnd() - 0.5) * 1.5;
-      const y = (rnd() - 0.5) * 1.5;
-      poly(g, jag(rnd, 6, 0.4, 0.07 + rnd() * 0.06, 0.05 + rnd() * 0.05).map((v, j) => v + (j % 2 ? y : x)));
-      g.fillStyle = 'rgba(245,245,244,.55)';
-      g.fill();
-    }
-    craters(g, rnd, 4, 0.1, 0.22, 'rgba(168,162,158,.35)');
-    // Costra de fusión agrietada
-    cracks(g, rnd, 0.1, 0.1, 1.4, 4, 'rgba(0,0,0,.6)', lw * 1.2);
-    heatFace(g, 0.8, '251,146,60');
-    g.restore();
-    rockPath(g, pts);
-    stroke(g, 'rgba(251,146,60,.7)', lw * 1.2);
+  // Condrita carbonácea: casi negra, mate y desmenuzable, con inclusiones blancas
+  h_carbon(g, rnd) {
+    const p = shape(rnd, 34, [0.1, 0.08, 0.05], 0.12, 1, 0.92);
+    rock(g, rnd, p, ['#5a524b', '#2f2a26', '#0b0908', 'rgba(140,130,120,.14)', 'rgba(0,0,0,.35)'], {
+      craters: 3, crMin: 0.06, crMax: 0.14, cracks: 3, facets: 6,
+      rim: 'rgba(220,210,200,.25)',
+      inside(g2) {
+        for (let i = 0; i < 6; i++) {
+          circle(g2, (rnd() - 0.5) * 1.3, (rnd() - 0.5) * 1.3, 0.02 + rnd() * 0.025);
+          g2.fillStyle = 'rgba(240,236,226,.6)';
+          g2.fill();
+        }
+      },
+    });
   },
 
-  // Fragmento de cometa: hielo sucio que se sublima en chorros
-  h_comet(g, rnd, lw) {
-    halo(g, '#7dd3fc', 0.35, 1.4);
-    const pts = rock(rnd, 11, 0.26, 1, 0.9);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, -0.3, -0.35, 1.25, [[0, '#f0f9ff'], [0.4, '#93c5fd'], [0.8, '#1e3a5f'], [1, '#0b1220']]);
-    g.fill();
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    // Polvo oscuro incrustado en el hielo
-    for (let i = 0; i < 6; i++) {
-      const x = (rnd() - 0.5) * 1.5;
-      const y = (rnd() - 0.5) * 1.5;
-      g.fillStyle = radial(g, x, y, 0.3, [[0, 'rgba(41,37,36,.7)'], [1, 'rgba(41,37,36,0)']]);
-      g.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
-    }
-    // Brillos de escarcha
-    g.fillStyle = 'rgba(255,255,255,.85)';
-    for (let i = 0; i < 12; i++) {
-      circle(g, (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6, 0.012 + rnd() * 0.02);
-      g.fill();
-    }
-    // Fisuras azules en el hielo
-    cracks(g, rnd, -0.1, 0, 1.1, 3, 'rgba(14,165,233,.6)', lw);
-    g.restore();
-    // Bocas de los chorros (sublimación)
-    for (const [x, y] of [[-0.5, -0.45], [0.55, -0.35]]) {
-      circle(g, x, y, 0.08);
-      g.fillStyle = '#0c4a6e';
-      g.fill();
-      halo(g, '#e0f2fe', 0.8, 0.3, x, y);
-    }
-    rockPath(g, pts);
-    stroke(g, 'rgba(125,211,252,.8)', lw * 1.2);
+  // Fragmento de cometa: hielo sucio gris azulado, escarcha blanca en las cimas
+  h_comet(g, rnd) {
+    const p = shape(rnd, 30, [0.11, 0.06], 0.07, 1.05, 0.85);
+    rock(g, rnd, p, ['#d4dbe4', '#7d8a9b', '#1d2633', 'rgba(255,255,255,.22)', 'rgba(30,40,55,.28)'], {
+      craters: 2, crMin: 0.1, crMax: 0.18, cracks: 2,
+      rim: 'rgba(230,245,255,.6)',
+      inside(g2) {
+        for (let i = 0; i < 5; i++) {
+          const x = -0.2 + (rnd() - 0.5) * 1.1;
+          const y = -0.25 + (rnd() - 0.5) * 0.9;
+          circle(g2, x, y, 0.1 + rnd() * 0.12);
+          g2.fillStyle = 'rgba(248,250,252,.35)';
+          g2.fill();
+        }
+        // polvo oscuro
+        for (let i = 0; i < 4; i++) {
+          circle(g2, (rnd() - 0.2) * 1.1, (rnd() - 0.2) * 1.1, 0.08 + rnd() * 0.12);
+          g2.fillStyle = 'rgba(55,48,40,.25)';
+          g2.fill();
+        }
+      },
+    });
   },
 
-  // Basalto en fusión: roca oscura con una red de grietas de magma
-  h_magma(g, rnd, lw) {
-    halo(g, '#f97316', 0.4, 1.4);
-    const pts = rock(rnd, 12, 0.24);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, -0.35, -0.35, 1.25, [[0, '#57534e'], [0.45, '#292524'], [1, '#0c0a09']]);
-    g.fill();
-    const within = (c) => rockPath(c, pts);
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    // Placas de corteza separadas por magma
-    craters(g, rnd, 3, 0.1, 0.2, 'rgba(168,162,158,.3)');
-    // Charcos fundidos
-    for (const [x, y, r] of [[-0.35, 0.3, 0.16], [0.4, -0.35, 0.14], [0.1, 0.05, 0.1]]) {
-      circle(g, x, y, r);
-      g.fillStyle = radial(g, x, y, r, [[0, '#fff7ed'], [0.35, '#fb923c'], [0.8, '#c2410c'], [1, 'rgba(124,45,18,0)']]);
-      g.fill();
-    }
-    g.restore();
-    lava(g, rnd, 0.1, 0.05, 1.3, 5, within, lw * 1.4);
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    heatFace(g, 0.7, '249,115,22');
-    g.restore();
-    rockPath(g, pts);
-    stroke(g, 'rgba(249,115,22,.85)', lw * 1.4);
+  // Basalto caliente: roca volcánica oscura con fisuras al rojo apagado (calor de entrada)
+  h_magma(g, rnd) {
+    const p = shape(rnd, 32, [0.09, 0.07, 0.04], 0.07, 1, 0.95);
+    rock(g, rnd, p, ['#6b625a', '#36302b', '#0d0b09', 'rgba(170,160,150,.14)', 'rgba(0,0,0,.3)'], {
+      craters: 2, cracks: 0, facets: 5,
+      over(g2) {
+        // fisuras incandescentes (núcleo naranja, borde rojo oscuro)
+        const fiss = [];
+        for (let i = 0; i < 4; i++) {
+          let x = (rnd() - 0.5) * 0.6;
+          let y = (rnd() - 0.5) * 0.6;
+          let a = rnd() * TAU;
+          const seg = [x, y];
+          for (let k = 0; k < 5; k++) {
+            a += (rnd() - 0.5) * 1;
+            x += Math.cos(a) * 0.14;
+            y += Math.sin(a) * 0.14;
+            seg.push(x, y);
+          }
+          fiss.push(seg);
+        }
+        g2.lineCap = 'round';
+        g2.lineJoin = 'round';
+        for (const [w, c] of [[0.09, 'rgba(127,29,29,.55)'], [0.045, 'rgba(234,88,12,.9)'], [0.018, '#fed7aa']]) {
+          g2.strokeStyle = c;
+          g2.lineWidth = w;
+          g2.beginPath();
+          for (const s of fiss) {
+            g2.moveTo(s[0], s[1]);
+            for (let k = 2; k < s.length; k += 2) g2.lineTo(s[k], s[k + 1]);
+          }
+          g2.stroke();
+        }
+      },
+    });
+    heat(g, p, 0.28, '234,88,12');
   },
 
-  // Binario de contacto: dos rocas soldadas por un cuello estrecho
-  h_binary(g, rnd, lw) {
-    halo(g, '#fb923c', 0.3, 1.35);
-    g.rotate(0.3);
-    const A = rock(rnd, 10, 0.18, 0.55, 0.5).map((v, i) => v + (i % 2 ? 0 : -0.42));
-    const B = rock(rnd, 10, 0.18, 0.48, 0.44).map((v, i) => v + (i % 2 ? 0.04 : 0.48));
-    const both = (c) => {
-      rockPath(c, A);
-      rockPath(c, B, false);
-    };
-    // Cuello de unión
-    g.beginPath();
-    g.ellipse(0.02, 0.02, 0.32, 0.22, 0, 0, TAU);
-    g.fillStyle = '#44403c';
-    g.fill();
-    for (const [P, cx] of [[A, -0.42], [B, 0.48]]) {
-      rockPath(g, P);
-      g.fillStyle = radial(g, cx - 0.2, -0.2, 0.8, [[0, '#a8a29e'], [0.5, '#57534e'], [1, '#1c1917']]);
-      g.fill();
-    }
-    g.save();
-    rockPath(g, A);
-    g.clip();
-    craters(g, rnd, 3, 0.07, 0.14, 'rgba(231,229,228,.35)', 0.9);
-    g.restore();
-    g.save();
-    rockPath(g, B);
-    g.clip();
-    craters(g, rnd, 2, 0.06, 0.12, 'rgba(231,229,228,.35)', 0.8);
-    g.restore();
-    // Grieta de tensión en el cuello con brillo de calor
-    line(g, [0.02, -0.2, 0.06, 0, 0.0, 0.22], 'rgba(249,115,22,.7)', 0.06);
-    line(g, [0.02, -0.2, 0.06, 0, 0.0, 0.22], '#fed7aa', lw * 1.1);
-    g.save();
-    both(g);
-    g.clip();
-    heatFace(g, 0.7);
-    g.restore();
-    rockPath(g, A);
-    stroke(g, 'rgba(251,146,60,.75)', lw * 1.2);
-    rockPath(g, B);
-    stroke(g, 'rgba(251,146,60,.75)', lw * 1.2);
+  // Binario de contacto: dos rocas de distinto tamaño unidas por un cuello
+  h_binary(g, rnd) {
+    const a = shape(rnd, 24, [0.07, 0.05], 0.06, 0.62, 0.58).map((v, i) => v + (i % 2 ? 0.05 : -0.32));
+    const b = shape(rnd, 22, [0.08, 0.05], 0.07, 0.46, 0.42).map((v, i) => v + (i % 2 ? -0.05 : 0.46));
+    const C = ['#a59c91', '#655d55', '#1e1a17', 'rgba(220,214,204,.18)', 'rgba(30,25,20,.28)'];
+    // cuello: polvo y escombros entre ambas
+    g.fillStyle = radial(g, 0.1, 0, 0.3, [[0, 'rgba(70,62,55,.95)'], [1, 'rgba(70,62,55,0)']]);
+    g.fillRect(-0.3, -0.3, 0.7, 0.6);
+    rock(g, rnd, b, C, { craters: 1, crMin: 0.05, crMax: 0.1, cracks: 1, speck: 25 });
+    rock(g, rnd, a, C, { craters: 2, crMin: 0.06, crMax: 0.13, cracks: 1, speck: 35 });
   },
 
-  // Bólido: roca enorme con la costra de fusión reventada y el interior al rojo vivo
-  h_bolide(g, rnd, lw) {
-    halo(g, '#f97316', 0.45, 1.5);
-    const pts = rock(rnd, 14, 0.2);
-    rockPath(g, pts);
-    g.fillStyle = radial(g, 0, 0, 1, [[0, '#fff7ed'], [0.35, '#fb923c'], [0.7, '#9a3412'], [1, '#431407']]);
-    g.fill();
-    // Placas de costra negra sobre el núcleo incandescente
-    g.save();
-    rockPath(g, pts);
-    g.clip();
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU + rnd() * 0.3;
-      const d = 0.35 + rnd() * 0.45;
-      const x = Math.cos(a) * d;
-      const y = Math.sin(a) * d;
-      const plate = jag(rnd, 7, 0.3, 0.32 + rnd() * 0.12, 0.26 + rnd() * 0.1).map((v, j) => v + (j % 2 ? y : x));
-      rockPath(g, plate);
-      g.fillStyle = radial(g, x - 0.15, y - 0.15, 0.5, [[0, '#57534e'], [0.6, '#1c1917'], [1, '#0c0a09']]);
-      g.fill();
-      rockPath(g, plate);
-      stroke(g, 'rgba(253,186,116,.65)', lw * 0.9);
-    }
-    craters(g, rnd, 3, 0.08, 0.15, 'rgba(168,162,158,.3)');
-    heatFace(g, 0.85, '255,237,213');
-    g.restore();
-    rockPath(g, pts);
-    stroke(g, 'rgba(249,115,22,.9)', lw * 1.6);
+  // Bólido: roca grande con costra de fusión negra y el frente incandescente
+  h_bolide(g, rnd) {
+    const p = shape(rnd, 36, [0.08, 0.06, 0.04], 0.06, 1, 0.94);
+    rock(g, rnd, p, ['#6e655c', '#3a332d', '#0c0a08', 'rgba(170,160,150,.12)', 'rgba(0,0,0,.32)'], {
+      craters: 4, crMin: 0.08, crMax: 0.2, cracks: 3, facets: 6,
+    });
+    heat(g, p, 0.55, '249,115,22');
+    heat(g, p, 0.25, '254,240,138');
   },
 };

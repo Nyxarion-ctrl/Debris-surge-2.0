@@ -22,8 +22,11 @@ import { spawn, pickOf, TYPES } from './entities.js';
 
 const GEO = B.geo;
 const SKIP_AFTER = 25; // s hasta ofrecer «Saltar paso» si un paso se resiste
-const SWAP = 220; // ms de la animación de salida de la tarjeta
-const T = { G: null, A: -1, V: -1, stage: [], c: {}, el: null, cb: null, time: 0, run: 0, spawned: 0, peak: false, spawnT: 0, busy: false, collapsed: false };
+const ENTER = 450; // ms de la animación de entrada de la tarjeta
+const LEAVE = 380; // ms de la animación de salida
+// Permanencia de las tarjetas informativas: ~5 s, algo más si el texto es largo (máx. 8 s)
+const readTime = (str) => Math.min(8, 5 + Math.max(0, str.length - 110) * 0.03);
+const T = { G: null, A: -1, V: -1, stage: [], c: {}, el: null, cb: null, time: 0, run: 0, spawned: 0, peak: false, spawnT: 0, busy: false, card: { vis: false, auto: false, t: 0, dur: 5 }, chip: null };
 
 // ─── utilidades de escena ─────────────────────────────────────────────────────────
 function ringAt(d, a, r) {
@@ -211,10 +214,9 @@ export function initTutorial(G, callbacks) {
   q('[data-tut-next]').addEventListener('click', onNext);
   q('[data-tut-prev]').addEventListener('click', () => go(T.V - 1));
   q('[data-tut-pass]').addEventListener('click', () => complete());
-  q('[data-tut-min]').addEventListener('click', () => {
-    T.collapsed = !T.collapsed;
-    el.classList.toggle('is-min', T.collapsed);
-  });
+  // chip del paso (visible cuando la tarjeta informativa se ha ocultado): la vuelve a abrir
+  T.chip = document.querySelector('[data-tut-chip]');
+  T.chip?.addEventListener('click', () => show(T.A, !T.stage[T.A].done));
   q('[data-tut-play]').addEventListener('click', () => T.cb.play());
   q('[data-tut-menu]').addEventListener('click', () => T.cb.menu());
   q('[data-tut-again]').addEventListener('click', () => T.cb.restart());
@@ -227,16 +229,18 @@ export function startTutorial() {
   T.V = -1;
   T.stage = STEPS.map(() => ({ done: false }));
   T.G.tut = { target: null };
-  T.collapsed = false;
-  T.el.classList.remove('is-min', 'is-out');
+  T.el.classList.remove('is-enter', 'is-leave');
+  T.el.hidden = true;
+  if (T.chip) T.chip.hidden = true;
   document.body.classList.add('is-tut');
-  T.el.hidden = false;
   activate(0);
 }
 
 export function stopTutorial() {
   if (!T.el) return;
   T.el.hidden = true;
+  if (T.chip) T.chip.hidden = true;
+  T.card.vis = false;
   document.body.classList.remove('is-tut');
   focusHud(null);
   T.A = -1;
@@ -251,7 +255,7 @@ function activate(i) {
   T.c = { absorb: 0, expel: 0, carom: 0, hulk: 0, boom: 0, pu: 0, ability: 0 };
   T.time = 0;
   STEPS[i].setup();
-  swapTo(i);
+  show(i, true); // tarjeta informativa: entra, se queda ~5 s y sale
 }
 
 // Botón principal: en repaso vuelve hacia la etapa activa; en una etapa completada, avanza
@@ -263,9 +267,10 @@ function onNext() {
   activate(T.A + 1);
 }
 
+// Repaso de un paso anterior: la tarjeta se queda hasta volver (sin tocar la etapa activa)
 function go(v) {
   if (T.busy || v < 0 || v > T.A) return;
-  swapTo(v);
+  show(v, v === T.A && !T.stage[T.A].done);
 }
 
 // La etapa activa se da por lograda (o se salta): queda registrada y espera «Continuar»
@@ -275,7 +280,11 @@ function complete() {
   st.done = true;
   T.G.tut.target = null;
   emit('tutStep', { i: T.A });
-  if (T.V === T.A) render();
+  // tarjeta PERSISTENTE: vuelve a entrar (si estaba oculta) y espera «Continuar»
+  if (T.V === T.A && T.card.vis) {
+    T.card.auto = false;
+    render();
+  } else if (T.V === T.A || !T.card.vis) show(T.A, false);
 }
 
 function finish(ok) {
@@ -283,21 +292,53 @@ function finish(ok) {
   if (!ok) return T.cb.menu();
   T.G.tut.target = null;
   focusHud(null);
-  T.V = STEPS.length;
-  swapTo(STEPS.length);
+  show(STEPS.length, false);
 }
 
-// Transición de tarjeta: sale (se desvanece y sube un poco), cambia el contenido y entra
-function swapTo(v) {
+// ─── tarjeta: entrada, permanencia y salida animadas ──────────────────────────────
+// Entrada: aparece desde arriba, algo más pequeña y transparente, y llega a su tamaño y
+// posición finales con una transición suave. Salida: se desvanece subiendo y encogiendo un
+// poco. Si ya había otra tarjeta, primero sale y luego entra la nueva.
+// auto = informativa (se oculta sola tras ~5 s); si no, persistente (espera al jugador).
+function show(v, auto) {
   const el = T.el;
-  T.busy = true;
-  el.classList.add('is-out');
-  setTimeout(() => {
+  const enter = () => {
     T.V = v;
     render();
-    el.classList.remove('is-out');
-    T.busy = false;
-  }, el.hidden ? 0 : SWAP);
+    T.card = { vis: true, auto, t: 0, dur: readTime(el.querySelector('[data-tut-text]').textContent) };
+    if (T.chip) T.chip.hidden = true;
+    el.hidden = false;
+    el.classList.remove('is-leave');
+    el.classList.add('is-enter');
+    void el.offsetWidth; // aplica el estado inicial antes de animar
+    el.classList.remove('is-enter');
+    T.busy = true;
+    setTimeout(() => { T.busy = false; }, ENTER);
+  };
+  if (!el.hidden && T.card.vis) {
+    T.busy = true;
+    el.classList.add('is-leave');
+    setTimeout(enter, LEAVE);
+  } else enter();
+}
+
+function hide() {
+  const el = T.el;
+  if (!T.card.vis) return;
+  T.card.vis = false;
+  focusHud(null);
+  el.classList.add('is-leave');
+  setTimeout(() => {
+    if (T.card.vis) return; // se volvió a abrir mientras salía
+    el.hidden = true;
+    el.classList.remove('is-leave');
+    if (T.chip && T.A >= 0 && T.A < STEPS.length) {
+      T.chip.hidden = false;
+      T.chip.classList.remove('is-pop');
+      void T.chip.offsetWidth;
+      T.chip.classList.add('is-pop');
+    }
+  }, LEAVE);
 }
 
 const touch = () => document.body.classList.contains('is-touch');
@@ -351,6 +392,14 @@ export function updateTutorial(G, dt) {
   const cur = Math.min(S.need, S.cur());
   G.tut.target = S.target ? S.target() : null;
   if (cur >= S.need) return complete();
+  // chip: paso y progreso mientras la tarjeta está oculta
+  if (T.chip && !T.chip.hidden) {
+    const g = S.goal ? S.goal() : S.pct ? `${Math.round((cur / S.need) * 100)}%` : `${Math.floor(cur)}/${S.need}`;
+    const txt2 = `${T.A + 1}/${STEPS.length} · ${g}`;
+    const c = T.chip.querySelector('span');
+    if (c.textContent !== txt2) c.textContent = txt2;
+  }
+  if (T.card.vis && T.card.auto && T.V === T.A && (T.card.t += dt) >= T.card.dur) hide();
   if (T.V !== T.A) return; // repasando otra tarjeta: la etapa sigue, la tarjeta no cambia
   const goal = T.el.querySelector('[data-tut-goal]');
   const g = S.goal ? S.goal() : S.pct ? `${Math.round((cur / S.need) * 100)}%` : `${Math.floor(cur)}/${S.need}`;

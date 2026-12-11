@@ -23,6 +23,7 @@ export default {
   "tut.ok": "✓ 完了",
   "tut.min": "最小化",
   "tut.again": "もう一度",
+  "tut.reopen": "ステップの説明を表示",
   "tut.pass": "ステップをスキップ",
   "tut.back": "ステップ{n}に戻る ›",
   "tut.finish": "終了 ›",

@@ -1,14 +1,18 @@
-// Peligro TÓXICO — residuos químicos, biológicos y radiactivos de 2041 (verde ácido).
-// Tocarlos daña la nave: todos muestran una fuga, una rotura o un núcleo activo. 8 diseños.
-import {
-  TAU, poly, rr, circle, jag, regular, metal, cyl, radial, halo, stroke, rivets, shade, gloss, line,
-  text, torn, scorch, cracks,
-} from './kit.js';
+// Peligro TÓXICO — residuos industriales, químicos, biológicos y radiactivos.
+// Rediseño: identidad de CONTAMINACIÓN, distinta de las rocas. Objetos fabricados y
+// deteriorados: pintura desconchada, óxido, abolladuras, manchas de derrame y una fuga
+// visible del producto (el único color vivo, y apagado: nada de neón). Sin halos de color.
+//   biobag     bolsa de residuo biológico (pequeña, plástico lechoso con contenido turbio)
+//   canister   bombona presurizada verde oliva, banda de peligro gastada y válvula rota
+//   drum       bidón de 200 L abollado y oxidado, goteando lodo
+//   nano       módulo hexagonal de nanitos con la mirilla rota (enjambre gris escapando)
+//   coolant    esfera criogénica con paneles de aislante y escarcha, venteando refrigerante
+//   sludge     masa compactada de residuos (chatarra embebida en lodo) — la más irregular
+//   rtg        generador de radioisótopos: aletas de disipación y núcleo al rojo apagado
+//   rod        haz de barras de combustible gastado, rejillas y resplandor Cherenkov
+import { TAU, poly, rr, circle, radial, metal, cyl, rivets } from './kit.js';
 
-const ACID = '#a3e635';
-
-
-// Trébol de radiación
+// ─── recursos comunes ─────────────────────────────────────────────────────────────
 function trefoil(g, x, y, r, col) {
   g.fillStyle = col;
   for (let i = 0; i < 3; i++) {
@@ -23,7 +27,6 @@ function trefoil(g, x, y, r, col) {
   g.fill();
 }
 
-// Símbolo de riesgo biológico (simplificado para tamaños pequeños)
 function biohazard(g, x, y, r, col, bg) {
   g.fillStyle = col;
   for (let i = 0; i < 3; i++) {
@@ -41,403 +44,477 @@ function biohazard(g, x, y, r, col, bg) {
   g.fill();
 }
 
-// Gotas flotando que salen de una fuga
-function droplets(g, rnd, x, y, ang, n, col) {
+// Óxido y suciedad dentro del contorno actual (recortado por el llamador)
+function grime(g, rnd, n, x0, y0, w, h, cols = ['rgba(120,53,15,.35)', 'rgba(68,40,20,.3)', 'rgba(30,25,20,.25)']) {
   for (let i = 0; i < n; i++) {
-    const d = 0.12 + i * 0.13 + rnd() * 0.06;
-    const a = ang + (rnd() - 0.5) * 0.6;
-    circle(g, x + Math.cos(a) * d, y + Math.sin(a) * d, 0.035 + rnd() * 0.035 * (1 - i / n));
-    g.fillStyle = col;
+    const x = x0 + rnd() * w;
+    const y = y0 + rnd() * h;
+    const r = 0.04 + rnd() * 0.12;
+    g.save();
+    g.translate(x, y);
+    g.scale(1, 0.6 + rnd() * 0.6);
+    circle(g, 0, 0, r);
+    g.fillStyle = cols[i % cols.length];
+    g.fill();
+    g.restore();
+  }
+}
+
+// Desconchones de pintura que dejan ver el metal
+function chips(g, rnd, n, x0, y0, w, h) {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rnd() * w;
+    const y = y0 + rnd() * h;
+    const s = 0.03 + rnd() * 0.06;
+    poly(g, [x, y, x + s, y - s * 0.4, x + s * 1.3, y + s * 0.5, x + s * 0.2, y + s * 0.8]);
+    g.fillStyle = 'rgba(176,180,186,.75)';
     g.fill();
   }
 }
 
+// Reguero de producto que escapa (gotas que se alejan y se encogen)
+function leak(g, rnd, x, y, ang, n, col, core) {
+  for (let i = 0; i < n; i++) {
+    const d = 0.08 + i * 0.12;
+    const a = ang + (rnd() - 0.5) * 0.4;
+    const r = 0.055 * (1 - i / (n + 1));
+    circle(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r);
+    g.fillStyle = col;
+    g.fill();
+    circle(g, x + Math.cos(a) * d - r * 0.3, y + Math.sin(a) * d - r * 0.3, r * 0.35);
+    g.fillStyle = core;
+    g.fill();
+  }
+}
+
+// Contorno oscuro fino (todas las piezas: legibles sin halos de color)
+const ink = (g, w = 0.035) => {
+  g.strokeStyle = 'rgba(8,10,8,.75)';
+  g.lineWidth = w;
+  g.stroke();
+};
+// Neblina tóxica tenue detrás de cada pieza (identidad de contaminación, sin neón)
+function haze(g, col = '143,163,58', a = 0.3, r = 1.35) {
+  g.fillStyle = radial(g, 0, 0, r, [[0, `rgba(${col},${a})`], [0.55, `rgba(${col},${a * 0.35})`], [1, `rgba(${col},0)`]]);
+  g.fillRect(-r, -r, r * 2, r * 2);
+}
+const shadowOf = (g, draw) => {
+  g.save();
+  g.translate(0.04, 0.05);
+  draw(g);
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  g.fill();
+  g.restore();
+};
+
 export const TOXIC = {
-  // Bolsa de residuos biológicos de estación, hinchada y rasgada
-  t_biobag(g, rnd, lw) {
-    halo(g, ACID, 0.35, 1.35);
+  // Bolsa de residuo biológico: plástico lechoso, contenido turbio abajo, nudo y precinto
+  t_biobag(g, rnd) {
+    haze(g);
     g.rotate(-0.25);
     const bag = (c) => {
       c.beginPath();
-      c.moveTo(-0.3, -0.72);
-      c.bezierCurveTo(-0.95, -0.55, -0.98, 0.6, -0.35, 0.85);
-      c.bezierCurveTo(0.1, 1.0, 0.85, 0.82, 0.88, 0.2);
-      c.bezierCurveTo(0.92, -0.4, 0.6, -0.62, 0.3, -0.72);
+      c.moveTo(-0.24, -0.66);
+      c.bezierCurveTo(-0.92, -0.5, -0.95, 0.55, -0.35, 0.84);
+      c.bezierCurveTo(0.1, 1.0, 0.82, 0.82, 0.86, 0.2);
+      c.bezierCurveTo(0.9, -0.4, 0.55, -0.58, 0.24, -0.66);
       c.closePath();
     };
+    shadowOf(g, bag);
     bag(g);
-    g.fillStyle = radial(g, -0.2, -0.1, 1.1, [[0, 'rgba(236,252,203,.95)'], [0.45, 'rgba(163,230,53,.8)'], [1, 'rgba(54,83,20,.95)']]);
+    g.fillStyle = radial(g, -0.25, -0.2, 1.2, [[0, '#ece6cf'], [0.55, '#c9c19e'], [1, '#6e6a4f']]);
     g.fill();
-    // Contenido turbio visto a través del plástico
     g.save();
     bag(g);
     g.clip();
-    for (let i = 0; i < 7; i++) {
-      circle(g, (rnd() - 0.5) * 1.2, 0.1 + rnd() * 0.7, 0.12 + rnd() * 0.16);
-      g.fillStyle = `rgba(63,98,18,${0.35 + rnd() * 0.3})`;
+    // contenido: líquido turbio verde pardo que llena la mitad inferior
+    g.beginPath();
+    g.moveTo(-1, 0.18);
+    g.quadraticCurveTo(0, 0.05, 1, 0.22);
+    g.lineTo(1, 1);
+    g.lineTo(-1, 1);
+    g.closePath();
+    g.fillStyle = 'rgba(92,104,38,.75)';
+    g.fill();
+    for (let i = 0; i < 6; i++) {
+      circle(g, (rnd() - 0.5) * 1.3, 0.35 + rnd() * 0.45, 0.06 + rnd() * 0.1);
+      g.fillStyle = 'rgba(52,58,20,.55)';
       g.fill();
     }
+    // pliegues del plástico
+    g.strokeStyle = 'rgba(255,255,255,.28)';
+    g.lineWidth = 0.035;
+    g.beginPath();
+    g.moveTo(-0.55, -0.35);
+    g.quadraticCurveTo(-0.3, 0, -0.5, 0.45);
+    g.moveTo(0.3, -0.4);
+    g.quadraticCurveTo(0.5, -0.05, 0.35, 0.3);
+    g.stroke();
+    grime(g, rnd, 5, -0.8, -0.5, 1.6, 1.3, ['rgba(80,70,40,.25)']);
     g.restore();
     bag(g);
-    gloss(g, -0.8, -0.6, 0.2, 0.4, 0.45);
-    // Cierre con abrazadera
-    rr(g, -0.38, -0.92, 0.76, 0.24, 0.08);
-    g.fillStyle = metal(g, '#52525b', '#e4e4e7', '#18181b', -0.38, -0.92, 0.38, -0.68);
+    ink(g);
+    // nudo con precinto
+    poly(g, [-0.2, -0.66, 0.2, -0.66, 0.12, -0.86, -0.12, -0.86]);
+    g.fillStyle = '#b5ad8a';
     g.fill();
-    line(g, [-0.3, -0.8, 0.3, -0.8], 'rgba(24,24,27,.6)', lw);
-    // Etiqueta amarilla con riesgo biológico
-    rr(g, -0.42, -0.35, 0.62, 0.55, 0.06);
-    g.fillStyle = '#facc15';
+    ink(g, 0.025);
+    rr(g, -0.17, -0.78, 0.34, 0.08, 0.03);
+    g.fillStyle = '#c2410c';
     g.fill();
-    biohazard(g, -0.11, -0.07, 0.2, '#111827', '#facc15');
-    // Desgarro con lodo saliendo
-    poly(g, [0.5, 0.45, 0.72, 0.4, 0.62, 0.6, 0.78, 0.66, 0.55, 0.7]);
-    g.fillStyle = '#1a2e05';
+    // etiqueta de riesgo biológico (descolorida)
+    rr(g, -0.48, -0.32, 0.56, 0.5, 0.05);
+    g.fillStyle = '#d6a91c';
     g.fill();
-    droplets(g, rnd, 0.68, 0.62, 0.7, 4, '#d9f99d');
-    bag(g);
-    stroke(g, 'rgba(217,249,157,.85)', lw * 1.3);
+    biohazard(g, -0.2, -0.07, 0.17, '#1c1a14', '#d6a91c');
+    // desgarro con lodo
+    poly(g, [0.48, 0.45, 0.7, 0.38, 0.6, 0.6, 0.76, 0.66, 0.52, 0.7]);
+    g.fillStyle = '#2f3410';
+    g.fill();
+    leak(g, rnd, 0.66, 0.6, 0.7, 3, 'rgba(132,150,52,.9)', 'rgba(220,230,160,.6)');
   },
 
-  // Cartucho presurizado de propelente (MMH) con fibra enrollada y válvula rota
-  t_canister(g, rnd, lw) {
-    halo(g, ACID, 0.3, 1.3);
+  // Bombona presurizada: verde oliva desconchado, banda de peligro y válvula arrancada
+  t_canister(g, rnd) {
+    haze(g);
     g.rotate(0.35);
-    const body = (c) => rr(c, -0.92, -0.42, 1.78, 0.84, 0.42);
+    const body = (c) => rr(c, -0.9, -0.4, 1.72, 0.8, 0.4);
+    shadowOf(g, body);
     body(g);
-    const gr = g.createLinearGradient(0, -0.42, 0, 0.42);
-    gr.addColorStop(0, '#f1f5f9');
-    gr.addColorStop(0.3, '#cbd5e1');
-    gr.addColorStop(0.75, '#64748b');
-    gr.addColorStop(1, '#1e293b');
+    g.fillStyle = cyl(g, -0.4, 0.4, '#4d5a2e', '#9aa86b', '#151a0b') ?? '#4d5a2e';
+    const gr = g.createLinearGradient(0, -0.4, 0, 0.4);
+    gr.addColorStop(0, '#8d9a5f');
+    gr.addColorStop(0.35, '#55622f');
+    gr.addColorStop(1, '#161b0b');
     g.fillStyle = gr;
     g.fill();
-    // Fibra enrollada en hélice
     g.save();
     body(g);
     g.clip();
-    g.strokeStyle = 'rgba(30,41,59,.28)';
-    g.lineWidth = lw * 0.8;
+    // banda de peligro gastada
+    g.fillStyle = '#b8901f';
+    g.fillRect(-0.18, -0.5, 0.36, 1);
+    g.strokeStyle = 'rgba(20,18,12,.85)';
+    g.lineWidth = 0.07;
     g.beginPath();
-    for (let x = -1.4; x < 1.2; x += 0.09) {
-      g.moveTo(x, -0.45);
-      g.lineTo(x + 0.35, 0.45);
+    for (let x = -0.5; x < 0.5; x += 0.15) {
+      g.moveTo(x, -0.5);
+      g.lineTo(x + 0.3, 0.5);
     }
     g.stroke();
-    // Franja verde de contenido tóxico
-    g.fillStyle = 'rgba(101,163,13,.9)';
-    g.fillRect(-0.92, 0.05, 1.8, 0.14);
+    chips(g, rnd, 9, -0.85, -0.35, 1.6, 0.7);
+    grime(g, rnd, 7, -0.9, -0.4, 1.7, 0.8);
+    // condensación en la parte baja
+    g.fillStyle = 'rgba(220,235,240,.12)';
+    g.fillRect(-0.9, 0.18, 1.8, 0.22);
     g.restore();
-    scorch(g, 0.6, -0.2, 0.45, 0.6);
-    // Rombo NFPA de cuatro cuadrantes
-    const D = [-0.35, -0.05, 0.2];
-    for (const [ox, oy, c] of [[0, -1, '#ef4444'], [-1, 0, '#3b82f6'], [1, 0, '#facc15'], [0, 1, '#f8fafc']]) {
-      const cx = D[0] + ox * D[2] * 0.5;
-      const cy = D[1] + oy * D[2] * 0.5;
-      poly(g, [cx, cy - D[2] * 0.5, cx + D[2] * 0.5, cy, cx, cy + D[2] * 0.5, cx - D[2] * 0.5, cy]);
-      g.fillStyle = c;
-      g.fill();
-    }
-    poly(g, [D[0], D[1] - D[2], D[0] + D[2], D[1], D[0], D[1] + D[2], D[0] - D[2], D[1]]);
-    stroke(g, '#0f172a', lw);
-    // Válvula de cabeza (con LED de alarma) y tubería partida
-    rr(g, -0.78, -0.42, 0.28, 0.2, 0.04);
-    g.fillStyle = '#334155';
-    g.fill();
-    rr(g, 0.84, -0.12, 0.14, 0.24, 0.03);
-    g.fillStyle = metal(g, '#a16207', '#fde68a', '#422006', 0.84, -0.12, 0.98, 0.12);
-    g.fill();
-    poly(g, [0.98, -0.07, 1.08, -0.1, 1.04, 0.02, 1.1, 0.08, 0.98, 0.07]);
-    g.fillStyle = '#78350f';
-    g.fill();
     body(g);
-    stroke(g, 'rgba(163,230,53,.8)', lw * 1.2);
+    ink(g);
+    // cuello y válvula rota
+    rr(g, 0.8, -0.16, 0.18, 0.32, 0.05);
+    g.fillStyle = metal(g, '#6b7280', '#e5e7eb', '#1f2937', 0.8, -0.16, 0.98, 0.16);
+    g.fill();
+    ink(g, 0.025);
+    // etiqueta de aviso roja colgando
+    poly(g, [0.92, 0.14, 1.02, 0.3, 0.86, 0.4, 0.78, 0.24]);
+    g.fillStyle = '#9f1d1d';
+    g.fill();
+    // escape de gas: chorro pálido en el cuello
+    leak(g, rnd, 1.0, 0.0, 0.1, 3, 'rgba(206,214,170,.55)', 'rgba(255,255,255,.35)');
   },
 
-  // Bidón de hidracina abollado con fuga lateral
-  t_drum(g, rnd, lw) {
-    halo(g, ACID, 0.3, 1.35);
+  // Bidón de 200 L: amarillo descolorido, aros, abolladura, óxido y lodo goteando
+  t_drum(g, rnd) {
+    haze(g);
     g.rotate(-0.3);
-    const body = (c) => rr(c, -0.6, -0.82, 1.2, 1.64, 0.14);
+    const body = (c) => {
+      c.beginPath();
+      c.moveTo(-0.5, -0.8);
+      c.lineTo(0.5, -0.8);
+      c.quadraticCurveTo(0.56, 0, 0.5, 0.8);
+      c.lineTo(-0.5, 0.8);
+      c.quadraticCurveTo(-0.4, 0.15, -0.56, 0.05); // abolladura en el costado
+      c.quadraticCurveTo(-0.56, -0.4, -0.5, -0.8);
+      c.closePath();
+    };
+    shadowOf(g, body);
     body(g);
-    g.fillStyle = cyl(g, -0.6, 0.6, '#3f6212', '#bef264', '#0f1a04');
+    const gr = g.createLinearGradient(-0.56, 0, 0.56, 0);
+    gr.addColorStop(0, '#5a4a16');
+    gr.addColorStop(0.3, '#b59a3a');
+    gr.addColorStop(0.55, '#8c7629');
+    gr.addColorStop(1, '#2e260b');
+    g.fillStyle = gr;
     g.fill();
     g.save();
     body(g);
     g.clip();
-    // Banda de peligro amarilla y negra
-    g.fillStyle = '#facc15';
-    g.fillRect(-0.6, -0.2, 1.2, 0.26);
-    g.strokeStyle = '#111827';
-    g.lineWidth = 0.08;
+    // aros de refuerzo
+    for (const y of [-0.38, 0.38]) {
+      g.fillStyle = 'rgba(30,24,8,.55)';
+      g.fillRect(-0.6, y - 0.05, 1.2, 0.1);
+      g.fillStyle = 'rgba(255,240,190,.25)';
+      g.fillRect(-0.6, y - 0.05, 1.2, 0.025);
+    }
+    // óxido que chorrea desde los aros
+    for (let i = 0; i < 6; i++) {
+      const x = -0.45 + rnd() * 0.9;
+      const y = rnd() < 0.5 ? -0.33 : 0.43;
+      const L = 0.12 + rnd() * 0.25;
+      g.fillStyle = 'rgba(120,53,15,.5)';
+      g.fillRect(x, y, 0.035 + rnd() * 0.03, L);
+    }
+    grime(g, rnd, 6, -0.55, -0.8, 1.1, 1.6);
+    chips(g, rnd, 6, -0.5, -0.75, 1, 1.5);
+    // trébol estarcido medio borrado
+    g.globalAlpha = 0.7;
+    trefoil(g, 0.05, 0, 0.18, '#1d1a0e');
+    g.globalAlpha = 1;
+    g.restore();
+    body(g);
+    ink(g);
+    // tapa superior
+    g.save();
+    g.scale(1, 0.25);
+    circle(g, 0, -3.2, 0.5);
+    g.fillStyle = metal(g, '#6b5a1e', '#d6c27a', '#2a230a', -0.5, -3.6, 0.5, -2.8);
+    g.fill();
+    ink(g, 0.05);
+    g.restore();
+    // grieta con lodo que gotea
+    poly(g, [0.42, 0.52, 0.52, 0.48, 0.5, 0.6]);
+    g.fillStyle = '#20240b';
+    g.fill();
+    leak(g, rnd, 0.52, 0.58, 0.3, 4, 'rgba(110,130,40,.92)', 'rgba(200,215,130,.55)');
+  },
+
+  // Módulo de nanitos: hexágono de grafito con la mirilla rota; el enjambre gris escapa
+  t_nano(g, rnd) {
+    haze(g, '160,170,160', 0.22);
+    const hex = [];
+    for (let i = 0; i < 6; i++) hex.push(Math.cos((i / 6) * TAU + Math.PI / 6) * 0.86, Math.sin((i / 6) * TAU + Math.PI / 6) * 0.86);
+    shadowOf(g, (c) => poly(c, hex));
+    poly(g, hex);
+    g.fillStyle = metal(g, '#3f4448', '#9aa3ab', '#0c0e10');
+    g.fill();
+    g.save();
+    poly(g, hex);
+    g.clip();
+    // paneles con juntas
+    g.strokeStyle = 'rgba(0,0,0,.45)';
+    g.lineWidth = 0.025;
     g.beginPath();
-    for (let x = -0.9; x < 0.8; x += 0.2) {
-      g.moveTo(x, 0.06);
-      g.lineTo(x + 0.26, -0.2);
+    for (let i = 0; i < 6; i++) {
+      g.moveTo(0, 0);
+      g.lineTo(hex[i * 2], hex[i * 2 + 1]);
     }
     g.stroke();
-    // Abolladura: sombra y pliegues
-    g.fillStyle = radial(g, 0.32, 0.42, 0.42, [[0, 'rgba(0,0,0,.55)'], [1, 'rgba(0,0,0,0)']]);
-    g.fillRect(-0.2, -0.1, 1, 1);
+    grime(g, rnd, 6, -0.8, -0.8, 1.6, 1.6, ['rgba(20,20,22,.3)', 'rgba(90,70,40,.22)']);
     g.restore();
-    line(g, [0.1, 0.3, 0.3, 0.42, 0.18, 0.6], 'rgba(236,252,203,.5)', lw);
-    // Costillas del bidón
-    for (const y of [-0.5, 0.42]) {
-      line(g, [-0.6, y, 0.6, y], 'rgba(15,26,4,.85)', 0.06);
-      line(g, [-0.6, y - 0.04, 0.6, y - 0.04], 'rgba(217,249,157,.35)', lw);
+    poly(g, hex);
+    ink(g);
+    // mirilla
+    circle(g, 0, 0, 0.46);
+    g.fillStyle = metal(g, '#5b6168', '#cbd2d9', '#15181b');
+    g.fill();
+    ink(g, 0.025);
+    circle(g, 0, 0, 0.36);
+    g.fillStyle = radial(g, -0.1, -0.1, 0.45, [[0, '#4b5154'], [1, '#141718']]);
+    g.fill();
+    // enjambre dentro (puntos grises) y cristal roto
+    for (let i = 0; i < 26; i++) {
+      const a = rnd() * TAU;
+      const d = rnd() * 0.32;
+      circle(g, Math.cos(a) * d, Math.sin(a) * d, 0.012 + rnd() * 0.012);
+      g.fillStyle = 'rgba(200,205,195,.65)';
+      g.fill();
     }
-    // Tapa y tapón
+    g.strokeStyle = 'rgba(230,240,240,.6)';
+    g.lineWidth = 0.02;
     g.beginPath();
-    g.ellipse(0, -0.82, 0.6, 0.12, 0, 0, TAU);
-    g.fillStyle = '#4d7c0f';
-    g.fill();
-    rr(g, 0.18, -0.92, 0.18, 0.1, 0.03);
-    g.fillStyle = '#d4d4d8';
-    g.fill();
-    text(g, 'N₂H₄', -0.1, -0.32, 0.18, '#ecfccb');
-    scorch(g, -0.45, 0.65, 0.5, 0.6);
-    // Fuga: grieta con chorro de líquido
-    poly(g, [0.52, 0.3, 0.6, 0.36, 0.56, 0.44]);
-    g.fillStyle = '#0f1a04';
-    g.fill();
-    halo(g, '#bef264', 0.7, 0.35, 0.62, 0.38);
-    droplets(g, rnd, 0.62, 0.38, 0.25, 5, '#d9f99d');
-    body(g);
-    stroke(g, 'rgba(190,242,100,.8)', lw * 1.2);
+    g.moveTo(0.05, -0.05);
+    g.lineTo(0.3, -0.25);
+    g.moveTo(0.05, -0.05);
+    g.lineTo(0.12, -0.34);
+    g.moveTo(0.05, -0.05);
+    g.lineTo(0.33, 0.05);
+    g.stroke();
+    // nanitos escapando por la rotura
+    for (let i = 0; i < 10; i++) {
+      const d = 0.4 + rnd() * 0.5;
+      const a = -0.6 + (rnd() - 0.5) * 0.7;
+      circle(g, Math.cos(a) * d, Math.sin(a) * d, 0.012 + rnd() * 0.012);
+      g.fillStyle = 'rgba(210,215,200,.7)';
+      g.fill();
+    }
+    rivets(g, [0.62, 0.36, -0.62, 0.36, 0, -0.72, 0, 0.72], 0.035, 'rgba(200,205,210,.6)');
   },
 
-  // Contenedor de nanoenjambre roto: la ventana estalló y el enjambre se escapa
-  t_nano(g, rnd, lw) {
-    halo(g, '#a3b18a', 0.3, 1.35);
-    const hex = regular(6, 0.82, Math.PI / 6);
-    poly(g, hex);
-    g.fillStyle = metal(g, '#3f3f46', '#a1a1aa', '#09090b');
+  // Esfera criogénica: paneles de aislante blanco sucio, escarcha y venteo de refrigerante
+  t_coolant(g, rnd) {
+    haze(g, '110,190,180', 0.26);
+    shadowOf(g, (c) => circle(c, 0, 0, 0.82));
+    circle(g, 0, 0, 0.82);
+    g.fillStyle = radial(g, -0.3, -0.35, 1.1, [[0, '#e7ecef'], [0.5, '#a8b3ba'], [1, '#2e383f']]);
     g.fill();
-    poly(g, hex);
-    shade(g, 0.4);
-    poly(g, regular(6, 0.66, Math.PI / 6));
-    stroke(g, 'rgba(0,0,0,.45)', lw * 1.2);
-    rivets(g, regular(6, 0.74, 0), 0.035);
-    // Ventana de cristal reventada (arriba-derecha)
-    circle(g, 0.12, -0.08, 0.4);
-    g.fillStyle = radial(g, 0.12, -0.08, 0.4, [[0, '#365314'], [0.7, '#1a2e05'], [1, '#0b1404']]);
-    g.fill();
-    cracks(g, rnd, 0.3, -0.25, 0.9, 5, 'rgba(236,252,203,.7)', lw * 0.8, (c) => circle(c, 0.12, -0.08, 0.4));
-    poly(g, [0.28, -0.42, 0.52, -0.28, 0.4, -0.12, 0.22, -0.2]);
-    g.fillStyle = '#020617';
-    g.fill();
-    circle(g, 0.12, -0.08, 0.4);
-    stroke(g, '#71717a', lw * 1.6);
-    // Enjambre: nube de micro-robots que sale en abanico
-    for (let i = 0; i < 46; i++) {
-      const d = 0.35 + rnd() * 0.75;
-      const a = -0.65 + (rnd() - 0.5) * (0.5 + d * 0.5);
-      const x = 0.32 + Math.cos(a) * d;
-      const y = -0.25 + Math.sin(a) * d;
-      circle(g, x, y, 0.012 + rnd() * 0.022 * (1.2 - d * 0.6));
-      g.fillStyle = rnd() < 0.25 ? '#ecfccb' : rnd() < 0.5 ? '#a3e635' : '#a1a1aa';
+    g.save();
+    circle(g, 0, 0, 0.82);
+    g.clip();
+    // costuras de los paneles de aislante
+    g.strokeStyle = 'rgba(40,50,58,.45)';
+    g.lineWidth = 0.03;
+    g.beginPath();
+    g.ellipse(0, 0, 0.82, 0.3, 0, 0, TAU);
+    g.moveTo(0, -0.82);
+    g.lineTo(0, 0.82);
+    g.ellipse(0, 0, 0.32, 0.82, 0, 0, TAU);
+    g.stroke();
+    // escarcha
+    for (let i = 0; i < 7; i++) {
+      circle(g, -0.2 + (rnd() - 0.5) * 1.1, 0.15 + (rnd() - 0.5) * 1.1, 0.06 + rnd() * 0.1);
+      g.fillStyle = 'rgba(245,250,252,.4)';
       g.fill();
     }
-    // Indicadores de estado (en fallo)
-    for (let i = 0; i < 3; i++) {
-      rr(g, -0.55 + i * 0.13, 0.42, 0.08, 0.05, 0.015);
-      g.fillStyle = i === 2 ? '#ef4444' : '#365314';
-      g.fill();
-    }
-    text(g, 'NX', -0.42, 0.25, 0.14, '#d4d4d8');
-    poly(g, hex);
-    stroke(g, 'rgba(163,230,53,.75)', lw * 1.2);
+    grime(g, rnd, 5, -0.8, -0.8, 1.6, 1.6, ['rgba(60,70,60,.22)', 'rgba(100,80,50,.18)']);
+    // panel arrancado: se ve el depósito interior verde azulado
+    poly(g, [0.18, -0.62, 0.55, -0.48, 0.48, -0.14, 0.12, -0.28]);
+    g.fillStyle = radial(g, 0.32, -0.38, 0.35, [[0, '#7fb3ad'], [1, '#2f4f4c']]);
+    g.fill();
+    g.restore();
+    circle(g, 0, 0, 0.82);
+    ink(g);
+    // boca de venteo con escarcha
+    rr(g, 0.32, -0.86, 0.22, 0.16, 0.04);
+    g.fillStyle = metal(g, '#6b7680', '#e2e8f0', '#1e293b', 0.32, -0.86, 0.54, -0.7);
+    g.fill();
+    ink(g, 0.025);
   },
 
-  // Tanque esférico de refrigerante (amoníaco) agrietado y escarchado
-  t_coolant(g, rnd, lw) {
-    halo(g, '#5eead4', 0.3, 1.35);
-    // Orejetas de anclaje
-    for (let i = 0; i < 3; i++) {
-      g.save();
-      g.rotate(i * (TAU / 3) + 0.4);
-      rr(g, 0.7, -0.1, 0.26, 0.2, 0.04);
-      g.fillStyle = metal(g, '#475569', '#cbd5e1', '#0f172a', 0.7, -0.1, 0.96, 0.1);
-      g.fill();
-      circle(g, 0.88, 0, 0.04);
-      g.fillStyle = '#0f172a';
-      g.fill();
-      g.restore();
+  // Residuos compactados: masa irregular de lodo con chatarra incrustada y charcos de producto
+  t_sludge(g, rnd) {
+    haze(g, '130,150,40', 0.34, 1.4);
+    const pts = [];
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * TAU;
+      const r = 0.82 + Math.sin(a * 3 + 1) * 0.08 + (rnd() - 0.5) * 0.14;
+      pts.push(Math.cos(a) * r, Math.sin(a) * r * 0.9);
     }
-    circle(g, 0, 0, 0.8);
-    g.fillStyle = radial(g, -0.3, -0.3, 1.1, [[0, '#f0fdfa'], [0.3, '#94a3b8'], [0.75, '#334155'], [1, '#0f172a']]);
+    shadowOf(g, (c) => poly(c, pts));
+    poly(g, pts);
+    g.fillStyle = radial(g, -0.3, -0.35, 1.2, [[0, '#6f6a47'], [0.55, '#3c3a24'], [1, '#12120a']]);
     g.fill();
-    // Cordón de soldadura ecuatorial
-    g.beginPath();
-    g.ellipse(0, 0, 0.8, 0.22, 0.4, 0, Math.PI);
-    stroke(g, 'rgba(15,23,42,.6)', 0.05);
-    g.beginPath();
-    g.ellipse(0, 0, 0.8, 0.22, 0.4, 0, Math.PI);
-    stroke(g, 'rgba(226,232,240,.35)', lw);
-    // Franja verde-azulada del circuito de amoníaco
     g.save();
-    circle(g, 0, 0, 0.8);
+    poly(g, pts);
     g.clip();
-    g.fillStyle = 'rgba(20,184,166,.55)';
-    g.fillRect(-1, 0.32, 2, 0.12);
-    g.restore();
-    text(g, 'NH₃', -0.18, 0.12, 0.2, '#e2e8f0');
-    // Grieta escarchada de la que sale el gas
-    g.save();
-    circle(g, 0, 0, 0.8);
-    g.clip();
-    g.fillStyle = radial(g, 0.4, -0.52, 0.5, [[0, 'rgba(240,253,250,.95)'], [0.4, 'rgba(153,246,228,.6)'], [1, 'rgba(153,246,228,0)']]);
-    g.fillRect(-0.2, -1, 1.2, 1);
-    g.restore();
-    cracks(g, rnd, 0.42, -0.56, 0.8, 4, 'rgba(15,118,110,.85)', lw * 1.1, (c) => circle(c, 0, 0, 0.8));
-    // Cristales de hielo
-    g.strokeStyle = 'rgba(240,253,250,.9)';
-    g.lineWidth = lw * 0.8;
+    // chatarra incrustada: chapas, una lata, un tubo
     for (let i = 0; i < 6; i++) {
-      const x = 0.25 + rnd() * 0.4;
-      const y = -0.7 + rnd() * 0.35;
-      const s = 0.04 + rnd() * 0.04;
-      g.beginPath();
-      for (let k = 0; k < 3; k++) {
-        const a = (k * Math.PI) / 3;
-        g.moveTo(x - Math.cos(a) * s, y - Math.sin(a) * s);
-        g.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s);
-      }
-      g.stroke();
-    }
-    circle(g, 0, 0, 0.8);
-    stroke(g, 'rgba(94,234,212,.75)', lw * 1.2);
-  },
-
-  // Aglomerado de lodo tóxico congelado con chatarra atrapada
-  t_sludge(g, rnd, lw) {
-    halo(g, ACID, 0.3, 1.35);
-    const pts = jag(rnd, 13, 0.28);
-    poly(g, pts);
-    g.fillStyle = radial(g, -0.3, -0.3, 1.2, [[0, '#65a30d'], [0.45, '#3f4f12'], [1, '#141a05']]);
-    g.fill();
-    g.save();
-    poly(g, pts);
-    g.clip();
-    // Chatarra atrapada: tornillo, trozo de panel y cable
-    g.save();
-    g.translate(0.4, -0.45);
-    g.rotate(0.7);
-    rr(g, -0.04, -0.2, 0.08, 0.4, 0.02);
-    g.fillStyle = metal(g, '#71717a', '#e4e4e7', '#18181b', -0.04, -0.2, 0.04, 0.2);
-    g.fill();
-    poly(g, regular(6, 0.08, 0).map((v, i) => v + (i % 2 ? -0.2 : 0)));
-    g.fill();
-    g.restore();
-    poly(g, [-0.75, 0.25, -0.4, 0.15, -0.35, 0.45, -0.7, 0.55]);
-    g.fillStyle = '#1e3a8a';
-    g.fill();
-    line(g, [-0.62, 0.2, -0.55, 0.52], 'rgba(147,197,253,.6)', lw);
-    line(g, [0.1, 0.85, 0.3, 0.55, 0.55, 0.6], '#ef4444', 0.045);
-    // Bolsas de ácido brillante
-    for (const [x, y, r] of [[-0.3, -0.25, 0.22], [0.35, 0.2, 0.18], [-0.1, 0.45, 0.13]]) {
-      circle(g, x, y, r);
-      g.fillStyle = radial(g, x - r * 0.3, y - r * 0.3, r * 1.2, [[0, '#ecfccb'], [0.4, ACID], [1, '#365314']]);
-      g.fill();
-      circle(g, x - r * 0.35, y - r * 0.35, r * 0.25);
-      g.fillStyle = 'rgba(255,255,255,.6)';
-      g.fill();
-    }
-    // Burbujas en la superficie
-    g.strokeStyle = 'rgba(217,249,157,.55)';
-    g.lineWidth = lw * 0.9;
-    for (let i = 0; i < 8; i++) {
-      circle(g, (rnd() - 0.5) * 1.4, (rnd() - 0.5) * 1.4, 0.03 + rnd() * 0.05);
-      g.stroke();
-    }
-    g.restore();
-    poly(g, pts);
-    shade(g, 0.35);
-    poly(g, pts);
-    stroke(g, 'rgba(163,230,53,.75)', lw * 1.3);
-  },
-
-  // Generador radioisotópico (RTG) partido: aletas radiales y pastillas expuestas
-  t_rtg(g, rnd, lw) {
-    halo(g, '#facc15', 0.35, 1.4);
-    // 8 aletas de disipación (una arrancada)
-    for (let i = 0; i < 8; i++) {
+      const x = (rnd() - 0.5) * 1.2;
+      const y = (rnd() - 0.5) * 1.1;
       g.save();
-      g.rotate((i / 8) * TAU + 0.2);
-      if (i === 3) {
-        let stub = [0.42, -0.09, 0.6, -0.07, 0.6, 0.07, 0.42, 0.09];
-        stub = torn(rnd, stub, 1, 4, 0.06);
-        poly(g, stub);
-      } else {
-        poly(g, [0.42, -0.09, 0.97, -0.05, 0.97, 0.05, 0.42, 0.09]);
-      }
-      g.fillStyle = metal(g, '#3f3f46', '#d4d4d8', '#09090b', 0.42, -0.09, 0.97, 0.09);
+      g.translate(x, y);
+      g.rotate(rnd() * TAU);
+      poly(g, [-0.12, -0.06, 0.14, -0.08, 0.12, 0.07, -0.1, 0.08]);
+      g.fillStyle = ['#7b7f84', '#8a5a2b', '#5c6b73'][i % 3];
       g.fill();
       g.restore();
     }
-    // Cuerpo central
-    circle(g, 0, 0, 0.5);
-    g.fillStyle = metal(g, '#52525b', '#e4e4e7', '#18181b');
+    rr(g, -0.5, 0.2, 0.42, 0.08, 0.03);
+    g.fillStyle = '#9ca3af';
     g.fill();
-    circle(g, 0, 0, 0.5);
-    shade(g, 0.45);
-    rivets(g, regular(8, 0.44, 0.2), 0.03, 'rgba(24,24,27,.8)');
-    // Tapa reventada: pastillas de combustible incandescentes
-    circle(g, 0, 0, 0.32);
-    g.fillStyle = '#0c0a04';
-    g.fill();
-    for (const [x, y] of [[0, 0], [0.15, 0.08], [-0.14, 0.09], [0.02, -0.16], [-0.12, -0.08], [0.14, -0.09], [0, 0.17]]) {
-      circle(g, x, y, 0.075);
-      g.fillStyle = radial(g, x - 0.02, y - 0.02, 0.09, [[0, '#fefce8'], [0.4, '#facc15'], [1, '#a16207']]);
+    // charcos de producto tóxico (brillo apagado)
+    for (let i = 0; i < 3; i++) {
+      const x = (rnd() - 0.5) * 0.9;
+      const y = (rnd() - 0.5) * 0.8;
+      g.save();
+      g.translate(x, y);
+      g.scale(1, 0.65);
+      circle(g, 0, 0, 0.12 + rnd() * 0.08);
+      g.fillStyle = radial(g, -0.04, -0.04, 0.2, [[0, 'rgba(196,214,110,.9)'], [0.6, 'rgba(110,130,40,.85)'], [1, 'rgba(50,60,20,.8)']]);
       g.fill();
+      g.restore();
     }
-    cracks(g, rnd, 0.2, -0.2, 0.6, 3, 'rgba(250,204,21,.7)', lw, (c) => circle(c, 0, 0, 0.5));
-    // Placa con trébol de radiación
-    circle(g, -0.34, 0.33, 0.13);
-    g.fillStyle = '#facc15';
-    g.fill();
-    trefoil(g, -0.34, 0.33, 0.1, '#111827');
-    scorch(g, 0.4, 0.35, 0.45, 0.7);
-    circle(g, 0, 0, 0.5);
-    stroke(g, 'rgba(250,204,21,.75)', lw * 1.3);
+    // sombra propia
+    g.fillStyle = radial(g, -0.5, -0.55, 2, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.5)']]);
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+    poly(g, pts);
+    ink(g);
   },
 
-  // Haz de barras de combustible gastado, partido: brillo Cherenkov en los cortes
-  t_rod(g, rnd, lw) {
-    halo(g, '#2dd4bf', 0.35, 1.4);
+  // Generador de radioisótopos: cuerpo cilíndrico con aletas, placa de radiación y núcleo
+  t_rtg(g, rnd) {
+    haze(g, '214,170,40', 0.3);
+    // aletas de disipación (8)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      g.save();
+      g.rotate(a);
+      poly(g, [0.42, -0.07, 0.95, -0.04, 0.95, 0.04, 0.42, 0.07]);
+      g.fillStyle = metal(g, '#4b4f54', '#b6bcc2', '#121417', 0.42, -0.07, 0.95, 0.07);
+      g.fill();
+      ink(g, 0.02);
+      g.restore();
+    }
+    shadowOf(g, (c) => circle(c, 0, 0, 0.5));
+    circle(g, 0, 0, 0.5);
+    g.fillStyle = radial(g, -0.15, -0.18, 0.7, [[0, '#7a7f84'], [0.6, '#3f4347'], [1, '#141618']]);
+    g.fill();
+    g.save();
+    circle(g, 0, 0, 0.5);
+    g.clip();
+    grime(g, rnd, 5, -0.5, -0.5, 1, 1);
+    g.restore();
+    circle(g, 0, 0, 0.5);
+    ink(g);
+    // placa con trébol
+    circle(g, 0, 0, 0.3);
+    g.fillStyle = '#b8901f';
+    g.fill();
+    ink(g, 0.02);
+    trefoil(g, 0, 0, 0.22, '#1c1a12');
+    // ranura del núcleo: calor rojizo apagado
+    rr(g, -0.08, 0.34, 0.16, 0.08, 0.03);
+    g.fillStyle = '#c2410c';
+    g.fill();
+  },
+
+  // Barras de combustible gastado: haz de 5 barras de circonio con rejillas, una doblada
+  t_rod(g, rnd) {
+    haze(g, '70,180,165', 0.3);
     g.rotate(-0.55);
     const rods = [-0.36, -0.18, 0, 0.18, 0.36];
-    for (const [i, y] of rods.entries()) {
-      const x0 = -0.92 + rnd() * 0.12 + (i % 2) * 0.06;
-      const x1 = 0.92 - rnd() * 0.12 - ((i + 1) % 2) * 0.06;
-      rr(g, x0, y - 0.075, x1 - x0, 0.15, 0.05);
-      const gr = g.createLinearGradient(0, y - 0.075, 0, y + 0.075);
-      gr.addColorStop(0, '#e2e8f0');
-      gr.addColorStop(0.35, '#94a3b8');
-      gr.addColorStop(1, '#1e293b');
+    shadowOf(g, (c) => rr(c, -0.95, -0.46, 1.9, 0.92, 0.12));
+    rods.forEach((y, i) => {
+      const bend = i === 4 ? 0.12 : 0;
+      g.save();
+      g.translate(0, y);
+      g.rotate(bend);
+      rr(g, -0.92, -0.075, 1.84, 0.15, 0.07);
+      const gr = g.createLinearGradient(0, -0.075, 0, 0.075);
+      gr.addColorStop(0, '#c7ccd1');
+      gr.addColorStop(0.45, '#7d848b');
+      gr.addColorStop(1, '#22272b');
       g.fillStyle = gr;
       g.fill();
-      // Extremos partidos con pastillas expuestas
-      for (const x of [x0, x1]) {
-        circle(g, x, y, 0.07);
-        g.fillStyle = radial(g, x, y, 0.09, [[0, '#f0fdfa'], [0.45, '#2dd4bf'], [1, '#134e4a']]);
-        g.fill();
-      }
-    }
-    // Rejillas espaciadoras
-    for (const x of [-0.35, 0.3]) {
-      rr(g, x - 0.06, -0.48, 0.12, 0.96, 0.03);
-      g.fillStyle = metal(g, '#52525b', '#d4d4d8', '#18181b', x - 0.06, -0.48, x + 0.06, 0.48);
+      ink(g, 0.02);
+      // extremo con resplandor Cherenkov (azul verdoso, suave)
+      circle(g, 0.9, 0, 0.065);
+      g.fillStyle = radial(g, 0.9, 0, 0.09, [[0, '#d5f5f0'], [0.5, '#4fb3a6'], [1, 'rgba(30,90,85,.6)']]);
       g.fill();
-      for (const y of rods) line(g, [x - 0.06, y, x + 0.06, y], 'rgba(24,24,27,.6)', lw * 0.8);
+      g.restore();
+    });
+    // rejillas espaciadoras
+    for (const x of [-0.55, 0.05, 0.6]) {
+      rr(g, x - 0.06, -0.48, 0.12, 0.96, 0.03);
+      g.fillStyle = metal(g, '#5b6168', '#cdd3d9', '#16191c', x - 0.06, -0.48, x + 0.06, 0.48);
+      g.fill();
+      ink(g, 0.02);
     }
-    scorch(g, 0.1, 0.1, 0.55, 0.55);
-    // Etiqueta de radiación en la rejilla
-    circle(g, -0.35, -0.6, 0.12);
-    g.fillStyle = '#facc15';
-    g.fill();
-    trefoil(g, -0.35, -0.6, 0.09, '#111827');
-    halo(g, '#5eead4', 0.6, 0.45, 0.85, 0);
-    halo(g, '#5eead4', 0.6, 0.45, -0.85, 0);
+    // manchas de quemado y óxido
+    g.save();
+    rr(g, -0.95, -0.46, 1.9, 0.92, 0.12);
+    g.clip();
+    grime(g, rnd, 6, -0.9, -0.45, 1.8, 0.9, ['rgba(40,30,20,.3)', 'rgba(120,53,15,.25)']);
+    g.restore();
   },
 };

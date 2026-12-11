@@ -458,12 +458,16 @@ body.no-flash .hud__flash { display: none; }
   border: 1px solid var(--line-2); border-radius: 14px; pointer-events: none;
   box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  transition: opacity .22s ease, transform .22s ease, border-color .3s;
-  animation: tut-in .4s cubic-bezier(.2, .8, .2, 1);
+  --tx: 0px;
+  transform: translateX(var(--tx));
+  transform-origin: top center;
+  transition: opacity .45s cubic-bezier(.2, .8, .2, 1), transform .45s cubic-bezier(.2, .8, .2, 1), border-color .3s;
 }
 .tut[hidden] { display: none; }
-.tut.is-out { opacity: 0; transform: translateY(-6px); }
-@keyframes tut-in { from { opacity: 0; transform: translateY(-8px); } }
+/* entrada: parte de arriba, más pequeña y transparente → llega a su tamaño y posición */
+.tut.is-enter { opacity: 0; transform: translateX(var(--tx)) translateY(-14px) scale(.92); transition: none; }
+/* salida: se desvanece subiendo y encogiendo un poco */
+.tut.is-leave { opacity: 0; transform: translateX(var(--tx)) translateY(-10px) scale(.96); transition-duration: .38s; transition-timing-function: ease-in; }
 .tut button { pointer-events: auto; }
 .tut__head { display: flex; align-items: center; gap: 9px; }
 .tut__step { font: 600 11px var(--font-mono); letter-spacing: .14em; color: var(--accent); min-width: 34px; }
@@ -473,9 +477,6 @@ body.no-flash .hud__flash { display: none; }
 .tut__dots i.is-now { background: linear-gradient(90deg, var(--accent), rgba(148, 163, 184, .25)); }
 .tut__skip { background: none; border: 0; color: var(--ink-3); font: 500 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; padding: 4px 2px; }
 .tut__skip:hover { color: var(--ink); }
-.tut__icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
-.tut__icon i { width: 9px; height: 2px; background: var(--ink-2); border-radius: 2px; }
-.tut.is-min .tut__icon i { box-shadow: 0 0 0 0 transparent; height: 9px; width: 9px; background: none; border: 2px solid var(--ink-2); border-radius: 2px; }
 .tut__body { display: grid; gap: 4px; transition: opacity .2s; }
 .tut__title { font: 700 15px/1.25 var(--font-ui); color: var(--ink); letter-spacing: .01em; }
 .tut__text { margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ink-2); }
@@ -497,11 +498,8 @@ body.no-flash .hud__flash { display: none; }
 .tut__prev { padding: 6px 10px; font-size: 13px; line-height: 1; }
 .tut__end { display: none; gap: 6px; flex-wrap: wrap; }
 .tut[data-state="end"] .tut__end { display: flex; }
-.tut[data-state="end"] .tut__skip, .tut[data-state="end"] .tut__icon, .tut[data-state="end"] .tut__goal { display: none; }
+.tut[data-state="end"] .tut__skip, .tut[data-state="end"] .tut__goal { display: none; }
 .tut[data-state="end"] .tut__step { color: var(--ok, #34d399); }
-/* minimizada: solo la cabecera y el progreso (deja ver el juego) */
-.tut.is-min .tut__body { display: none; }
-.tut.is-min .tut__foot .tut__btn--ghost { display: none; }
 /* en el tutorial la píldora de oleada no aplica */
 .is-tut [data-hud="wavePill"] { visibility: hidden; }
 /* elemento del HUD que el paso explica: se resalta con un halo que late */
@@ -512,9 +510,7 @@ body.no-flash .hud__flash { display: none; }
 }
 /* tablet vertical y celular: arriba, a todo lo ancho, compacta */
 @media (max-width: 900px), (orientation: portrait) {
-  .tut { left: 50%; top: calc(74px + var(--sat, 0px)); width: min(460px, 94vw); transform: translateX(-50%); }
-  .tut.is-out { transform: translate(-50%, -6px); }
-  @keyframes tut-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+  .tut { left: 50%; top: calc(74px + var(--sat, 0px)); width: min(460px, 94vw); --tx: -50%; }
 }
 @media (max-width: 640px) {
   .tut { top: calc(66px + var(--sat, 0px)); padding: 8px 10px 8px; gap: 4px; border-radius: 12px; }
@@ -526,3 +522,21 @@ body.no-flash .hud__flash { display: none; }
 /* en el tutorial, los rótulos de hito (¡GENIAL!…) no tapan las instrucciones */
 .is-tut .ms { display: none; }
 .is-tut .hud-combo { top: auto; bottom: calc(120px + var(--sab, 0px)); }
+
+/* Chip del paso: queda cuando la tarjeta informativa se oculta (paso y progreso); al
+   tocarlo vuelve a abrir la tarjeta */
+.tut-chip {
+  position: absolute; left: calc(14px + var(--sal, 0px)); top: calc(118px + var(--sat, 0px));
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 5px; border-radius: 99px;
+  background: rgba(6, 10, 26, .82); border: 1px solid var(--line-2); color: var(--ink-2);
+  font: 600 10.5px var(--font-mono); letter-spacing: .1em; cursor: pointer; pointer-events: auto;
+}
+.tut-chip[hidden] { display: none; }
+.tut-chip i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #031018; font-style: normal; font-weight: 800; }
+.tut-chip.is-pop { animation: tut-chip-in .35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tut-chip-in { from { opacity: 0; transform: translateY(-6px) scale(.9); } }
+@media (max-width: 900px), (orientation: portrait) {
+  .tut-chip { left: 50%; top: calc(74px + var(--sat, 0px)); transform: translateX(-50%); }
+  @keyframes tut-chip-in { from { opacity: 0; transform: translate(-50%, -6px) scale(.9); } }
+}
+@media (max-width: 640px) { .tut-chip { top: calc(66px + var(--sat, 0px)); } }

@@ -164,6 +164,12 @@ const HZ = {
     [76, 83, 88].forEach((n, i) => voice(WET, t + i * 0.04, { wave: 'sine', n: e.gain ? n : n - 5, fm: [2, 1.5, 0.2], d: 0.35, vol: 0.05, pan: p }));
     voice(DRY, t, { wave: 'noise', flt: ['highpass', 3500], d: 0.15, vol: 0.08, pan: p });
   },
+  // activación de un especial (0,3 s antes de su efecto): aviso propio de cada uno
+  charge: (t, p, e) => {
+    const f = { volatile: [180, 520], shrapnel: [900, 1500], splitter: [140, 90], energy: [600, 1800] }[e.sp] ?? [300, 600];
+    voice(DRY, t, { wave: e.sp === 'energy' ? 'square' : 'sawtooth', f: f[0], f2: f[1], pt: 0.28, flt: ['lowpass', 2400, 0, 0, 2], d: 0.3, vol: 0.035, pan: p });
+    if (e.sp === 'splitter') crack(t + 0.12, 700, 0.05, 0.12, p);
+  },
   leak: (t, p, e) => voice(DRY, t, { wave: 'noise', flt: ['bandpass', (TOX[e.id]?.hiss ?? 1600) * 1.4, 0, 0, 2], a: 0.01, d: 0.3, vol: 0.06, pan: p }),
 };
 
@@ -210,6 +216,16 @@ export const SFX = {
     if (!ok() || !gate('absorb', 0.03)) return;
     const n = ladder(Math.min(combo, 24));
     (ABSORB[kind] ?? ABSORB.normal)(now(), n, panOf(x));
+  },
+  // Golpe contra el planeta: retumbo grave proporcional al tamaño (con tope de simultáneos)
+  planetHit(x, r = 0.015, cls) {
+    if (!ok() || !gate('planetHit', 0.08, 3)) return;
+    const s = Math.max(0.6, Math.min(2, (r / 0.02) * (cls === 'large' ? 1.15 : 1)));
+    const t = now();
+    const p = panOf(x);
+    boom(t, 75 - s * 15, 0.25 + s * 0.25, 0.18 + s * 0.12, p, WET);
+    voice(DRY, t, { wave: 'noise', flt: ['lowpass', 1800 - s * 400, 200, 0.3, 1], d: 0.2 + s * 0.15, vol: 0.05 + s * 0.03, pan: p });
+    if (s > 1.3) rumble(t + 0.05, 0.6, 0.2, p, 900);
   },
   burn(x) {
     if (!ok() || !gate('burn', 0.06)) return;

@@ -134,7 +134,7 @@ export function launch(d, chain, by = 'carom') {
 function impact(G, d) {
   d.dead = true;
   const harmful = d.type.heavy || d.type.hazard;
-  emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color });
+  emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color, special: d.special, d });
   if (harmful) damage(G, d.x, d.y, true);
   // el casco se parte contra el planeta (sus trozos rebotan) y el núcleo estalla
   if (d.type.id === 'hulk') shatterHulk(G, d, 'impact');

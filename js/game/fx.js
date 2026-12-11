@@ -249,16 +249,24 @@ export function initFx() {
     burst(e.x, e.y, e.color, 6, 0.14, 0.011, 0.4);
     if (e.kind === 'legendary' || e.kind === 'ancient') ring(e.x, e.y, e.color, 0.008, 0.18, 0.5, 0.004);
   });
-  // Expulsar: la pieza se destruye al cruzar el borde de la órbita
-  on('expel', (e) => (BREAK[e.kind] ?? BREAK.normal)(e));
+  // Expulsar: la pieza se destruye al cruzar el borde de la órbita. Un meteoro especial no:
+  // la roca se queda un instante activando su habilidad (hazardfx.js) y su efecto la remata
+  on('expel', (e) => {
+    if (e.kind === 'meteor' && e.d?.special) return;
+    (BREAK[e.kind] ?? BREAK.normal)(e);
+  });
   // Cae al planeta: se quema en la atmósfera
   on('burn', (e) => {
     burst(e.x, e.y, '#fb923c', 6, 0.08, 0.01, 0.4);
     burst(e.x, e.y, e.color, 3, 0.06, 0.008, 0.3);
   });
   // Un peligro o un casco choca contra el planeta: su destrucción + golpe rojo
+  // Choca contra el planeta: la pieza se rompe EN la superficie (punto de contacto); la
+  // reacción del planeta (destello, onda, quemadura, eyecta) la dibuja planethit.js
   on('impact', (e) => {
-    (BREAK[e.kind] ?? BREAK.normal)(e);
-    ring(e.x, e.y, '#fb7185', 0.01, 0.3, 0.6, 0.01);
+    if (e.kind === 'meteor' && e.special) return; // su habilidad es la reacción
+    const r0 = Math.hypot(e.x, e.y) || 1;
+    const R = (e.d?.r ?? 0) * 0.3 + Math.min(r0, 1);
+    (BREAK[e.kind] ?? BREAK.normal)({ ...e, x: (e.x / r0) * R, y: (e.y / r0) * R, vx: 0, vy: 0 });
   });
 }
