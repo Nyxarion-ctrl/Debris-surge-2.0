@@ -1,0 +1,301 @@
+// Animaciones de las MEJORAS ACTIVAS (power-ups), cada una acorde a lo que hace.
+// Se dibujan en coordenadas de mundo alrededor de la nave (renderer → drawPowerFx).
+//   field       campo amplio  · bobinas que giran en el borde del campo y motas que caen en
+//                               espiral hacia la nave (el campo atrae más lejos)
+//   shield      escudo        · burbuja de celdas hexagonales con un brillo que la recorre;
+//                               no caduca: dura hasta el próximo golpe
+//   overcharge  pulso infinito· el anillo de energía arde dorado y crepitan rayos alrededor
+//   slow        crono-lento   · esfera de reloj con marcas y una aguja que gira despacio, y
+//                               ondas violetas lentas desde el planeta (el tiempo va a la mitad)
+//   double      ×2 puntos     · insignia «×2» dorada que orbita la nave y chispas que suben
+// Las mejoras con tiempo muestran un arco de cuenta atrás de su color junto a la nave, que
+// parpadea en los últimos 2 s; al terminar, un anillo de su color se deshace.
+// (El escudo planetario se dibuja en el planeta: renderer → drawPlanetShield.)
+import { BALANCE as B } from '../config/balance.js';
+import { on } from '../core/events.js';
+import { glowDot } from './sprites.js';
+import { ring, burst } from './particles.js';
+import { TAU } from './physics.js';
+
+const COL = { field: '#22d3ee', shield: '#34d399', overcharge: '#fde047', slow: '#c084fc', double: '#f59e0b', planet: '#60a5fa' };
+const TIMED = ['field', 'overcharge', 'slow', 'double'];
+const hash = (n) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+let G = null;
+export function initPowerFx(game) {
+  G = game;
+  // al caducar una mejora con tiempo: anillo de su color que se deshace alrededor de la nave
+  on('modEnd', (src) => {
+    const id = typeof src === 'string' && src.startsWith('pu:') ? src.slice(3) : null;
+    if (!id || !COL[id] || !G?.sat) return;
+    const s = G.sat;
+    ring(s.x, s.y, COL[id], B.sat.r * G.ES * 2, 0.12, 0.45, 0.004);
+    burst(s.x, s.y, COL[id], 8, 0.12, 0.005, 0.45);
+  });
+}
+
+const active = (id) => G.mods.find((m) => m.src === `pu:${id}`);
+
+export function drawPowerFx(ctx, game, rt, lw) {
+  G = game;
+  if (!G.mods.length) return;
+  const s = G.sat;
+  const Rs = B.sat.r * G.ES;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  let m;
+  if ((m = active('field'))) drawField(ctx, s, rt, lw, m);
+  if ((m = active('slow'))) drawSlow(ctx, s, Rs, rt, lw, m);
+  if ((m = active('overcharge'))) drawOver(ctx, s, Rs, rt, lw, m);
+  if ((m = active('double'))) drawDouble(ctx, s, Rs, rt, lw, m);
+  if ((m = active('shield'))) drawShield(ctx, s, Rs, rt, lw, m);
+  // arcos de cuenta atrás (uno por mejora con tiempo, en anillos sucesivos)
+  let k = 0;
+  for (const id of TIMED) {
+    const mm = active(id);
+    if (!mm || !Number.isFinite(mm.dur)) continue;
+    const R = Rs * (4.15 + k * 0.5);
+    k++;
+    const f = Math.max(0, mm.t / mm.dur);
+    const blink = mm.t < 2 ? 0.45 + 0.55 * Math.abs(Math.sin(rt * 9)) : 1;
+    ctx.globalAlpha = 0.22 * blink;
+    ctx.strokeStyle = COL[id];
+    ctx.lineWidth = lw * 2;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, R, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 0.9 * blink;
+    ctx.lineWidth = lw * 2.4;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, R, -Math.PI / 2, -Math.PI / 2 + f * TAU);
+    ctx.stroke();
+    // punta brillante del arco
+    const a = -Math.PI / 2 + f * TAU;
+    const g = lw * 7;
+    ctx.globalAlpha = blink;
+    ctx.drawImage(glowDot(COL[id]), s.x + Math.cos(a) * R - g, s.y + Math.sin(a) * R - g, g * 2, g * 2);
+  }
+  ctx.restore();
+}
+
+const deploy = (m) => Math.min(1, (m.age ?? 1) / 0.4);
+const ease = (x) => 1 - (1 - x) ** 3;
+
+// CAMPO AMPLIO: tres bobinas que giran en el borde del campo y motas que caen en espiral
+function drawField(ctx, s, rt, lw, m) {
+  const fr = G.fieldR;
+  const d = ease(deploy(m));
+  const c = COL.field;
+  ctx.strokeStyle = c;
+  for (let i = 0; i < 3; i++) {
+    const a = rt * 1.2 + (i * TAU) / 3;
+    ctx.globalAlpha = 0.55 * d;
+    ctx.lineWidth = lw * 3;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, fr * d, a, a + 0.5);
+    ctx.stroke();
+    ctx.globalAlpha = 0.25 * d;
+    ctx.lineWidth = lw * 1.2;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, fr * 0.9 * d, -a, -a + 0.35);
+    ctx.stroke();
+  }
+  // motas atraídas: entran desde el borde girando hacia la nave
+  for (let i = 0; i < 12; i++) {
+    const p = (rt * 0.55 + hash(i)) % 1;
+    const a = hash(i * 3.7) * TAU + p * 2.2;
+    const r = fr * (1 - p * 0.75) * d;
+    const g = lw * (3 + 3 * (1 - p));
+    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8;
+    ctx.drawImage(glowDot(c), s.x + Math.cos(a) * r - g, s.y + Math.sin(a) * r - g, g * 2, g * 2);
+  }
+  // pulso suave del borde
+  const k = (rt * 0.8) % 1;
+  ctx.globalAlpha = (1 - k) * 0.3 * d;
+  ctx.lineWidth = lw * 1.5;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, fr * (0.85 + k * 0.2), 0, TAU);
+  ctx.stroke();
+}
+
+// ESCUDO: burbuja de celdas hexagonales, brillo que la recorre y destellos; se despliega
+// creciendo al recogerlo
+function drawShield(ctx, s, Rs, rt, lw, m) {
+  const d = ease(deploy(m));
+  const R = Rs * 2.6 * (0.6 + 0.4 * d);
+  const c = COL.shield;
+  ctx.globalAlpha = 0.18 * d;
+  ctx.drawImage(glowDot(c), s.x - R * 1.15, s.y - R * 1.15, R * 2.3, R * 2.3);
+  // celdas hexagonales (recortadas a la burbuja)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, R, 0, TAU);
+  ctx.clip();
+  const h = R * 0.36;
+  ctx.strokeStyle = c;
+  ctx.lineWidth = lw;
+  for (let q = -3; q <= 3; q++) {
+    for (let r = -3; r <= 3; r++) {
+      const cx = s.x + h * 1.5 * q;
+      const cy = s.y + h * Math.sqrt(3) * (r + q / 2);
+      const dist = Math.hypot(cx - s.x, cy - s.y) / R;
+      if (dist > 1.1) continue;
+      // las celdas del borde se ven más (curvatura) y una ola de brillo las recorre
+      const wave = 0.5 + 0.5 * Math.sin(rt * 3 - dist * 5 + q);
+      ctx.globalAlpha = d * (0.08 + dist * 0.22 + wave * 0.12);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        ctx.lineTo(cx + Math.cos(a) * h * 0.92, cy + Math.sin(a) * h * 0.92);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // contorno y brillo que gira
+  ctx.strokeStyle = c;
+  ctx.globalAlpha = (0.55 + 0.2 * Math.sin(rt * 4)) * d;
+  ctx.lineWidth = lw * 2.2;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, R, 0, TAU);
+  ctx.stroke();
+  const a = rt * 1.6;
+  ctx.strokeStyle = '#d1fae5';
+  ctx.globalAlpha = 0.85 * d;
+  ctx.lineWidth = lw * 3;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, R, a, a + 0.7);
+  ctx.stroke();
+  // destello en la parte iluminada
+  const tw = Math.max(0, Math.sin(rt * 2.3));
+  if (tw > 0.2) {
+    const g = R * 0.25 * tw;
+    ctx.globalAlpha = tw * 0.7 * d;
+    ctx.drawImage(glowDot('#ecfdf5'), s.x - R * 0.55 - g, s.y - R * 0.55 - g, g * 2, g * 2);
+  }
+}
+
+// PULSO INFINITO: el anillo de energía arde dorado y crepitan rayos a su alrededor
+function drawOver(ctx, s, Rs, rt, lw, m) {
+  const d = ease(deploy(m));
+  const c = COL.overcharge;
+  const er = Rs * 3.4;
+  ctx.strokeStyle = c;
+  ctx.globalAlpha = (0.55 + 0.3 * Math.sin(rt * 10)) * d;
+  ctx.lineWidth = lw * 4;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, er, 0, TAU);
+  ctx.stroke();
+  ctx.globalAlpha = 0.25 * d;
+  ctx.lineWidth = lw * 10;
+  ctx.stroke();
+  // rayos: cambian de forma ~12 veces por segundo
+  const f = Math.floor(rt * 12);
+  ctx.strokeStyle = '#fef9c3';
+  ctx.lineWidth = lw * 1.4;
+  for (let i = 0; i < 3; i++) {
+    if (hash(f * 3 + i) < 0.35) continue;
+    const a0 = hash(f * 7 + i * 13) * TAU;
+    ctx.globalAlpha = 0.9 * d;
+    ctx.beginPath();
+    for (let k = 0; k <= 5; k++) {
+      const a = a0 + k * 0.12;
+      const r = er * (1 + (hash(f + i * 5 + k) - 0.5) * 0.35);
+      const x = s.x + Math.cos(a) * r;
+      const y = s.y + Math.sin(a) * r;
+      if (k) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // chispas que saltan del anillo
+  for (let i = 0; i < 6; i++) {
+    const p = (rt * 1.8 + hash(i)) % 1;
+    const a = hash(i * 9.1) * TAU + rt * 0.5;
+    const r = er * (1 + p * 0.5);
+    const g = lw * 4 * (1 - p);
+    ctx.globalAlpha = (1 - p) * d;
+    ctx.drawImage(glowDot(c), s.x + Math.cos(a) * r - g, s.y + Math.sin(a) * r - g, g * 2, g * 2);
+  }
+}
+
+// CRONO-LENTO: esfera de reloj alrededor de la nave (marcas y aguja lenta) y ondas
+// violetas que salen despacio del planeta: todo el debris va a la mitad
+function drawSlow(ctx, s, Rs, rt, lw, m) {
+  const d = ease(deploy(m));
+  const c = COL.slow;
+  const R = Rs * 3.0;
+  ctx.strokeStyle = c;
+  ctx.lineWidth = lw * 1.4;
+  ctx.globalAlpha = 0.5 * d;
+  ctx.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU - rt * 0.15;
+    const L = i % 3 ? 0.88 : 0.8;
+    ctx.moveTo(s.x + Math.cos(a) * R * L, s.y + Math.sin(a) * R * L);
+    ctx.lineTo(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R);
+  }
+  ctx.stroke();
+  // aguja que barre despacio con estela
+  const h = rt * 0.9;
+  for (let k = 0; k < 5; k++) {
+    ctx.globalAlpha = (0.8 - k * 0.15) * d;
+    ctx.lineWidth = lw * (2.2 - k * 0.3);
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    const a = h - k * 0.08;
+    ctx.lineTo(s.x + Math.cos(a) * R * 0.95, s.y + Math.sin(a) * R * 0.95);
+    ctx.stroke();
+  }
+  // ondas lentas desde el planeta (el anillo de juego respira en violeta)
+  for (let i = 0; i < 2; i++) {
+    const k = (rt * 0.18 + i * 0.5) % 1;
+    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.22 * d;
+    ctx.lineWidth = lw * 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, B.geo.ringIn + (B.geo.escape - B.geo.ringIn) * k, 0, TAU);
+    ctx.stroke();
+  }
+}
+
+// ×2 PUNTOS: insignia dorada «×2» que orbita la nave y chispas que suben
+function drawDouble(ctx, s, Rs, rt, lw, m) {
+  const d = ease(deploy(m));
+  const c = COL.double;
+  const a = rt * 1.3;
+  const R = Rs * 3.0;
+  const bx = s.x + Math.cos(a) * R;
+  const by = s.y + Math.sin(a) * R;
+  const g = Rs * 1.1 * (1 + 0.1 * Math.sin(rt * 6));
+  ctx.globalAlpha = 0.6 * d;
+  ctx.drawImage(glowDot(c), bx - g, by - g, g * 2, g * 2);
+  // texto en píxeles de pantalla (las fuentes no admiten tamaños por debajo de 1 px)
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.scale(lw, lw);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = d;
+  ctx.font = '800 13px "Space Grotesk", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(40,20,0,.8)';
+  ctx.strokeText('×2', 0, 0.5);
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText('×2', 0, 0.5);
+  ctx.restore();
+  // chispas doradas que suben desde la nave
+  for (let i = 0; i < 7; i++) {
+    const p = (rt * 0.7 + hash(i)) % 1;
+    const x = s.x + (hash(i * 5.3) - 0.5) * Rs * 3;
+    const y = s.y + Rs - p * Rs * 4;
+    const gg = lw * 3.5 * (1 - p * 0.5);
+    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8 * d;
+    ctx.drawImage(glowDot(i % 2 ? '#fde68a' : c), x - gg, y - gg, gg * 2, gg * 2);
+  }
+}

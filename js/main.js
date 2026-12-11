@@ -33,6 +33,7 @@ import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
+import { initPowerFx } from './game/pufx.js';
 import { drainPlanets } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
@@ -314,6 +315,7 @@ async function start() {
   initShipFx(G);
   initCargo(G);
   initHazardFx(G);
+  initPowerFx(G);
   initPlanetHits(G);
   initAbsorb(G);
   await step(0.92, 's5');

@@ -13,9 +13,9 @@ import { drawAbility } from './abilities.js';
 import { drawCargo, phantomGun, titanGuns } from './cargo.js';
 import { drawAbsorb } from './absorb.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
-import { hasMod } from './modifiers.js';
 import { rgba } from './color.js';
 import { drawHazardFx } from './hazardfx.js';
+import { drawPowerFx } from './pufx.js';
 import { drawHazardMarks } from './hazardmarks.js';
 import { drawPowerupMarks } from './pumarks.js';
 import { damageAnim } from './art/hulkfrag.js';
@@ -117,6 +117,8 @@ export function createRenderer(canvas, G) {
         }
         world();
         drawPlayer(ctx, rt);
+        world();
+        drawPowerFx(ctx, G, rt, 1 / G.S); // mejoras activas (pufx.js)
         world();
         drawCargo(ctx, rt, 1 / G.S, M.k);
       } else if (G.death) {
@@ -325,41 +327,67 @@ export function createRenderer(canvas, G) {
     ctx.globalAlpha = 1;
   }
 
-  // Escudo planetario activo: cúpula de energía alrededor del planeta. Dos arcos y un
-  // destello que la recorre (barato); parpadea en sus últimos 3 s.
+  // Escudo planetario activo: cúpula de energía de celdas hexagonales alrededor del planeta,
+  // con un brillo que la recorre y ondas que suben por ella. No caduca: dura hasta el
+  // próximo impacto (scoring.damage la consume). Se despliega creciendo al activarse.
   function drawPlanetShield(ctx, rt) {
     const m = G.mods.find((x) => 'pshield' in x.mods);
     if (!m) return;
     const lw = 1 / G.S;
-    const R = (G.planetR ?? GEO.planetR) * 1.22;
-    const born = Math.min(1, (m.dur - m.t) / 0.35); // se despliega al activarse
-    const blink = m.t < 3 ? 0.55 + 0.45 * Math.sin(rt * 14) : 1;
-    const a = born * blink;
+    const R0 = (G.planetR ?? GEO.planetR) * 1.22;
+    const born = Math.min(1, (m.age ?? 1) / 0.5);
+    const e = 1 - (1 - born) ** 3;
+    const R = R0 * (0.8 + 0.2 * e);
+    const a = e;
     world();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a * 0.22;
     const gs = R * 1.25;
     ctx.drawImage(glowDot('#60a5fa'), -gs, -gs, gs * 2, gs * 2);
-    ctx.globalAlpha = a * (0.5 + 0.12 * Math.sin(rt * 2.4));
-    ctx.strokeStyle = '#60a5fa';
-    ctx.lineWidth = lw * 2;
+    // celdas hexagonales (más visibles hacia el borde, como una cúpula curva)
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(0, 0, R * (0.85 + 0.15 * born), 0, TAU);
-    ctx.stroke();
-    ctx.globalAlpha = a * 0.3;
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.arc(0, 0, R * 0.62, 0, TAU, true);
+    ctx.clip();
+    const h = R * 0.16;
+    ctx.strokeStyle = '#93c5fd';
     ctx.lineWidth = lw;
+    for (let q = -7; q <= 7; q++) {
+      for (let r = -7; r <= 7; r++) {
+        const cx = h * 1.5 * q;
+        const cy = h * Math.sqrt(3) * (r + q / 2);
+        const dist = Math.hypot(cx, cy) / R;
+        if (dist > 1.08 || dist < 0.55) continue;
+        const wave = 0.5 + 0.5 * Math.sin(rt * 2.2 - dist * 9 + Math.atan2(cy, cx) * 2);
+        ctx.globalAlpha = a * (0.05 + (dist - 0.55) * 0.5 + wave * 0.12);
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * TAU;
+          ctx.lineTo(cx + Math.cos(ang) * h * 0.9, cy + Math.sin(ang) * h * 0.9);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = a * (0.55 + 0.12 * Math.sin(rt * 2.4));
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = lw * 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, R * 0.93, 0, TAU);
+    ctx.arc(0, 0, R, 0, TAU);
     ctx.stroke();
-    // destello que recorre la cúpula
-    const h = rt * 0.9;
-    ctx.globalAlpha = a * 0.85;
+    // dos destellos que recorren la cúpula en sentidos opuestos
     ctx.strokeStyle = '#dbeafe';
-    ctx.lineWidth = lw * 2.4;
+    ctx.lineWidth = lw * 2.6;
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 0, R, h, h + 0.55);
-    ctx.stroke();
+    for (const [h0, sp] of [[0, 0.9], [Math.PI, -0.6]]) {
+      const hh = h0 + rt * sp;
+      ctx.globalAlpha = a * 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, hh, hh + 0.5);
+      ctx.stroke();
+    }
     ctx.lineCap = 'butt';
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -448,14 +476,6 @@ export function createRenderer(canvas, G) {
     // Estela de iones (debajo de la nave)
     const [ax, ay, spread] = nozzle();
     drawTrail(ctx, sk, B.sat.r * G.ES * 0.55, rt, ax, ay, spread, modelOf(sk).engines.length ? s.rot : null);
-
-    if (hasMod(G, 'shield')) {
-      ctx.strokeStyle = rgba('#34d399', 0.55 + 0.25 * Math.sin(rt * 6));
-      ctx.lineWidth = lw * 2.2;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, B.sat.r * G.ES * 2.6, 0, TAU);
-      ctx.stroke();
-    }
 
     // Absorción propia de la nave: lo que entra por debajo del casco
     world();

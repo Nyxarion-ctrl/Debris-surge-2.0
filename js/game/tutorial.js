@@ -13,7 +13,7 @@
 // Contabilidad exacta: cada pieza que coloca un paso lleva su etiqueta (d.tutId). Solo esas
 // cuentan: nada generado por otros sistemas, duplicado o ajeno a la etapa altera el progreso.
 //
-//   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 carambola (~30 piezas, por
+//   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 carambola (hasta 80 piezas, por
 //   tandas) · 5 saturación · 6 peligros · 7 casco pesado · 8 núcleo · 9 mejoras · 10 habilidad
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
@@ -21,6 +21,7 @@ import { t } from '../core/i18n.js';
 import { spawn, pickOf, TYPES } from './entities.js';
 
 const GEO = B.geo;
+const CAROM_N = 80; // piezas que puede traer el paso 4 (carambola), en tandas
 const SKIP_AFTER = 25; // s hasta ofrecer «Saltar paso» si un paso se resiste
 const ENTER = 450; // ms de la animación de entrada de la tarjeta
 const LEAVE = 380; // ms de la animación de salida
@@ -109,14 +110,14 @@ const STEPS = [
     hud: 'energy',
   },
   {
-    // ~30 piezas en tandas de 5, agrupadas para que choquen entre sí
+    // hasta 80 piezas en tandas de 5, agrupadas para que choquen entre sí
     id: 'carom',
     setup() { T.spawned = 0; cluster(); },
     need: 2,
     cur: () => T.c.carom,
-    tick() { if (alive(isCol).length < 3 && T.spawned < 30) cluster(); },
+    tick() { if (alive(isCol).length < 3 && T.spawned < CAROM_N) cluster(); },
     target: () => mark(nearest(alive(isCol))),
-    goal: () => `${Math.min(2, T.c.carom)}/2 · ${Math.min(30, T.spawned)}/30`,
+    goal: () => `${Math.min(2, T.c.carom)}/2 · ${Math.min(CAROM_N, T.spawned)}/${CAROM_N}`,
   },
   {
     id: 'sat',
