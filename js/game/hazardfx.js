@@ -17,7 +17,7 @@
 //   sludge goterones de lodo pesado · rtg ondas de radiación · rod campo radiactivo
 import { BALANCE as B } from '../config/balance.js';
 import { emit, on } from '../core/events.js';
-import { burst, ring, cloud, shard } from './particles.js';
+import { burst, ring, cloud, shard, chunkify } from './particles.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
@@ -30,6 +30,8 @@ const SHARDS = []; // esquirlas peligrosas de los meteoros 'shrapnel'
 const ARCS = []; // arcos de descarga de los meteoros 'energy'
 const ZONES = []; // peligros de área de los tóxicos (esporas, frío, radiación, ondas)
 const GLOBS = []; // gotas dañinas de los tóxicos (ácido, lodo, nanitos)
+const PELLETS = []; // proyectiles de los meteoros al romperse: empujan (o queman) piezas
+const SOOT = []; // nubes de hollín del meteoro carbonáceo: frenan las piezas que atrapan
 
 const CLASSES = {
   small: { r: 0.72, mass: 0.45, speed: 1.35, spin: 1.8, wob: [0.012, 2.6] },
@@ -41,6 +43,8 @@ const SPECIALS = [['volatile', 1], ['shrapnel', 0.8], ['splitter', 1], ['energy'
 export function initHazardFx(game) {
   G = game;
   on('expel', (e) => e.d && destroyed(e.d));
+  // roto por un choque (chemistry.js): misma habilidad o efecto que al expulsarlo
+  on('shatter', (e) => e.d && destroyed(e.d));
   // un meteoro especial que choca contra el planeta también suelta su habilidad (hacia fuera)
   on('impact', (e) => e.d && destroyed(e.d, true));
 }
@@ -50,6 +54,8 @@ export function clearHazardFx() {
   PENDING.length = 0;
   ZONES.length = 0;
   GLOBS.length = 0;
+  PELLETS.length = 0;
+  SOOT.length = 0;
   if (G?.sat) G.sat.frz = 0;
 }
 
@@ -131,6 +137,7 @@ export function updateHazardFx(dt) {
     if (d.armT > 0 && (d.armT -= dt) <= 0 && !d.dead && d.state !== 'absorbing') detonate(d);
   }
   updateToxic(dt);
+  updateMeteorFx(dt);
   // esquirlas peligrosas
   const s = G.sat;
   const sr = B.sat.r * G.ES * 0.8;
@@ -203,6 +210,10 @@ function detonate(d) {
 // Destrucción: arranca la activación (atPlanet: chocó contra el planeta)
 function destroyed(d, atPlanet = false) {
   if (d.type?.group === 'toxic' && !d.spent && TOX_SP[d.type.id]) return toxicDestroyed(d, atPlanet);
+  if (d.type?.group === 'meteor' && !d.special && !d.spent && !atPlanet && !d.fragment) {
+    d.spent = true;
+    return meteorEffect(d);
+  }
   if (!d.special || d.spent) return;
   d.spent = true;
   const sn = snap(d);
@@ -217,8 +228,11 @@ function destroyed(d, atPlanet = false) {
   emit('hz', { k: 'charge', x: sn.x, sp: d.special });
 }
 
+const SP_HOT = { volatile: '#ef4444', shrapnel: '#e2e8f0', splitter: '#fb923c', energy: '#67e8f9' };
 function fire(s) {
   if (s.tox) return toxicRelease(s);
+  // la roca se parte en trozos de su dibujo con el borde del color de su habilidad
+  chunkify(s, { hot: SP_HOT[s.special], speed: 0.22 });
   switch (s.special) {
     case 'volatile':
       volatileFx(s);
@@ -454,6 +468,246 @@ function split(d) {
   emit('hz', { k: 'split', x: d.x });
 }
 
+// ─── EFECTO PROPIO DE CADA METEORO AL ROMPERSE (sin especial) ───────────────────────
+// No hiere a la nave: actúa sobre las PIEZAS del anillo, a favor del jugador si sabe usarlo
+// (las piezas que salen despedidas cuentan como carambola de la misma cadena).
+//   pebble    lluvia de cóndrulos: 6 perdigones hacia dentro que empujan lo que tocan
+//   iron      onda magnética: empuja hacia fuera las piezas cercanas
+//   pallasite cristales de olivino que atraviesan hasta 3 piezas cada uno
+//   carbon    nube de hollín que frena y retiene las piezas (más fáciles de recoger)
+//   comet     escarcha: congela un momento las piezas cercanas (quietas, con hielo encima)
+//   magma     goterones de lava que funden la chatarra ligera que tocan (puntúa)
+//   binary    se separa en sus dos lóbulos, que salen como dos bolas de demolición
+//   bolide    onda de choque grande que barre el anillo hacia fuera
+const MFX_COL = { h_pebble: '#e7e5e4', h_iron: '#fde68a', h_pallasite: '#d9e29a', h_carbon: '#57534e', h_comet: '#e0f2fe', h_magma: '#f97316', h_binary: '#a8a29e', h_bolide: '#fb923c' };
+
+function meteorEffect(d) {
+  const id = d.type.id;
+  const chain = d.chain || newChain(G);
+  const x = d.x;
+  const y = d.y;
+  const base = Math.atan2(-y, -x); // hacia dentro del anillo
+  const pel = (n, spread, v, r, k, extra = {}) => {
+    for (let i = 0; i < n; i++) {
+      const a = base + (n > 1 ? (i - (n - 1) / 2) * spread : 0) + rand(-0.05, 0.05);
+      const sp = v * rand(0.85, 1.15);
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r, t: 0, life: 1.6, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra });
+    }
+  };
+  switch (id) {
+    case 'h_pebble':
+      pel(6, 0.16, 0.42, 0.0045, 'pebble');
+      break;
+    case 'h_iron': {
+      const R = 0.14;
+      for (const o of G.debris) {
+        if (o === d || o.dead || o.state !== 'orbit') continue;
+        if (radialImpulse(o, x, y, R, 0.35) > 0) launch(o, chain, 'meteor');
+      }
+      ring(x, y, '#fde68a', 0.01, R / 0.28, 0.28, 0.006);
+      ring(x, y, '#e5e7eb', 0.01, R / 0.45, 0.45, 0.003);
+      break;
+    }
+    case 'h_pallasite':
+      pel(4, 0.28, 0.5, 0.004, 'crystal', { pierce: 3, life: 1.3 });
+      break;
+    case 'h_carbon':
+      SOOT.push({ x, y, vx: Math.cos(base) * 0.05, vy: Math.sin(base) * 0.05, r: 0.02, R: 0.1, t: 0, life: 3 });
+      break;
+    case 'h_comet': {
+      const R = 0.13;
+      for (const o of G.debris) {
+        if (o === d || o.dead || o.state !== 'orbit' || o.type.id === 'hulk') continue;
+        if (Math.hypot(o.x - x, o.y - y) < R) {
+          o.iceT = 1.8;
+          o.vx *= 0.15;
+          o.vy *= 0.15;
+        }
+      }
+      ring(x, y, '#e0f2fe', 0.01, R / 0.35, 0.35, 0.005);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        shard(x, y, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.005, '#f0f9ff', 'sliver', 0.5, true);
+      }
+      break;
+    }
+    case 'h_magma':
+      pel(5, 0.3, 0.26, 0.0065, 'lava', { life: 1.9 });
+      break;
+    case 'h_binary':
+      pel(2, 0.55, 0.32, 0.011, 'lobe', { pierce: 2, life: 1.8 });
+      break;
+    case 'h_bolide': {
+      const R = 0.24;
+      for (const o of G.debris) {
+        if (o === d || o.dead || o.state !== 'orbit') continue;
+        if (radialImpulse(o, x, y, R, 0.5) > 0) launch(o, chain, 'meteor');
+      }
+      ring(x, y, '#fb923c', 0.01, R / 0.3, 0.3, 0.012);
+      ring(x, y, '#fff7ed', 0.01, R / 0.5, 0.5, 0.005);
+      emit('hzShake', 0.2);
+      break;
+    }
+  }
+  emit('hz', { k: 'mfx', x, id });
+}
+
+function updateMeteorFx(dt) {
+  for (const p of PELLETS) {
+    p.t += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    const f = Math.exp(-(p.k === 'lava' ? 0.9 : 0.5) * dt);
+    p.vx *= f;
+    p.vy *= f;
+    p.rot += p.vr * dt;
+    if (p.k === 'lava' && Math.random() < dt * 10) burst(p.x, p.y, '#fb923c', 1, 0.03, 0.006, 0.35);
+    for (const o of G.debris) {
+      if (o.dead || o.state !== 'orbit' || p.hit.has(o)) continue;
+      const dx = o.x - p.x;
+      const dy = o.y - p.y;
+      if (dx * dx + dy * dy > (o.r + p.r) ** 2) continue;
+      p.hit.add(o);
+      // la lava funde la chatarra ligera; lo demás sale empujado
+      if (p.k === 'lava' && (o.type.cat === 'normal' || o.type.cat === 'satellite')) {
+        burst(o.x, o.y, '#fdba74', 8, 0.15, 0.007, 0.45);
+        cloud(o.x, o.y, 0, 0, 0.005, o.r * 2.5, '#3f2a20', 1, 0.35);
+        onDestroy(G, o);
+      } else if (o.type.id === 'hulk') {
+        p.life = 0; // rebota en el casco
+        burst(p.x, p.y, '#e2e8f0', 4, 0.2, 0.005, 0.25);
+      } else {
+        const L = Math.hypot(p.vx, p.vy) || 1;
+        const k = (p.k === 'lobe' ? 0.28 : 0.12) / o.mass;
+        o.vx += (p.vx / L) * k;
+        o.vy += (p.vy / L) * k;
+        launch(o, p.chain, 'meteor');
+        burst(p.x, p.y, MFX_COL[`h_${p.k}`] ?? '#e7e5e4', 3, 0.15, 0.005, 0.25);
+        emit('clank', { x: p.x, y: p.y });
+      }
+      if (p.pierce-- <= 0) {
+        p.life = 0;
+        break;
+      }
+    }
+  }
+  if (PELLETS.length) for (let i = PELLETS.length - 1; i >= 0; i--) if (PELLETS[i].t >= PELLETS[i].life) PELLETS.splice(i, 1);
+  for (const z of SOOT) {
+    z.t += dt;
+    z.x += z.vx * dt;
+    z.y += z.vy * dt;
+    z.r += (z.R - z.r) * Math.min(1, dt * 3);
+    const f = Math.exp(-3 * dt);
+    for (const o of G.debris) {
+      if (o.dead || o.state !== 'orbit' || o.ballistic) continue;
+      if (Math.hypot(o.x - z.x, o.y - z.y) < z.r) {
+        o.vx *= f;
+        o.vy *= f;
+      }
+    }
+  }
+  if (SOOT.length) for (let i = SOOT.length - 1; i >= 0; i--) if (SOOT[i].t >= SOOT[i].life) SOOT.splice(i, 1);
+  // piezas congeladas por la escarcha del cometa: casi quietas mientras dura
+  for (const o of G.debris) {
+    if (!(o.iceT > 0)) continue;
+    if (o.dead) {
+      o.iceT = 0;
+      continue;
+    }
+    o.iceT -= dt;
+    const f = Math.exp(-6 * dt);
+    o.vx *= f;
+    o.vy *= f;
+    o.held = true; // el anillo no lo arrastra mientras está helado
+  }
+}
+
+const PEL = {
+  pebble: ['#d6d3d1', '#78716c'],
+  crystal: ['#ecfccb', '#a3a843'],
+  lava: ['#fde68a', '#ea580c'],
+  lobe: ['#a8a29e', '#44403c'],
+};
+function drawMeteorFx2(ctx, rt, lw) {
+  if (!PELLETS.length && !SOOT.length && !G.debris.some((o) => o.iceT > 0)) return;
+  // hollín: nube oscura que se arremolina (mezcla normal, oscurece)
+  ctx.globalCompositeOperation = 'source-over';
+  for (const z of SOOT) {
+    const fade = Math.min(1, z.t * 3) * Math.min(1, (z.life - z.t) * 1.5);
+    for (let i = 0; i < 5; i++) {
+      const a = rt * 0.5 + i * 1.26;
+      const g = z.r * (0.75 + 0.1 * Math.sin(rt + i));
+      ctx.globalAlpha = fade * 0.38;
+      ctx.drawImage(glowDot('#1c1917'), z.x + Math.cos(a) * z.r * 0.4 - g, z.y + Math.sin(a) * z.r * 0.4 - g, g * 2, g * 2);
+    }
+    ctx.fillStyle = '#a8a29e';
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.4 + rt * 0.7;
+      const dd = z.r * (0.2 + 0.7 * ((i * 0.37) % 1));
+      ctx.globalAlpha = fade * 0.6;
+      ctx.fillRect(z.x + Math.cos(a) * dd - lw, z.y + Math.sin(a) * dd - lw, lw * 2, lw * 2);
+    }
+  }
+  // perdigones: roca sombreada (o cristal / lava incandescente) que gira, con estela
+  for (const p of PELLETS) {
+    const fade = Math.min(1, (p.life - p.t) * 3);
+    const [cl, cd] = PEL[p.k];
+    const hot = p.k === 'lava' || p.k === 'crystal';
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = fade * (hot ? 0.6 : 0.25);
+    ctx.strokeStyle = cd;
+    ctx.lineWidth = p.r * 1.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x - p.vx * 0.1, p.y - p.vy * 0.1);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    if (hot) {
+      const g = p.r * 3;
+      ctx.drawImage(glowDot(cd), p.x - g, p.y - g, g * 2, g * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = fade;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      const rr = p.r * (p.k === 'crystal' ? (i % 2 ? 0.55 : 1.15) : 0.85 + 0.15 * Math.sin(i * 2.7));
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    const gr = ctx.createRadialGradient(-p.r * 0.35, -p.r * 0.35, 0, 0, 0, p.r * 1.1);
+    gr.addColorStop(0, cl);
+    gr.addColorStop(1, cd);
+    ctx.fillStyle = gr;
+    ctx.fill();
+    ctx.restore();
+  }
+  // escarcha sobre las piezas congeladas
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = '#f0f9ff';
+  ctx.lineWidth = lw * 1.2;
+  for (const o of G.debris) {
+    if (!(o.iceT > 0) || o.dead) continue;
+    const k = Math.min(1, o.iceT);
+    ctx.globalAlpha = k * 0.4;
+    const g = o.r * 1.6;
+    ctx.drawImage(glowDot('#bae6fd'), o.x - g, o.y - g, g * 2, g * 2);
+    ctx.globalAlpha = k * 0.85;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + o.rot;
+      ctx.moveTo(o.x + Math.cos(a) * o.r * 0.8, o.y + Math.sin(a) * o.r * 0.8);
+      ctx.lineTo(o.x + Math.cos(a) * o.r * 1.3, o.y + Math.sin(a) * o.r * 1.3);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 // ─── PELIGRO DE DESTRUCCIÓN DE LOS TÓXICOS ──────────────────────────────────────────
 // Cada residuo, al destruirse (expulsado, desintegrado o contra el planeta), sigue la misma
 // secuencia que los meteoros especiales: aviso propio de 0,38 s en su sitio (tiembla, se
@@ -491,7 +745,7 @@ const inward = (s) => (s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x));
 
 function toxicRelease(s) {
   // rotura visual y sonido del residuo (fx.js y audio: evento propio)
-  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox });
+  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox, type: s.type, variant: s.variant });
   const base = inward(s);
   const L = TOXIC[s.tox];
   switch (s.tox) {
@@ -743,11 +997,11 @@ function drawToxicHazards(ctx, rt, lw) {
     const r = z.r;
     if (z.k === 'spore' || z.k === 'cryo') {
       const col = z.k === 'spore' ? '#7d8f2a' : '#5fb8a8';
-      for (let i = 0; i < 5; i++) {
-        const a = rt * (z.k === 'spore' ? 0.6 : -0.4) + i * 1.26;
-        const d = r * 0.45;
-        const g = r * (0.7 + 0.15 * Math.sin(rt * 1.7 + i));
-        ctx.globalAlpha = fade * 0.42;
+      for (let i = 0; i < 3; i++) {
+        const a = rt * (z.k === 'spore' ? 0.6 : -0.4) + i * 2.09;
+        const d = r * 0.4;
+        const g = r * (0.78 + 0.15 * Math.sin(rt * 1.7 + i));
+        ctx.globalAlpha = fade * 0.5;
         ctx.drawImage(glowDot(col), z.x + Math.cos(a) * d - g, z.y + Math.sin(a) * d - g, g * 2, g * 2);
       }
       // motas: esporas que flotan o cristales de hielo que destellan
@@ -884,6 +1138,7 @@ export function drawHazardFx(ctx, rt, lw) {
   }
   if (PENDING.length) drawPending(ctx, rt, lw);
   if (ZONES.length || GLOBS.length || G.sat?.frz > 0) drawToxicHazards(ctx, rt, lw);
+  drawMeteorFx2(ctx, rt, lw);
   ctx.globalCompositeOperation = 'lighter';
   // esquirlas peligrosas: púa incandescente con estela
   ctx.lineCap = 'round';

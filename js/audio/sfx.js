@@ -177,6 +177,28 @@ const HZ = {
     voice(DRY, t, { wave: e.sp === 'energy' ? 'square' : 'sawtooth', f: f[0], f2: f[1], pt: 0.28, flt: ['lowpass', 2400, 0, 0, 2], d: 0.3, vol: 0.035, pan: p });
     if (e.sp === 'splitter') crack(t + 0.12, 700, 0.05, 0.12, p);
   },
+  // efecto propio de cada meteoro al romperse (hazardfx.meteorEffect)
+  mfx: (t, p, e) => {
+    switch (e.id) {
+      case 'h_pebble': for (let i = 0; i < 5; i++) crack(t + i * 0.025, R(1800, 2600), 0.02, 0.06, p); break;
+      case 'h_iron': voice(WET, t, { wave: 'sine', f: 660, fm: [3.1, 2, 0.4], d: 0.5, vol: 0.05, pan: p }); boom(t, 90, 0.25, 0.2, p); break;
+      case 'h_pallasite': [88, 93, 98].forEach((n, i) => bell(t + i * 0.05, n, 0.4, 0.035, p)); break;
+      case 'h_carbon': rumble(t, 0.5, 0.18, p, 900); break;
+      case 'h_comet': for (let i = 0; i < 8; i++) voice(DRY, t + i * 0.02, { wave: 'noise', flt: ['highpass', 6000], d: 0.02, vol: 0.05, pan: p }); voice(WET, t, { wave: 'sine', f: 2600, f2: 1800, pt: 0.4, d: 0.45, vol: 0.03, pan: p }); break;
+      case 'h_magma': hiss(t, 1800, 0.5, 0.07, p, WET); boom(t, 70, 0.3, 0.22, p); break;
+      case 'h_binary': crack(t, 700, 0.06, 0.2, p); crack(t + 0.07, 900, 0.05, 0.15, p); break;
+      case 'h_bolide': boom(t, 50, 0.8, 0.45, p, WET); rumble(t, 0.7, 0.28, p, 1600); break;
+    }
+  },
+  // química de los choques (chemistry.js)
+  chem: (t, p, e) => {
+    const s = Math.min(1.5, 0.6 + e.j * 2);
+    if (e.sub === 'rock') { crack(t, 1100, 0.05, 0.18 * s, p); boom(t, 110, 0.2, 0.15 * s, p); }
+    else if (e.sub === 'clang') { voice(WET, t, { wave: 'triangle', f: 340, fm: [2.7, 3, 0.3], d: 0.45, vol: 0.06 * s, pan: p }); crack(t, 2600, 0.03, 0.1, p); }
+    else if (e.sub === 'pierce') { voice(DRY, t, { wave: 'noise', flt: ['bandpass', 2200, 0, 0, 2], a: 0.005, d: 0.35, vol: 0.08, pan: p }); }
+    else if (e.sub === 'acid') { hiss(t, 2400, 0.6, 0.08 * s, p, WET); boom(t, 80, 0.25, 0.2 * s, p); }
+    else if (e.sub === 'zap') { voice(DRY, t, { wave: 'square', f: 900, f2: 200, pt: 0.2, d: 0.22, vol: 0.04, pan: p, flt: ['lowpass', 3000] }); }
+  },
   // la niebla criogénica atrapa a la nave: crujido de hielo
   freeze: (t, p) => {
     for (let i = 0; i < 6; i++) voice(DRY, t + i * 0.03, { wave: 'noise', flt: ['highpass', 5000 + i * 400], d: 0.02, vol: 0.05, pan: p });

@@ -9,7 +9,7 @@
 //   meteor     roca: cada diseño a su manera (chispas de hierro, hielo, lava, hollín…)
 //   (los tóxicos revientan tras su aviso: evento toxicBurst de hazardfx.js)
 import { on } from '../core/events.js';
-import { burst, ring, shard, cloud } from './particles.js';
+import { burst, ring, shard, cloud, chunkify } from './particles.js';
 import { rand, TAU } from './physics.js';
 import { toxicLook } from './hazardfx.js';
 
@@ -27,6 +27,22 @@ function spray(e, n, speed, size, colors, shape, life, glow = false, inherit = 0
 }
 
 const S = (e) => Math.max(0.7, Math.min(2, (e.r ?? 0.015) / 0.015)); // escala por tamaño
+
+// Trozos del propio dibujo (particles.chunkify): borde de rotura al rojo, helado o con
+// energía según el material. Las mejoras no se trocean (son señales, no chatarra)
+const HOT = {
+  military: '#fb923c', special: '#67e8f9', ancient: '#c084fc', legendary: '#fde68a',
+  h_magma: '#f97316', h_bolide: '#fb923c', h_comet: '#e0f2fe', h_pallasite: '#d9e29a', h_iron: '#fde68a',
+};
+function breakApart(e) {
+  if (e.kind === 'pu' || e.kind === 'hulk' || e.kind === 'unstable') return;
+  const hot = HOT[e.id] ?? HOT[e.kind] ?? (e.kind === 'toxic' ? toxicLook(e.id)?.drop : null);
+  chunkify(e, { hot, speed: e.kind === 'meteor' ? 0.2 : 0.15 });
+}
+const shatterFx = (e) => {
+  breakApart(e);
+  (BREAK[e.kind] ?? BREAK.normal)(e);
+};
 
 const BREAK = {
   normal(e) {
@@ -318,7 +334,9 @@ export function initFx() {
   on('coreJolt', coreJolt);
   on('explode', coreBlast);
   // Un tóxico termina su aviso y revienta: su rotura propia (el peligro lo crea hazardfx.js)
-  on('toxicBurst', (e) => BREAK.toxic(e));
+  on('toxicBurst', (e) => shatterFx(e));
+  // roto por un choque contra otra pieza sin puntos (chemistry.js): misma rotura
+  on('shatter', (e) => shatterFx(e));
   // Absorber: chispa breve del color de la pieza (la recoge el campo, no se rompe)
   on('absorb', (e) => {
     burst(e.x, e.y, e.color, 6, 0.14, 0.011, 0.4);
@@ -329,7 +347,7 @@ export function initFx() {
   on('expel', (e) => {
     if (e.kind === 'meteor' && e.d?.special) return;
     if (e.kind === 'toxic' && e.d) return; // se rompe al soltar su peligro (toxicBurst)
-    (BREAK[e.kind] ?? BREAK.normal)(e);
+    shatterFx(e);
   });
   // Cae al planeta: se quema en la atmósfera
   on('burn', (e) => {
@@ -344,6 +362,6 @@ export function initFx() {
     if (e.kind === 'toxic' && e.d) return; // también suelta su peligro (toxicBurst)
     const r0 = Math.hypot(e.x, e.y) || 1;
     const R = (e.d?.r ?? 0) * 0.3 + Math.min(r0, 1);
-    (BREAK[e.kind] ?? BREAK.normal)({ ...e, x: (e.x / r0) * R, y: (e.y / r0) * R, vx: 0, vy: 0 });
+    shatterFx({ ...e, x: (e.x / r0) * R, y: (e.y / r0) * R, vx: 0, vy: 0 });
   });
 }

@@ -111,7 +111,7 @@ function reset(d) {
   d.dmg = d.bornT = 0;
   d.ramAt = d.joltT = d.shoveAt = d.hitAt = -9;
   d.tutId = 0;
-  d.crit = d.tickT = d.joltK = 0;
+  d.crit = d.tickT = d.joltK = d.iceT = 0;
   d.shattered = d.exploded = false;
   d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
   return d;

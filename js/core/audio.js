@@ -34,6 +34,8 @@ export function initAudio(sound, music) {
   on('absorb', (e) => SFX.absorb(e.kind, e.combo, e.x));
   on('expel', (e) => e.kind !== 'toxic' && SFX.destroy(e.kind, e.x, e.r, 1, e.id, e.cls));
   on('toxicBurst', (e) => SFX.destroy('toxic', e.x, e.r, 1.15, e.id));
+  on('shatter', (e) => e.kind !== 'toxic' && SFX.destroy(e.kind, e.x, e.r, 0.9, e.id, e.cls));
+  on('chem', (e) => SFX.hazard({ k: 'chem', sub: e.k, x: e.x, j: e.j }));
   on('hz', (e) => SFX.hazard(e));
   on('burn', (e) => SFX.burn(e.x));
   on('impact', (e) => {

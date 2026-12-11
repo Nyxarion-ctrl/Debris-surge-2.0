@@ -3,7 +3,7 @@ import { createPool, swapRemove } from '../core/pool.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { G } from '../core/state.js';
-import { glowDot } from './sprites.js';
+import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU } from './physics.js';
 
 const parts = [];
@@ -15,7 +15,10 @@ const popPool = createPool(() => ({ x: 0, y: 0, text: '', life: 0, max: 1, color
 // Esquirlas (trozos sólidos que giran) y nubes (gas, polvo) para las destrucciones
 const shards = [];
 const clouds = [];
-const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, life: 0, max: 1, color: '', shape: null, glow: false }), null, 120);
+const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, life: 0, max: 1, color: '', shape: null, glow: false, fl: 0, fs: 0 }), null, 120);
+// Trozos del dibujo real de una pieza al romperse (ver chunkify)
+const chunks = [];
+const CHUNK_MAX = 64;
 const cloudPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, r0: 0, r1: 0, life: 0, max: 1, color: '', a: 0.5 }), null, 24);
 let cap = 400;
 const FONTS = {}; // tamaño → cadena de fuente ya construida
@@ -33,6 +36,9 @@ export const SHAPES = {
   quad: [-0.8, -0.6, 0.9, -0.4, 0.7, 0.7, -0.6, 0.8],
   sliver: [0, -1.4, 0.22, 0, 0, 1.1, -0.18, 0],
   rock: [0.9, 0, 0.5, 0.8, -0.4, 0.9, -1, 0.1, -0.5, -0.8, 0.4, -0.9],
+  rock2: [1, -0.2, 0.7, 0.6, 0.1, 0.95, -0.7, 0.55, -0.95, -0.2, -0.35, -0.85, 0.45, -0.75],
+  rock3: [0.85, 0.15, 0.3, 0.75, -0.6, 0.7, -0.9, -0.1, -0.3, -0.95, 0.6, -0.6],
+  chip: [1, 0, -0.3, 0.55, -0.7, -0.1, -0.1, -0.6],
   rune: [0, -1, 0.55, 0, 0, 1, -0.55, 0],
   ray: [0, -2.6, 0.12, 0, 0, 0.6, -0.12, 0],
   // chapa de casco doblada (con muesca de rotura), costilla y placa de contención hexagonal
@@ -46,7 +52,11 @@ export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false
   const p = shardPool.acquire();
   p.x = x; p.y = y; p.vx = vx; p.vy = vy;
   p.rot = rand(0, TAU); p.vr = rand(-9, 9);
-  p.size = size; p.color = color; p.shape = SHAPES[shape] ?? SHAPES.tri;
+  // volteo 3D: la esquirla se aplana y vuelve al girar sobre sí misma (destella al encararse)
+  p.fl = rand(0, TAU); p.fs = rand(4, 11);
+  // las rocas usan una de tres siluetas para que no se repitan
+  const sh = shape === 'rock' ? ['rock', 'rock2', 'rock3'][(Math.random() * 3) | 0] : shape;
+  p.size = size; p.color = color; p.shape = SHAPES[sh] ?? SHAPES.tri;
   p.life = p.max = life * rand(0.75, 1.15); p.glow = glow;
   shards.push(p);
 }
@@ -106,31 +116,221 @@ export function updateParticles(dt) {
   tick(pops, popPool, dt, (p) => { p.y -= 0.06 * dt; });
   for (let i = shoves.length - 1; i >= 0; i--) if ((shoves[i].life -= dt) <= 0) swapRemove(shoves, i);
   const fs = Math.exp(-1.3 * dt);
-  tick(shards, shardPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fs; p.vy *= fs; p.rot += p.vr * dt; });
+  tick(shards, shardPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fs; p.vy *= fs; p.rot += p.vr * dt; p.fl += p.fs * dt; });
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const c = chunks[i];
+    if ((c.life -= dt) <= 0) {
+      if (freeTex.length < 48) freeTex.push(c.tex);
+      swapRemove(chunks, i);
+      continue;
+    }
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    c.vx *= fs;
+    c.vy *= fs;
+    c.rot += c.vr * dt;
+    if (c.hot && Math.random() < dt * 14) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
+  }
   const fc = Math.exp(-1.6 * dt);
   tick(clouds, cloudPool, dt, (c) => { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= fc; c.vy *= fc; });
 }
 
+// Esquirla con volumen: cara clara hacia la luz (arriba-izquierda), cara oscura en sombra,
+// arista iluminada y volteo 3D (se aplana al girar y destella cuando se encara a la luz)
 function drawShard(ctx, p) {
   const k = p.life / p.max;
   const s = p.size * (0.55 + 0.45 * k);
-  const c = Math.cos(p.rot) * s;
-  const n = Math.sin(p.rot) * s;
+  const flip = Math.cos(p.fl);
+  const sy = 0.3 + 0.7 * Math.abs(flip);
+  const c = Math.cos(p.rot);
+  const n = Math.sin(p.rot);
   const pts = p.shape;
   ctx.globalAlpha = Math.min(1, k * 1.6);
+  const path = () => {
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i += 2) {
+      const lx = pts[i] * s;
+      const ly = pts[i + 1] * s * sy;
+      const x = p.x + lx * c - ly * n;
+      const y = p.y + lx * n + ly * c;
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  };
+  path();
   ctx.fillStyle = p.color;
+  ctx.fill();
+  if (p.glow) {
+    // núcleo caliente/brillante
+    const g = s * 0.9;
+    ctx.drawImage(glowDot('#ffffff'), p.x - g * 0.5, p.y - g * 0.5, g, g);
+    return;
+  }
+  // sombra en la mitad opuesta a la luz y destello al encararse
+  const lit = flip > 0 ? 1 : 0;
+  ctx.fillStyle = lit ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.32)';
   ctx.beginPath();
-  for (let i = 0; i < pts.length; i += 2) {
-    const x = p.x + pts[i] * c - pts[i + 1] * n;
-    const y = p.y + pts[i] * n + pts[i + 1] * c;
+  const m = pts.length / 2;
+  for (let i = 0; i <= m / 2; i++) {
+    const j = (i * 2) % pts.length;
+    const lx = pts[j] * s;
+    const ly = pts[j + 1] * s * sy;
+    const x = p.x + lx * c - ly * n;
+    const y = p.y + lx * n + ly * c;
     if (i) ctx.lineTo(x, y);
     else ctx.moveTo(x, y);
   }
+  ctx.closePath();
   ctx.fill();
+  path();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)';
+  ctx.lineWidth = s * 0.1;
+  ctx.stroke();
+  // destello breve cuando la cara se encara a la luz
+  if (flip > 0.9) {
+    const g = s * 0.8 * (flip - 0.9) * 10;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(glowDot('#ffffff'), p.x - g, p.y - g, g * 2, g * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+// La pieza se parte en trozos DE SU PROPIO DIBUJO: cuñas con bordes de rotura dentados que
+// salen despedidas girando y se apagan. e: { x, y, vx, vy, r, rot, d | type+variant }
+// o: { n, speed, hot (color del borde al rojo / brillante), inherit, life }
+export function chunkify(e, o = {}) {
+  const type = e.d?.type ?? e.type;
+  if (!type || !G || chunks.length >= CHUNK_MAX) return;
+  const img = debrisSprite(type, e.d?.variant ?? e.variant ?? 0, (e.r ?? 0.015) * G.S * G.dpr);
+  if (!img) return;
+  const r = e.r ?? 0.015;
+  const pxU = img.width / (SPRITE_PAD * 2); // px del sprite por radio
+  const n = o.n ?? (G.quality === 'low' ? 3 : Math.max(4, Math.min(6, Math.round(3 + r / 0.007))));
+  const rot = e.rot ?? 0;
+  const base = Math.random() * TAU;
+  const cx0 = (Math.random() - 0.5) * 0.25;
+  const cy0 = (Math.random() - 0.5) * 0.25;
+  // líneas de rotura: del centro hacia fuera, quebradas
+  const lines = [];
+  const angs = [];
+  for (let i = 0; i < n; i++) {
+    const a = base + (i / n) * TAU + (Math.random() - 0.5) * (TAU / n) * 0.5;
+    angs.push(a);
+    const L = [cx0, cy0];
+    for (const R of [0.35, 0.7, 1.05]) {
+      const j = (Math.random() - 0.5) * 0.22;
+      L.push(Math.cos(a) * R - Math.sin(a) * j, Math.sin(a) * R + Math.cos(a) * j);
+    }
+    L.push(Math.cos(a) * 1.08, Math.sin(a) * 1.08);
+    lines.push(L);
+  }
+  const vx0 = (e.vx ?? 0) * (o.inherit ?? 0.35);
+  const vy0 = (e.vy ?? 0) * (o.inherit ?? 0.35);
+  const sp = o.speed ?? 0.16;
+  for (let i = 0; i < n && chunks.length < CHUNK_MAX; i++) {
+    const A = lines[i];
+    const B = lines[(i + 1) % n];
+    const a0 = angs[i];
+    let a1 = angs[(i + 1) % n];
+    if (a1 < a0) a1 += TAU;
+    const poly = [...A];
+    for (const t of [0.25, 0.5, 0.75]) poly.push(Math.cos(a0 + (a1 - a0) * t) * 1.08, Math.sin(a0 + (a1 - a0) * t) * 1.08);
+    for (let k = B.length - 2; k >= 0; k -= 2) poly.push(B[k], B[k + 1]);
+    const am = (a0 + a1) / 2;
+    const lx = cx0 + Math.cos(am) * 0.5;
+    const ly = cy0 + Math.sin(am) * 0.5;
+    const wx = lx * Math.cos(rot) - ly * Math.sin(rot);
+    const wy = lx * Math.sin(rot) + ly * Math.cos(rot);
+    const v = sp * (0.6 + Math.random() * 0.7);
+    const ux = Math.cos(am + rot);
+    const uy = Math.sin(am + rot);
+    const life = (o.life ?? 1.1) * (0.8 + Math.random() * 0.4);
+    // bordes de rotura visibles: solo los tramos interiores de las dos líneas (el contorno
+    // exterior es el del propio dibujo)
+    const cut = [A.slice(0, 6), B.slice(0, 6)];
+    const tex = bake(img, poly, cut, pxU, o.hot);
+    if (!tex) continue;
+    chunks.push({
+      tex, cx: lx, cy: ly, r,
+      x: e.x + wx * r, y: e.y + wy * r,
+      vx: vx0 + ux * v, vy: vy0 + uy * v,
+      rot, vr: (Math.random() - 0.5) * 9,
+      life, max: life, hot: o.hot ?? null,
+    });
+  }
+}
+
+// Cada trozo se hornea UNA vez en su propio lienzo pequeño (recorte + bordes de rotura):
+// por fotograma solo cuesta un drawImage, sin recortes. Los lienzos se reutilizan.
+const freeTex = [];
+const TEX = 64; // px de cada lienzo de trozo
+function bake(img, poly, cut, pxU, hot) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < poly.length; i += 2) {
+    x0 = Math.min(x0, poly[i]);
+    x1 = Math.max(x1, poly[i]);
+    y0 = Math.min(y0, poly[i + 1]);
+    y1 = Math.max(y1, poly[i + 1]);
+  }
+  // lienzos de tamaño fijo (sin realojar memoria); si el trozo es grande se hornea a menos
+  // resolución (se ve igual: el trozo se encoge y se aleja enseguida)
+  const u = Math.min(pxU, (TEX - 2) / Math.max(x1 - x0, y1 - y0));
+  if (!(u > 0)) return null;
+  const c = freeTex.pop() ?? Object.assign(document.createElement('canvas'), { width: TEX, height: TEX });
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, TEX, TEX);
+  g.globalCompositeOperation = 'source-over';
+  g.setTransform(u, 0, 0, u, -x0 * u + 1, -y0 * u + 1);
+  g.beginPath();
+  for (let i = 0; i < poly.length; i += 2) g.lineTo(poly[i], poly[i + 1]);
+  g.closePath();
+  g.save();
+  g.clip();
+  const P = SPRITE_PAD;
+  g.drawImage(img, -P, -P, P * 2, P * 2);
+  // bordes de rotura dentro del trozo (solo donde hay dibujo: source-atop)
+  g.globalCompositeOperation = 'source-atop';
+  g.beginPath();
+  for (const L of cut) {
+    g.moveTo(L[0], L[1]);
+    for (let i = 2; i < L.length; i += 2) g.lineTo(L[i], L[i + 1]);
+  }
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = hot ?? 'rgba(0,0,0,.45)';
+  g.lineWidth = hot ? 0.08 : 0.05;
+  g.stroke();
+  g.restore();
+  c.ox = x0;
+  c.oy = y0;
+  c.u = u;
+  return c;
+}
+
+function drawChunks(ctx) {
+  for (const c of chunks) {
+    const k = c.life / c.max;
+    const sc = c.r * (0.7 + 0.3 * Math.min(1, k * 2));
+    const t = c.tex;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, k * 2.5);
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.scale(sc, sc);
+    ctx.drawImage(t, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
+    ctx.restore();
+  }
 }
 
 export function clearParticles() {
   shoves.length = 0;
+  for (const c of chunks) if (freeTex.length < 48) freeTex.push(c.tex);
+  chunks.length = 0;
   for (const [list, pool] of [[parts, partPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
     list.length = 0;
@@ -146,6 +346,7 @@ export function drawParticles(ctx, G) {
     ctx.globalAlpha = c.a * Math.min(1, k * 1.8) * Math.min(1, (1 - k) * 8 + 0.2);
     ctx.drawImage(glowDot(c.color), c.x - r, c.y - r, r * 2, r * 2);
   }
+  if (chunks.length) drawChunks(ctx);
   for (const p of shards) if (!p.glow) drawShard(ctx, p);
   ctx.globalCompositeOperation = 'lighter';
   for (const p of shards) if (p.glow) drawShard(ctx, p);

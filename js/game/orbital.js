@@ -14,6 +14,7 @@ import { onExpel, damage, newChain } from './scoring.js';
 import { kindOf } from './entities.js';
 import { shatterHulk } from './shatter.js';
 import { jolt, CRIT, hitHulk } from './heavyhit.js';
+import { react } from './chemistry.js';
 
 const O = B.orbit;
 const GEO = B.geo;
@@ -161,33 +162,73 @@ function explode(G, d) {
   if (G.phase === 'playing' && Math.hypot(s.x - d.x, s.y - d.y) < U.r * 0.6) damage(G, s.x, s.y);
 }
 
-// Solo los fragmentos lanzados chocan: barato y es lo que genera carambolas.
+// Choques entre piezas. TODAS las piezas del anillo chocan y cambian de dirección:
+//  · una pieza lanzada (pushT) que golpea a otra la lanza a su vez (carambola, como antes)
+//  · dos piezas sueltas que se tocan rebotan suave y el anillo las vuelve a encauzar
+//  · si interviene un peligro y el golpe es fuerte, chemistry.react decide la reacción
+//    (meteoros que se rompen, tóxicos que revientan, cascos golpeados, núcleos alterados)
+// Rejilla espacial: cada pieza solo se compara con las de su celda y las vecinas.
+const CELL = 0.06;
+const grid = new Map();
 function collide(G) {
   const arr = G.debris;
-  for (const a of arr) {
-    if (a.pushT <= 0 || a.state !== 'orbit' || a.dead) continue;
-    for (const b of arr) {
-      if (b === a || b.dead || b.state !== 'orbit') continue;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const rr = a.r + b.r;
-      if (dx * dx + dy * dy >= rr * rr) continue;
-      const j = resolveCollision(a, b, 0.9);
-      if (j > 0.04) {
-        // un núcleo golpeado con fuerza por otra pieza también entra en cuenta crítica
-        if (j > 0.3) {
-          if (a.type.fuse) jolt(a, CRIT.t);
-          if (b.type.fuse) jolt(b, CRIT.t);
-          // una pieza lanzada con fuerza contra un casco también lo golpea
-          if (a.type.id === 'hulk') hitHulk(G, a, (a.x + b.x) / 2, (a.y + b.y) / 2);
-          if (b.type.id === 'hulk') hitHulk(G, b, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  grid.clear();
+  for (const d of arr) {
+    if (d.dead || d.state !== 'orbit') continue;
+    const k = ((Math.floor(d.x / CELL) + 64) << 8) | (Math.floor(d.y / CELL) + 64);
+    let c = grid.get(k);
+    if (!c) grid.set(k, (c = []));
+    c.push(d);
+  }
+  for (const [k, cell] of grid) {
+    const cx = k >> 8;
+    const cy = k & 255;
+    for (let ox = 0; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        if (ox === 0 && oy < 0) continue; // cada par de celdas una sola vez
+        const other = ox === 0 && oy === 0 ? cell : grid.get(((cx + ox) << 8) | (cy + oy));
+        if (!other) continue;
+        for (let i = 0; i < cell.length; i++) {
+          const a = cell[i];
+          for (let j = other === cell ? i + 1 : 0; j < other.length; j++) pair(G, a, other[j]);
         }
-        launch(b, a.chain);
-        b.pushT = O.pushFree * 0.8;
-        emit('clank', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
       }
     }
   }
+}
+
+function pair(G, a, b) {
+  if (a.dead || b.dead) return;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const rr = a.r + b.r;
+  if (dx * dx + dy * dy >= rr * rr) return;
+  const launched = a.pushT > 0 || b.pushT > 0;
+  const hazard = a.type.hazard || b.type.hazard || a.type.heavy || b.type.heavy;
+  // suelto contra suelto: rebote suave (menos rebote) para que el anillo no se agite de más
+  const j = resolveCollision(a, b, launched || hazard ? 0.9 : 0.45);
+  if (j <= 0) return;
+  if (launched && j > 0.04) {
+    // carambola: la pieza lanzada lanza a la otra con su misma cadena
+    const [src, dst] = a.pushT > 0 ? [a, b] : [b, a];
+    launch(dst, src.chain);
+    dst.pushT = O.pushFree * 0.8;
+    emit('clank', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  } else if (hazard && j > 0.06) {
+    // un peligro en vuelo que golpea una pieza suelta la desvía (sin cadena: no es del jugador)
+    for (const d of [a, b]) if (!d.ballistic && !d.type.hazard && !d.type.heavy) d.pushT = Math.max(d.pushT, O.pushFree * 0.5);
+    emit('clank', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  }
+  if (launched && j > 0.3) {
+    // una pieza lanzada con fuerza altera un núcleo y golpea un casco (como antes)
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    if (a.type.fuse) jolt(a, CRIT.t);
+    if (b.type.fuse) jolt(b, CRIT.t);
+    if (a.type.id === 'hulk') hitHulk(G, a, mx, my);
+    if (b.type.id === 'hulk') hitHulk(G, b, mx, my);
+  }
+  react(G, a, b, j, explode);
 }
 
 function updateSaturation(G, mass, dt) {
