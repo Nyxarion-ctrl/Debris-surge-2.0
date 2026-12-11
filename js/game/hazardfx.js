@@ -11,6 +11,10 @@
 //   shrapnel  púas de metal · al romperse dispara esquirlas peligrosas hacia dentro
 //   splitter  grietas que brillan · se parte en fragmentos (un misil o explosión lo pulveriza)
 //   energy    vetas cian · con el pulso recarga energía; con proyectiles descarga un arco
+// TÓXICOS: todos sueltan al destruirse su peligro propio (tras 0,38 s de aviso):
+//   biobag nube de esporas · canister reventón a presión · drum salpicadura de ácido
+//   nano enjambre que persigue a la nave · coolant niebla criogénica que congela (frena)
+//   sludge goterones de lodo pesado · rtg ondas de radiación · rod campo radiactivo
 import { BALANCE as B } from '../config/balance.js';
 import { emit, on } from '../core/events.js';
 import { burst, ring, cloud, shard } from './particles.js';
@@ -24,6 +28,8 @@ import { setSpeed, clampSpeed, METEOR_CLASS } from '../config/speeds.js';
 let G = null;
 const SHARDS = []; // esquirlas peligrosas de los meteoros 'shrapnel'
 const ARCS = []; // arcos de descarga de los meteoros 'energy'
+const ZONES = []; // peligros de área de los tóxicos (esporas, frío, radiación, ondas)
+const GLOBS = []; // gotas dañinas de los tóxicos (ácido, lodo, nanitos)
 
 const CLASSES = {
   small: { r: 0.72, mass: 0.45, speed: 1.35, spin: 1.8, wob: [0.012, 2.6] },
@@ -42,6 +48,9 @@ export function clearHazardFx() {
   SHARDS.length = 0;
   ARCS.length = 0;
   PENDING.length = 0;
+  ZONES.length = 0;
+  GLOBS.length = 0;
+  if (G?.sat) G.sat.frz = 0;
 }
 
 function pick(list) {
@@ -121,6 +130,7 @@ export function updateHazardFx(dt) {
     // volátil armado: cuenta atrás y estalla donde esté
     if (d.armT > 0 && (d.armT -= dt) <= 0 && !d.dead && d.state !== 'absorbing') detonate(d);
   }
+  updateToxic(dt);
   // esquirlas peligrosas
   const s = G.sat;
   const sr = B.sat.r * G.ES * 0.8;
@@ -192,6 +202,7 @@ function detonate(d) {
 
 // Destrucción: arranca la activación (atPlanet: chocó contra el planeta)
 function destroyed(d, atPlanet = false) {
+  if (d.type?.group === 'toxic' && !d.spent && TOX_SP[d.type.id]) return toxicDestroyed(d, atPlanet);
   if (!d.special || d.spent) return;
   d.spent = true;
   const sn = snap(d);
@@ -207,6 +218,7 @@ function destroyed(d, atPlanet = false) {
 }
 
 function fire(s) {
+  if (s.tox) return toxicRelease(s);
   switch (s.special) {
     case 'volatile':
       volatileFx(s);
@@ -303,6 +315,10 @@ function drawPending(ctx, rt, lw) {
   for (const p of PENDING) {
     const s = p.s;
     const k = Math.min(1, p.t / p.dur);
+    if (s.tox) {
+      drawToxicPending(ctx, s, k, rt, lw);
+      continue;
+    }
     const j = s.r * 0.12 * k;
     const x = s.x + Math.sin(rt * 90) * j;
     const y = s.y + Math.cos(rt * 77) * j;
@@ -438,6 +454,405 @@ function split(d) {
   emit('hz', { k: 'split', x: d.x });
 }
 
+// ─── PELIGRO DE DESTRUCCIÓN DE LOS TÓXICOS ──────────────────────────────────────────
+// Cada residuo, al destruirse (expulsado, desintegrado o contra el planeta), sigue la misma
+// secuencia que los meteoros especiales: aviso propio de 0,38 s en su sitio (tiembla, se
+// hincha, brilla del color de su producto, sonido de carga) → efecto propio → su peligro.
+// Los peligros que quitan vida se ven venir y se pueden esquivar; otros empujan, congelan
+// (frenan la nave) o drenan la energía del pulso. En el tutorial no cuestan vidas.
+const TOX_ACT = 0.38;
+const TOX_SP = {
+  t_biobag: { col: '#a3b13a', swell: 0.18 },
+  t_canister: { col: '#e2e8f0', shake: 2 },
+  t_drum: { col: '#a3e635', swell: 0.12 },
+  t_nano: { col: '#bef264' },
+  t_coolant: { col: '#99f6e4' },
+  t_sludge: { col: '#84cc16', swell: 0.14 },
+  t_rtg: { col: '#f59e0b' },
+  t_rod: { col: '#38bdf8' },
+};
+
+function toxicDestroyed(d, atPlanet) {
+  d.spent = true;
+  const sn = snap(d);
+  sn.tox = d.type.id;
+  if (atPlanet) {
+    const r0 = Math.hypot(d.x, d.y) || 1;
+    sn.x = (d.x / r0) * (G.planetR + d.r);
+    sn.y = (d.y / r0) * (G.planetR + d.r);
+    sn.out = true;
+  }
+  PENDING.push({ t: 0, dur: TOX_ACT, s: sn });
+  emit('hz', { k: 'charge', x: sn.x, tox: sn.tox });
+}
+
+// dirección hacia la zona de juego: hacia dentro (o hacia fuera si chocó contra el planeta)
+const inward = (s) => (s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x));
+
+function toxicRelease(s) {
+  // rotura visual y sonido del residuo (fx.js y audio: evento propio)
+  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox });
+  const base = inward(s);
+  const L = TOXIC[s.tox];
+  switch (s.tox) {
+    case 't_biobag':
+      // nube de esporas que deriva hacia la zona de juego y crece; contagia al tocarla
+      ZONES.push({ k: 'spore', x: s.x, y: s.y, vx: Math.cos(base) * 0.035, vy: Math.sin(base) * 0.035, r: 0.02, R: 0.085, t: 0, life: 2.8, arm: 0.35, col: L.gas });
+      burst(s.x, s.y, '#d9e29a', 14, 0.18, 0.006, 0.9);
+      break;
+    case 't_canister': {
+      // reventón a presión: onda que empuja las piezas y despide a la nave
+      const R = 0.17;
+      const id = newChain(G);
+      for (const o of G.debris) {
+        if (o === s.live || o.dead || o.state !== 'orbit') continue;
+        if (radialImpulse(o, s.x, s.y, R, 0.3) > 0) launch(o, id, 'blast');
+      }
+      const sat = G.sat;
+      const dx = sat.x - s.x;
+      const dy = sat.y - s.y;
+      const dd = Math.hypot(dx, dy);
+      if (G.phase === 'playing' && dd < R) {
+        const f = 1.9 * (1 - dd / R) + 0.4;
+        sat.kx = (sat.kx || 0) + (dx / (dd || 1)) * f;
+        sat.ky = (sat.ky || 0) + (dy / (dd || 1)) * f;
+        if (dd < R * 0.3) damage(G, sat.x, sat.y);
+        emit('hzShake', 0.25);
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = rand(0, TAU);
+        shard(s.x, s.y, Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.007, '#f8fafc', 'sliver', 0.3, true);
+      }
+      ring(s.x, s.y, '#f1f5f9', 0.01, R / 0.25, 0.25, 0.006);
+      ring(s.x, s.y, '#cbd5e1', 0.01, R / 0.45, 0.45, 0.003);
+      cloud(s.x, s.y, 0, 0, 0.01, R * 0.6, '#e2e8f0', 0.8, 0.35);
+      break;
+    }
+    case 't_drum':
+      // salpicadura de ácido: abanico de gotas hacia dentro que queman al tocar
+      for (let i = 0; i < 9; i++) {
+        const a = base + (i - 4) * 0.2 + rand(-0.06, 0.06);
+        const v = rand(0.2, 0.3);
+        GLOBS.push({ k: 'acid', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0055, t: 0, life: 1.7, drag: 0.4 });
+      }
+      burst(s.x, s.y, '#d9f99d', 10, 0.3, 0.006, 0.4);
+      break;
+    case 't_nano': {
+      // enjambre: se dispersa medio segundo y luego persigue a la nave
+      const sw = { hit: false };
+      for (let i = 0; i < 10; i++) {
+        const a = base + rand(-1.4, 1.4);
+        const v = rand(0.06, 0.14);
+        GLOBS.push({ k: 'nano', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0035, t: 0, life: 3.8, sw, ph: rand(0, TAU) });
+      }
+      break;
+    }
+    case 't_coolant':
+      // niebla criogénica: congela (frena) la nave que la atraviese
+      ZONES.push({ k: 'cryo', x: s.x, y: s.y, vx: Math.cos(base) * 0.025, vy: Math.sin(base) * 0.025, r: 0.02, R: 0.1, t: 0, life: 2.6, arm: 0.1, col: '#99f6e4' });
+      break;
+    case 't_sludge':
+      // goterones de lodo pesado: lentos, grandes y duran más
+      for (let i = 0; i < 5; i++) {
+        const a = base + (i - 2) * 0.32 + rand(-0.1, 0.1);
+        const v = rand(0.1, 0.15);
+        GLOBS.push({ k: 'sludge', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0095, t: 0, life: 3.2, drag: 0.55, ph: rand(0, TAU) });
+      }
+      break;
+    case 't_rtg': {
+      // dos ondas de radiación que se expanden: hay que esquivar el frente
+      const w = { hit: false };
+      ZONES.push({ k: 'wave', x: s.x, y: s.y, vx: 0, vy: 0, r: 0.01, t: 0, life: 1.15, w, col: '#fbbf24' });
+      ZONES.push({ k: 'wave', x: s.x, y: s.y, vx: 0, vy: 0, r: 0.01, t: -0.4, life: 1.15, w, col: '#f59e0b' });
+      burst(s.x, s.y, '#fef3c7', 1, 0.001, 0.05, 0.15);
+      break;
+    }
+    case 't_rod':
+      // campo radiactivo: drena la energía del pulso y, si te quedas dentro, quita vida
+      ZONES.push({ k: 'field', x: s.x, y: s.y, vx: Math.cos(base) * 0.015, vy: Math.sin(base) * 0.015, r: 0.02, R: 0.085, t: 0, life: 3.2, arm: 0.2, expo: 0, hit: false, col: '#38bdf8' });
+      burst(s.x, s.y, '#e0f2fe', 1, 0.001, 0.06, 0.2);
+      break;
+  }
+}
+
+function updateToxic(dt) {
+  const sat = G.sat;
+  const sr = B.sat.r * G.ES * 0.7;
+  const live = G.phase === 'playing';
+  if (sat.frz > 0) sat.frz -= dt;
+  for (const z of ZONES) {
+    z.t += dt;
+    if (z.t < 0) continue;
+    z.x += z.vx * dt;
+    z.y += z.vy * dt;
+    const dist = Math.hypot(sat.x - z.x, sat.y - z.y);
+    if (z.k === 'wave') {
+      z.r = 0.01 + z.t * 0.3;
+      const band = 0.011 + sr * 0.6;
+      if (live && !z.w.hit && z.t > 0.05 && Math.abs(dist - z.r) < band) {
+        z.w.hit = true;
+        burst(sat.x, sat.y, '#fde68a', 8, 0.2, 0.006, 0.4);
+        damage(G, sat.x, sat.y);
+      }
+      continue;
+    }
+    z.r += (z.R - z.r) * Math.min(1, dt * 3);
+    const inside = dist < z.r + sr * 0.5 && z.t > z.arm && z.t < z.life - 0.3;
+    if (!live || !inside) {
+      if (z.k === 'field') z.expo = Math.max(0, z.expo - dt);
+      continue;
+    }
+    if (z.k === 'spore' && !z.hit) {
+      z.hit = true;
+      burst(sat.x, sat.y, '#d9e29a', 8, 0.15, 0.006, 0.5);
+      damage(G, sat.x, sat.y);
+    } else if (z.k === 'cryo') {
+      if (!(sat.frz > 0)) emit('hz', { k: 'freeze', x: sat.x });
+      sat.frz = Math.max(sat.frz || 0, 1.4);
+    } else if (z.k === 'field') {
+      sat.energy = Math.max(0, sat.energy - 0.45 * dt);
+      z.expo += dt;
+      if (z.expo > 0.9 && !z.hit) {
+        z.hit = true;
+        damage(G, sat.x, sat.y);
+      }
+    }
+  }
+  if (ZONES.length) for (let i = ZONES.length - 1; i >= 0; i--) if (ZONES[i].t >= ZONES[i].life) ZONES.splice(i, 1);
+  for (const p of GLOBS) {
+    p.t += dt;
+    if (p.k === 'nano') {
+      // tras dispersarse, cada nanito gira hacia la nave (giro limitado: se puede esquivar)
+      if (p.t > 0.5 && !p.sw.hit && live) {
+        const a = Math.atan2(sat.y - p.y, sat.x - p.x) + Math.sin(p.t * 6 + p.ph) * 0.5;
+        const k = Math.min(1, dt * 2.4);
+        p.vx += (Math.cos(a) * 0.17 - p.vx) * k;
+        p.vy += (Math.sin(a) * 0.17 - p.vy) * k;
+      } else {
+        const f = Math.exp(-1.5 * dt);
+        p.vx *= f;
+        p.vy *= f;
+      }
+    } else if (p.drag) {
+      const f = Math.exp(-p.drag * dt);
+      p.vx *= f;
+      p.vy *= f;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (live && p.t > 0.12 && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r) {
+      p.life = 0;
+      if (p.k === 'nano') {
+        if (!p.sw.hit) {
+          p.sw.hit = true;
+          damage(G, sat.x, sat.y);
+        }
+      } else damage(G, sat.x, sat.y);
+      burst(p.x, p.y, p.k === 'nano' ? '#ecfccb' : '#bef264', 6, 0.15, 0.006, 0.35);
+    }
+  }
+  // un enjambre que ya mordió se dispersa
+  for (const p of GLOBS) if (p.k === 'nano' && p.sw.hit && p.life > p.t + 0.4) p.life = p.t + 0.4;
+  if (GLOBS.length) for (let i = GLOBS.length - 1; i >= 0; i--) if (GLOBS[i].t >= GLOBS[i].life) GLOBS.splice(i, 1);
+}
+
+// Aviso de activación del tóxico (0,38 s): tiembla, se hincha y brilla su producto
+function drawToxicPending(ctx, s, k, rt, lw) {
+  const C = TOX_SP[s.tox];
+  const j = s.r * 0.08 * k * (C.shake ?? 1);
+  const x = s.x + Math.sin(rt * 95) * j;
+  const y = s.y + Math.cos(rt * 81) * j;
+  const sc = 1.15 * (1 + (C.swell ?? 0.05) * k);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1 - k * 0.25;
+  const img = debrisSprite(s.type, s.variant, s.r * sc * G.S * G.dpr);
+  if (img) {
+    const hs = SPRITE_PAD * s.r * sc;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(s.rot);
+    ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const g = s.r * (0.8 + 1.8 * k);
+  ctx.globalAlpha = 0.3 + 0.6 * k;
+  ctx.drawImage(glowDot(C.col), x - g, y - g, g * 2, g * 2);
+  ctx.strokeStyle = C.col;
+  ctx.lineWidth = lw * 1.4;
+  ctx.globalAlpha = k * 0.8;
+  ctx.beginPath();
+  ctx.arc(x, y, s.r * (3.6 - 2.6 * k), 0, TAU);
+  ctx.stroke();
+  if (s.tox === 't_canister') {
+    // chorros de gas a presión que se escapan por las juntas
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = lw * 1.2;
+    ctx.globalAlpha = 0.4 + 0.6 * k;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = s.rot + i * 2.1 + rt * 2;
+      ctx.moveTo(x + Math.cos(a) * s.r * 0.8, y + Math.sin(a) * s.r * 0.8);
+      ctx.lineTo(x + Math.cos(a) * s.r * (1.3 + k), y + Math.sin(a) * s.r * (1.3 + k));
+    }
+    ctx.stroke();
+  } else if (s.tox === 't_nano') {
+    // los nanitos se arremolinan antes de salir
+    ctx.fillStyle = '#ecfccb';
+    ctx.globalAlpha = 0.6 + 0.4 * k;
+    for (let i = 0; i < 8; i++) {
+      const a = rt * 7 + (i / 8) * TAU;
+      const R = s.r * (1.6 - 0.5 * k);
+      ctx.fillRect(x + Math.cos(a) * R - lw, y + Math.sin(a) * R - lw, lw * 2, lw * 2);
+    }
+  } else if (s.tox === 't_coolant') {
+    // escarcha que se extiende en púas
+    ctx.strokeStyle = '#f0fdfa';
+    ctx.lineWidth = lw;
+    ctx.globalAlpha = 0.5 + 0.5 * k;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + s.rot;
+      ctx.moveTo(x + Math.cos(a) * s.r * 0.9, y + Math.sin(a) * s.r * 0.9);
+      ctx.lineTo(x + Math.cos(a) * s.r * (1.1 + 0.9 * k), y + Math.sin(a) * s.r * (1.1 + 0.9 * k));
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Peligros activos de los tóxicos (mundo)
+function drawToxicHazards(ctx, rt, lw) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const z of ZONES) {
+    if (z.t < 0) continue;
+    const fade = Math.min(1, z.t * 4) * Math.min(1, (z.life - z.t) * 2.5);
+    if (z.k === 'wave') {
+      const a = (1 - z.t / z.life) * fade;
+      ctx.strokeStyle = z.col;
+      ctx.globalAlpha = a * 0.9;
+      ctx.lineWidth = lw * 3;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.r, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = a * 0.35;
+      ctx.lineWidth = lw * 9;
+      ctx.stroke();
+      continue;
+    }
+    const r = z.r;
+    if (z.k === 'spore' || z.k === 'cryo') {
+      const col = z.k === 'spore' ? '#7d8f2a' : '#5fb8a8';
+      for (let i = 0; i < 5; i++) {
+        const a = rt * (z.k === 'spore' ? 0.6 : -0.4) + i * 1.26;
+        const d = r * 0.45;
+        const g = r * (0.7 + 0.15 * Math.sin(rt * 1.7 + i));
+        ctx.globalAlpha = fade * 0.42;
+        ctx.drawImage(glowDot(col), z.x + Math.cos(a) * d - g, z.y + Math.sin(a) * d - g, g * 2, g * 2);
+      }
+      // motas: esporas que flotan o cristales de hielo que destellan
+      ctx.fillStyle = z.k === 'spore' ? '#e6ef9f' : '#f0fdfa';
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4 + rt * (z.k === 'spore' ? 0.9 : 0.3);
+        const d = r * (0.2 + 0.75 * ((i * 0.37) % 1));
+        ctx.globalAlpha = fade * (0.5 + 0.5 * Math.sin(rt * 5 + i));
+        const q = lw * (z.k === 'spore' ? 1.6 : 1.2);
+        ctx.fillRect(z.x + Math.cos(a) * d - q, z.y + Math.sin(a) * d - q, q * 2, q * 2);
+      }
+      // borde de aviso (cuando ya es peligroso)
+      if (z.t > z.arm) {
+        ctx.strokeStyle = z.k === 'spore' ? '#c4cf6a' : '#a5f3fc';
+        ctx.globalAlpha = fade * 0.35;
+        ctx.lineWidth = lw * 1.2;
+        ctx.setLineDash([lw * 5, lw * 4]);
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, r, rt * 0.4, rt * 0.4 + TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else if (z.k === 'field') {
+      // campo radiactivo: disco azul que late y tres aspas del trébol girando
+      const k = 0.5 + 0.5 * Math.sin(rt * 6);
+      ctx.globalAlpha = fade * (0.35 + 0.2 * k + Math.min(0.3, z.expo * 0.3));
+      ctx.drawImage(glowDot('#38bdf8'), z.x - r * 1.2, z.y - r * 1.2, r * 2.4, r * 2.4);
+      ctx.fillStyle = '#bae6fd';
+      ctx.globalAlpha = fade * 0.3;
+      for (let i = 0; i < 3; i++) {
+        const a = rt * 0.8 + (i * TAU) / 3;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, r * 0.75, a - 0.45, a + 0.45);
+        ctx.arc(z.x, z.y, r * 0.25, a + 0.45, a - 0.45, true);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.globalAlpha = fade * (0.5 + 0.3 * k);
+      ctx.lineWidth = lw * 1.4;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, r, 0, TAU);
+      ctx.stroke();
+    }
+  }
+  for (const p of GLOBS) {
+    const fade = Math.min(1, (p.life - p.t) * 3);
+    if (p.k === 'nano') {
+      ctx.globalAlpha = fade * 0.5;
+      ctx.drawImage(glowDot('#84cc16'), p.x - 0.008, p.y - 0.008, 0.016, 0.016);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = '#ecfccb';
+      const q = p.r * (0.8 + 0.3 * Math.sin(rt * 20 + p.ph));
+      ctx.fillRect(p.x - q, p.y - q, q * 2, q * 2);
+      continue;
+    }
+    const acid = p.k === 'acid';
+    // estela
+    ctx.globalAlpha = fade * 0.5;
+    ctx.strokeStyle = acid ? '#a3e635' : '#4d7c0f';
+    ctx.lineWidth = p.r * 1.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x - p.vx * 0.12, p.y - p.vy * 0.12);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    const g = p.r * 2.4;
+    ctx.globalAlpha = fade * 0.6;
+    ctx.drawImage(glowDot(acid ? '#a3e635' : '#65a30d'), p.x - g, p.y - g, g * 2, g * 2);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = acid ? '#d9f99d' : '#3f5a12';
+    ctx.beginPath();
+    const w = acid ? 1 : 1 + 0.12 * Math.sin(rt * 5 + p.ph);
+    ctx.ellipse(p.x, p.y, p.r * w, p.r / w, rt + (p.ph ?? 0), 0, TAU);
+    ctx.fill();
+    if (!acid) {
+      ctx.fillStyle = 'rgba(190,220,110,.75)';
+      ctx.beginPath();
+      ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.32, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+  }
+  // nave congelada: escarcha alrededor mientras dura el frío
+  const sat = G.sat;
+  if (sat.frz > 0 && G.phase === 'playing') {
+    const k = Math.min(1, sat.frz);
+    const R = B.sat.r * G.ES * 1.25;
+    ctx.globalAlpha = k * 0.45;
+    ctx.drawImage(glowDot('#a5f3fc'), sat.x - R * 1.3, sat.y - R * 1.3, R * 2.6, R * 2.6);
+    ctx.strokeStyle = '#f0fdfa';
+    ctx.lineWidth = lw * 1.3;
+    ctx.globalAlpha = k * 0.85;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + rt * 0.3;
+      ctx.moveTo(sat.x + Math.cos(a) * R * 0.85, sat.y + Math.sin(a) * R * 0.85);
+      ctx.lineTo(sat.x + Math.cos(a) * R * 1.2, sat.y + Math.sin(a) * R * 1.2);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 // ─── Tóxicos: material, gas y gotas por diseño ───────────────────────────────────────
 // Colores de gases y gotas de cada residuo (tonos de contaminación, apagados: sin neón)
 const TOXIC = {
@@ -468,6 +883,7 @@ export function drawHazardFx(ctx, rt, lw) {
     else if (d.type.group === 'toxic') drawToxicFx(ctx, d, rt, lw, a);
   }
   if (PENDING.length) drawPending(ctx, rt, lw);
+  if (ZONES.length || GLOBS.length || G.sat?.frz > 0) drawToxicHazards(ctx, rt, lw);
   ctx.globalCompositeOperation = 'lighter';
   // esquirlas peligrosas: púa incandescente con estela
   ctx.lineCap = 'round';

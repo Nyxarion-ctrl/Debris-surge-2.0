@@ -41,6 +41,26 @@ function path(g, pts) {
   g.closePath();
 }
 
+// Recorta un polígono [x,y,…] con el semiplano (p − m)·n ≤ 0 (celdas de Voronoi)
+function clipHalf(pts, mx, my, nx, ny) {
+  const out = [];
+  const n = pts.length / 2;
+  for (let i = 0; i < n; i++) {
+    const ax = pts[i * 2];
+    const ay = pts[i * 2 + 1];
+    const bx = pts[((i + 1) % n) * 2];
+    const by = pts[((i + 1) % n) * 2 + 1];
+    const da = (ax - mx) * nx + (ay - my) * ny;
+    const db = (bx - mx) * nx + (by - my) * ny;
+    if (da <= 0) out.push(ax, ay);
+    if (da * db < 0) {
+      const t = da / (da - db);
+      out.push(ax + (bx - ax) * t, ay + (by - ay) * t);
+    }
+  }
+  return out;
+}
+
 // Cuerpo de roca completo. C = [luz, medio, sombra, moteado claro, moteado oscuro]
 function rock(g, rnd, pts, C, o = {}) {
   // sombra de contacto muy suave (separa la roca del fondo sin halo de color)
@@ -274,42 +294,145 @@ export const METEOR = {
     });
   },
 
-  // Basalto caliente: roca volcánica oscura con fisuras al rojo apagado (calor de entrada)
+  // Magma: corteza de basalto partida en placas que flotan sobre roca fundida. Entre las
+  // placas corren canales de lava (núcleo amarillo, borde rojo), cada placa tiene su piel
+  // enfriándose al rojo oscuro en el borde, ceniza encima y dos lagos de lava abiertos.
+  // La cara de avance está al rojo y quedan gotas fundidas detrás.
   h_magma(g, rnd) {
     const p = shape(rnd, 32, [0.09, 0.07, 0.04], 0.07, 1, 0.95);
-    rock(g, rnd, p, ['#6b625a', '#36302b', '#0d0b09', 'rgba(170,160,150,.14)', 'rgba(0,0,0,.3)'], {
-      craters: 2, cracks: 0, facets: 5,
-      over(g2) {
-        // fisuras incandescentes (núcleo naranja, borde rojo oscuro)
-        const fiss = [];
-        for (let i = 0; i < 4; i++) {
-          let x = (rnd() - 0.5) * 0.6;
-          let y = (rnd() - 0.5) * 0.6;
-          let a = rnd() * TAU;
-          const seg = [x, y];
-          for (let k = 0; k < 5; k++) {
-            a += (rnd() - 0.5) * 1;
-            x += Math.cos(a) * 0.14;
-            y += Math.sin(a) * 0.14;
-            seg.push(x, y);
-          }
-          fiss.push(seg);
+    // sombra de contacto
+    g.save();
+    g.translate(0.04, 0.05);
+    path(g, p);
+    g.fillStyle = 'rgba(0,0,0,.35)';
+    g.fill();
+    g.restore();
+    // resplandor de calor alrededor (tenue, del color de la lava)
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = radial(g, -0.15, 0, 1.55, [[0.45, 'rgba(234,88,12,.32)'], [0.75, 'rgba(185,28,28,.12)'], [1, 'rgba(185,28,28,0)']]);
+    g.fillRect(-1.6, -1.6, 3.2, 3.2);
+    g.restore();
+    g.save();
+    path(g, p);
+    g.clip();
+    // lecho de roca fundida: más caliente hacia el frente (-x) y el centro
+    g.fillStyle = radial(g, -0.25, 0.05, 1.25, [[0, '#fff1c2'], [0.22, '#fdba74'], [0.5, '#f97316'], [0.78, '#c2410c'], [1, '#7f1d1d']]);
+    g.fillRect(-1.2, -1.2, 2.4, 2.4);
+    // corrientes en la lava: vetas más claras
+    g.strokeStyle = 'rgba(254,240,200,.45)';
+    g.lineWidth = 0.03;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < 7; i++) {
+      let x = (rnd() - 0.5) * 1.6;
+      let y = (rnd() - 0.5) * 1.6;
+      let a = rnd() * TAU;
+      g.moveTo(x, y);
+      for (let k = 0; k < 3; k++) {
+        a += (rnd() - 0.5) * 0.9;
+        x += Math.cos(a) * 0.16;
+        y += Math.sin(a) * 0.16;
+        g.lineTo(x, y);
+      }
+    }
+    g.stroke();
+    // placas de corteza (celdas de Voronoi encogidas: los huecos son los canales)
+    const seeds = [];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + rnd() * 0.5;
+      const d = i === 0 ? 0.1 : 0.45 + rnd() * 0.4;
+      seeds.push([Math.cos(a) * d, Math.sin(a) * d]);
+    }
+    const lit = radial(g, -0.42, -0.46, 1.7, [[0, '#6f665e'], [0.4, '#3a332e'], [1, '#0b0908']]);
+    seeds.forEach(([sx, sy], i) => {
+      let poly = [-1.3, -1.3, 1.3, -1.3, 1.3, 1.3, -1.3, 1.3];
+      seeds.forEach(([tx, ty], j) => {
+        if (j !== i) poly = clipHalf(poly, (sx + tx) / 2, (sy + ty) / 2, tx - sx, ty - sy);
+      });
+      if (poly.length < 6) return;
+      const sc = (k) => poly.map((v, n) => (n % 2 ? sy : sx) + (v - (n % 2 ? sy : sx)) * k);
+      // piel que se enfría: rojo oscuro en el borde de la placa
+      path(g, sc(0.93));
+      g.fillStyle = 'rgba(127,29,29,.95)';
+      g.fill();
+      path(g, sc(0.88));
+      g.fillStyle = 'rgba(60,18,10,.98)';
+      g.fill();
+      const inner = sc(0.84);
+      path(g, inner);
+      g.fillStyle = lit;
+      g.fill();
+      g.save();
+      path(g, inner);
+      g.clip();
+      // vesículas (burbujas de gas congeladas) y ceniza clara
+      for (let k = 0; k < 9; k++) {
+        circle(g, sx + (rnd() - 0.5) * 0.7, sy + (rnd() - 0.5) * 0.7, 0.012 + rnd() * 0.022);
+        g.fillStyle = rnd() < 0.55 ? 'rgba(0,0,0,.4)' : 'rgba(190,180,170,.18)';
+        g.fill();
+      }
+      // grieta fina al rojo dentro de algunas placas
+      if (i % 3 === 1) {
+        g.strokeStyle = 'rgba(251,146,60,.85)';
+        g.lineWidth = 0.018;
+        g.beginPath();
+        let x = sx;
+        let y = sy;
+        let a = rnd() * TAU;
+        g.moveTo(x, y);
+        for (let k = 0; k < 3; k++) {
+          a += (rnd() - 0.5) * 1.1;
+          x += Math.cos(a) * 0.11;
+          y += Math.sin(a) * 0.11;
+          g.lineTo(x, y);
         }
-        g2.lineCap = 'round';
-        g2.lineJoin = 'round';
-        for (const [w, c] of [[0.09, 'rgba(127,29,29,.55)'], [0.045, 'rgba(234,88,12,.9)'], [0.018, '#fed7aa']]) {
-          g2.strokeStyle = c;
-          g2.lineWidth = w;
-          g2.beginPath();
-          for (const s of fiss) {
-            g2.moveTo(s[0], s[1]);
-            for (let k = 2; k < s.length; k += 2) g2.lineTo(s[k], s[k + 1]);
-          }
-          g2.stroke();
-        }
-      },
+        g.stroke();
+      }
+      // luz del lado iluminado de la placa (relieve)
+      g.strokeStyle = 'rgba(255,230,210,.14)';
+      g.lineWidth = 0.025;
+      path(g, inner);
+      g.stroke();
+      g.restore();
     });
-    heat(g, p, 0.28, '234,88,12');
+    // lagos de lava abiertos (posiciones fijas: las animaciones los hacen respirar)
+    for (const [x, y, r] of [[-0.3, 0.28, 0.17], [0.36, -0.3, 0.13]]) {
+      circle(g, x, y, r * 1.25);
+      g.fillStyle = 'rgba(90,20,10,.9)';
+      g.fill();
+      circle(g, x, y, r);
+      g.fillStyle = radial(g, x - r * 0.25, y - r * 0.25, r * 1.1, [[0, '#fffbe6'], [0.35, '#fde68a'], [0.7, '#f97316'], [1, '#b91c1c']]);
+      g.fill();
+      // costra flotando en el lago
+      circle(g, x + r * 0.35, y + r * 0.2, r * 0.28);
+      g.fillStyle = 'rgba(40,14,8,.85)';
+      g.fill();
+    }
+    // sombra propia: solo oscurece la corteza (la lava emite su propia luz)
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = radial(g, -0.55, -0.6, 2.1, [[0.5, 'rgba(255,255,255,1)'], [1, 'rgba(120,90,80,1)']]);
+    g.fillRect(-1.2, -1.2, 2.4, 2.4);
+    g.globalCompositeOperation = 'source-over';
+    g.restore();
+    // borde: oscuro fino y luz de contorno arriba-izquierda
+    path(g, p);
+    g.strokeStyle = 'rgba(20,6,4,.7)';
+    g.lineWidth = 0.03;
+    g.stroke();
+    heat(g, p, 0.38, '249,115,22');
+    // gotas fundidas que se desprenden por detrás (+x)
+    for (let i = 0; i < 3; i++) {
+      const x = 1.0 + i * 0.17;
+      const y = (rnd() - 0.5) * 0.5;
+      const r = 0.06 - i * 0.015;
+      circle(g, x, y, r * 2.2);
+      g.fillStyle = radial(g, x, y, r * 2.2, [[0, 'rgba(249,115,22,.55)'], [1, 'rgba(249,115,22,0)']]);
+      g.fill();
+      circle(g, x, y, r);
+      g.fillStyle = i ? '#f97316' : '#fde68a';
+      g.fill();
+    }
   },
 
   // Binario de contacto: dos rocas de distinto tamaño unidas por un cuello

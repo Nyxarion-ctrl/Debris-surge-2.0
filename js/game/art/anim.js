@@ -64,6 +64,21 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
     }
   }
 
+  if (anim.drip) {
+    // Gotas que se desprenden: salen del punto, se alejan y se apagan encogiéndose
+    for (const [x, y, ang, c, hz, size] of anim.drip) {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      for (let k = 0; k < 3; k++) {
+        const p = (t * hz + seed + k / 3) % 1;
+        const d = p * 0.7;
+        const s = size * (1 - p * 0.75);
+        ctx.globalAlpha = alpha * (1 - p) * Math.min(1, p * 8);
+        ctx.drawImage(glowDot(c), x + ca * d - s, y + sa * d - s, s * 2, s * 2);
+      }
+    }
+  }
+
   ctx.globalAlpha = alpha;
   ctx.globalCompositeOperation = prevOp;
 }

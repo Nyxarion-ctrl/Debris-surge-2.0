@@ -32,7 +32,8 @@ export function initAudio(sound, music) {
   try { prepareAudio(); } catch { /* sin Web Audio: el juego sigue en silencio */ }
 
   on('absorb', (e) => SFX.absorb(e.kind, e.combo, e.x));
-  on('expel', (e) => SFX.destroy(e.kind, e.x, e.r, 1, e.id, e.cls));
+  on('expel', (e) => e.kind !== 'toxic' && SFX.destroy(e.kind, e.x, e.r, 1, e.id, e.cls));
+  on('toxicBurst', (e) => SFX.destroy('toxic', e.x, e.r, 1.15, e.id));
   on('hz', (e) => SFX.hazard(e));
   on('burn', (e) => SFX.burn(e.x));
   on('impact', (e) => {

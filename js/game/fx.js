@@ -6,7 +6,8 @@
 //   ancient    reliquia: motas violeta que flotan despacio y anillos lentos (runas)
 //   legendary  artefacto: rayos dorados, triple onda y lluvia de destellos
 //   toxic      contenedor: nubes de gas verde que se expanden y gotas de ácido
-//   meteor     roca: pedruscos que ruedan, brasas y nube de polvo
+//   meteor     roca: cada diseño a su manera (chispas de hierro, hielo, lava, hollín…)
+//   (los tóxicos revientan tras su aviso: evento toxicBurst de hazardfx.js)
 import { on } from '../core/events.js';
 import { burst, ring, shard, cloud } from './particles.js';
 import { rand, TAU } from './physics.js';
@@ -89,18 +90,15 @@ const BREAK = {
   },
   meteor(e) {
     const s = S(e);
-    spray(e, 8, 0.24, 0.008 * s, ['#57534e', '#44403c', '#78716c', '#292524'], 'rock', 1.1, false, 0.4);
-    burst(e.x, e.y, '#fb923c', 12, 0.35, 0.008, 0.6, (e.vx ?? 0) * 0.3, (e.vy ?? 0) * 0.3);
-    burst(e.x, e.y, '#fde68a', 5, 0.25, 0.006, 0.4);
-    cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.06 * s, '#78716c', 1.2, 0.35);
-    ring(e.x, e.y, '#fb923c', 0.01, 0.25 * s, 0.45, 0.005);
+    // base común: polvo de roca y bloques que ruedan; el resto es propio de cada diseño
+    cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.05 * s, '#78716c', 1.1, 0.3);
+    (METEOR_BREAK[e.id] ?? METEOR_BREAK.h_pebble)(e, s);
     if (e.cls === 'large') {
-      // roca pesada: más bloques, onda de polvo y brasas lentas
+      // roca pesada: más bloques y una onda de polvo
       spray(e, 6, 0.16, 0.012 * s, ['#44403c', '#57534e', '#292524'], 'rock', 1.4, false, 0.3);
       ring(e.x, e.y, '#d6d3d1', 0.02, 0.35 * s, 0.6, 0.008);
-      burst(e.x, e.y, '#f97316', 8, 0.12, 0.012, 1);
     } else if (e.cls === 'small') {
-      // pedrusco rápido: estalla en chispas que siguen su trayectoria
+      // pedrusco rápido: chispas que siguen su trayectoria
       burst(e.x, e.y, '#fff7ed', 8, 0.4, 0.004, 0.3, (e.vx ?? 0) * 0.5, (e.vy ?? 0) * 0.5);
     }
   },
@@ -118,6 +116,81 @@ const BREAK = {
   pu(e) {
     ring(e.x, e.y, e.color, 0.01, 0.25, 0.4, 0.005);
     burst(e.x, e.y, e.color, 10, 0.25, 0.01, 0.5);
+  },
+};
+
+// Rotura propia de cada meteoro (solo visual: el peligro lo ponen los especiales)
+const METEOR_BREAK = {
+  // condrita: se desgrana en cóndrulos claros y polvo beige
+  h_pebble(e, s) {
+    spray(e, 7, 0.24, 0.007 * s, ['#a8a29e', '#78716c', '#57534e'], 'rock', 1, false, 0.4);
+    burst(e.x, e.y, '#f5f0e6', 10, 0.28, 0.004, 0.6);
+    burst(e.x, e.y, '#fb923c', 6, 0.3, 0.006, 0.4);
+    ring(e.x, e.y, '#e7e5e4', 0.008, 0.2 * s, 0.4, 0.004);
+  },
+  // hierro: fogonazo metálico, lluvia de chispas blancas y esquirlas que destellan
+  h_iron(e, s) {
+    burst(e.x, e.y, '#ffffff', 1, 0.001, 0.04 * s, 0.1);
+    for (let i = 0; i < 12; i++) {
+      const a = rand(0, TAU);
+      const v = rand(0.25, 0.55);
+      shard(e.x, e.y, Math.cos(a) * v, Math.sin(a) * v, 0.004, i % 3 ? '#fde68a' : '#ffffff', 'sliver', 0.45, true);
+    }
+    spray(e, 6, 0.22, 0.007 * s, ['#57534e', '#a8a29e', '#7c2d12'], ['quad', 'tri'], 1, false, 0.4);
+    ring(e.x, e.y, '#e5e7eb', 0.008, 0.28 * s, 0.3, 0.004);
+  },
+  // palasita: cristales de olivino que salen brillando entre trozos de metal
+  h_pallasite(e, s) {
+    spray(e, 8, 0.26, 0.006 * s, ['#d6d378', '#a3a843', '#ecfccb'], 'sliver', 0.9, true, 0.3);
+    spray(e, 5, 0.2, 0.008 * s, ['#4a4642', '#78716c'], ['quad', 'rock'], 1, false, 0.4);
+    burst(e.x, e.y, '#fef9c3', 8, 0.3, 0.005, 0.5);
+    ring(e.x, e.y, '#d9e29a', 0.008, 0.24 * s, 0.4, 0.004);
+  },
+  // carbonácea: se deshace en una nube negra de hollín con motas blancas
+  h_carbon(e, s) {
+    cloud(e.x, e.y, (e.vx ?? 0) * 0.15, (e.vy ?? 0) * 0.15, 0.01, 0.08 * s, '#1c1917', 1.6, 0.55);
+    cloud(e.x, e.y, 0, 0, 0.01, 0.05 * s, '#44403c', 1.2, 0.35);
+    spray(e, 7, 0.2, 0.007 * s, ['#292524', '#1c1917', '#44403c'], 'rock', 1.1, false, 0.4);
+    burst(e.x, e.y, '#f5f5f4', 8, 0.22, 0.004, 0.7);
+  },
+  // cometa: estalla en hielo — esquirlas blancas y azules, vapor y anillo de escarcha
+  h_comet(e, s) {
+    burst(e.x, e.y, '#f0f9ff', 1, 0.001, 0.05 * s, 0.14);
+    spray(e, 10, 0.3, 0.006 * s, ['#e0f2fe', '#bae6fd', '#ffffff'], 'sliver', 0.9, true, 0.3);
+    cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.09 * s, '#bae6fd', 1.5, 0.35);
+    ring(e.x, e.y, '#e0f2fe', 0.01, 0.3 * s, 0.5, 0.005);
+    burst(e.x, e.y, '#7dd3fc', 8, 0.25, 0.005, 0.6);
+  },
+  // magma: revienta en goterones de lava que se enfrían, brasas y humo
+  h_magma(e, s) {
+    burst(e.x, e.y, '#fff7d6', 1, 0.001, 0.05 * s, 0.14);
+    for (let i = 0; i < 9; i++) {
+      const a = rand(0, TAU);
+      const v = rand(0.12, 0.3);
+      shard(e.x, e.y, Math.cos(a) * v + (e.vx ?? 0) * 0.3, Math.sin(a) * v + (e.vy ?? 0) * 0.3, 0.009 * s, i % 3 ? '#f97316' : '#fde68a', 'rock', rand(0.8, 1.3), true);
+    }
+    spray(e, 5, 0.2, 0.009 * s, ['#292524', '#44403c'], 'rock', 1.2, false, 0.4);
+    burst(e.x, e.y, '#fb923c', 14, 0.32, 0.007, 0.8);
+    cloud(e.x, e.y, 0, 0, 0.01, 0.07 * s, '#3f2a20', 1.5, 0.4);
+    ring(e.x, e.y, '#ea580c', 0.01, 0.3 * s, 0.45, 0.006);
+  },
+  // binario: las dos rocas se separan girando y el cuello se pulveriza
+  h_binary(e, s) {
+    const a = (e.rot ?? 0) + rand(-0.3, 0.3);
+    for (const k of [-1, 1]) shard(e.x, e.y, Math.cos(a) * 0.12 * k, Math.sin(a) * 0.12 * k, 0.016 * s, '#57534e', 'rock', 1.3, false);
+    spray(e, 6, 0.2, 0.007 * s, ['#78716c', '#a8a29e', '#44403c'], 'rock', 1, false, 0.4);
+    cloud(e.x, e.y, 0, 0, 0.01, 0.07 * s, '#a8a29e', 1.2, 0.35);
+    burst(e.x, e.y, '#fb923c', 8, 0.25, 0.006, 0.5);
+  },
+  // bólido: bola de fuego, onda expansiva y humo denso
+  h_bolide(e, s) {
+    burst(e.x, e.y, '#ffffff', 1, 0.001, 0.08 * s, 0.16);
+    burst(e.x, e.y, '#f97316', 16, 0.3, 0.014 * s, 0.7);
+    burst(e.x, e.y, '#fde68a', 8, 0.22, 0.01, 0.45);
+    spray(e, 8, 0.26, 0.01 * s, ['#57534e', '#292524', '#7c2d12'], 'rock', 1.3, false, 0.4);
+    cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.1 * s, '#44403c', 1.8, 0.45);
+    ring(e.x, e.y, '#fb923c', 0.01, 0.45 * s, 0.5, 0.008);
+    ring(e.x, e.y, '#fff7ed', 0.01, 0.3 * s, 0.3, 0.004);
   },
 };
 
@@ -244,6 +317,8 @@ export function initFx() {
   on('hulkBreak', hulkBreak);
   on('coreJolt', coreJolt);
   on('explode', coreBlast);
+  // Un tóxico termina su aviso y revienta: su rotura propia (el peligro lo crea hazardfx.js)
+  on('toxicBurst', (e) => BREAK.toxic(e));
   // Absorber: chispa breve del color de la pieza (la recoge el campo, no se rompe)
   on('absorb', (e) => {
     burst(e.x, e.y, e.color, 6, 0.14, 0.011, 0.4);
@@ -253,6 +328,7 @@ export function initFx() {
   // la roca se queda un instante activando su habilidad (hazardfx.js) y su efecto la remata
   on('expel', (e) => {
     if (e.kind === 'meteor' && e.d?.special) return;
+    if (e.kind === 'toxic' && e.d) return; // se rompe al soltar su peligro (toxicBurst)
     (BREAK[e.kind] ?? BREAK.normal)(e);
   });
   // Cae al planeta: se quema en la atmósfera
@@ -265,6 +341,7 @@ export function initFx() {
   // reacción del planeta (destello, onda, quemadura, eyecta) la dibuja planethit.js
   on('impact', (e) => {
     if (e.kind === 'meteor' && e.special) return; // su habilidad es la reacción
+    if (e.kind === 'toxic' && e.d) return; // también suelta su peligro (toxicBurst)
     const r0 = Math.hypot(e.x, e.y) || 1;
     const R = (e.d?.r ?? 0) * 0.3 + Math.min(r0, 1);
     (BREAK[e.kind] ?? BREAK.normal)({ ...e, x: (e.x / r0) * R, y: (e.y / r0) * R, vx: 0, vy: 0 });

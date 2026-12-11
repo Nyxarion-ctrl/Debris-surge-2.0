@@ -39,15 +39,16 @@ function move(G, inp, dt) {
   const mo = G.skin.motion;
   s.px = s.x;
   s.py = s.y;
-  // La carga pesa: la nave responde más lento cuanto más lleva
-  const heavy = 1 - cargoWeight();
+  // La carga pesa: la nave responde más lento cuanto más lleva. La niebla criogénica de un
+  // tóxico (hazardfx.js · s.frz) la congela un momento: responde a menos de la mitad
+  const heavy = (1 - cargoWeight()) * (s.frz > 0 ? 0.45 : 1);
   if (inp.axisX || inp.axisY) {
     s.x += inp.axisX * S.keySpeed * mo.speed * heavy * dt;
     s.y += inp.axisY * S.keySpeed * mo.speed * heavy * dt;
   } else if (inp.dragX || inp.dragY) {
     const g = S.touchGain * (SENS[G.opt?.sens] ?? 1);
-    s.x += (inp.dragX / G.S) * g;
-    s.y += (inp.dragY / G.S) * g;
+    s.x += (inp.dragX / G.S) * g * (s.frz > 0 ? 0.45 : 1);
+    s.y += (inp.dragY / G.S) * g * (s.frz > 0 ? 0.45 : 1);
   } else if (inp.mode === 'mouse' && inp.hasPointer) {
     const k = 1 - Math.exp(-S.follow * mo.follow * heavy * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;

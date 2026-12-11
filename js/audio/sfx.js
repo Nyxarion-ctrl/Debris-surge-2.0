@@ -166,9 +166,21 @@ const HZ = {
   },
   // activación de un especial (0,3 s antes de su efecto): aviso propio de cada uno
   charge: (t, p, e) => {
+    if (e.tox) {
+      // tóxico a punto de reventar: siseo que sube (su timbre) y un golpe de presión
+      const h = TOX[e.tox]?.hiss ?? 1600;
+      voice(DRY, t, { wave: 'noise', flt: ['bandpass', h * 0.6, h * 1.8, 0.34, 3], a: 0.04, d: 0.36, vol: 0.07, pan: p });
+      voice(DRY, t, { wave: 'triangle', f: 160, f2: 320, pt: 0.34, d: 0.36, vol: 0.03, pan: p });
+      return;
+    }
     const f = { volatile: [180, 520], shrapnel: [900, 1500], splitter: [140, 90], energy: [600, 1800] }[e.sp] ?? [300, 600];
     voice(DRY, t, { wave: e.sp === 'energy' ? 'square' : 'sawtooth', f: f[0], f2: f[1], pt: 0.28, flt: ['lowpass', 2400, 0, 0, 2], d: 0.3, vol: 0.035, pan: p });
     if (e.sp === 'splitter') crack(t + 0.12, 700, 0.05, 0.12, p);
+  },
+  // la niebla criogénica atrapa a la nave: crujido de hielo
+  freeze: (t, p) => {
+    for (let i = 0; i < 6; i++) voice(DRY, t + i * 0.03, { wave: 'noise', flt: ['highpass', 5000 + i * 400], d: 0.02, vol: 0.05, pan: p });
+    voice(WET, t, { wave: 'sine', f: 2400, f2: 1600, pt: 0.3, d: 0.35, vol: 0.025, pan: p });
   },
   leak: (t, p, e) => voice(DRY, t, { wave: 'noise', flt: ['bandpass', (TOX[e.id]?.hiss ?? 1600) * 1.4, 0, 0, 2], a: 0.01, d: 0.3, vol: 0.06, pan: p }),
 };

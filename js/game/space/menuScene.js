@@ -21,7 +21,7 @@ const TAU = Math.PI * 2;
 // queda fija a su lado (solo flota levemente), siempre entera a la vista.
 const LAYOUT = {
   land: {
-    glacia: { x: 0.79, y: 0.095, r: 0.04, depth: 0.7, bob: 0.006 },
+    glacia: { x: 0.785, y: 0.08, r: 0.04, depth: 0.7, bob: 0.005 },
     vex: { x: 0.535, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
     nyx: { x: 0.5, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
     ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },

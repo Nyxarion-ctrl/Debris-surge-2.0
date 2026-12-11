@@ -5,7 +5,8 @@
 //  · Zéfira, gigante de tormentas coral con huracán, relámpagos y dos lunas que la orbitan.
 //  · Una estrella lejana que asoma por un borde con rayos de luz suaves.
 //  · Un cinturón de asteroides que cruza el fondo en diagonal: rocas vivas que giran y avanzan.
-//  · Una estación orbital diminuta que gira despacio con su baliza.
+//  · Una estación orbital con anillo habitable que gira, alas solares, luces de navegación
+//    y una lanzadera que sale y vuelve; deriva despacio en una órbita pequeña.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
 import { wantPlanet, drawPlanetBody } from './planets.js';
@@ -20,7 +21,7 @@ const LAYOUT = {
     aurelia: { x: 0.12, y: 0.57, r: 0.085, depth: 0.4 }, // anillo entero dentro de la pantalla
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
     zefira: { x: 0.3, y: 0.165, r: 0.048, depth: 0.22 },
-    station: { x: 0.885, y: 0.64, s: 0.022, depth: 0.5 },
+    station: { x: 0.875, y: 0.64, s: 0.026, depth: 0.5 },
     sun: { x: 0.985, y: -0.06, s: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
@@ -30,7 +31,7 @@ const LAYOUT = {
     aurelia: { x: 0.25, y: 0.84, r: 0.09, depth: 0.4 },
     kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
     zefira: { x: 0.13, y: 0.2, r: 0.032, depth: 0.22, a: 0.6 },
-    station: { x: 0.66, y: 0.83, s: 0.026, depth: 0.5 },
+    station: { x: 0.66, y: 0.83, s: 0.028, depth: 0.5 },
     sun: { x: 1.04, y: 0.06, s: 0.55 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
   },
@@ -375,38 +376,194 @@ export function drawPlayFast(ctx, G, rt, dt) {
   return true;
 }
 
-// Estación orbital diminuta: anillo con radios que gira y una baliza roja que parpadea
+// Estación orbital: núcleo cilíndrico con puerto de atraque, anillo habitable que gira
+// (módulos con ventanas encendidas que pasan por delante y por detrás del núcleo), armazón
+// con dos alas de paneles solares que siguen a la estrella balanceándose despacio,
+// radiadores, antena parabólica y luces de navegación (roja, verde y estroboscópica).
+// Toda la estación deriva despacio en una órbita pequeña y una lanzadera sale y vuelve.
 function drawStation(ctx, x, y, s, rt, a) {
+  // deriva: pequeña órbita elíptica y un leve cabeceo
+  x += Math.cos(rt * 0.05) * s * 1.6;
+  y += Math.sin(rt * 0.05) * s * 0.7;
+  const tilt = -0.32 + Math.sin(rt * 0.07) * 0.06;
   ctx.save();
   ctx.translate(x, y);
+  ctx.rotate(tilt);
   ctx.globalAlpha = a;
-  ctx.rotate(rt * 0.12);
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = s * 0.14;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, s, s * 0.42, 0, 0, TAU);
-  ctx.stroke();
+  ctx.lineCap = 'round';
+  const spin = rt * 0.35;
+  const R = s; // radio del anillo habitable
+  const ry = 0.36; // perspectiva del anillo
+  // módulos del anillo (8): los de detrás primero, luego el núcleo y los de delante
+  const mods = [];
+  for (let i = 0; i < 8; i++) {
+    const q = spin + (i / 8) * TAU;
+    mods.push({ q, x: Math.cos(q) * R, y: Math.sin(q) * R * ry, front: Math.sin(q) > 0 });
+  }
+  const ringHalf = (front) => {
+    ctx.strokeStyle = front ? '#a9b4c2' : '#5b6574';
+    ctx.lineWidth = s * 0.13;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, R, R * ry, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
+    ctx.stroke();
+    ctx.strokeStyle = front ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.12)';
+    ctx.lineWidth = s * 0.03;
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.03, R, R * ry, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
+    ctx.stroke();
+  };
+  const module = (m) => {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.q + Math.PI / 2);
+    ctx.fillStyle = m.front ? '#cbd5e1' : '#64748b';
+    ctx.fillRect(-s * 0.13, -s * 0.07, s * 0.26, s * 0.14);
+    // ventanas encendidas (más visibles en los de delante)
+    ctx.fillStyle = m.front ? '#fde68a' : 'rgba(253,230,138,.45)';
+    ctx.fillRect(-s * 0.09, -s * 0.02, s * 0.05, s * 0.04);
+    ctx.fillRect(s * 0.03, -s * 0.02, s * 0.05, s * 0.04);
+    ctx.restore();
+  };
+  const spokes = (front) => {
+    ctx.strokeStyle = front ? '#94a3b8' : '#475569';
+    ctx.lineWidth = s * 0.045;
+    ctx.beginPath();
+    for (const m of mods) {
+      if (m.front !== front || mods.indexOf(m) % 2) continue;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(m.x * 0.92, m.y * 0.92);
+    }
+    ctx.stroke();
+  };
+  // armazón y alas solares (detrás de todo): siguen a la estrella balanceándose
+  const sway = Math.sin(rt * 0.22) * 0.12;
+  ctx.strokeStyle = '#7c8796';
   ctx.lineWidth = s * 0.06;
   ctx.beginPath();
-  for (let i = 0; i < 4; i++) {
-    const t = (i / 4) * TAU;
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(t) * s, Math.sin(t) * s * 0.42);
-  }
+  ctx.moveTo(-s * 2.05, 0);
+  ctx.lineTo(s * 2.05, 0);
   ctx.stroke();
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillRect(-s * 0.18, -s * 0.18, s * 0.36, s * 0.36);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(-s * 0.55, -s * 0.05, s * 0.3, s * 0.1);
-  ctx.fillRect(s * 0.25, -s * 0.05, s * 0.3, s * 0.1);
-  ctx.restore();
-  // baliza (sin rotar): destello corto cada 2 s
-  const blink = (rt % 2) < 0.12 ? 1 : 0.15;
-  ctx.globalAlpha = a * blink;
-  ctx.fillStyle = '#f43f5e';
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * s * 1.55, 0);
+    ctx.scale(1, Math.cos(sway + side * 0.05) * 0.95);
+    for (const k of [-1, 1]) {
+      const y0 = k * s * 0.12;
+      const h = k * s * 0.62;
+      const gr = ctx.createLinearGradient(0, y0, 0, y0 + h);
+      gr.addColorStop(0, '#1e3a8a');
+      gr.addColorStop(0.5, '#2563eb');
+      gr.addColorStop(1, '#172554');
+      ctx.fillStyle = gr;
+      ctx.fillRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
+      // rejilla de células y marco dorado
+      ctx.strokeStyle = 'rgba(147,197,253,.45)';
+      ctx.lineWidth = s * 0.015;
+      ctx.beginPath();
+      for (let i = -2; i <= 2; i++) {
+        ctx.moveTo(i * s * 0.17, y0);
+        ctx.lineTo(i * s * 0.17, y0 + h);
+      }
+      ctx.moveTo(-s * 0.42, y0 + h * 0.5);
+      ctx.lineTo(s * 0.42, y0 + h * 0.5);
+      ctx.stroke();
+      ctx.strokeStyle = '#c9a227';
+      ctx.lineWidth = s * 0.025;
+      ctx.strokeRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
+    }
+    ctx.restore();
+    // reflejo del sol que barre el panel
+    const g = 0.5 + 0.5 * Math.sin(rt * 0.22 + side);
+    if (g > 0.85) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * (g - 0.85) * 4;
+      ctx.fillStyle = 'rgba(191,219,254,.8)';
+      ctx.fillRect(side * s * 1.55 - s * 0.42, -s * 0.7, s * 0.84, s * 1.4);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = a;
+    }
+  }
+  // radiadores blancos
+  ctx.fillStyle = '#e5e7eb';
+  ctx.fillRect(-s * 0.95, -s * 0.5, s * 0.16, s * 0.28);
+  ctx.fillRect(s * 0.79, s * 0.22, s * 0.16, s * 0.28);
+  // mitad trasera del anillo
+  ringHalf(false);
+  spokes(false);
+  for (const m of mods) if (!m.front) module(m);
+  // núcleo: cilindro metálico con puerto de atraque y antena
+  const hub = ctx.createLinearGradient(-s * 0.2, 0, s * 0.2, 0);
+  hub.addColorStop(0, '#475569');
+  hub.addColorStop(0.4, '#e2e8f0');
+  hub.addColorStop(1, '#334155');
+  ctx.fillStyle = hub;
+  ctx.fillRect(-s * 0.2, -s * 0.55, s * 0.4, s * 1.1);
+  ctx.fillStyle = '#94a3b8';
   ctx.beginPath();
-  ctx.arc(x, y - s * 0.3, s * 0.12, 0, TAU);
+  ctx.ellipse(0, -s * 0.55, s * 0.2, s * 0.07, 0, 0, TAU);
   ctx.fill();
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.ellipse(0, -s * 0.55, s * 0.09, s * 0.03, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = s * 0.03;
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.55);
+  ctx.lineTo(0, s * 0.85);
+  ctx.stroke();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.88, s * 0.14, s * 0.05, 0.3, 0, TAU);
+  ctx.fill();
+  // mitad delantera del anillo
+  spokes(true);
+  ringHalf(true);
+  for (const m of mods) if (m.front) module(m);
+  // luces de navegación
+  ctx.globalCompositeOperation = 'lighter';
+  const blink = (t, on) => ((rt + t) % 2 < on ? 1 : 0);
+  const light = (lx, ly, col, k, size) => {
+    if (!k) return;
+    ctx.globalAlpha = a * k;
+    const gr = ctx.createRadialGradient(lx, ly, 0, lx, ly, size);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.3, col);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(lx - size, ly - size, size * 2, size * 2);
+  };
+  light(-s * 2.05, 0, '#f43f5e', blink(0, 0.5), s * 0.22);
+  light(s * 2.05, 0, '#22c55e', blink(1, 0.5), s * 0.22);
+  light(0, -s * 0.6, '#ffffff', blink(0.3, 0.08), s * 0.35);
+  light(0, -s * 0.55, '#38bdf8', 0.5 + 0.3 * Math.sin(rt * 2), s * 0.12);
+  ctx.restore();
+  // lanzadera: cada 14 s sale del puerto, se aleja y vuelve
+  const T = (rt % 14) / 14;
+  if (T < 0.8) {
+    const k = Math.sin((T / 0.8) * Math.PI);
+    const dx = Math.cos(tilt - Math.PI / 2);
+    const dy = Math.sin(tilt - Math.PI / 2);
+    const px = x + dx * s * (0.6 + k * 2.6) + Math.sin(T * 9) * s * 0.15 * k;
+    const py = y + dy * s * (0.6 + k * 2.6);
+    ctx.save();
+    ctx.globalAlpha = a * Math.min(1, k * 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(px, py, s * 0.07, 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const out = T < 0.4 ? 1 : -1; // el motor apunta según vaya o vuelva
+    const ex = px - dx * s * 0.12 * out;
+    const ey = py - dy * s * 0.12 * out;
+    const gr = ctx.createRadialGradient(ex, ey, 0, ex, ey, s * 0.18);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.35, '#7dd3fc');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(ex - s * 0.18, ey - s * 0.18, s * 0.36, s * 0.36);
+    ctx.restore();
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -451,6 +608,6 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   }
   const st = lay.station;
   const [sx, sy] = par(st.depth);
-  drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, rt, alpha * 0.75);
+  drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, frozen ? 8 : rt, alpha * 0.9);
   ctx.globalAlpha = 1;
 }
