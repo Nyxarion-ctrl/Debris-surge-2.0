@@ -1,7 +1,7 @@
 // Pantallas (menú, hangar, ajustes, cómo jugar, pausa, game over) con delegación de eventos.
 import { t, getLang } from '../core/i18n.js';
 import { emit } from '../core/events.js';
-import { createHangar, drawPreview } from './hangar.js';
+import { createHangar } from './hangar.js';
 import { buildCatalog } from './catalog.js';
 import { createAchievementsScreen } from './achievements.js';
 import { medal } from './achIcons.js';
@@ -16,7 +16,6 @@ export function createScreens(cb, G) {
   const screens = {};
   document.querySelectorAll('[data-screen]').forEach((el) => { screens[el.dataset.screen] = el; });
   const $ = (s) => document.querySelector(s);
-  const emblem = $('[data-preview="emblem"]');
   const hangar = createHangar(screens.hangar, {
     equip: cb.equip,
     getSave: cb.getSave,
@@ -197,8 +196,8 @@ export function createScreens(cb, G) {
     refresh,
     back() { if (current && !['menu', 'over'].includes(current)) actions.back(); },
     tick(rt) {
-      if (current === 'menu') drawPreview(emblem, G.skin, rt);
-      else if (current === 'hangar') hangar.tick(rt);
+      // el menú ya no muestra la nave equipada: la skin solo cambia los colores del menú
+      if (current === 'hangar') hangar.tick(rt);
     },
     get current() { return current; },
   };

@@ -77,6 +77,13 @@ function move(G, inp, dt) {
   }
   s.vx = (s.x - s.px) / dt;
   s.vy = (s.y - s.py) / dt;
+  // Velocidad suavizada (~0,12 s): con el dedo, el arrastre llega a saltos (fotogramas sin
+  // movimiento entre eventos táctiles) y la velocidad instantánea caía a 0 justo al pulsar.
+  // El impulso por velocidad del pulso usa esta, así moverse + pulsar empuja más también
+  // en celular y tablet (con un dedo se mueve y con otro se pulsa el botón)
+  const km = 1 - Math.exp(-dt / 0.12);
+  s.mvx = (s.mvx ?? 0) + (s.vx - (s.mvx ?? 0)) * km;
+  s.mvy = (s.mvy ?? 0) + (s.vy - (s.mvy ?? 0)) * km;
   G.stats.dist += Math.hypot(s.x - s.px, s.y - s.py);
   // Alabeo propio: las naves se inclinan mucho, los drones y entidades casi nada
   const bk = 0.4 * mo.bank;
@@ -207,7 +214,7 @@ export function firePulse(G, opts = {}) {
   //   tope: ningún objeto sale a más de PULSE.maxDv por pulso (sin aceleraciones absurdas)
   const charge = opts.free ? 1 : (s.energy + (free ? 0 : P.cost) - P.cost) / (1 - P.cost);
   const kc = PULSE.cMin + (PULSE.cMax - PULSE.cMin) * Math.max(0, Math.min(1, charge));
-  const ks = 1 + Math.min(PULSE.speedMax, Math.hypot(s.vx, s.vy) * PULSE.speedK);
+  const ks = 1 + Math.min(PULSE.speedMax, Math.max(Math.hypot(s.vx, s.vy), Math.hypot(s.mvx ?? 0, s.mvy ?? 0)) * PULSE.speedK * (G.touch ? B.touch.pulseSpeed : 1));
   s.cd = P.cooldown;
   const R = P.r * (opts.radius ?? 1) * mod(G, 'pulseRadius');
   const force = P.force * (opts.force ?? 1) * G.skin.stats.pulse * mod(G, 'pulseForce') * kc * ks;

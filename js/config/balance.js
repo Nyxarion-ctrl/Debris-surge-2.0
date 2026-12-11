@@ -54,8 +54,11 @@ export const BALANCE = Object.freeze({
   //  · bigMax: tope del aumento de tamaño de los meteoros grandes en pantallas pequeñas
   //  · hazard: peligros que sueltan los tóxicos, más legibles y esquivables
   touch: {
-    speed: { meteor: 0.86, toxic: 0.9, unstable: 0.92, hulk: 0.94, other: 0.96 },
-    reach: { meteor: 3.3, other: 2.8 },
+    // meteoros bastante más lentos con el dedo: hay que llegar, colocarse y desviarlos
+    speed: { meteor: 0.72, toxic: 0.85, unstable: 0.9, hulk: 0.92, other: 0.95 },
+    reach: { meteor: 4.2, other: 3.2 },
+    big: 0.88, // los meteoros grandes van aún algo más lentos (pesan más: cuesta desviarlos)
+    pulseSpeed: 1.4, // el impulso extra por moverse al pulsar se alcanza antes con el dedo
     esMin: 1.12,
     bigMax: 1.22,
     hazard: { nanite: 0.13, acid: 0.85, wave: 0.24, hit: 0.85, size: 1.25 },

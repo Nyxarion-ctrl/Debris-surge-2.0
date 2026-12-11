@@ -12,9 +12,7 @@ html[lang='ja'] .title { letter-spacing: .1em; }
 html[lang='ja'] .tagline { max-width: 24em; }
 
 /* Calidad ligera: sin animaciones decorativas ni sombras amplias */
-body.lowfx .btn--primary::after,
-body.lowfx .emblem::before,
-body.lowfx .emblem::after { animation: none; }
+body.lowfx .btn--primary::after { animation: none; }
 body.lowfx .title__a,
 body.lowfx .title__b { filter: none; }
 body.lowfx .panel { box-shadow: none; }

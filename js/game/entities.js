@@ -127,7 +127,7 @@ const pool = createPool(() => reset({}), reset, 60);
 function fitSpeed(G, d, type) {
   const fam = familyOf(type);
   let v = Math.hypot(d.vx, d.vy);
-  if (G.touch) v *= B.touch.speed[fam] ?? 1;
+  if (G.touch) v *= (B.touch.speed[fam] ?? 1) * (d.cls === 'large' ? B.touch.big : 1);
   const reach = (G.touch ? B.touch.reach : B.desk.reach)[fam === 'meteor' ? 'meteor' : 'other'];
   const dist = Math.max(0.1, G.viewR + 0.06 - (G.planetR ?? B.geo.planetR));
   setSpeed(d, Math.min(v, dist / reach));
