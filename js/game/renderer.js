@@ -21,6 +21,7 @@ import { drawPowerupMarks } from './pumarks.js';
 import { damageAnim } from './art/hulkfrag.js';
 import { HULKS } from './art/heavy.js';
 import { CRIT } from './heavyhit.js';
+import { drawModeAtmosphere, drawBlitzClock } from './space/modeScene.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
@@ -44,8 +45,13 @@ export function createRenderer(canvas, G) {
   const ctx = canvas.getContext('2d', { alpha: false });
 
   function resize() {
+    // ULTRA: supermuestreo (se dibuja a 1,5× la densidad de la pantalla y el navegador lo
+    // reduce): bordes y brillos visiblemente más finos también en monitores normales de PC,
+    // donde antes Ultra y Alta se veían iguales (la densidad de esas pantallas es 1)
+    const sys = window.devicePixelRatio || 1;
     const cap = G.quality === 'low' ? B.view.dprLow : G.ultra ? B.view.dprUltra : B.view.dprHigh;
-    const dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, cap) * (G.dprScale ?? 1));
+    const want = G.ultra ? Math.max(1.5, sys * 1.5) : sys;
+    const dpr = Math.max(0.75, Math.min(want, cap) * (G.dprScale ?? 1));
     const w = window.innerWidth;
     const h = window.innerHeight;
     canvas.width = Math.round(w * dpr);
@@ -88,10 +94,13 @@ export function createRenderer(canvas, G) {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawSky(ctx, G, rt, dt);
+    drawModeAtmosphere(ctx, G, rt, canvas.width, canvas.height);
     // El mundo de juego solo existe fuera del menú (el menú tiene su propia escena)
     if (G.phase !== 'menu') {
       world();
       drawOrbitZone(ctx, G, rt);
+      drawBlitzClock(ctx, G, rt, GEO.escape, 1 / G.S);
+      if (G.ultra) planetBloom(ctx, rt);
       drawPlanet(ctx, G, rt);
       drawPlanetShield(ctx, rt);
       drawDebris(ctx, rt);
@@ -168,6 +177,15 @@ export function createRenderer(canvas, G) {
         px += Math.sin(rt * 91 + d.seed * 40) * j;
         py += Math.cos(rt * 83 + d.seed * 30) * j;
         sc *= 1 + 0.1 * crit * Math.sin(rt * (12 + 34 * crit));
+      }
+      if (G.ultra && a > 0.3) {
+        // ULTRA: cada pieza emite un resplandor suave de su color (bloom)
+        world();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.16 * a;
+        const R = d.r * 2.6;
+        ctx.drawImage(glowDot(d.type.color), px - R, py - R, R * 2, R * 2);
+        ctx.globalCompositeOperation = 'source-over';
       }
       ctx.globalAlpha = a;
       place(px, py, d.rot, sc);
@@ -248,6 +266,16 @@ export function createRenderer(canvas, G) {
         }
       }
     }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ULTRA: atmósfera luminosa alrededor del planeta (halo azul que respira despacio)
+  function planetBloom(ctx, rt) {
+    const R = (G.planetR ?? GEO.planetR) * (2.1 + 0.06 * Math.sin(rt * 0.7));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(glowDot('#38bdf8'), -R, -R, R * 2, R * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

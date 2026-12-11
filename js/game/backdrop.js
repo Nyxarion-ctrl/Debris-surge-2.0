@@ -81,25 +81,7 @@ export function drawOrbitZone(ctx, G, rt) {
   ctx.arc(0, 0, GEO.ringIn, 0, TAU);
   ctx.stroke();
 
-  // Radio de escape: anillo punteado giratorio con marcas cada 30°
-  ctx.save();
-  ctx.rotate(rt * 0.03);
-  ctx.setLineDash([0.008, 0.016]);
-  ctx.strokeStyle = 'rgba(192,132,252,.32)';
-  ctx.beginPath();
-  ctx.arc(0, 0, GEO.escape, 0, TAU);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.strokeStyle = 'rgba(192,132,252,.5)';
-  ctx.lineWidth = lw * 1.6;
-  ctx.beginPath();
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    ctx.moveTo(Math.cos(a) * (GEO.escape - 0.012), Math.sin(a) * (GEO.escape - 0.012));
-    ctx.lineTo(Math.cos(a) * (GEO.escape + 0.012), Math.sin(a) * (GEO.escape + 0.012));
-  }
-  ctx.stroke();
-  ctx.restore();
+  // (el anillo punteado del radio de escape se quitó: no aportaba al diseño)
 }
 
 export function drawPlanet(ctx, G, rt) {

@@ -210,6 +210,16 @@ export function pickType(G, surge = false) {
   return first;
 }
 
+// Pieza de una familia concreta (para el plan de cada oleada, waves.js):
+// collect · meteor · toxic · hulk · unstable · pu
+const PUS = Object.values(TYPES).filter((t) => t.pu);
+export function pickOf(G, fam) {
+  if (fam === 'collect') return pickCollectible(G);
+  if (fam === 'meteor' || fam === 'toxic') return pickVaried(fam, BY_GROUP[fam]);
+  if (fam === 'pu') return pickWeighted(PUS, (t) => ((t.minWave ?? 1) > G.wave.n ? 0 : t.weight)) ?? PUS[0];
+  return TYPES[fam];
+}
+
 export function resetRarity() {
   for (const k in lastRare) delete lastRare[k];
   for (const k in lastDesign) delete lastDesign[k];

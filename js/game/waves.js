@@ -1,10 +1,25 @@
-// Oleadas: ESTABLE (goteo) → SURGE (ráfaga con presupuesto) → BARRIDO (limpia para el bonus).
+// Oleadas: ESTABLE (goteo) → SURGE (el plan de la oleada) → BARRIDO (limpia para el bonus).
+//
+// Cada oleada tiene un PLAN: una lista con cuántas piezas trae y de qué tipo, que crece
+// oleada a oleada (más debris que limpiar y más peligros que sobrevivir). El orden es
+// aleatorio pero ordenado:
+//   · nunca más de 2 peligros seguidos
+//   · los pesados (casco y núcleo) separados entre sí al menos 4 piezas
+//   · las mejoras, repartidas por el medio de la oleada
+// Cada modo ajusta el plan (config/balance.js → modes.*.plan):
+//   normal  equilibrado · caos  más piezas y muchos más peligros, pesados desde el inicio
+//   blitz   contrarreloj: muchas piezas y pocos peligros, barridos cortos y +s por limpiar
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
-import { spawn, pickType } from './entities.js';
+import { spawn, pickType, pickOf } from './entities.js';
 import { onClean } from './scoring.js';
 
 const W = B.waves;
+const P = W.plan;
+const HAZ = new Set(['meteor', 'toxic', 'hulk', 'unstable']);
+const HEAVY = new Set(['hulk', 'unstable']);
+
+const mp = (G) => G.modeCfg.plan ?? {};
 
 export function updateWaves(G, dt) {
   const w = G.wave;
@@ -20,12 +35,17 @@ export function updateWaves(G, dt) {
     if (w.t <= 0) setPhase(G, 'surge');
   } else if (w.phase === 'surge') {
     if (w.spawnT <= 0) {
-      if (spawn(G, pickType(G, true))) w.budget--;
-      w.spawnT = interval(G, W.surgeInterval, ramp);
+      const fam = w.plan[w.planI];
+      if (fam && spawn(G, pickOf(G, fam))) w.planI++;
+      // los pesados dejan un respiro un poco mayor detrás
+      w.spawnT = interval(G, W.surgeInterval, ramp) * (HEAVY.has(fam) ? 1.5 : 1);
     }
+    w.budget = w.plan.length - w.planI;
     if (w.budget <= 0) setPhase(G, 'clear');
   } else if (!orbitBusy(G)) {
     onClean(G);
+    const bonus = mp(G).cleanTime ?? 0;
+    if (bonus && G.modeCfg.time) G.timeLeft += bonus;
     nextWave(G);
   } else if (w.t <= 0) {
     nextWave(G);
@@ -37,14 +57,75 @@ function interval(G, base, ramp) {
   return v * (0.7 + Math.random() * 0.6);
 }
 
+// Plan de la oleada n según el modo
+export function buildPlan(n, mode = {}) {
+  const total = Math.min(P.max, Math.round((P.base + n * P.grow) * (mode.count ?? 1)));
+  const hz = Math.max(0.06, Math.min(mode.hzMax ?? P.hzMax, P.hz0 + n * P.hzGrow + (mode.hz ?? 0)));
+  let nHaz = Math.round(total * hz);
+  // pesados garantizados según la oleada (y el modo)
+  const hulkFrom = mode.hulkFrom ?? 2;
+  const coreFrom = mode.coreFrom ?? 5;
+  const nHulk = n >= hulkFrom ? 1 + Math.floor((n - hulkFrom) / (mode.heavyEvery ?? 4)) : 0;
+  const nCore = n >= coreFrom ? 1 + Math.floor((n - coreFrom) / (mode.heavyEvery ?? 4)) : 0;
+  nHaz = Math.max(nHaz, nHulk + nCore + 1);
+  const rest = nHaz - nHulk - nCore;
+  const nMet = Math.round(rest * 0.56);
+  const nTox = rest - nMet;
+  const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) : 0;
+  const nCol = Math.max(0, total - nHaz - nPu);
+
+  const list = [];
+  const add = (f, k) => {
+    for (let i = 0; i < k; i++) list.push(f);
+  };
+  add('collect', nCol);
+  add('meteor', nMet);
+  add('toxic', nTox);
+  add('hulk', nHulk);
+  add('unstable', nCore);
+  shuffle(list);
+  space(list);
+  // mejoras repartidas por el medio de la oleada
+  for (let i = 0; i < nPu; i++) list.splice(Math.floor(list.length * (0.3 + (0.4 * (i + 1)) / (nPu + 1))), 0, 'pu');
+  return list;
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+}
+
+// Ordena sin perder lo aleatorio: como mucho 2 peligros seguidos y pesados separados ≥4
+function space(a) {
+  for (let pass = 0; pass < 3; pass++) {
+    let run = 0;
+    let lastHeavy = -9;
+    for (let i = 0; i < a.length; i++) {
+      const haz = HAZ.has(a[i]);
+      const bad = (haz && run >= 2) || (HEAVY.has(a[i]) && i - lastHeavy < 4);
+      if (bad) {
+        // intercambia con el siguiente recolectable
+        const j = a.indexOf('collect', i + 1);
+        if (j > 0) [a[i], a[j]] = [a[j], a[i]];
+      }
+      run = HAZ.has(a[i]) ? run + 1 : 0;
+      if (HEAVY.has(a[i])) lastHeavy = i;
+    }
+  }
+}
+
 function setPhase(G, phase) {
   const w = G.wave;
   w.phase = phase;
   if (phase === 'surge') {
-    w.budget = Math.round((W.surgeBase + w.n * W.surgeGrow) * G.modeCfg.spawnMul);
+    w.plan = buildPlan(w.n, mp(G));
+    w.planI = 0;
+    w.budget = w.plan.length;
     w.spawnT = 0;
   } else if (phase === 'clear') {
-    w.t = W.clearTimeout;
+    w.t = (mp(G).clear ?? W.clearTimeout) + (mp(G).clear ? 0 : Math.min(8, w.n * 0.6));
   }
   emit('wave', { n: w.n, phase });
 }
@@ -55,6 +136,8 @@ function nextWave(G) {
   w.phase = 'calm';
   w.t = W.calmDur;
   w.spawnT = 1;
+  w.plan = [];
+  w.planI = 0;
   emit('wave', { n: w.n, phase: 'calm' });
 }
 
@@ -63,4 +146,13 @@ function orbitBusy(G) {
     if (!d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming')) return true;
   }
   return false;
+}
+
+// Lo que queda por limpiar en la oleada (por aparecer + en el anillo), para el HUD
+export function waveLeft(G) {
+  const w = G.wave;
+  if (w.phase === 'calm') return 0;
+  let n = Math.max(0, (w.plan?.length ?? 0) - (w.planI ?? 0));
+  for (const d of G.debris) if (!d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming')) n++;
+  return n;
 }

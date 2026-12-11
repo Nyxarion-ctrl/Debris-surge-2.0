@@ -32,6 +32,9 @@ export const BALANCE = Object.freeze({
     calmDur: 4, calmInterval: 1.8, surgeInterval: 0.65,
     surgeBase: 8, surgeGrow: 3, clearTimeout: 10,
     intervalFloor: 0.22, ramp: 0.07,
+    // plan de cada oleada (waves.js): piezas = base + grow·n (tope max); fracción de peligros
+    // = hz0 + hzGrow·n (tope hzMax). Oleada 1: 16 piezas · 5: 32 · 10: 52
+    plan: { base: 12, grow: 4, max: 60, hz0: 0.16, hzGrow: 0.022, hzMax: 0.42 },
   },
   unstable: { fuse: 7, r: 0.2, force: 0.5 },
 
@@ -46,8 +49,12 @@ export const BALANCE = Object.freeze({
   ambient: 10, // debris decorativo en el menú
 
   modes: {
-    normal: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0 },
-    caos: { lives: 3, spawnMul: 1.45, hazardMul: 2, time: 0 },
-    blitz: { lives: 0, spawnMul: 1.3, hazardMul: 1.2, time: 90, hitPenalty: 6 },
+    normal: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {} },
+    // CAOS: supervivencia extrema. Más piezas, casi la mitad o más son peligros, cascos desde
+    // la 1.ª oleada y núcleos desde la 2.ª, y pesados más seguidos.
+    caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, hz: 0.16, hzMax: 0.62, hulkFrom: 1, coreFrom: 2, heavyEvery: 3 } },
+    // BLITZ: contrarreloj de puntos. Muchas piezas que recoger y pocos peligros, barridos
+    // cortos (4 s) y +4 s de tiempo por cada oleada limpia. Un golpe resta 6 s.
+    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, hz: -0.08, hzMax: 0.26, hulkFrom: 3, coreFrom: 6, clear: 4, cleanTime: 4 } },
   },
 });

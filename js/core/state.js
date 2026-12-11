@@ -27,7 +27,7 @@ export const G = {
   fieldR: B.field.r,
   danger: false,
   combo: { n: 0, t: 0, mult: 1, max: 0 },
-  wave: { n: 1, phase: 'calm', t: 0, budget: 0, spawnT: 0 },
+  wave: { n: 1, phase: 'calm', t: 0, budget: 0, spawnT: 0, plan: [], planI: 0 },
   debris: [],
   mods: [],
   chains: new Map(),
@@ -114,7 +114,7 @@ export function resetRun(mode) {
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });
-  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6 });
+  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0 });
   Object.assign(G.stats, { absorbed: 0, expelled: 0, caroms: 0, dist: 0 });
   G.mods.length = 0;
   G.chains.clear();

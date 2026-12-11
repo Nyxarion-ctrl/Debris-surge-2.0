@@ -5,6 +5,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { lifeIcon } from './lifeIcons.js';
 import { getLang } from '../core/i18n.js';
 import { medal, achIcon } from './achIcons.js';
+import { waveLeft } from '../game/waves.js';
 
 const BREAK = [
   { transform: 'scale(1.35)', filter: 'brightness(2.2)' },
@@ -64,9 +65,11 @@ export function createHud(root, G) {
   function update() {
     put('score', G.score, (v) => { el.score.textContent = v.toLocaleString(); });
     put('wave', G.wave.n, (v) => { el.wave.textContent = `${t('hud.wave')} ${v}`; });
-    put('phase', G.wave.phase, (v) => {
-      el.phase.textContent = t(`phase.${v}`);
-      el.pill.dataset.phase = v;
+    // fase + lo que queda por limpiar en la oleada (por aparecer + en el anillo)
+    const left = waveLeft(G);
+    put('phase', `${G.wave.phase}:${left}`, () => {
+      el.phase.textContent = left ? `${t(`phase.${G.wave.phase}`)} · ${t('hud.left', { n: left })}` : t(`phase.${G.wave.phase}`);
+      el.pill.dataset.phase = G.wave.phase;
     });
     put('sat', Math.round(G.saturation * 100), (v) => {
       el.sat.textContent = `${v}%`;

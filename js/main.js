@@ -17,7 +17,7 @@ import { updateWaves } from './game/waves.js';
 import { tickScoring } from './game/scoring.js';
 import { tickMods } from './game/modifiers.js';
 import { sweep, clearAll, resetRarity } from './game/entities.js';
-import { initParticles, updateParticles, clearParticles, setParticleCap } from './game/particles.js';
+import { initParticles, updateParticles, clearParticles, setParticleCap, setParticleDensity } from './game/particles.js';
 import { createRenderer } from './game/renderer.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
@@ -111,6 +111,7 @@ function applyQuality() {
   G.ultra = auto ? !!lv.ultra : save.quality === 'ultra';
   Object.assign(G.limits, B.limits[G.ultra ? 'ultra' : q]);
   setParticleCap(G.limits.particles);
+  setParticleDensity(G.ultra ? 1.4 : q === 'low' ? 0.6 : 1);
   document.body.classList.toggle('lowfx', q === 'low');
   renderer.resize();
 }

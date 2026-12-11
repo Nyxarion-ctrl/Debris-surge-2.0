@@ -23,6 +23,9 @@ const FONTS = {}; // tamaño → cadena de fuente ya construida
 const shoves = [];
 
 export const setParticleCap = (n) => { cap = n; };
+// Más chispas por explosión en Ultra y menos en Ligera (solo lo visual)
+let fxMul = 1;
+export const setParticleDensity = (k) => { fxMul = k; };
 
 // Formas de esquirla en radio 1 (x, y alternados)
 export const SHAPES = {
@@ -57,6 +60,7 @@ export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
 }
 
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
+  if (n > 1) n = Math.max(1, Math.round(n * fxMul));
   for (let i = 0; i < n && parts.length < cap; i++) {
     const p = partPool.acquire();
     const a = rand(0, TAU);
