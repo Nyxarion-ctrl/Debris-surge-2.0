@@ -1,7 +1,8 @@
 // Gobernador de rendimiento (calidad «Automática»): mide el tiempo real entre fotogramas
 // y ajusta el coste de dibujo para mantener la fluidez sin renunciar al detalle.
 //
-//   nivel 0  ULTRA  más nitidez en pantallas densas y más partículas (solo gama alta)
+//   nivel 0  ULTRA  más nitidez en pantallas densas y más partículas (automático: solo PC
+//            de gama alta y ganado tras un rato estable; en celular se elige a mano)
 //   nivel 1  alto, resolución completa
 //   2–5      alto, resolución interna al 90 · 82 · 74 · 66 % (escalones finos: casi no se nota)
 //   nivel 6  detalle bajo (menos partículas, fondo más simple), resolución al 72 % de su tope
@@ -9,7 +10,7 @@
 // Tasa de la pantalla: el juego no tiene tope de 60; dibuja a la tasa de la pantalla (60, 90,
 // 120, 144 Hz…). El gobernador la estima con los intervalos más cortos entre fotogramas y:
 //   · ULTRA se mantiene solo si el equipo sostiene la tasa de SU pantalla (120 en una de 120)
-//   · la resolución solo se baja para proteger ~50 FPS: nunca se sacrifica nitidez por
+//   · la resolución solo se baja para proteger ~54 FPS: nunca se sacrifica nitidez por
 //     perseguir 120 (si un equipo da 90 en una pantalla de 120, se queda en 90 y nítido)
 // Baja rápido ante caídas sostenidas, sube solo tras un rato estable y no vuelve enseguida a
 // un nivel del que tuvo que bajar (sin vaivenes). El nivel se recuerda para la próxima sesión.
@@ -23,17 +24,18 @@ export const PERF_LEVELS = [
   { q: 'low', scale: 0.72 },
 ];
 
-// Nivel inicial según la gama del dispositivo (device.js)
-export function startLevel({ tier, touch, small }) {
-  if (tier === 'high') return 0;
-  if (tier === 'low') return touch ? 3 : 2;
-  return touch && small ? 2 : 1;
+// Nivel inicial según la gama del dispositivo (device.js). Nunca empieza por encima de lo
+// que ya rendía bien: en celulares y tablets parte del 82 % de resolución (como antes) y solo
+// sube si el equipo se mantiene estable; ULTRA no es un punto de partida, se gana.
+export function startLevel({ tier, touch }) {
+  if (touch) return tier === 'low' ? 4 : 3;
+  return tier === 'low' ? 2 : 1;
 }
 
 const HZ = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
 const snapHz = (ms) => HZ.reduce((b, h) => (Math.abs(1000 / h - ms) < Math.abs(1000 / b - ms) ? h : b), 60);
-const FLOOR_MS = 20.5; // ~49 FPS: por debajo se baja resolución
-const GOOD_MS = 17.6; // ~57 FPS: por encima (más rápido) se puede subir
+const FLOOR_MS = 18.4; // ~54 FPS sostenidos: por debajo se baja resolución
+const GOOD_MS = 17.1; // ~58 FPS: por encima (más rápido) se puede subir
 
 export function createGovernor({ level = 1, allowUltra = false, onChange, onHz }) {
   let L = Math.max(allowUltra ? 0 : 1, Math.min(PERF_LEVELS.length - 1, level));
@@ -103,27 +105,30 @@ export function createGovernor({ level = 1, allowUltra = false, onChange, onHz }
       ema += (ms - ema) * 0.08;
       const budget = 1000 / hz;
       // umbral para bajar: ULTRA debe sostener la tasa de la pantalla; el resto, ~49 FPS
-      const slowMs = L === 0 ? Math.max(budget * 1.25, 1000 / 144) : FLOOR_MS;
+      const slowMs = L === 0 ? Math.min(FLOOR_MS, Math.max(budget * 1.08, 1000 / 144)) : FLOOR_MS;
       if (ema > slowMs) {
         good = 0;
         const next = PERF_LEVELS[L + 1];
-        // pasos de resolución: reaccionan en 0,8 s; quitar ULTRA o pasar a detalle bajo, en 1,6 s
-        const wait = next && next.q === PERF_LEVELS[L].q && !PERF_LEVELS[L].ultra ? 0.8 : 1.6;
+        // pasos de resolución: reaccionan en 1,2 s (un pico breve, p. ej. una explosión, no
+        // cuenta); quitar ULTRA o pasar a detalle bajo, en 1,6 s
+        const wait = next && next.q === PERF_LEVELS[L].q && !PERF_LEVELS[L].ultra ? 1.2 : 1.6;
         if ((slow += dt) > wait && next) {
           // cada vez que hay que dejar un nivel, se tarda el doble en volver a probarlo
           const n = (drops.get(L) ?? 0) + 1;
           drops.set(L, n);
-          banned.set(L, now + (L === 0 ? 120 : 30) * 2 ** (n - 1));
+          // dejar ULTRA o pasar a detalle bajo (regenera el fondo): se reintenta mucho más tarde
+          const big = L === 0 || next.q !== PERF_LEVELS[L].q;
+          banned.set(L, now + (big ? 240 : 60) * 2 ** (n - 1));
           set(L + 1);
         }
       } else {
         slow = Math.max(0, slow - dt * 0.5);
         const up = L - 1;
-        const okMs = up === 0 ? budget * 1.06 : GOOD_MS;
+        const okMs = up === 0 ? budget * 1.03 : GOOD_MS;
         const allowed = up > 0 || allowUltra;
         if (L > 0 && allowed && ema < okMs && (banned.get(up) ?? 0) < now) {
-          // subir resolución: 5 s estable; volver a ULTRA: 12 s
-          if ((good += dt) > (up === 0 ? 12 : 5)) set(up);
+          // subir resolución: 10 s estable; pasar a ULTRA: 15 s
+          if ((good += dt) > (up === 0 ? 15 : 10)) set(up);
         } else good = 0;
       }
     },

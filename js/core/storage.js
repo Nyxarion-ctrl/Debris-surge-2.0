@@ -8,7 +8,7 @@ const DEFAULTS = {
   music: true,
   quality: 'auto',
   perfLevel: -1, // (escala antigua de 4 niveles; ya no se usa)
-  perfLv: -1, // nivel elegido por el gobernador de rendimiento (-1 = aún sin medir; perf.js)
+  perfLv2: -1, // nivel elegido por el gobernador de rendimiento (-1 = aún sin medir; perf.js)
   tutorial: false,
   best: { normal: 0, caos: 0, blitz: 0 },
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },

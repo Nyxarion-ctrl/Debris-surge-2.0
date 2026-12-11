@@ -92,10 +92,12 @@ G.tier = DEV.tier;
 G.gpu = DEV.gpu;
 G.hz = 60;
 const gov = createGovernor({
-  level: save.perfLv >= 0 ? save.perfLv : startLevel(DEV),
-  allowUltra: DEV.tier === 'high',
+  level: save.perfLv2 >= 0 ? save.perfLv2 : startLevel(DEV),
+  // ULTRA automático solo en PC de gama alta: en celulares la nitidez extra cuesta casi el
+  // triple de píxeles y la batería; quien lo quiera lo elige a mano en Ajustes
+  allowUltra: DEV.tier === 'high' && !DEV.touch,
   onChange: (lv) => {
-    store.set('perfLv', lv);
+    store.set('perfLv2', lv);
     if (save.quality === 'auto') applyQuality();
   },
   onHz: (hz) => { G.hz = hz; },

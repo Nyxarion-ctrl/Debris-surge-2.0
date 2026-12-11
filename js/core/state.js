@@ -110,7 +110,7 @@ export function resetRun(mode) {
     lives: cfg.lives, timeLeft: cfg.time, saturation: 0, overload: 0, chainSeq: 0, danger: false,
   });
   const y = Math.min(0.38, G.halfH - 0.1);
-  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0, aimHead: null });
+  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0, aimHead: null, kx: 0, ky: 0 });
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });

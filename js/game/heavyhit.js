@@ -20,7 +20,8 @@ import { bonus } from './scoring.js';
 
 // Velocidades de acercamiento (u/s). Teclado a tope ≈ 0,7–0,85; un deslizamiento rápido o
 // el ratón lejos superan 1 con facilidad; un empujón suave queda por debajo de 0,3.
-export const RAM = { hard: 0.55, blast: 0.9, cool: 0.35, energy: 0.12, recoil: 0.5, fuseCut: 0.35 };
+// knock: velocidad del rebote de la nave (u/s) · el casco agrietado apenas se mueve (player.js)
+export const RAM = { hard: 0.55, blast: 0.9, cool: 0.35, energy: 0.12, knock: 1.3, fuseCut: 0.35 };
 
 // Devuelve true si el choque fue fuerte (para el destello del escudo de proa)
 export function ramHeavy(G, d, nx, ny, speed, hx, hy) {
@@ -34,6 +35,7 @@ export function ramHeavy(G, d, nx, ny, speed, hx, hy) {
     return true;
   }
   if (d.type.fuse && d.state === 'orbit') {
+    recoil(G, nx, ny, speed);
     const F = B.unstable.fuse;
     if (speed >= RAM.blast && d.fuse < F / 3) {
       emit('coreJolt', { x: hx, y: hy, a: Math.atan2(ny, nx), blast: true });
@@ -48,12 +50,13 @@ export function ramHeavy(G, d, nx, ny, speed, hx, hy) {
   return false;
 }
 
-// La nave rebota hacia atrás y gasta algo de energía: embestir tiene su costo
+// La nave rebota hacia atrás (un empujón que dura un instante, más fuerte que su propio
+// avance: el contacto se corta) y gasta algo de energía: embestir tiene su costo
 function recoil(G, nx, ny, speed) {
   const s = G.sat;
-  const k = RAM.recoil * Math.min(1.4, speed) * B.sat.r * G.ES * 2;
-  s.x -= nx * k;
-  s.y -= ny * k;
+  const k = RAM.knock * Math.min(1.5, Math.max(1, speed));
+  s.kx = -nx * k;
+  s.ky = -ny * k;
   s.energy = Math.max(0, s.energy - RAM.energy);
 }
 

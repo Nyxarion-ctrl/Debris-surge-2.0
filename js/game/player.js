@@ -14,6 +14,12 @@ import { ramHeavy } from './heavyhit.js';
 const S = B.sat;
 const F = B.field;
 const P = B.pulse;
+// Táctil: sensibilidad del arrastre (ajuste) y márgenes de tolerancia. Con el dedo se tapa
+// lo que se toca y no hay la precisión del ratón: el campo recoge un poco más lejos y el
+// contacto con los peligros perdona un poco más (invisible, pero se siente justo)
+const SENS = { low: 0.8, normal: 1, high: 1.25 };
+const TOUCH_REACH = 1.15;
+const TOUCH_HAZARD = 0.82;
 
 export function updatePlayer(G, inp, dt) {
   const s = G.sat;
@@ -38,12 +44,23 @@ function move(G, inp, dt) {
     s.x += inp.axisX * S.keySpeed * mo.speed * heavy * dt;
     s.y += inp.axisY * S.keySpeed * mo.speed * heavy * dt;
   } else if (inp.dragX || inp.dragY) {
-    s.x += (inp.dragX / G.S) * S.touchGain;
-    s.y += (inp.dragY / G.S) * S.touchGain;
+    const g = S.touchGain * (SENS[G.opt?.sens] ?? 1);
+    s.x += (inp.dragX / G.S) * g;
+    s.y += (inp.dragY / G.S) * g;
   } else if (inp.mode === 'mouse' && inp.hasPointer) {
     const k = 1 - Math.exp(-S.follow * mo.follow * heavy * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;
     s.y += ((inp.y - G.oy) / G.S - s.y) * k;
+  }
+  // rebote de un choque fuerte contra algo pesado (heavyhit.js): la nave sale despedida un
+  // instante hacia atrás aunque se siga empujando, así el contacto se corta
+  if (s.kx || s.ky) {
+    s.x += s.kx * dt;
+    s.y += s.ky * dt;
+    const f = Math.exp(-7 * dt);
+    s.kx *= f;
+    s.ky *= f;
+    if (Math.abs(s.kx) + Math.abs(s.ky) < 0.01) s.kx = s.ky = 0;
   }
   s.x = clamp(s.x, -G.halfW + S.edge, G.halfW - S.edge);
   s.y = clamp(s.y, -G.halfH + S.edge, G.halfH - S.edge);
@@ -76,7 +93,11 @@ function steer(s, mo, dt) {
   }
   const sp = Math.hypot(s.vx, s.vy);
   let d = 0;
-  if (sp > 0.06) {
+  if (s.aimHead != null) {
+    // un arma apuntando fija la proa hacia su objetivo (cargo.js · Phantom)
+    d = Math.atan2(Math.sin(s.aimHead - s.heading), Math.cos(s.aimHead - s.heading));
+    s.heading += d * Math.min(1, 28 * dt);
+  } else if (sp > 0.06) {
     const target = Math.atan2(s.vy, s.vx) + Math.PI / 2; // la proa del modelo apunta a -y
     d = Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
     s.heading += d * Math.min(1, mo.turn * dt);
@@ -112,7 +133,7 @@ function interact(G, dt) {
         damp(d, 3, dt);
         d.held = true;
       }
-      if (dist < Math.max(S.r * G.ES, absorbReach()) + d.r) {
+      if (dist < Math.max(S.r * G.ES, absorbReach()) * (G.touch ? TOUCH_REACH : 1) + d.r) {
         d.state = 'absorbing';
         d.at = 0;
         d.sx = d.x;
@@ -125,7 +146,8 @@ function interact(G, dt) {
 
     if (d.type.hazard && dist < fieldR * 1.4) danger = true;
     if (dist < S.r * G.ES * 1.1 + d.r) {
-      if (d.type.hazard) damage(G, s.x, s.y);
+      // peligros: el daño solo si el contacto es real (en táctil, con margen de tolerancia)
+      if (d.type.hazard && (!G.touch || dist < (S.r * G.ES * 1.1 + d.r) * TOUCH_HAZARD)) damage(G, s.x, s.y);
       bounce(G, d, dist);
     }
   }
@@ -138,8 +160,20 @@ function bounce(G, d, dist) {
   const nx = (d.x - s.x) / (dist || 1e-6);
   const ny = (d.y - s.y) / (dist || 1e-6);
   const rel = (d.vx - s.vx) * nx + (d.vy - s.vy) * ny;
+  // Lo pesado: un choque rápido agrieta el casco o altera el núcleo (heavyhit.js). Se evalúa
+  // ANTES del empujón: si el casco se agrieta, la fuerza del golpe se va en romperlo y sale
+  // poco despedido (si no, el primer golpe fuerte lo sacaba del anillo y nunca llegaba a
+  // partirse: se veía destruirse en el borde, sin fragmentos)
+  const heavy = d.type.heavy && !d.type.hazard;
+  const hx = s.x + nx * S.r * G.ES * 1.1;
+  const hy = s.y + ny * S.r * G.ES * 1.1;
+  const hard = heavy && rel < 0 ? ramHeavy(G, d, nx, ny, -rel, hx, hy) : false;
+  if (d.dead) return; // el casco se partió en este golpe: siguen sus fragmentos
   if (rel < 0) {
-    const j = Math.min(1.2, -rel * 1.6 + 0.05);
+    let j = Math.min(1.2, -rel * 1.6 + 0.05);
+    // golpe fuerte contra lo pesado (este o el contacto que sigue): la fuerza se va en
+    // agrietar el casco o sacudir el núcleo y apenas se mueve (si no, salía del anillo)
+    if (heavy && (hard || G.t - d.ramAt < 0.35)) j = Math.min(0.22, j * 0.25);
     d.vx += nx * j;
     d.vy += ny * j;
   }
@@ -147,12 +181,8 @@ function bounce(G, d, dist) {
   d.x += nx * push;
   d.y += ny * push;
   launch(d, newChain(G), 'ram');
-  // Lo pesado se empuja con el escudo de proa: destello y golpe sordo (una vez por contacto).
-  // Si el choque es rápido, además se agrieta el casco o se altera el núcleo (heavyhit.js)
-  if (d.type.heavy && !d.type.hazard) {
-    const hx = s.x + nx * S.r * G.ES * 1.1;
-    const hy = s.y + ny * S.r * G.ES * 1.1;
-    const hard = ramHeavy(G, d, nx, ny, -rel, hx, hy);
+  // Lo pesado se empuja con el escudo de proa: destello y golpe sordo (una vez por contacto)
+  if (heavy) {
     if (G.t - (d.shoveAt ?? -9) > 0.35) {
       d.shoveAt = G.t;
       emit('shove', { x: hx, y: hy, a: Math.atan2(ny, nx), k: hard ? 1 : Math.min(1, -rel * 2 + 0.3), sx: s.x, sy: s.y });
