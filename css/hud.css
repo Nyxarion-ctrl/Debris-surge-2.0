@@ -448,44 +448,60 @@ body.no-flash .hud__flash { display: none; }
 }
 
 /* ─── Tutorial interactivo ─────────────────────────────────────────────────────
-   Tarjeta de cristal bajo el HUD: paso, una idea por paso, progreso y qué lograr.
-   Lo que importa del juego se señala en el mundo (renderer) o se resalta en el HUD. */
+   Tarjeta de cristal compacta. PC y tablet apaisada: a la izquierda, bajo el puntaje (no
+   tapa el planeta ni el anillo). Celular y tablet vertical: arriba, a todo lo ancho y más
+   baja; se puede minimizar a una línea. Entra y sale con un fundido corto y suave. */
 .tut {
-  position: absolute; left: 50%; top: calc(78px + var(--sat, 0px)); transform: translateX(-50%);
-  width: min(440px, 92vw); padding: 12px 14px 11px; display: grid; gap: 6px;
-  background: linear-gradient(180deg, rgba(10, 16, 36, .86), rgba(6, 10, 26, .9));
+  position: absolute; left: calc(14px + var(--sal, 0px)); top: calc(118px + var(--sat, 0px));
+  width: min(330px, 34vw); padding: 11px 13px 10px; display: grid; gap: 6px;
+  background: linear-gradient(180deg, rgba(10, 16, 36, .84), rgba(6, 10, 26, .88));
   border: 1px solid var(--line-2); border-radius: 14px; pointer-events: none;
-  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  animation: tut-in .35s ease-out;
+  transition: opacity .22s ease, transform .22s ease, border-color .3s;
+  animation: tut-in .4s cubic-bezier(.2, .8, .2, 1);
 }
 .tut[hidden] { display: none; }
-@keyframes tut-in { from { opacity: 0; transform: translate(-50%, -8px); } }
-.tut__head { display: flex; align-items: center; gap: 10px; }
+.tut.is-out { opacity: 0; transform: translateY(-6px); }
+@keyframes tut-in { from { opacity: 0; transform: translateY(-8px); } }
+.tut button { pointer-events: auto; }
+.tut__head { display: flex; align-items: center; gap: 9px; }
 .tut__step { font: 600 11px var(--font-mono); letter-spacing: .14em; color: var(--accent); min-width: 34px; }
-.tut__dots { display: flex; gap: 4px; flex: 1; }
+.tut__dots { display: flex; gap: 3px; flex: 1; }
 .tut__dots i { flex: 1; height: 3px; border-radius: 99px; background: rgba(148, 163, 184, .2); transition: background .3s; }
 .tut__dots i.is-done { background: var(--accent); }
 .tut__dots i.is-now { background: linear-gradient(90deg, var(--accent), rgba(148, 163, 184, .25)); }
 .tut__skip { background: none; border: 0; color: var(--ink-3); font: 500 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; padding: 4px 2px; }
 .tut__skip:hover { color: var(--ink); }
-.tut__title { font: 700 16px/1.2 var(--font-ui); color: var(--ink); letter-spacing: .01em; }
-.tut__text { margin: 0; font: 400 13.5px/1.45 var(--font-ui); color: var(--ink-2); }
-.tut__foot { display: flex; align-items: center; gap: 8px; min-height: 26px; }
-.tut__goal { flex: 1; font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
-.tut.is-ok { border-color: color-mix(in srgb, var(--ok, #34d399) 60%, transparent); }
-.tut.is-ok .tut__goal { color: var(--ok, #34d399); }
-.tut__next, .tut__btn {
-  border: 1px solid var(--line-2); background: rgba(148, 163, 184, .08); color: var(--ink);
-  font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
-  padding: 7px 12px; border-radius: 9px; cursor: pointer;
+.tut__icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
+.tut__icon i { width: 9px; height: 2px; background: var(--ink-2); border-radius: 2px; }
+.tut.is-min .tut__icon i { box-shadow: 0 0 0 0 transparent; height: 9px; width: 9px; background: none; border: 2px solid var(--ink-2); border-radius: 2px; }
+.tut__body { display: grid; gap: 4px; transition: opacity .2s; }
+.tut__title { font: 700 15px/1.25 var(--font-ui); color: var(--ink); letter-spacing: .01em; }
+.tut__text { margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ink-2); }
+.tut__foot { display: flex; align-items: center; gap: 6px; min-height: 28px; flex-wrap: wrap; }
+.tut__goal { flex: 1; min-width: 60px; font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.tut[data-state="done"], .tut[data-state="end"] { border-color: color-mix(in srgb, var(--ok, #34d399) 55%, transparent); }
+.tut[data-state="done"] .tut__goal, .tut[data-state="review"] .tut__goal { color: var(--ok, #34d399); }
+.tut[data-state="review"] .tut__step::after { content: ' ✓'; color: var(--ok, #34d399); }
+.tut__btn {
+  border: 1px solid transparent; background: var(--accent); color: #031018;
+  font: 700 10.5px var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
+  padding: 7px 11px; border-radius: 9px; cursor: pointer;
+  transition: transform .15s ease, filter .15s ease, background .2s;
 }
-.tut__btn { background: var(--accent); color: #031018; border-color: transparent; }
-.tut__btn--ghost { background: transparent; color: var(--ink-2); border-color: var(--line-2); }
-.tut__btn, .tut__btn--ghost { display: none; }
-.tut[data-state="end"] .tut__btn { display: inline-block; }
-.tut[data-state="end"] .tut__skip, .tut[data-state="end"] .tut__next { display: none; }
+.tut__btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.tut__btn:active { transform: scale(.96); }
+.tut__btn--ghost { background: rgba(148, 163, 184, .06); color: var(--ink-2); border-color: var(--line-2); }
+.tut__btn[hidden] { display: none; }
+.tut__prev { padding: 6px 10px; font-size: 13px; line-height: 1; }
+.tut__end { display: none; gap: 6px; flex-wrap: wrap; }
+.tut[data-state="end"] .tut__end { display: flex; }
+.tut[data-state="end"] .tut__skip, .tut[data-state="end"] .tut__icon, .tut[data-state="end"] .tut__goal { display: none; }
 .tut[data-state="end"] .tut__step { color: var(--ok, #34d399); }
+/* minimizada: solo la cabecera y el progreso (deja ver el juego) */
+.tut.is-min .tut__body { display: none; }
+.tut.is-min .tut__foot .tut__btn--ghost { display: none; }
 /* en el tutorial la píldora de oleada no aplica */
 .is-tut [data-hud="wavePill"] { visibility: hidden; }
 /* elemento del HUD que el paso explica: se resalta con un halo que late */
@@ -494,11 +510,19 @@ body.no-flash .hud__flash { display: none; }
   0%, 100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 0 18px 2px var(--accent); }
   50% { box-shadow: 0 0 0 2px rgba(255, 255, 255, .35), 0 0 6px 0 var(--accent); }
 }
-@media (max-width: 640px) {
-  .tut { top: calc(70px + var(--sat, 0px)); padding: 10px 12px 9px; gap: 5px; }
-  .tut__title { font-size: 15px; }
-  .tut__text { font-size: 13px; }
+/* tablet vertical y celular: arriba, a todo lo ancho, compacta */
+@media (max-width: 900px), (orientation: portrait) {
+  .tut { left: 50%; top: calc(74px + var(--sat, 0px)); width: min(460px, 94vw); transform: translateX(-50%); }
+  .tut.is-out { transform: translate(-50%, -6px); }
+  @keyframes tut-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 }
-.is-tut .hud-combo { top: auto; bottom: calc(120px + var(--sab, 0px)); }
+@media (max-width: 640px) {
+  .tut { top: calc(66px + var(--sat, 0px)); padding: 8px 10px 8px; gap: 4px; border-radius: 12px; }
+  .tut__title { font-size: 14px; }
+  .tut__text { font-size: 12.5px; line-height: 1.4; }
+  .tut__foot { min-height: 26px; }
+  .tut__btn { padding: 6px 9px; font-size: 10px; }
+}
 /* en el tutorial, los rótulos de hito (¡GENIAL!…) no tapan las instrucciones */
 .is-tut .ms { display: none; }
+.is-tut .hud-combo { top: auto; bottom: calc(120px + var(--sab, 0px)); }

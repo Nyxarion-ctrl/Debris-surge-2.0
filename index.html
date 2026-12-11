@@ -672,15 +672,23 @@
       <div class="tut__head">
         <span class="tut__step mono" data-tut-step>1/10</span>
         <span class="tut__dots" data-tut-dots></span>
+        <button class="tut__icon" data-tut-min data-i18n-aria="tut.min" aria-label="−"><i></i></button>
         <button class="tut__skip mono" data-tut-skip data-i18n="tut.skip"></button>
       </div>
-      <b class="tut__title" data-tut-title></b>
-      <p class="tut__text" data-tut-text></p>
+      <div class="tut__body">
+        <b class="tut__title" data-tut-title></b>
+        <p class="tut__text" data-tut-text></p>
+      </div>
       <div class="tut__foot">
+        <button class="tut__btn tut__btn--ghost tut__prev mono" data-tut-prev hidden aria-label="‹">‹</button>
         <span class="tut__goal mono" data-tut-goal></span>
-        <button class="tut__next mono" data-tut-next hidden data-i18n="tut.next"></button>
-        <button class="tut__btn tut__btn--ghost mono" data-tut-menu data-i18n="tut.menu"></button>
-        <button class="tut__btn mono" data-tut-play data-i18n="tut.play"></button>
+        <button class="tut__btn tut__btn--ghost mono" data-tut-pass hidden data-i18n="tut.pass"></button>
+        <button class="tut__btn mono" data-tut-next hidden></button>
+        <span class="tut__end">
+          <button class="tut__btn tut__btn--ghost mono" data-tut-menu data-i18n="tut.menu"></button>
+          <button class="tut__btn tut__btn--ghost mono" data-tut-again data-i18n="tut.again"></button>
+          <button class="tut__btn mono" data-tut-play data-i18n="tut.play"></button>
+        </span>
       </div>
     </div>
     <div class="hud-combo" data-hud="combo">
