@@ -1297,3 +1297,14 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
   .mpilot { padding-right: 10px; }
   .mpilot .insig { width: 30px; height: 30px; }
 }
+
+/* Acceso al tutorial interactivo (menú y «Cómo jugar») */
+.tut-launch {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 10px auto 0;
+  width: 100%; padding: 9px 12px; border-radius: 12px; cursor: pointer;
+  background: rgba(148, 163, 184, .06); border: 1px dashed var(--line-2); color: var(--ink-2);
+  font: 600 11px var(--font-mono); letter-spacing: .16em; text-transform: uppercase;
+}
+.tut-launch .i { width: 14px; height: 14px; color: var(--accent); }
+.tut-launch:hover { color: var(--ink); border-color: var(--accent); }
+.tut-launch--big { width: auto; margin: 2px 0 4px; padding: 11px 16px; border-style: solid; border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }

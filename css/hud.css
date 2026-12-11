@@ -446,3 +446,59 @@ body.no-flash .hud__flash { display: none; }
   .hud-meter__lab { display: none; }
   .hud-status { min-height: 34px; }
 }
+
+/* ─── Tutorial interactivo ─────────────────────────────────────────────────────
+   Tarjeta de cristal bajo el HUD: paso, una idea por paso, progreso y qué lograr.
+   Lo que importa del juego se señala en el mundo (renderer) o se resalta en el HUD. */
+.tut {
+  position: absolute; left: 50%; top: calc(78px + var(--sat, 0px)); transform: translateX(-50%);
+  width: min(440px, 92vw); padding: 12px 14px 11px; display: grid; gap: 6px;
+  background: linear-gradient(180deg, rgba(10, 16, 36, .86), rgba(6, 10, 26, .9));
+  border: 1px solid var(--line-2); border-radius: 14px; pointer-events: none;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: tut-in .35s ease-out;
+}
+.tut[hidden] { display: none; }
+@keyframes tut-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+.tut__head { display: flex; align-items: center; gap: 10px; }
+.tut__step { font: 600 11px var(--font-mono); letter-spacing: .14em; color: var(--accent); min-width: 34px; }
+.tut__dots { display: flex; gap: 4px; flex: 1; }
+.tut__dots i { flex: 1; height: 3px; border-radius: 99px; background: rgba(148, 163, 184, .2); transition: background .3s; }
+.tut__dots i.is-done { background: var(--accent); }
+.tut__dots i.is-now { background: linear-gradient(90deg, var(--accent), rgba(148, 163, 184, .25)); }
+.tut__skip { background: none; border: 0; color: var(--ink-3); font: 500 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; padding: 4px 2px; }
+.tut__skip:hover { color: var(--ink); }
+.tut__title { font: 700 16px/1.2 var(--font-ui); color: var(--ink); letter-spacing: .01em; }
+.tut__text { margin: 0; font: 400 13.5px/1.45 var(--font-ui); color: var(--ink-2); }
+.tut__foot { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.tut__goal { flex: 1; font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.tut.is-ok { border-color: color-mix(in srgb, var(--ok, #34d399) 60%, transparent); }
+.tut.is-ok .tut__goal { color: var(--ok, #34d399); }
+.tut__next, .tut__btn {
+  border: 1px solid var(--line-2); background: rgba(148, 163, 184, .08); color: var(--ink);
+  font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 9px; cursor: pointer;
+}
+.tut__btn { background: var(--accent); color: #031018; border-color: transparent; }
+.tut__btn--ghost { background: transparent; color: var(--ink-2); border-color: var(--line-2); }
+.tut__btn, .tut__btn--ghost { display: none; }
+.tut[data-state="end"] .tut__btn { display: inline-block; }
+.tut[data-state="end"] .tut__skip, .tut[data-state="end"] .tut__next { display: none; }
+.tut[data-state="end"] .tut__step { color: var(--ok, #34d399); }
+/* en el tutorial la píldora de oleada no aplica */
+.is-tut [data-hud="wavePill"] { visibility: hidden; }
+/* elemento del HUD que el paso explica: se resalta con un halo que late */
+.tut-focus { position: relative; border-radius: 12px; animation: tut-focus 1.1s ease-in-out infinite; }
+@keyframes tut-focus {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 0 18px 2px var(--accent); }
+  50% { box-shadow: 0 0 0 2px rgba(255, 255, 255, .35), 0 0 6px 0 var(--accent); }
+}
+@media (max-width: 640px) {
+  .tut { top: calc(70px + var(--sat, 0px)); padding: 10px 12px 9px; gap: 5px; }
+  .tut__title { font-size: 15px; }
+  .tut__text { font-size: 13px; }
+}
+.is-tut .hud-combo { top: auto; bottom: calc(120px + var(--sab, 0px)); }
+/* en el tutorial, los rótulos de hito (¡GENIAL!…) no tapan las instrucciones */
+.is-tut .ms { display: none; }
