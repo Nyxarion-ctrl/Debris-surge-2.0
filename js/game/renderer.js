@@ -128,6 +128,7 @@ export function createRenderer(canvas, G) {
       }
       world();
       drawParticles(ctx, G);
+      if (G.tut?.target) drawTutTarget(ctx, G.tut.target, rt);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawFlash(ctx, canvas.width, canvas.height);
@@ -278,6 +279,48 @@ export function createRenderer(canvas, G) {
     ctx.drawImage(glowDot('#38bdf8'), -R, -R, R * 2, R * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // Tutorial: señala la pieza que importa en este paso. Anillo blanco que late, cuatro
+  // esquinas que se cierran y una flecha que rebota encima (siempre derecha)
+  function drawTutTarget(ctx, d, rt) {
+    world();
+    const lw = 1 / G.S;
+    const k = (rt * 1.6) % 1;
+    const R = d.r * 1.9 + 0.01;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = lw * 1.8;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const rr = R * (1.15 - 0.12 * Math.sin(rt * 5));
+      ctx.moveTo(d.x + Math.cos(a - 0.32) * rr, d.y + Math.sin(a - 0.32) * rr);
+      ctx.arc(d.x, d.y, rr, a - 0.32, a + 0.32);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 0.5 * (1 - k);
+    ctx.lineWidth = lw * 1.2;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, R * (1 + k * 0.9), 0, TAU);
+    ctx.stroke();
+    // flecha
+    const y = d.y - R * 1.5 - 0.012 - Math.abs(Math.sin(rt * 4)) * 0.01;
+    const w = 0.011;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(2,6,23,.8)';
+    ctx.lineWidth = lw * 2;
+    ctx.beginPath();
+    ctx.moveTo(d.x, y + w);
+    ctx.lineTo(d.x - w, y - w * 0.4);
+    ctx.lineTo(d.x + w, y - w * 0.4);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.lineCap = 'butt';
+    ctx.globalAlpha = 1;
   }
 
   // Escudo planetario activo: cúpula de energía alrededor del planeta. Dos arcos y un

@@ -1,7 +1,7 @@
 // Seguimiento de logros: escucha los eventos del juego, lleva las medidas de la partida
 // actual y las acumuladas (guardadas en save.ach) y desbloquea al cumplir cada meta.
 // Al desbloquear emite 'achievement' (el HUD muestra el aviso) y guarda.
-import { on, emit } from '../core/events.js';
+import { on as onEvent, emit } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
 import { ACHIEVEMENTS, BY_STAT } from '../config/achievements.js';
 import { SKINS, isUnlocked } from '../config/skins.js';
@@ -18,6 +18,8 @@ const bits = (n) => {
 
 let save = null;
 let G = null;
+// Nada de lo que pasa en el tutorial cuenta para logros ni misiones
+const on = (name, fn) => onEvent(name, (e) => { if (G?.mode !== 'tutorial') fn(e); });
 let persist = () => {};
 let done = new Set();
 let life = null; // medidas acumuladas (save.ach.s)
@@ -84,7 +86,7 @@ export function initAchievements(game, saveData, saveFn) {
   for (const stat in BY_STAT) if (stat !== 'meta' && ACHIEVEMENTS.some((a) => a.stat === stat && a.scope === 'life')) check(stat);
   check('meta');
 
-  const playing = () => G.phase === 'playing';
+  const playing = () => G.phase === 'playing' && G.mode !== 'tutorial'; // el tutorial no cuenta
 
   on('absorb', (e) => {
     if (!playing()) return;

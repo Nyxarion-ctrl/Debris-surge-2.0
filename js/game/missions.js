@@ -1,7 +1,7 @@
 // Misiones diarias/semanales, XP y rango de piloto, e historial de mejores partidas.
 // Escucha los mismos eventos que los logros. Guarda en save.mis (xp + medidas s) y en
 // save.runs (mejores partidas por modo, como texto compacto).
-import { on, emit } from '../core/events.js';
+import { on as onEvent, emit } from '../core/events.js';
 import { MISSION_TEMPLATES, MISSION_BY_ID, XP, rankOf } from '../config/missions.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
@@ -10,6 +10,8 @@ const DAY = 86400000;
 const TOP = 10; // partidas guardadas por modo
 
 let G = null;
+// Nada de lo que pasa en el tutorial cuenta para logros ni misiones
+const on = (name, fn) => onEvent(name, (e) => { if (G?.mode !== 'tutorial') fn(e); });
 let save = null;
 let S = null; // save.mis.s
 let persist = () => {};
@@ -110,7 +112,7 @@ export function initMissions(game, saveData, saveFn) {
   if (!save.runs.length) {
     for (const m of ['normal', 'caos', 'blitz']) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
   }
-  const playing = () => G.phase === 'playing';
+  const playing = () => G.phase === 'playing' && G.mode !== 'tutorial'; // el tutorial no cuenta
   on('absorb', (e) => {
     if (!playing()) return;
     add('absorb');

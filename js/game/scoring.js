@@ -144,6 +144,11 @@ export function damage(G, x, y, planet = false, src = '') {
   G.combo.t = 0;
   setMult(G, 1);
   emit('comboEnd');
+  // tutorial: el golpe se ve y se siente, pero no cuesta vidas
+  if (G.modeCfg.tutorial) {
+    emit('hit', { x, y, planet, dmg: s.dmg });
+    return true;
+  }
   if (G.modeCfg.time) G.timeLeft = Math.max(0, G.timeLeft - G.modeCfg.hitPenalty);
   else G.lives--;
   // Daño acumulativo de la nave: cada vida perdida deja una herida visible y audible
