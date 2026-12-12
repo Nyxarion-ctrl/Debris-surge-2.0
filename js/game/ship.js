@@ -1481,16 +1481,16 @@ const WOUNDS = {
     if (on1) {
       g.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 4; k++) {
-        const yy = y - 0.2 + ((k * 0.13 + Math.floor(t * 12) * 0.07) % 0.42);
-        const off = Math.sin(t * 40 + k * 3) * 0.06;
+        const yy = y - 0.14 + ((k * 0.09 + Math.floor(t * 12) * 0.05) % 0.28);
+        const off = Math.sin(t * 40 + k * 3) * 0.04;
         g.fillStyle = rgba(k % 2 ? c.b : '#ffffff', 0.35);
-        g.fillRect(x - 0.26 + off, yy, 0.52, 0.018 + (k % 2) * 0.01);
+        g.fillRect(x - 0.16 + off, yy, 0.32, 0.016 + (k % 2) * 0.008);
       }
       g.globalCompositeOperation = 'source-over';
     }
     g.strokeStyle = rgba(c.b, pulse(t, i, 12));
     g.lineWidth = 0.018;
-    crackPaths(g, x, y, cr, 1.1);
+    crackPaths(g, x, y, cr, 0.75);
     leakGlow(g, c.b, x, y, 0.2, t, i);
   },
 
@@ -1600,59 +1600,121 @@ const WOUNDS = {
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
 
-  // SWARM MATRIARCH (nodriza de drones): plancha abollada que deja ver las celdas del panal
-  // de la bahía; algunas celdas aún brillan en verde, otras rotas gotean fluido ámbar
+  // SWARM MATRIARCH (nodriza de drones): la plancha se parte por sus juntas y se dobla
+  // hacia fuera; detrás asoman los conductos de la nave: uno roto escupe fluido ámbar a
+  // chorros y una baliza de aviso rota parpadea en rojo/ámbar
   warden(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.45, 0.7);
-    // abolladura: borde iluminado y sombra
-    g.fillStyle = rad(g, x + 0.03, y + 0.04, 0.3, [[0, 'rgba(0,0,0,.6)'], [1, 'rgba(0,0,0,0)']]);
-    g.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
+    scorch(g, x, y, 0.42, 0.75);
+    // hueco rectangular (rotura siguiendo las juntas de las planchas)
+    const w = 0.2 + rnd() * 0.04;
+    const h = 0.15 + rnd() * 0.03;
     g.beginPath();
-    g.arc(x, y, 0.27, Math.PI * 1.05, Math.PI * 1.7);
-    g.strokeStyle = 'rgba(255,255,255,.4)';
-    g.lineWidth = 0.014;
-    g.stroke();
-    jagged(g, x, y, cr, 0.14, 9);
-    g.fillStyle = '#050805';
+    g.moveTo(x - w, y - h);
+    g.lineTo(x - w * 0.2, y - h * 1.15);
+    g.lineTo(x + w, y - h * 0.8);
+    g.lineTo(x + w * 0.85, y + h * 0.3);
+    g.lineTo(x + w * 1.05, y + h);
+    g.lineTo(x - w * 0.4, y + h * 1.1);
+    g.lineTo(x - w * 1.05, y + h * 0.4);
+    g.closePath();
+    g.fillStyle = '#07090a';
     g.fill();
     g.save();
     g.clip();
-    for (let r = -3; r <= 3; r++) {
-      for (let q = -3; q <= 3; q++) {
-        const hx = x + q * 0.07 + (r % 2) * 0.035;
-        const hy = y + r * 0.06;
-        const lit = rnd() < 0.28;
-        g.beginPath();
-        for (let k = 0; k < 6; k++) g.lineTo(hx + Math.cos((k / 6) * TAU + Math.PI / 6) * 0.034, hy + Math.sin((k / 6) * TAU + Math.PI / 6) * 0.034);
-        g.closePath();
-        g.fillStyle = lit ? rgba(c.a, 0.3 + 0.35 * Math.sin(t * 4 + q + r * 2)) : 'rgba(10,14,9,.95)';
-        g.fill();
-        g.strokeStyle = 'rgba(132,204,22,.45)';
-        g.lineWidth = 0.007;
-        g.stroke();
+    // conductos interiores: 3 tubos horizontales con abrazaderas
+    const tubes = [[-0.08, '#52525b'], [0, '#3f3f46'], [0.08, '#71717a']];
+    tubes.forEach(([dy, col], k) => {
+      const ty = y + dy;
+      const gr = g.createLinearGradient(0, ty - 0.03, 0, ty + 0.03);
+      gr.addColorStop(0, '#d4d4d8');
+      gr.addColorStop(0.45, col);
+      gr.addColorStop(1, '#18181b');
+      g.fillStyle = gr;
+      if (k === 1) {
+        // el del medio está partido: dos muñones con el borde mellado
+        g.fillRect(x - 0.3, ty - 0.025, 0.27, 0.05);
+        g.fillRect(x + 0.06, ty - 0.025, 0.25, 0.05);
+      } else {
+        g.fillRect(x - 0.3, ty - 0.025, 0.6, 0.05);
       }
+      g.fillStyle = '#a1a1aa';
+      g.fillRect(x - 0.15, ty - 0.032, 0.022, 0.064);
+      g.fillRect(x + 0.14, ty - 0.032, 0.022, 0.064);
+    });
+    // fluido ámbar que sale a chorros del tubo roto
+    const pump = 0.5 + 0.5 * Math.sin(t * 9 + i);
+    g.fillStyle = rad(g, x + 0.015, y, 0.09, [[0, rgba(c.leak, 0.95)], [1, rgba(c.leak, 0)]]);
+    g.fillRect(x - 0.08, y - 0.09, 0.18, 0.18);
+    for (let k = 0; k < 4; k++) {
+      const u = (t * 1.6 + k / 4 + i * 0.3) % 1;
+      g.fillStyle = rgba(c.leak, (1 - u) * (0.5 + pump * 0.5));
+      g.beginPath();
+      g.ellipse(x + 0.015 + (k - 1.5) * 0.02 * u, y + u * 0.22, 0.016, 0.024, 0, 0, TAU);
+      g.fill();
     }
     g.restore();
-    // fluido ámbar que gotea de una celda rota
-    const d = (t * 0.5 + i * 0.3) % 1;
-    g.fillStyle = rgba(c.leak, 0.9 * (1 - d));
-    g.beginPath();
-    g.ellipse(x - 0.04, y + 0.1 + d * 0.28, 0.02, 0.03 + d * 0.025, 0, 0, TAU);
-    g.fill();
-    g.strokeStyle = 'rgba(226,232,240,.55)';
+    // planchas dobladas hacia fuera en dos bordes (cara clara + sombra)
+    for (const [sx, sy, ang] of [[x - w * 0.6, y - h * 1.1, -0.25], [x + w * 0.7, y + h * 0.95, 0.2]]) {
+      g.save();
+      g.translate(sx, sy);
+      g.rotate(ang);
+      g.fillStyle = 'rgba(0,0,0,.45)';
+      g.fillRect(-0.12, 0.006, 0.24, 0.05);
+      const pg = g.createLinearGradient(0, -0.04, 0, 0.03);
+      pg.addColorStop(0, '#e4e4e7');
+      pg.addColorStop(1, '#52525b');
+      g.fillStyle = pg;
+      g.beginPath();
+      g.moveTo(-0.12, 0);
+      g.lineTo(0.12, 0);
+      g.lineTo(0.1, -0.05);
+      g.lineTo(0.02, -0.058);
+      g.lineTo(-0.1, -0.045);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(39,39,42,.8)';
+      g.lineWidth = 0.008;
+      g.stroke();
+      g.fillStyle = '#3f3f46';
+      g.beginPath();
+      g.arc(-0.06, -0.024, 0.009, 0, TAU);
+      g.arc(0.07, -0.026, 0.009, 0, TAU);
+      g.fill();
+      g.restore();
+    }
+    // borde del corte, aún caliente
+    g.strokeStyle = rgba('#fb923c', 0.35 + 0.3 * Math.sin(t * 4 + i));
     g.lineWidth = 0.012;
-    jagged(g, x, y, cr, 0.14, 9);
+    g.beginPath();
+    g.moveTo(x - w, y - h);
+    g.lineTo(x - w * 0.2, y - h * 1.15);
+    g.lineTo(x + w, y - h * 0.8);
     g.stroke();
+    // baliza de aviso rota (rojo/ámbar alterno, a veces se apaga)
+    const bx = x - w * 0.8;
+    const by = y + h * 0.75;
+    const ph = Math.floor(t * 3 + i) % 3;
+    g.fillStyle = '#18181b';
+    g.beginPath();
+    g.arc(bx, by, 0.03, 0, TAU);
+    g.fill();
+    if (ph < 2) {
+      const col = ph ? '#f59e0b' : '#ef4444';
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(bx, by, 0.02, 0, TAU);
+      g.fill();
+      leakGlow(g, col, bx, by, 0.1, t, i);
+    }
     // remaches saltados
     for (let k = 0; k < 3; k++) {
       const a = rnd() * TAU;
       g.fillStyle = '#0b0f0a';
       g.beginPath();
-      g.arc(x + Math.cos(a) * 0.24, y + Math.sin(a) * 0.24, 0.018, 0, TAU);
+      g.arc(x + Math.cos(a) * 0.27, y + Math.sin(a) * 0.24, 0.016, 0, TAU);
       g.fill();
     }
-    leakGlow(g, c.a, x, y, 0.2, t, i);
   },
 
   // ARC TEMPEST (tormenta eléctrica): bobina chamuscada con el cobre a la vista, aislante
@@ -1733,6 +1795,7 @@ const WOUNDS = {
   // GOLDEN TITAN (crucero acorazado): cráter en el blindaje de oro con capas a la vista
   // (oro, acero, núcleo al rojo), bordes fundidos que gotean y remaches arrancados
   titan(g, x, y, i, c, t, cr) {
+    if (i < 2) return titanWing(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
     scorch(g, x, y, 0.55, 0.85);
     // capas del blindaje en escalones
@@ -1813,6 +1876,100 @@ const WOUNDS = {
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
 };
+// GOLDEN TITAN · alas: un cañonazo de refilón abre un tajo largo en el blindaje; las
+// placas de oro se levantan en tiras, asoman las costillas de la estructura y por dentro
+// arde una línea de combustible con lenguas de fuego que bailan
+function titanWing(g, x, y, i, c, t, cr) {
+  const rnd = woundRnd(cr);
+  const ang = (i ? -0.5 : 0.5) + (rnd() - 0.5) * 0.3;
+  const L = 0.38;
+  const W = 0.12;
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+  // quemadura alargada
+  g.fillStyle = rad(g, 0, 0, L * 1.2, [[0, 'rgba(20,10,4,.75)'], [0.6, 'rgba(20,10,4,.35)'], [1, 'rgba(20,10,4,0)']]);
+  g.save();
+  g.scale(1, 0.45);
+  g.fillRect(-L * 1.2, -L * 1.2, L * 2.4, L * 2.4);
+  g.restore();
+  // tajo (forma de hoja irregular)
+  g.beginPath();
+  g.moveTo(-L, 0);
+  for (let k = 1; k <= 6; k++) g.lineTo(-L + (k / 6) * 2 * L, -W * Math.sin((k / 6) * Math.PI) * (0.8 + rnd() * 0.4));
+  for (let k = 5; k >= 1; k--) g.lineTo(-L + (k / 6) * 2 * L, W * Math.sin((k / 6) * Math.PI) * (0.8 + rnd() * 0.4));
+  g.closePath();
+  g.fillStyle = '#0c0605';
+  g.fill();
+  g.save();
+  g.clip();
+  // costillas de la estructura interna
+  for (let k = -3; k <= 3; k++) {
+    const rx = k * 0.1;
+    const gr = g.createLinearGradient(rx - 0.016, 0, rx + 0.016, 0);
+    gr.addColorStop(0, '#a8a29e');
+    gr.addColorStop(1, '#292524');
+    g.fillStyle = gr;
+    g.fillRect(rx - 0.016, -W, 0.032, W * 2);
+  }
+  // línea de combustible ardiendo a lo largo del tajo
+  const hot = 0.55 + 0.45 * Math.sin(t * 5 + i * 2);
+  g.fillStyle = `rgba(249,115,22,${0.5 + hot * 0.4})`;
+  g.fillRect(-L, -0.012, L * 2, 0.024);
+  g.restore();
+  // lenguas de fuego que bailan
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 4; k++) {
+    const fx = -L * 0.6 + k * L * 0.4;
+    const fh = 0.07 + 0.05 * (0.5 + 0.5 * Math.sin(t * 11 + k * 2.3 + i));
+    const fg = g.createLinearGradient(fx, 0, fx, -fh);
+    fg.addColorStop(0, 'rgba(254,243,199,.95)');
+    fg.addColorStop(0.5, 'rgba(249,115,22,.8)');
+    fg.addColorStop(1, 'rgba(220,38,38,0)');
+    g.fillStyle = fg;
+    g.beginPath();
+    g.moveTo(fx - 0.025, 0);
+    g.quadraticCurveTo(fx + Math.sin(t * 9 + k) * 0.02, -fh * 0.6, fx + Math.sin(t * 7 + k) * 0.015, -fh);
+    g.quadraticCurveTo(fx + 0.01, -fh * 0.5, fx + 0.025, 0);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  // tiras de blindaje dorado levantadas en ambos labios del tajo
+  for (const sgn of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      const px = (k ? 0.17 : -0.2) * (sgn > 0 ? 1 : -1) + (rnd() - 0.5) * 0.03;
+      const py = sgn * W * 0.55;
+      const len = 0.06 + rnd() * 0.02;
+      const hw = 0.05;
+      // la tira se dobla HACIA FUERA del tajo (se ve su cara interior más oscura)
+      g.beginPath();
+      g.moveTo(px - hw, py);
+      g.lineTo(px + hw, py);
+      g.quadraticCurveTo(px + hw * 1.1, py + sgn * len, px + hw * 0.3, py + sgn * len * 1.15);
+      g.lineTo(px - hw * 0.5, py + sgn * len);
+      g.closePath();
+      const sg = g.createLinearGradient(px, py, px, py + sgn * len);
+      sg.addColorStop(0, '#451a03');
+      sg.addColorStop(0.55, '#b45309');
+      sg.addColorStop(1, '#fde68a');
+      g.fillStyle = sg;
+      g.fill();
+      g.strokeStyle = 'rgba(69,26,3,.8)';
+      g.lineWidth = 0.008;
+      g.stroke();
+    }
+  }
+  // borde fundido del tajo
+  g.strokeStyle = rgba('#fbbf24', 0.45 + 0.35 * hot);
+  g.lineWidth = 0.014;
+  g.beginPath();
+  g.moveTo(-L, 0);
+  g.lineTo(L, 0);
+  g.stroke();
+  g.restore();
+  leakGlow(g, '#f97316', x, y, 0.2, t, i);
+}
+
 // Efectos de herida que SALEN de la silueta (no se recortan): energía que escapa
 const WOUND_FX = {
   // Quantum: motas de luz que caen en espiral hacia la fisura y lente gravitatoria visible
