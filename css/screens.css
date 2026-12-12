@@ -1067,6 +1067,8 @@ kbd {
 .set-row--link .chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .set-row--link .chip .i { width: 14px; height: 14px; }
 body:not(.is-touch) .set-row--touch { opacity: .55; }
+/* Ajustes en PC: tarjeta de controles de teclado y ratón en lugar de las opciones táctiles */
+.set-keys { grid-template-columns: 1fr; margin: 4px 0 14px; }
 .set-range { display: grid; grid-template-columns: auto 1fr 44px; align-items: center; gap: 12px; padding: 0 0 4px 42px; }
 .set-range > span { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 .set-range b { font-size: 11px; text-align: right; color: var(--ink-2); }

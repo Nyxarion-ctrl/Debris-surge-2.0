@@ -967,6 +967,19 @@
         </section>
         <section class="set-card" style="--c:#34d399">
           <h3 class="set-card__h"><span class="ht-num mono">04</span><span data-i18n="set.game"></span></h3>
+          <!-- PC: referencia de teclado y ratón (lo táctil se oculta: allí no se usa) -->
+          <div class="ht-ctrl set-keys only-desktop">
+            <div class="ht-ctrl__col">
+              <span class="label mono" data-i18n="ht.pc"></span>
+              <ul>
+                <li><kbd data-i18n="ht.k.mouse"></kbd><kbd>W A S D</kbd><span data-i18n="ht.c.move"></span></li>
+                <li><kbd data-i18n="ht.k.click"></kbd><kbd data-i18n="ht.k.space"></kbd><span data-i18n="ht.c.pulse"></span></li>
+                <li><kbd>E</kbd><kbd data-i18n="ht.k.rclick"></kbd><span data-i18n="ht.c.ability"></span></li>
+                <li><kbd>Esc</kbd><kbd>P</kbd><span data-i18n="ht.c.pause"></span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="only-touch">
           <div class="set-row set-row--touch"><span class="set-row__ico"><svg class="i"><use href="#i-pulse"/></svg></span><span class="set-row__lab" data-i18n="set.vibrate"></span><button class="toggle" data-action="opt" data-key="vibrate"><i></i><span></span></button></div>
           <span class="label mono" data-i18n="set.hand"></span>
           <div class="seg set-seg">
@@ -974,7 +987,6 @@
             <button class="seg__btn" data-action="opt" data-key="hand" data-val="right" data-i18n="set.hand.right"></button>
           </div>
           <p class="set-note" data-i18n="set.handNote"></p>
-          <div class="only-touch">
             <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-target"/></svg></span><span class="set-row__lab" data-i18n="set.aim"></span><button class="toggle" data-action="opt" data-key="aim"><i></i><span></span></button></div>
             <div class="set-row"><span class="set-row__ico"><svg class="i"><use href="#i-pulse"/></svg></span><span class="set-row__lab" data-i18n="set.relPulse"></span><button class="toggle" data-action="opt" data-key="relPulse"><i></i><span></span></button></div>
             <span class="label mono" data-i18n="set.sens"></span>
