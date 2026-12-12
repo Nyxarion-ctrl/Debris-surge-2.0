@@ -51,6 +51,8 @@ export const SHAPES = {
   plate: [-1, -0.55, 0.35, -0.7, 0.55, -0.2, 1, -0.35, 0.8, 0.6, -0.7, 0.75],
   rib: [-1.5, -0.16, 1.5, -0.24, 1.45, 0.16, -1.4, 0.22],
   hexp: [1, 0, 0.5, 0.87, -0.5, 0.87, -1, 0, -0.5, -0.87, 0.5, -0.87],
+  // gota de fluido / plasma (daño de naves)
+  drop: [0, -1.3, 0.55, -0.1, 0.6, 0.5, 0, 0.95, -0.6, 0.5, -0.55, -0.1],
 };
 
 export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false) {

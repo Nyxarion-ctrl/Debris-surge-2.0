@@ -2362,11 +2362,11 @@ function seraph(g, c) {
 //  ext: medio tamaño del sprite (radios) · engines: [x, y, ancho, largo] llamas hacia +y
 //  lights: [x, y, color ('a'|'b'|#hex), hz, fase, tamaño] · core: [x, y, r] brillo central
 //  dmg: tres puntos donde aparecen los daños (uno por vida perdida, en orden)
-//  dmgStyle: cómo se rompe su material (metal, stealth, electric, solar, crystal, gear, void, astral)
+//  dmgStyle: herida propia de cada unidad (ship.js · WOUNDS: una por modelo)
 // =====================================================================================
 export const MODELS = {
   recon: {
-    ext: [3, 1.9], dmgStyle: 'metal', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
+    ext: [3, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
     lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.42, -1.52, 'a', 0.64, 0, 0.6],
       [-0.42, -0.79, '#f43f5e', 1.6, 0, 0.3], [0.42, -0.79, '#34d399', 1.6, 0.5, 0.3]],
@@ -2374,7 +2374,7 @@ export const MODELS = {
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
   },
   phantom: {
-    ext: [2.1, 2.25], dmgStyle: 'stealth', draw: phantom, scale: 1.08, glowA: 0.9,
+    ext: [2.1, 2.25], dmgStyle: 'phantom', draw: phantom, scale: 1.08, glowA: 0.9,
     engines: [[-0.3, 0.98, 0.18, 0.8], [0.3, 0.98, 0.18, 0.8]],
     lights: [[-1.95, 0.75, '#ffffff', 1.6, 0, 0.6], [1.95, 0.75, '#ffffff', 1.6, 0.5, 0.6],
       [-1.1, 0.45, 'b', 2.4, 0.1, 0.3], [-1.45, 0.56, 'b', 2.4, 0.2, 0.3], [1.1, 0.45, 'b', 2.4, 0.6, 0.3], [1.45, 0.56, 'b', 2.4, 0.7, 0.3]],
@@ -2382,21 +2382,21 @@ export const MODELS = {
     dmg: [[1.1, 0.45], [-0.7, 0.25], [0.1, -0.6]],
   },
   volt: {
-    ext: [1.85, 1.95], dmgStyle: 'electric', draw: volt, scale: 1.05, glowA: 0.6,
+    ext: [1.85, 1.95], dmgStyle: 'volt', draw: volt, scale: 1.05, glowA: 0.6,
     engines: [[-0.31, 1.17, 0.11, 0.75], [0.31, 1.17, 0.11, 0.75]],
     lights: [[-1.68, 0.69, 'a', 2.2, 0, 0.5], [1.68, 0.69, 'a', 2.2, 0.5, 0.5], [0, -1.5, 'b', 1.4, 0.2, 0.35]],
     core: [0, 0.14, 0.45],
     dmg: [[0.95, 0.4], [-0.62, -1.0], [0.05, 0.35]],
   },
   nova: {
-    ext: [2.35, 2.35], dmgStyle: 'solar', draw: nova, scale: 0.92, glowA: 1.1,
+    ext: [2.35, 2.35], dmgStyle: 'nova', draw: nova, scale: 0.92, glowA: 1.1,
     engines: [[0, 0.72, 0.16, 0.55]],
     lights: [[0, -2.25, 'a', 0.8, 0, 0.5], [0, 2.25, 'b', 0.8, 0.5, 0.5], [-2.25, 0, 'a', 0.8, 0.25, 0.5], [2.25, 0, 'b', 0.8, 0.75, 0.5]],
     core: [0, 0, 1.3],
     dmg: [[0.57, -1.39], [-1.39, 0.57], [0.2, 0.15]], // sobre dos pétalos y la esfera
   },
   titan: {
-    ext: [1.75, 1.95], dmgStyle: 'metal', draw: titan, scale: 1.15, glowA: 1,
+    ext: [1.75, 1.95], dmgStyle: 'titan', dmgScale: 1.2, draw: titan, scale: 1.15, glowA: 1,
     engines: [[-0.55, 1.29, 0.21, 1.4], [0.55, 1.29, 0.21, 1.4]],
     lights: [[-1.5, -0.05, '#f43f5e', 1, 0, 0.55], [1.5, -0.05, '#34d399', 1, 0.5, 0.55], [0, -1.8, 'a', 0.7, 0, 0.45],
       [-0.56, -0.95, '#f43f5e', 1.4, 0.2, 0.3], [0.56, -0.95, '#f43f5e', 1.4, 0.7, 0.3],
@@ -2405,14 +2405,14 @@ export const MODELS = {
     dmg: [[1.2, 0.25], [-1.05, 0.4], [0.05, -1.25]],
   },
   aurora: {
-    ext: [1.55, 1.65], dmgStyle: 'crystal', draw: aurora, scale: 1.12, glowA: 1.1,
+    ext: [1.55, 1.65], dmgStyle: 'aurora', draw: aurora, scale: 1.12, glowA: 1.1,
     engines: [], // entidad: flota sin propulsores
     lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5]],
     core: [0, -0.05, 0.9],
     dmg: [[0.95, 0.3], [-1.0, -0.1], [0.15, 0.55]],
   },
   warden: {
-    ext: [1.8, 1.96], dmgStyle: 'metal', draw: warden, scale: 1.12, glowA: 1.1,
+    ext: [1.8, 1.96], dmgStyle: 'warden', draw: warden, scale: 1.12, glowA: 1.1,
     engines: [[-WARDEN_PX, 1.1, 0.17, 0.75], [WARDEN_PX, 1.1, 0.17, 0.75], [0, 1.28, 0.2, 0.85]],
     lights: [[-WARDEN_PX, -1.0, '#f43f5e', 1.2, 0, 0.45], [WARDEN_PX, -1.0, '#34d399', 1.2, 0.5, 0.45], [0, -1.84, 'b', 0.8, 0, 0.45],
       ...WARDEN_BAYS.map(([x, y], i) => [x + Math.sign(x) * 0.26, y, 'b', 0.9, i / 6, 0.3])],
@@ -2420,7 +2420,7 @@ export const MODELS = {
     dmg: [[1.35, 0.25], [-1.3, -0.35], [0.4, 0.2]],
   },
   chrono: {
-    ext: [2.15, 2.15], dmgStyle: 'gear', draw: chrono, scale: 1.05, glowA: 1.1,
+    ext: [2.15, 2.15], dmgStyle: 'chrono', draw: chrono, scale: 1.05, glowA: 1.1,
     engines: [], // estación: se reposiciona sin tobera visible
     lights: [[0, -1.35, 'b', 1, 0, 0.45], [1.35, 0, 'b', 1, 0.25, 0.45], [0, 1.35, 'b', 1, 0.5, 0.45], [-1.35, 0, 'b', 1, 0.75, 0.45]],
     core: [0, 0, 0.9],
@@ -2428,14 +2428,14 @@ export const MODELS = {
   },
   quantum: {
     noGlint: true,
-    ext: [2.15, 1.45], dmgStyle: 'void', draw: quantum, scale: 1.05, glowA: 1.1,
+    ext: [2.15, 1.45], dmgStyle: 'quantum', draw: quantum, scale: 1.05, glowA: 1.1,
     engines: [], // entidad: se desplaza por el vacío
     lights: [[-1.9, 0.2, 'b', 1.3, 0, 0.55], [1.9, -0.2, 'b', 1.3, 0.5, 0.55]],
     core: [0, 0, 1.1],
     dmg: [[1.82, -0.11], [-1.29, 0.73], [0.45, 0.64]], // sobre la mitad frontal del toroide
   },
   seraph: {
-    ext: [2.25, 1.75], dmgStyle: 'astral', draw: seraph, under: seraphWings, scale: 1.1, glowA: 0.45,
+    ext: [2.25, 1.75], dmgStyle: 'seraph', draw: seraph, under: seraphWings, scale: 1.1, glowA: 0.45,
     engines: [], // entidad astral: vuela sin propulsión
     lights: [[-1.9, -0.75, 'a', 0.7, 0, 0.6], [1.9, -0.75, 'a', 0.7, 0.5, 0.6], [0, -1.4, 'b', 1.4, 0, 0.5]],
     core: [0, -0.1, 1.2],

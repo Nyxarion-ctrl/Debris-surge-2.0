@@ -1288,176 +1288,574 @@ function leakGlow(g, col, x, y, r, t, i) {
 }
 const pulse = (t, i, f = 9) => 0.5 + 0.35 * Math.sin(t * f + i * 2);
 
-const WOUNDS = {
-  // Casco metálico (Recon, Titan, Warden): quemadura, boquete rasgado y grietas al rojo
-  metal(g, x, y, i, c, t, cr) {
-    scorch(g, x, y, 0.42);
-    jagged(g, x, y, cr, 0.07);
-    g.fillStyle = '#020102';
+// Generador determinista por herida (siempre la misma forma para la misma nave y vida)
+function woundRnd(cr) {
+  let seed = (Math.abs(cr[0][2] * 1e5 + cr[1][3] * 7e4 + cr[2][4] * 3e4) | 0) >>> 0 || 7;
+  return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+// Boquete con canto de varias capas (metal exterior, capa intermedia y fondo)
+function breach(g, x, y, cr, r0, n, layers) {
+  layers.forEach(([grow, col], k) => {
+    jagged(g, x, y, cr, r0 * grow, n + k);
+    g.fillStyle = col;
     g.fill();
-    g.strokeStyle = rgba('#fb923c', pulse(t, i, 6));
-    g.lineWidth = 0.025;
+  });
+}
+function wires2(g, x, y, rnd, n, len, cols, t, i) {
+  g.lineCap = 'round';
+  for (let k = 0; k < n; k++) {
+    const a = rnd() * TAU;
+    const l = len * (0.6 + rnd() * 0.6);
+    const sway = Math.sin(t * 2.2 + k * 1.7 + i) * 0.04;
+    const ex = x + Math.cos(a) * l;
+    const ey = y + Math.sin(a) * l;
+    g.strokeStyle = 'rgba(0,0,0,.6)';
+    g.lineWidth = 0.034;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.6 + sway, y + Math.sin(a + 0.5) * l * 0.6, ex, ey);
     g.stroke();
-    g.lineCap = 'round';
-    g.strokeStyle = 'rgba(0,0,0,.75)';
-    g.lineWidth = 0.055;
-    crackPaths(g, x, y, cr);
-    g.strokeStyle = rgba(c.leak, pulse(t, i));
-    g.lineWidth = 0.022;
-    crackPaths(g, x, y, cr);
-    leakGlow(g, c.leak, x, y, 0.26, t, i);
-  },
-  // Recubrimiento furtivo (Phantom): el material absorbente se levanta en escamas y deja ver
-  // la malla interior y cables que chisporrotean
-  stealth(g, x, y, i, c, t, cr) {
-    scorch(g, x, y, 0.36, 0.7);
-    jagged(g, x, y, cr, 0.09, 6);
-    g.fillStyle = '#0b1220';
+    g.strokeStyle = cols[k % cols.length];
+    g.lineWidth = 0.02;
+    g.stroke();
+    g.fillStyle = '#fde68a';
+    g.beginPath();
+    g.arc(ex, ey, 0.014, 0, TAU);
+    g.fill();
+    // chispa en la punta cortada (parpadeo)
+    if (Math.sin(t * (17 + k * 3) + i * 5 + k) > 0.55) leakGlow(g, '#fef3c7', ex, ey, 0.09, t, k);
+  }
+}
+
+// Una herida PROPIA por unidad (cada vida perdida añade una, en los puntos M.dmg)
+const WOUNDS = {
+  // ORBITAL RECON (satélite): la lámina dorada MLI se rasga y se enrosca hacia fuera,
+  // asoma el panal de aluminio del bus, cables cortados que chisporrotean y fuga de
+  // refrigerante (vaho cian que late)
+  recon(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    scorch(g, x, y, 0.55, 0.95);
+    // pétalos de lámina dorada levantados alrededor del boquete
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * TAU + rnd() * 0.5;
+      const r = 0.13 + rnd() * 0.05;
+      const L = 0.22 + rnd() * 0.08;
+      g.beginPath();
+      g.moveTo(x + Math.cos(a - 0.35) * r, y + Math.sin(a - 0.35) * r);
+      g.quadraticCurveTo(x + Math.cos(a) * (L + 0.06), y + Math.sin(a) * (L + 0.06), x + Math.cos(a + 0.35) * r, y + Math.sin(a + 0.35) * r);
+      g.closePath();
+      const gr = g.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L);
+      gr.addColorStop(0, '#78350f');
+      gr.addColorStop(0.6, k % 2 ? '#fbbf24' : '#fde68a');
+      gr.addColorStop(1, '#b45309');
+      g.fillStyle = gr;
+      g.fill();
+      g.strokeStyle = 'rgba(69,26,3,.8)';
+      g.lineWidth = 0.01;
+      g.stroke();
+    }
+    // boquete con panal de aluminio al fondo
+    jagged(g, x, y, cr, 0.12, 8);
+    g.fillStyle = '#0b0d12';
     g.fill();
     g.save();
     g.clip();
     g.strokeStyle = 'rgba(148,163,184,.55)';
-    g.lineWidth = 0.012;
+    g.lineWidth = 0.008;
+    for (let r = -3; r <= 3; r++) {
+      for (let q = -3; q <= 3; q++) {
+        const hx = x + q * 0.05 + (r % 2) * 0.025;
+        const hy = y + r * 0.044;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) g.lineTo(hx + Math.cos((k / 6) * TAU) * 0.026, hy + Math.sin((k / 6) * TAU) * 0.026);
+        g.closePath();
+        g.stroke();
+      }
+    }
+    g.restore();
+    g.strokeStyle = rgba('#fb923c', pulse(t, i, 5));
+    g.lineWidth = 0.02;
+    jagged(g, x, y, cr, 0.12, 8);
+    g.stroke();
+    wires2(g, x, y, rnd, 3, 0.2, ['#ef4444', '#3b82f6', '#facc15'], t, i);
+    // fuga de refrigerante (cian) que late
+    leakGlow(g, '#67e8f9', x + 0.05, y - 0.04, 0.2 + 0.05 * Math.sin(t * 6 + i), t, i);
+  },
+
+  // SOLAR NOVA (espejos solares): el espejo se cuartea en telaraña con un trozo caído
+  // (se ve el sustrato negro) y por la herida rezuma plasma naranja que gotea
+  nova(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    scorch(g, x, y, 0.45, 0.6);
+    // trozo de espejo caído
+    const pts = [];
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + rnd() * 0.6;
+      const r = 0.07 + rnd() * 0.07;
+      pts.push(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
     g.beginPath();
-    for (let k = -3; k <= 3; k++) {
-      g.moveTo(x + k * 0.05 - 0.2, y - 0.2);
-      g.lineTo(x + k * 0.05 + 0.2, y + 0.2);
-      g.moveTo(x + k * 0.05 + 0.2, y - 0.2);
-      g.lineTo(x + k * 0.05 - 0.2, y + 0.2);
+    for (let k = 0; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
+    g.closePath();
+    g.fillStyle = '#120802';
+    g.fill();
+    // plasma que rezuma del hueco
+    const k1 = 0.55 + 0.45 * Math.sin(t * 3 + i);
+    g.fillStyle = rad(g, x, y, 0.13, [[0, `rgba(255,251,235,${k1})`], [0.4, 'rgba(251,146,60,.85)'], [1, 'rgba(194,65,12,0)']]);
+    g.fillRect(x - 0.13, y - 0.13, 0.26, 0.26);
+    // gota de plasma que cae y se estira
+    const d = (t * 0.6 + i * 0.37) % 1;
+    g.fillStyle = rgba('#fb923c', 1 - d);
+    g.beginPath();
+    g.ellipse(x + 0.02, y + 0.06 + d * 0.3, 0.025, 0.04 + d * 0.03, 0, 0, TAU);
+    g.fill();
+    // telaraña del espejo: radios y anillos concéntricos irregulares
+    g.strokeStyle = 'rgba(255,251,235,.85)';
+    g.lineWidth = 0.013;
+    const spokes = [];
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU + rnd() * 0.3;
+      const r = 0.22 + rnd() * 0.16;
+      spokes.push([a, r]);
+      g.beginPath();
+      g.moveTo(x + Math.cos(a) * 0.08, y + Math.sin(a) * 0.08);
+      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      g.stroke();
+    }
+    for (const rr2 of [0.13, 0.2, 0.28]) {
+      g.beginPath();
+      spokes.forEach(([a, r], k) => {
+        if (r < rr2) return;
+        const px = x + Math.cos(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
+        const py = y + Math.sin(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
+        if (k) g.lineTo(px, py);
+        else g.moveTo(px, py);
+      });
+      g.stroke();
+    }
+    leakGlow(g, '#fdba74', x, y, 0.24, t, i);
+  },
+
+  // PHANTOM WRAITH (furtivo): las tejas absorbentes se despegan como escamas, se ve la
+  // malla interior, y el camuflaje FALLA en franjas desplazadas que parpadean
+  phantom(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    scorch(g, x, y, 0.4, 0.65);
+    jagged(g, x, y, cr, 0.12, 6);
+    g.fillStyle = '#0b1220';
+    g.fill();
+    g.save();
+    g.clip();
+    g.strokeStyle = 'rgba(148,163,184,.6)';
+    g.lineWidth = 0.01;
+    g.beginPath();
+    for (let k = -5; k <= 5; k++) {
+      g.moveTo(x + k * 0.04 - 0.25, y - 0.25);
+      g.lineTo(x + k * 0.04 + 0.25, y + 0.25);
+      g.moveTo(x + k * 0.04 + 0.25, y - 0.25);
+      g.lineTo(x + k * 0.04 - 0.25, y + 0.25);
     }
     g.stroke();
     g.restore();
-    // Escamas levantadas del recubrimiento
-    g.fillStyle = 'rgba(71,85,105,.9)';
-    for (let k = 0; k < 3; k++) {
-      const p = cr[k];
+    // escamas hexagonales levantadas (con su cara clara)
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + rnd();
+      const r = 0.15 + rnd() * 0.06;
+      const hx = x + Math.cos(a) * r;
+      const hy = y + Math.sin(a) * r;
+      g.save();
+      g.translate(hx, hy);
+      g.rotate(a + 0.4);
       g.beginPath();
-      g.moveTo(x + p[2], y + p[3]);
-      g.lineTo(x + p[4] * 1.3, y + p[5] * 1.3);
-      g.lineTo(x + p[2] * 1.6, y + p[3] * 0.6);
+      for (let q = 0; q < 6; q++) g.lineTo(Math.cos((q / 6) * TAU) * 0.055, Math.sin((q / 6) * TAU) * 0.04);
       g.closePath();
+      g.fillStyle = k % 2 ? '#475569' : '#334155';
       g.fill();
+      g.strokeStyle = 'rgba(203,213,225,.55)';
+      g.lineWidth = 0.008;
+      g.stroke();
+      g.restore();
     }
-    g.strokeStyle = rgba(c.b, pulse(t, i, 12));
-    g.lineWidth = 0.02;
-    crackPaths(g, x, y, cr, 0.8);
-    if (Math.sin(t * 23 + i * 5) > 0.6) leakGlow(g, '#ffffff', x + cr[0][2], y + cr[0][3], 0.12, t, i);
-    leakGlow(g, c.b, x, y, 0.18, t, i);
-  },
-  // Dron eléctrico (Arc Tempest): bobina quemada, cobre fundido y arcos de cortocircuito
-  electric(g, x, y, i, c, t, cr) {
-    scorch(g, x, y, 0.4);
-    g.fillStyle = rgba('#f97316', 0.55 + 0.3 * Math.sin(t * 5 + i));
-    g.beginPath();
-    g.ellipse(x, y, 0.1, 0.06, 0.4, 0, TAU);
-    g.fill();
-    g.strokeStyle = 'rgba(0,0,0,.7)';
-    g.lineWidth = 0.04;
-    crackPaths(g, x, y, cr, 0.7);
-    if ((t * 4 + i) % 1 < 0.35) {
+    // fallo del camuflaje: franjas desplazadas de su color
+    const on1 = (t * 3 + i * 0.4) % 1 < 0.45;
+    if (on1) {
       g.globalCompositeOperation = 'lighter';
-      for (let k = 0; k < 2; k++) {
-        const p = cr[k];
-        zigzag(g, x, y, x + p[6] * 1.4, y + p[7] * 1.4, k ? c.b : '#e0f2fe', 0.022, t * 40 + k, 5, 0.6);
+      for (let k = 0; k < 4; k++) {
+        const yy = y - 0.2 + ((k * 0.13 + Math.floor(t * 12) * 0.07) % 0.42);
+        const off = Math.sin(t * 40 + k * 3) * 0.06;
+        g.fillStyle = rgba(k % 2 ? c.b : '#ffffff', 0.35);
+        g.fillRect(x - 0.26 + off, yy, 0.52, 0.018 + (k % 2) * 0.01);
       }
       g.globalCompositeOperation = 'source-over';
     }
-    leakGlow(g, c.b, x, y, 0.22, t, i);
+    g.strokeStyle = rgba(c.b, pulse(t, i, 12));
+    g.lineWidth = 0.018;
+    crackPaths(g, x, y, cr, 1.1);
+    leakGlow(g, c.b, x, y, 0.2, t, i);
   },
-  // Espejo solar (Nova): celdas de vidrio estrelladas con grietas radiales; sin boquete
-  solar(g, x, y, i, c, t, cr) {
-    scorch(g, x, y, 0.34, 0.6);
-    g.strokeStyle = 'rgba(255,251,235,.75)';
-    g.lineWidth = 0.016;
+
+  // AURORA PRISM (cristal): una faceta saltada deja ver la luz interior descompuesta en
+  // arcoíris; fracturas blancas ramificadas con brillo prismático que recorre las grietas
+  aurora(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    // faceta desprendida: hueco triangular con refracción interna
+    const a0 = rnd() * TAU;
+    const f = [x, y, x + Math.cos(a0) * 0.26, y + Math.sin(a0) * 0.26, x + Math.cos(a0 + 0.9) * 0.2, y + Math.sin(a0 + 0.9) * 0.2];
     g.beginPath();
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * TAU + cr[k % 4][2];
-      const r = 0.16 + Math.abs(cr[k % 4][3]) * 0.8;
-      g.moveTo(x, y);
+    g.moveTo(f[0], f[1]);
+    g.lineTo(f[2], f[3]);
+    g.lineTo(f[4], f[5]);
+    g.closePath();
+    g.fillStyle = 'rgba(10,6,30,.85)';
+    g.fill();
+    g.save();
+    g.clip();
+    const sh = (t * 0.6 + i * 0.3) % 1;
+    const rb = g.createLinearGradient(x - 0.2, y - 0.2, x + 0.2, y + 0.2);
+    ['#f87171', '#fbbf24', '#4ade80', '#38bdf8', '#a78bfa', '#f472b6'].forEach((col, k) => rb.addColorStop((k / 5 + sh) % 1, col));
+    g.globalAlpha = 0.75;
+    g.fillStyle = rb;
+    g.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
+    g.globalAlpha = 1;
+    g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.95)';
+    g.lineWidth = 0.014;
+    g.beginPath();
+    g.moveTo(f[0], f[1]);
+    g.lineTo(f[2], f[3]);
+    g.lineTo(f[4], f[5]);
+    g.closePath();
+    g.stroke();
+    // fracturas ramificadas
+    g.lineCap = 'round';
+    g.strokeStyle = rgba(c.b, 0.55);
+    g.lineWidth = 0.04;
+    crackPaths(g, x, y, cr, 1.6);
+    g.strokeStyle = 'rgba(255,255,255,.95)';
+    g.lineWidth = 0.014;
+    crackPaths(g, x, y, cr, 1.6);
+    // destello que recorre una grieta
+    const p = cr[(Math.floor(t * 1.5) + i) % 4];
+    const u = (t * 1.5) % 1;
+    const seg = Math.min(2, Math.floor(u * 3));
+    const w = u * 3 - seg;
+    const px = x + (p[seg * 2] + (p[seg * 2 + 2] - p[seg * 2]) * w) * 1.6;
+    const py = y + (p[seg * 2 + 1] + (p[seg * 2 + 3] - p[seg * 2 + 1]) * w) * 1.6;
+    leakGlow(g, '#ffffff', px, py, 0.08, t, i);
+    leakGlow(g, c.leak, x, y, 0.22, t, i);
+  },
+
+  // CHRONO BASTION (reloj): vidrio de la esfera estrellado, un engranaje mellado a la vista
+  // que tartamudea (avanza y retrocede) y una grieta temporal cian que «congela» la luz
+  chrono(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    scorch(g, x, y, 0.36, 0.5);
+    jagged(g, x, y, cr, 0.13, 7);
+    g.fillStyle = '#01070c';
+    g.fill();
+    // engranaje interior mellado (le faltan dientes) que tartamudea
+    const stutter = Math.floor(t * 2) * 0.35 + Math.sin(t * 25) * 0.04 * (Math.sin(t * 2) > 0 ? 1 : 0);
+    g.save();
+    g.translate(x, y);
+    g.rotate(stutter);
+    g.beginPath();
+    const teeth = 10;
+    for (let k = 0; k < teeth * 2; k++) {
+      const miss = k === 3 || k === 4 || k === 11;
+      const r = k % 2 && !miss ? 0.13 : 0.1;
+      g.lineTo(Math.cos((k / (teeth * 2)) * TAU) * r, Math.sin((k / (teeth * 2)) * TAU) * r);
+    }
+    g.closePath();
+    const mg = g.createLinearGradient(-0.13, -0.13, 0.13, 0.13);
+    mg.addColorStop(0, '#fde68a');
+    mg.addColorStop(0.5, '#a16207');
+    mg.addColorStop(1, '#422006');
+    g.fillStyle = mg;
+    g.fill();
+    g.beginPath();
+    g.arc(0, 0, 0.035, 0, TAU);
+    g.fillStyle = '#01070c';
+    g.fill();
+    g.restore();
+    // vidrio de la esfera estrellado (radios y arcos)
+    g.strokeStyle = 'rgba(224,242,254,.85)';
+    g.lineWidth = 0.012;
+    g.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU + rnd() * 0.3;
+      const r = 0.24 + rnd() * 0.12;
+      g.moveTo(x + Math.cos(a) * 0.14, y + Math.sin(a) * 0.14);
       g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
     }
     g.stroke();
     g.beginPath();
-    g.arc(x, y, 0.07, 0, TAU);
-    g.arc(x, y, 0.14, 0, TAU);
+    g.arc(x, y, 0.2, 0.3, 2.2);
+    g.arc(x, y, 0.27, 3.4, 5.1);
     g.stroke();
-    leakGlow(g, '#fde68a', x, y, 0.2, t, i);
-  },
-  // Cristal (Aurora): fracturas blancas ramificadas, faceta desprendida y luz interior que escapa
-  crystal(g, x, y, i, c, t, cr) {
-    const p = cr[i % 4];
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + p[2] * 1.6, y + p[3] * 1.6);
-    g.lineTo(x + p[4] * 1.1 + 0.08, y + p[5] * 1.1);
-    g.closePath();
-    g.fillStyle = 'rgba(15,10,40,.85)';
-    g.fill();
-    g.lineCap = 'round';
-    g.strokeStyle = 'rgba(255,255,255,.9)';
-    g.lineWidth = 0.016;
-    crackPaths(g, x, y, cr, 1.25);
-    g.strokeStyle = rgba(c.b, 0.5);
-    g.lineWidth = 0.035;
-    crackPaths(g, x, y, cr, 1.25);
-    leakGlow(g, c.leak, x, y, 0.24, t, i);
-  },
-  // Estación-reloj (Chrono): vidrio de la esfera estrellado o engranaje mellado con grietas cian
-  gear(g, x, y, i, c, t, cr) {
-    scorch(g, x, y, 0.3, 0.55);
-    jagged(g, x, y, cr, 0.05, 5);
-    g.fillStyle = '#01070c';
-    g.fill();
-    g.strokeStyle = 'rgba(224,242,254,.8)';
-    g.lineWidth = 0.014;
-    g.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * TAU + i;
-      g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a) * (0.18 + Math.abs(cr[k % 4][5])), y + Math.sin(a) * (0.18 + Math.abs(cr[k % 4][5])));
-    }
-    g.stroke();
-    g.strokeStyle = rgba(c.a, pulse(t, i, 4));
+    // grieta temporal: luz cian que se queda «congelada» y salta
+    const fr = Math.floor(t * 3) % 2;
+    g.strokeStyle = rgba(c.a, 0.5 + fr * 0.4);
     g.lineWidth = 0.02;
-    crackPaths(g, x, y, cr);
-    leakGlow(g, c.leak, x, y, 0.2, t, i);
+    crackPaths(g, x, y, cr, 1.3);
+    leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
-  // Vacío cuántico (Quantum): una fisura de energía que respira, sin quemadura, con halo
-  void(g, x, y, i, c, t, cr) {
+
+  // SWARM MATRIARCH (nodriza de drones): plancha abollada que deja ver las celdas del panal
+  // de la bahía; algunas celdas aún brillan en verde, otras rotas gotean fluido ámbar
+  warden(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    scorch(g, x, y, 0.45, 0.7);
+    // abolladura: borde iluminado y sombra
+    g.fillStyle = rad(g, x + 0.03, y + 0.04, 0.3, [[0, 'rgba(0,0,0,.6)'], [1, 'rgba(0,0,0,0)']]);
+    g.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
+    g.beginPath();
+    g.arc(x, y, 0.27, Math.PI * 1.05, Math.PI * 1.7);
+    g.strokeStyle = 'rgba(255,255,255,.4)';
+    g.lineWidth = 0.014;
+    g.stroke();
+    jagged(g, x, y, cr, 0.14, 9);
+    g.fillStyle = '#050805';
+    g.fill();
+    g.save();
+    g.clip();
+    for (let r = -3; r <= 3; r++) {
+      for (let q = -3; q <= 3; q++) {
+        const hx = x + q * 0.07 + (r % 2) * 0.035;
+        const hy = y + r * 0.06;
+        const lit = rnd() < 0.28;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) g.lineTo(hx + Math.cos((k / 6) * TAU + Math.PI / 6) * 0.034, hy + Math.sin((k / 6) * TAU + Math.PI / 6) * 0.034);
+        g.closePath();
+        g.fillStyle = lit ? rgba(c.a, 0.3 + 0.35 * Math.sin(t * 4 + q + r * 2)) : 'rgba(10,14,9,.95)';
+        g.fill();
+        g.strokeStyle = 'rgba(132,204,22,.45)';
+        g.lineWidth = 0.007;
+        g.stroke();
+      }
+    }
+    g.restore();
+    // fluido ámbar que gotea de una celda rota
+    const d = (t * 0.5 + i * 0.3) % 1;
+    g.fillStyle = rgba(c.leak, 0.9 * (1 - d));
+    g.beginPath();
+    g.ellipse(x - 0.04, y + 0.1 + d * 0.28, 0.02, 0.03 + d * 0.025, 0, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(226,232,240,.55)';
+    g.lineWidth = 0.012;
+    jagged(g, x, y, cr, 0.14, 9);
+    g.stroke();
+    // remaches saltados
+    for (let k = 0; k < 3; k++) {
+      const a = rnd() * TAU;
+      g.fillStyle = '#0b0f0a';
+      g.beginPath();
+      g.arc(x + Math.cos(a) * 0.24, y + Math.sin(a) * 0.24, 0.018, 0, TAU);
+      g.fill();
+    }
+    leakGlow(g, c.a, x, y, 0.2, t, i);
+  },
+
+  // ARC TEMPEST (tormenta eléctrica): bobina chamuscada con el cobre a la vista, aislante
+  // derretido y arcos de cortocircuito que saltan entre los extremos de las grietas
+  volt(g, x, y, i, c, t, cr) {
+    scorch(g, x, y, 0.45, 0.8);
+    jagged(g, x, y, cr, 0.11, 7);
+    g.fillStyle = '#0a0604';
+    g.fill();
+    g.save();
+    g.clip();
+    // espiras de cobre de la bobina (algunas al rojo)
+    for (let k = -4; k <= 4; k++) {
+      g.beginPath();
+      g.ellipse(x, y + k * 0.035, 0.16, 0.022, 0, 0, TAU);
+      g.strokeStyle = k % 3 === 0 ? rgba('#fb923c', 0.6 + 0.4 * Math.sin(t * 6 + k)) : '#b45309';
+      g.lineWidth = 0.016;
+      g.stroke();
+    }
+    g.restore();
+    // aislante derretido (gotas oscuras)
+    g.fillStyle = 'rgba(15,10,5,.85)';
+    for (let k = 0; k < 4; k++) {
+      const p = cr[k];
+      g.beginPath();
+      g.ellipse(x + p[2] * 1.2, y + p[3] * 1.2 + 0.02, 0.025, 0.04, 0, 0, TAU);
+      g.fill();
+    }
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(0,0,0,.75)';
+    g.lineWidth = 0.045;
+    crackPaths(g, x, y, cr, 1.3);
+    g.strokeStyle = rgba(c.b, 0.7);
+    g.lineWidth = 0.016;
+    crackPaths(g, x, y, cr, 1.3);
+    // cortocircuito: arcos entre puntas de grietas, en ráfagas
+    if ((t * 5 + i * 0.7) % 1 < 0.45) {
+      g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 3; k++) {
+        const p = cr[k];
+        const q = cr[(k + 1) % 4];
+        zigzag(g, x + p[6] * 1.3, y + p[7] * 1.3, x + q[6] * 1.3, y + q[7] * 1.3, k % 2 ? '#e0f2fe' : c.b, 0.02, t * 50 + k, 6, 0.5);
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    leakGlow(g, c.b, x, y, 0.24, t, i);
+  },
+
+  // QUANTUM VOID (campo de vacío): una fisura negra que respira con lente gravitatoria
+  // (anillos que se curvan) y motas de luz que caen en espiral hacia dentro
+  quantum(g, x, y, i, c, t, cr) {
     const p = cr[0];
     const q = cr[2];
-    const k = 1.8;
-    const w = 0.07 + 0.025 * Math.sin(t * 5 + i);
+    const k = 2.2;
+    const w = 0.08 + 0.03 * Math.sin(t * 5 + i);
+    // anillos de lente (deformados)
+    for (let r = 0; r < 3; r++) {
+      const R = 0.14 + r * 0.07 + 0.02 * Math.sin(t * 3 + r + i);
+      g.beginPath();
+      g.ellipse(x, y, R * 1.25, R * 0.8, t * 0.4 + r, 0, TAU);
+      g.strokeStyle = rgba(r % 2 ? c.a : c.b, 0.35 - r * 0.08);
+      g.lineWidth = 0.014;
+      g.stroke();
+    }
+    // fisura
     g.beginPath();
     g.moveTo(x + q[6] * k, y + q[7] * k);
     g.quadraticCurveTo(x + w, y - w, x + p[6] * k, y + p[7] * k);
     g.quadraticCurveTo(x - w, y + w, x + q[6] * k, y + q[7] * k);
     g.fillStyle = '#000';
     g.fill();
-    g.strokeStyle = rgba(c.b, 0.6 + 0.3 * Math.sin(t * 7 + i));
-    g.lineWidth = 0.025;
-    g.stroke();
-    g.strokeStyle = rgba(c.a, 0.35);
-    g.lineWidth = 0.012;
-    g.beginPath();
-    g.arc(x, y, 0.2 + 0.03 * Math.sin(t * 3 + i), 0, TAU);
+    g.strokeStyle = rgba(c.b, 0.75 + 0.25 * Math.sin(t * 7 + i));
+    g.lineWidth = 0.022;
     g.stroke();
     leakGlow(g, c.leak, x, y, 0.26, t, i);
   },
-  // Luz astral (Seraph): fracturas doradas, zona que pierde su brillo y destellos que escapan
-  astral(g, x, y, i, c, t, cr) {
-    g.fillStyle = rad(g, x, y, 0.32, [[0, 'rgba(30,18,4,.7)'], [1, 'rgba(30,18,4,0)']]);
-    g.fillRect(x - 0.32, y - 0.32, 0.64, 0.64);
-    g.lineCap = 'round';
-    g.strokeStyle = 'rgba(92,40,10,.85)';
-    g.lineWidth = 0.055;
-    crackPaths(g, x, y, cr, 1.2);
-    g.strokeStyle = rgba(c.leak, pulse(t, i, 5) + 0.15);
+
+  // GOLDEN TITAN (crucero acorazado): cráter en el blindaje de oro con capas a la vista
+  // (oro, acero, núcleo al rojo), bordes fundidos que gotean y remaches arrancados
+  titan(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    scorch(g, x, y, 0.55, 0.85);
+    // capas del blindaje en escalones
+    breach(g, x, y, cr, 0.17, 11, [[1.25, '#78350f'], [1.0, '#57534e'], [0.78, '#292524'], [0.52, '#0c0605']]);
+    // núcleo al rojo vivo que palpita
+    const k1 = 0.6 + 0.4 * Math.sin(t * 4 + i);
+    g.fillStyle = rad(g, x, y, 0.1, [[0, `rgba(254,243,199,${k1})`], [0.5, 'rgba(249,115,22,.8)'], [1, 'rgba(124,45,18,0)']]);
+    g.fillRect(x - 0.1, y - 0.1, 0.2, 0.2);
+    // borde fundido brillante
+    g.strokeStyle = rgba('#fbbf24', 0.55 + 0.35 * Math.sin(t * 5 + i));
     g.lineWidth = 0.022;
-    crackPaths(g, x, y, cr, 1.2);
-    const k = (t * 0.8 + i * 0.3) % 1;
-    leakGlow(g, '#fffbeb', x + cr[1][6] * k * 2, y + cr[1][7] * k * 2 - k * 0.2, 0.1 * (1 - k) + 0.03, t, i);
-    leakGlow(g, c.leak, x, y, 0.2, t, i);
+    jagged(g, x, y, cr, 0.17 * 1.25, 11);
+    g.stroke();
+    // goterones de oro fundido
+    for (let k = 0; k < 2; k++) {
+      const d = (t * 0.45 + k * 0.5 + i * 0.2) % 1;
+      const gx = x + (k ? 0.12 : -0.08);
+      g.fillStyle = rgba('#fbbf24', 0.95 * (1 - d));
+      g.beginPath();
+      g.ellipse(gx, y + 0.18 + d * 0.25, 0.022, 0.032 + d * 0.02, 0, 0, TAU);
+      g.fill();
+    }
+    // remaches arrancados alrededor (agujeros con rebaba)
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + rnd() * 0.4;
+      const hx = x + Math.cos(a) * 0.3;
+      const hy = y + Math.sin(a) * 0.3;
+      g.fillStyle = '#0c0605';
+      g.beginPath();
+      g.arc(hx, hy, 0.02, 0, TAU);
+      g.fill();
+      g.strokeStyle = 'rgba(253,230,138,.6)';
+      g.lineWidth = 0.007;
+      g.stroke();
+    }
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(0,0,0,.6)';
+    g.lineWidth = 0.026;
+    crackPaths(g, x, y, cr, 1.15);
+    g.strokeStyle = rgba(c.leak, pulse(t, i, 6));
+    g.lineWidth = 0.011;
+    crackPaths(g, x, y, cr, 1.15);
+    leakGlow(g, '#f97316', x, y, 0.24, t, i);
+  },
+
+  // SERAPH ASCENDANT (luz astral): fractura dorada en forma de pluma, la zona pierde su
+  // brillo y de ella ascienden brasas de luz; la herida «sangra» luz rosada
+  seraph(g, x, y, i, c, t, cr) {
+    const rnd = woundRnd(cr);
+    g.fillStyle = rad(g, x, y, 0.36, [[0, 'rgba(30,18,4,.75)'], [1, 'rgba(30,18,4,0)']]);
+    g.fillRect(x - 0.36, y - 0.36, 0.72, 0.72);
+    // fractura en pluma: raquis central y barbas a los lados
+    const a = -Math.PI / 2 + (rnd() - 0.5) * 0.8;
+    const L = 0.34;
+    const ex = x + Math.cos(a) * L;
+    const ey = y + Math.sin(a) * L;
+    const bx = x - Math.cos(a) * L * 0.4;
+    const by = y - Math.sin(a) * L * 0.4;
+    g.lineCap = 'round';
+    for (const [w, col] of [[0.05, 'rgba(92,40,10,.85)'], [0.02, rgba(c.leak, pulse(t, i, 5) + 0.2)]]) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.lineTo(ex, ey);
+      for (let k = 1; k < 6; k++) {
+        const u = k / 6;
+        const px = bx + (ex - bx) * u;
+        const py = by + (ey - by) * u;
+        const l = 0.1 * (1 - u * 0.6);
+        for (const s of [-1, 1]) {
+          g.moveTo(px, py);
+          g.lineTo(px + Math.cos(a + s * 2.3) * l, py + Math.sin(a + s * 2.3) * l);
+        }
+      }
+      g.stroke();
+    }
+    leakGlow(g, c.leak, x, y, 0.22, t, i);
+  },
+};
+// Efectos de herida que SALEN de la silueta (no se recortan): energía que escapa
+const WOUND_FX = {
+  // Quantum: motas de luz que caen en espiral hacia la fisura y lente gravitatoria visible
+  quantum(g, i, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    for (let r = 0; r < 2; r++) {
+      const R = 0.2 + r * 0.1 + 0.02 * Math.sin(t * 3 + r + i);
+      g.globalAlpha = 0.45 - r * 0.15;
+      g.strokeStyle = r ? c.a : c.b;
+      g.lineWidth = 0.016;
+      g.beginPath();
+      g.ellipse(0, 0, R * 1.3, R * 0.75, t * 0.5 + r, 0, TAU);
+      g.stroke();
+    }
+    for (let m = 0; m < 7; m++) {
+      const u = (t * 0.7 + m / 7 + i * 0.2) % 1;
+      const a = m * 0.9 + u * 5;
+      const R = 0.42 * (1 - u);
+      g.globalAlpha = u;
+      g.drawImage(glowDot(m % 2 ? c.a : '#ffffff'), Math.cos(a) * R - 0.035, Math.sin(a) * R * 0.75 - 0.035, 0.07, 0.07);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+  // Seraph: brasas de luz que ascienden desde la fractura
+  seraph(g, i, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    for (let m = 0; m < 5; m++) {
+      const u = (t * 0.55 + m / 5 + i * 0.3) % 1;
+      g.globalAlpha = 1 - u;
+      g.drawImage(glowDot(m % 2 ? '#fffbeb' : c.a), Math.sin(u * 6 + m) * 0.07 - 0.045, -u * 0.55 - 0.045, 0.09, 0.09);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
+  // Arc Tempest: un arco que salta fuera del casco de vez en cuando
+  volt(g, i, c, t) {
+    if ((t * 2.3 + i * 0.37) % 1 > 0.18) return;
+    g.globalCompositeOperation = 'lighter';
+    const a = t * 7 + i * 2;
+    zigzag(g, 0, 0, Math.cos(a) * 0.45, Math.sin(a) * 0.45, c.b, 0.025, t * 60 + i, 6, 0.4);
+    zigzag(g, 0, 0, Math.cos(a) * 0.45, Math.sin(a) * 0.45, '#ffffff', 0.01, t * 70 + i, 6, 0.3);
+    g.globalCompositeOperation = 'source-over';
   },
 };
 function rad(g, x, y, r, stops) {
@@ -1486,7 +1884,15 @@ function damageLayer(skin, M, spr, t, level) {
   g.clearRect(0, 0, L.width, L.height);
   const k = L.width / (M.ext[0] * 2);
   g.setTransform(k, 0, 0, k, L.width / 2, L.height / 2);
-  for (let i = 0; i < Math.min(level, M.dmg.length); i++) wound(g, M.dmg[i][0], M.dmg[i][1], i, skin, t, M.dmgStyle);
+  // Las heridas se dibujan a escala de la nave (antes quedaban diminutas y se parecían)
+  const S = M.dmgScale ?? 1.7;
+  for (let i = 0; i < Math.min(level, M.dmg.length); i++) {
+    g.save();
+    g.translate(M.dmg[i][0], M.dmg[i][1]);
+    g.scale(S, S);
+    wound(g, 0, 0, i, skin, t, M.dmgStyle);
+    g.restore();
+  }
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(spr, 0, 0);
@@ -1546,7 +1952,20 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   if (spin) g.rotate(t * 0.25);
   M.under?.(g, c, t, boost);
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
-  if (dmg) g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+  if (dmg) {
+    g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+    const fx = WOUND_FX[M.dmgStyle];
+    if (fx) {
+      const S = M.dmgScale ?? 1.7;
+      for (let i = 0; i < Math.min(dmg, M.dmg.length); i++) {
+        g.save();
+        g.translate(M.dmg[i][0], M.dmg[i][1]);
+        g.scale(S, S);
+        fx(g, i, c, t);
+        g.restore();
+      }
+    }
+  }
   g.restore();
   LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy });
   g.save();

@@ -14,7 +14,6 @@ import { modelOf, zigzag } from './ship.js';
 import { spawnWreck, updateWreck, clearWreck } from './wreck.js';
 
 const U = B.sat.r * 0.9; // radio del modelo en unidades de mundo
-const ENERGY = new Set(['crystal', 'void', 'astral']); // daños de energía, no de metal
 
 // Posición en el mundo de un punto del modelo (con el alabeo de la nave)
 function toWorld(G, px, py) {
@@ -215,24 +214,103 @@ export function tickShipFx(G, dt) {
     return;
   }
   if (G.phase !== 'playing' || !s.dmg) return;
-  // Chispas desde las heridas: más frecuentes con cada vida perdida
+  // Chispas / partículas propias de cada unidad desde sus heridas (más con cada vida)
   const M = modelOf(G.skin);
+  const c = G.skin.colors;
+  const F = LEAKS[M.dmgStyle] ?? LEAKS.recon;
   if ((sparkT -= dt) <= 0) {
-    sparkT = rand(0.5, 1.2) / s.dmg;
+    sparkT = rand(0.45, 1.1) / s.dmg;
     const [px, py] = toWorld(G, ...M.dmg[(Math.random() * Math.min(s.dmg, M.dmg.length)) | 0]);
-    // Entidades de energía sueltan destellos de su color; las máquinas, chispas
-    const spark = ENERGY.has(M.dmgStyle) ? (Math.random() < 0.5 ? '#ffffff' : G.skin.colors.leak) : (Math.random() < 0.6 ? '#fde68a' : G.skin.colors.leak);
-    burst(px, py, spark, 3 + s.dmg, 0.18, 0.006, 0.3);
+    F.spark(px, py, c, s);
   }
-  // Humo desde el 2º daño
+  // Humo / neblina desde el 2º daño
   if (s.dmg >= 2 && (smokeT -= dt) <= 0) {
-    smokeT = rand(0.25, 0.5);
+    smokeT = rand(0.22, 0.45);
     const [px, py] = toWorld(G, ...M.dmg[1]);
-    // Humo en las máquinas; en las entidades, una neblina de energía de su color
-    if (ENERGY.has(M.dmgStyle)) cloud(px, py, -s.vx * 0.2, -s.vy * 0.2, 0.004, 0.02, G.skin.colors.leak, 0.8, 0.18);
-    else cloud(px, py, -s.vx * 0.2, -s.vy * 0.2 + 0.02, 0.004, 0.022, '#52525b', 0.9, 0.3);
+    F.smoke(px, py, c, s);
   }
 }
+
+// Lo que suelta cada unidad dañada (acorde a su diseño y material)
+const drift = (s) => [-s.vx * 0.2, -s.vy * 0.2];
+const LEAKS = {
+  // Satélite: chispas, jirones de lámina dorada y vaho de refrigerante cian
+  recon: {
+    spark: (x, y, c, s) => {
+      burst(x, y, '#fde68a', 3 + s.dmg, 0.18, 0.006, 0.3);
+      if (Math.random() < 0.5) shard(x, y, rand(-0.1, 0.1), rand(-0.1, 0.1), 0.006, '#fbbf24', 'quad', 0.9);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, '#a5f3fc', 0.7, 0.22),
+  },
+  // Espejos solares: gotas de plasma naranja y calima de calor
+  nova: {
+    spark: (x, y, c, s) => {
+      for (let i = 0; i < 2 + s.dmg; i++) shard(x, y, rand(-0.06, 0.06), rand(0.04, 0.12), 0.006, i % 2 ? '#fb923c' : '#fde68a', 'drop', 0.7, true);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.024, '#fb923c', 0.7, 0.16),
+  },
+  // Furtivo: píxeles del camuflaje que se desprenden y humo oscuro
+  phantom: {
+    spark: (x, y, c, s) => spray(x, y, 3 + s.dmg, 0.14, 0.005, [c.b, '#ffffff', '#334155'], 'quad', 0.6, true),
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, '#1e293b', 0.9, 0.35),
+  },
+  // Cristal: esquirlas prismáticas y destellos
+  aurora: {
+    spark: (x, y, c, s) => spray(x, y, 2 + s.dmg, 0.12, 0.007, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 0.9, true),
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, c.leak, 0.8, 0.15),
+  },
+  // Reloj: piezas de engranaje y runas que flotan lento, y vapor
+  chrono: {
+    spark: (x, y, c, s) => {
+      shard(x, y, rand(-0.05, 0.05), rand(-0.05, 0.05), 0.008, '#d97706', 'tri', 1.4);
+      burst(x, y, c.a, 2 + s.dmg, 0.08, 0.005, 0.6);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, '#e0f2fe', 0.8, 0.18),
+  },
+  // Nodriza: chispas verdes, gotas de fluido ámbar y humo gris
+  warden: {
+    spark: (x, y, c, s) => {
+      burst(x, y, c.a, 3 + s.dmg, 0.16, 0.006, 0.35);
+      if (Math.random() < 0.6) shard(x, y, rand(-0.03, 0.03), rand(0.05, 0.1), 0.006, c.leak, 'drop', 0.9);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.022, '#52525b', 0.9, 0.3),
+  },
+  // Eléctrico: chispazos azules y blancos, y ozono (neblina azulada)
+  volt: {
+    spark: (x, y, c, s) => {
+      burst(x, y, '#ffffff', 2, 0.3, 0.005, 0.18);
+      burst(x, y, c.b, 4 + s.dmg, 0.28, 0.006, 0.25);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, '#93c5fd', 0.7, 0.14),
+  },
+  // Vacío: motas absorbidas HACIA la herida y neblina violeta
+  quantum: {
+    spark: (x, y, c) => {
+      for (let i = 0; i < 4; i++) {
+        const a = rand(0, TAU);
+        const d = 0.05;
+        shard(x + Math.cos(a) * d, y + Math.sin(a) * d, -Math.cos(a) * 0.08, -Math.sin(a) * 0.08, 0.005, i % 2 ? c.a : '#ffffff', 'quad', 0.6, true);
+      }
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, c.b, 0.8, 0.16),
+  },
+  // Acorazado: brasas grandes, fogonazo y humo negro espeso
+  titan: {
+    spark: (x, y, c, s) => {
+      burst(x, y, '#fb923c', 4 + s.dmg, 0.2, 0.009, 0.45);
+      if (Math.random() < 0.3) burst(x, y, '#fde68a', 1, 0.001, 0.03, 0.15);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.005, 0.028, '#292524', 1.1, 0.4),
+  },
+  // Luz astral: plumas de luz que caen y destellos dorados
+  seraph: {
+    spark: (x, y, c, s) => {
+      shard(x, y, rand(-0.04, 0.04), rand(0.02, 0.06), 0.009, Math.random() < 0.5 ? c.a : '#fffbeb', 'sliver', 1.4, true);
+      burst(x, y, '#fffbeb', 2 + s.dmg, 0.1, 0.005, 0.5);
+    },
+    smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, c.leak, 0.8, 0.14),
+  },
+};
 
 // ¿Se dibuja la nave y cómo? (null = ya no existe)
 export function deathLook(G) {
