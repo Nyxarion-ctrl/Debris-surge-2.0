@@ -2012,13 +2012,7 @@ function warden(g, c) {
     g.lineTo(Math.cos(a) * 0.41, CY + Math.sin(a) * 0.41);
     g.stroke();
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU;
-    path(g, [Math.cos(a) * 0.15, CY + Math.sin(a) * 0.15, Math.cos(a + 0.5) * 0.32, CY + Math.sin(a + 0.5) * 0.32, Math.cos(a + 0.75) * 0.31, CY + Math.sin(a + 0.75) * 0.31]);
-    g.fillStyle = i % 2 ? '#1a2e05' : '#365314';
-    g.fill();
-  }
-  disc(g, 0, CY, 0.15, rad(g, -0.04, CY - 0.04, 0.18, [[0, '#ffffff'], [0.4, c.a], [1, '#1a2e05']]));
+  // el iris de álabes y el ojo del núcleo giran y laten en vivo (ship.js · LIVE.warden)
   // conductos de mando: del núcleo a cada ala (así se lee que el núcleo dirige las pistas)
   for (const sg of [-1, 1]) {
     seam(g, [sg * 0.42, CY, sg * 0.62, CY - 0.06, sg * 1.04, CY - 0.06], '#111827', 0.06);

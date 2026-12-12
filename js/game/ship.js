@@ -673,10 +673,8 @@ const LIVE = {
     g.fillStyle = c.a;
     g.fillRect(0.028, -0.15, 0.045, 0.3);
     g.restore();
-    // El ojo del núcleo de IA mira alrededor y late
+    wardenCoreLive(g, c, t, o);
     g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 0.55 + 0.25 * Math.sin(t * 3.1);
-    g.drawImage(glowDot(c.a), Math.cos(t * 0.9) * 0.05 - 0.2, -0.2 + Math.sin(t * 1.3) * 0.04 - 0.2, 0.4, 0.4);
     // Luces de pista que corren hacia la proa en las cubiertas
     for (const s of [-1, 1]) {
       for (let k = 0; k < 8; k++) {
@@ -1877,6 +1875,81 @@ const WOUNDS = {
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
 };
+// Núcleo de mando del Swarm Matriarch, en vivo: iris de 8 álabes que gira y se abre/cierra
+// al respirar, anillo interior de marcas que gira al revés, el ojo de IA que mira alrededor
+// y late, y pulsos de mando que viajan por los conductos hacia las pistas de las alas.
+// Con los drones desplegados todo se acelera y el ojo pasa a ámbar (está dando órdenes).
+function wardenCoreLive(g, c, t, o) {
+  const CY = -0.2;
+  const dep = !!o.deployed;
+  const spin = t * (dep ? 2.6 : 0.7);
+  const breath = 0.5 + 0.5 * Math.sin(t * (dep ? 5 : 1.6));
+  // iris: los álabes se abren (más hueco central) y se cierran con la respiración
+  const rIn = 0.13 + breath * 0.035;
+  for (let i = 0; i < 8; i++) {
+    const a = spin + (i / 8) * TAU;
+    const sw = 0.5 + breath * 0.12;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
+    g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
+    g.lineTo(Math.cos(a + sw + 0.25) * 0.31, CY + Math.sin(a + sw + 0.25) * 0.31);
+    g.closePath();
+    const bg = g.createLinearGradient(Math.cos(a) * rIn, CY + Math.sin(a) * rIn, Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
+    bg.addColorStop(0, i % 2 ? '#3f6212' : '#4d7c0f');
+    bg.addColorStop(1, i % 2 ? '#1a2e05' : '#365314');
+    g.fillStyle = bg;
+    g.fill();
+    // filo iluminado del álabe
+    g.strokeStyle = rgba(c.glow, 0.35 + 0.3 * breath);
+    g.lineWidth = 0.01;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
+    g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
+    g.stroke();
+  }
+  // anillo interior de marcas que gira al revés
+  g.strokeStyle = rgba(c.b, 0.75);
+  g.lineWidth = 0.014;
+  for (let k = 0; k < 6; k++) {
+    const a = -spin * 1.6 + (k / 6) * TAU;
+    g.beginPath();
+    g.arc(0, CY, 0.33, a, a + 0.32);
+    g.stroke();
+  }
+  // ojo de IA: orbe que late con un brillo que mira alrededor
+  const ex = Math.cos(t * 0.9) * 0.025;
+  const ey = Math.sin(t * 1.3) * 0.02;
+  const eye = dep ? '#fbbf24' : c.a;
+  const eg = g.createRadialGradient(ex - 0.03, CY + ey - 0.03, 0, 0, CY, rIn);
+  eg.addColorStop(0, '#ffffff');
+  eg.addColorStop(0.4, eye);
+  eg.addColorStop(1, '#1a2e05');
+  g.fillStyle = eg;
+  g.beginPath();
+  g.arc(0, CY, rIn, 0, TAU);
+  g.fill();
+  // pupila vertical que sigue la mirada
+  g.fillStyle = 'rgba(5,10,3,.75)';
+  g.beginPath();
+  g.ellipse(ex * 1.6, CY + ey * 1.6, 0.022, 0.06 * (0.7 + 0.3 * breath), 0, 0, TAU);
+  g.fill();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 0.25 + 0.25 * breath;
+  g.drawImage(glowDot(eye), -0.17 + ex, CY - 0.17 + ey, 0.34, 0.34);
+  // pulsos de mando por los conductos hacia las alas
+  for (const sg of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      const u = (t * (dep ? 1.8 : 0.7) + k * 0.5 + (sg > 0 ? 0.25 : 0)) % 1;
+      const px = sg * (0.42 + u * 0.62);
+      const py = CY - (u < 0.32 ? (u / 0.32) * 0.06 : 0.06);
+      g.globalAlpha = Math.sin(u * Math.PI);
+      g.drawImage(glowDot(dep ? '#fde68a' : c.glow), px - 0.06, py - 0.06, 0.12, 0.12);
+    }
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+}
+
 // SWARM MATRIARCH · cuerpo central: el impacto raja la carcasa del reactor-turbina
 // siguiendo su anillo; por la raja se ve el plasma verde que late, un álabe partido
 // asoma doblado y las grietas que salen del anillo se iluminan de verde a pulsos

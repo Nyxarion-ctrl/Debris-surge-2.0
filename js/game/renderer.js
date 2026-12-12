@@ -549,7 +549,8 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
       ex = Math.max(ex, Math.abs(e[0]));
     }
     ey = (ey / M.engines.length) * u;
-    const twin = M.engines.length === 2 ? ex * u : 0;
+    // separación de los motores laterales (2 gemelos, o los 2 de las cubiertas del Warden)
+    const twin = M.engines.length >= 2 ? ex * u : 0;
     return [s.x - Math.sin(s.rot) * ey, s.y + Math.cos(s.rot) * ey, twin];
   }
 
