@@ -554,7 +554,67 @@ const REPAIR = {
     for (let i = 0; i < 8; i++) clank(t + d * (0.52 + i * 0.03), R(900, 1300), 0.03, (i % 4) / 2 - 0.75, 0.12);
     for (const [k, pan] of [[0.8, -0.5], [0.84, 0.5]]) voice(DRY, t + d * k, { wave: 'sawtooth', f: 560, f2: 220, pt: d * 0.18, d: d * 0.2, vol: 0.028, pan, vib: [28, 40], flt: ['bandpass', 1200, 0, 0, 2] });
   },
-  // Provisional (resto de naves): enjambre de luz que sube y sella
+  // Nova: el haz solar crece (zumbido brillante), el vidrio se funde (borboteo grave) y se
+  // cristaliza con un tintineo al enfriarse
+  nova(t, d) {
+    voice(WET, t, { wave: 'sawtooth', f: 220, f2: 660, pt: d * 0.2, d: d * 0.6, vol: 0.04, uni: [3, 15], flt: ['lowpass', 900, 3000, d * 0.3, 1], a: d * 0.12 });
+    noise(WET, t + d * 0.22, 'lowpass', 500, 1400, d * 0.4, 0.16, 2, d * 0.1);
+    for (let i = 0; i < 6; i++) voice(DRY, t + d * (0.25 + i * 0.06), { wave: 'sine', f: R(90, 160), f2: R(200, 300), pt: 0.08, d: 0.1, vol: 0.05 });
+    for (let i = 0; i < 6; i++) bell(t + d * (0.55 + i * 0.04), 88 + (i % 3) * 3, 0.5, 0.03);
+  },
+  // Phantom: el enjambre de nanobots susurra (chirridos agudos muy rápidos), cada escama
+  // encaja con un clic seco y el camuflaje vuelve con un barrido aireado
+  phantom(t, d) {
+    for (let i = 0; i < 30; i++) voice(DRY, t + d * 0.25 * (i / 30) + R(0, 0.02), { wave: 'square', f: R(4000, 8000), d: 0.012, vol: 0.025, pan: R(-0.6, 0.6) });
+    for (let i = 0; i < 7; i++) noise(DRY, t + d * (0.38 + i * 0.04), 'bandpass', 3200, 0, 0.02, 0.2, 6, 0.001);
+    noise(HALL, t + d * 0.68, 'bandpass', 1500, 6000, d * 0.24, 0.14, 2, d * 0.08);
+    voice(WET, t + d * 0.7, { wave: 'sine', f: 600, f2: 1400, pt: d * 0.2, d: d * 0.24, vol: 0.05 });
+  },
+  // Aurora: el cristal crece con un coro de copas frotadas que sube por armónicos
+  aurora(t, d) {
+    [76, 83, 88, 91, 95].forEach((n, i) => voice(HALL, t + d * (0.15 + i * 0.09), { wave: 'sine', n, vib: [5, 12], a: 0.08, d: 0.3, s: 0.6, dur: d * 0.4, r: 0.4, vol: 0.022 }));
+    for (let i = 0; i < 8; i++) noise(DRY, t + d * (0.2 + i * 0.06), 'bandpass', R(5000, 8000), 0, 0.02, 0.05, 8, 0.001);
+  },
+  // Chrono: tic-tac al revés que se frena y un «rebobinado» de cinta; el reloj encaja
+  chrono(t, d) {
+    for (let i = 0; i < 18; i++) tone(DRY, t + d * 0.75 * (1 - (1 - i / 18) ** 1.6), 'sine', i % 2 ? 1500 : 1900, 0, 0.03, 0.05, { fm: [2.3, 1.5, 0.03] });
+    voice(WET, t + d * 0.1, { wave: 'sawtooth', f: 60, f2: 900, pt: d * 0.6, d: d * 0.65, vol: 0.04, flt: ['lowpass', 400, 3000, d * 0.6, 1.5] });
+    clank(t + d * 0.78, 700, 0.07, 0, 0.6);
+    bell(t + d * 0.8, 69, 1.2, 0.06);
+  },
+  // Arc Tempest: chispazos de arco eléctrico (zumbido de red y crepitar) mientras el
+  // cordón de soldadura chisporrotea y se enfría con un siseo
+  volt(t, d) {
+    voice(WET, t + d * 0.08, { wave: 'sawtooth', f: 120, d: d * 0.68, vol: 0.05, uni: [2, 20], flt: ['bandpass', 900, 0, 0, 2], a: 0.03, s: 0.8, dur: d * 0.6 });
+    for (let i = 0; i < 26; i++) noise(DRY, t + d * (0.1 + i * 0.025), 'bandpass', R(2500, 7000), 0, 0.02, 0.16, 5, 0.001);
+    noise(WET, t + d * 0.6, 'highpass', 3000, 0, d * 0.3, 0.1, 1, 0.02);
+  },
+  // Quantum: un remolino que absorbe (ruido que se oscurece y gira de lado a lado) y se
+  // cierra con un golpe sub y un «pop» invertido
+  quantum(t, d) {
+    for (let i = 0; i < 4; i++) noise(WET, t + d * i * 0.18, 'bandpass', 2200 - i * 400, 300, d * 0.2, 0.06, 3, d * 0.05);
+    voice(WET, t, { wave: 'sine', f: 300, f2: 40, pt: d * 0.75, d: d * 0.8, vol: 0.05, a: d * 0.3 });
+    voice(WET, t + d * 0.74, { wave: 'sine', f: 55, f2: 30, pt: 0.4, d: 0.6, vol: 0.18 });
+    voice(HALL, t + d * 0.74, { wave: 'sine', f: 200, f2: 1600, pt: 0.25, d: 0.3, vol: 0.04 });
+  },
+  // Golden Titan: pasos metálicos de los robots, sopletes (rugido de llama) y la placa de
+  // oro atornillada con golpes pesados
+  titan(t, d) {
+    for (let i = 0; i < 8; i++) clank(t + d * (0.02 + i * 0.025), R(500, 700), 0.025, i % 2 ? 0.4 : -0.4, 0.1);
+    noise(WET, t + d * 0.3, 'bandpass', 900, 0, d * 0.48, 0.12, 1.2, 0.05);
+    for (let i = 0; i < 10; i++) noise(DRY, t + d * (0.32 + i * 0.045), 'bandpass', R(3000, 6000), 0, 0.02, 0.07, 5, 0.001);
+    boom(t + d * 0.38, 110, 0.4, 0.2, DRY);
+    for (let i = 0; i < 8; i++) clank(t + d * (0.5 + i * 0.032), R(250, 380), 0.05, (i % 4) / 2 - 0.75, 0.25);
+    for (let i = 0; i < 8; i++) clank(t + d * (0.8 + i * 0.022), R(500, 700), 0.025, i % 2 ? 0.4 : -0.4, 0.1);
+  },
+  // Seraph: un coro desciende (acorde que baja suavemente), las plumas caen como un arpa
+  // y queda un halo con una nota pura
+  seraph(t, d) {
+    pad(t, [81, 76, 72, 69], d * 0.7, 0.025, 'triangle');
+    [93, 88, 84, 81, 76, 72, 69].forEach((n, i) => voice(HALL, t + d * (0.12 + i * 0.05), { wave: 'triangle', n, d: 0.6, vol: 0.035, pan: i % 2 ? 0.3 : -0.3 }));
+    voice(HALL, t + d * 0.62, { wave: 'sine', n: 88, vib: [5, 8], a: 0.1, d: 0.4, s: 0.5, dur: d * 0.3, r: 0.5, vol: 0.03 });
+  },
+  // Respaldo (una nave sin reparación propia): enjambre de luz que sube y sella
   generic(t, d) {
     voice(HALL, t, { wave: 'sine', f: 400, f2: 1600, pt: d * 0.8, d: d * 0.85, vol: 0.04, vib: [6, 20], a: d * 0.3 });
     noise(HALL, t, 'bandpass', 1200, 4000, d * 0.8, 0.05, 6, d * 0.4);
