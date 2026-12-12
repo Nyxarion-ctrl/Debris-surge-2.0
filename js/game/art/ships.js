@@ -341,18 +341,75 @@ function reconDraw(g, c0, skin) {
       g.fillRect(sx > 0 ? 0.575 : -0.625, -0.134 + k * 0.064, 0.05, 0.006);
     }
   }
-  // Pantallas de misión (v1 mejorada): dos visores biselados en las esquinas superiores
-  for (const sx of [-1, 1]) {
-    const x0 = sx < 0 ? -0.6 : 0.27;
-    roundRect(g, x0 - 0.015, -0.465, 0.36, 0.23, 0.045);
-    g.fillStyle = metalGrad(g, '#64748b', x0, -0.465, x0 + 0.36, -0.235);
-    g.fill();
-    roundRect(g, x0 + 0.015, -0.44, 0.3, 0.18, 0.03);
-    g.fillStyle = sx < 0 ? '#03140d' : '#0d0620';
-    g.fill();
-    g.strokeStyle = 'rgba(0,0,0,.6)';
-    g.lineWidth = 0.015;
+  // Instrumentos de misión (sustituyen a las dos pantallas planas de la v1):
+  //  · izquierda: RADAR DE ARRASTRE, visor redondo que localiza la chatarra (la de la red
+  //    aparece como ecos) — heredero de la pantalla verde de telemetría
+  //  · derecha: CONDENSADOR DE PULSO, cápsula de vidrio con plasma que sube con la energía
+  //    — heredero de las barras moradas de energía
+  // (lo vivo de ambos se dibuja en ship.js · LIVE.recon)
+  // radar: bisel torneado y pantalla de fósforo
+  g.fillStyle = 'rgba(0,0,0,.45)';
+  g.beginPath();
+  g.arc(-0.455, -0.315, 0.145, 0, TAU);
+  g.fill();
+  g.fillStyle = metalGrad(g, '#94a3b8', -0.6, -0.46, -0.31, -0.17);
+  g.beginPath();
+  g.arc(-0.47, -0.33, 0.14, 0, TAU);
+  g.fill();
+  g.fillStyle = '#021208';
+  g.beginPath();
+  g.arc(-0.47, -0.33, 0.11, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(52,211,153,.3)';
+  g.lineWidth = 0.008;
+  for (const r of [0.04, 0.075]) {
+    g.beginPath();
+    g.arc(-0.47, -0.33, r, 0, TAU);
     g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(-0.58, -0.33);
+  g.lineTo(-0.36, -0.33);
+  g.moveTo(-0.47, -0.44);
+  g.lineTo(-0.47, -0.22);
+  g.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    g.strokeStyle = 'rgba(226,232,240,.5)';
+    g.lineWidth = 0.008;
+    g.beginPath();
+    g.moveTo(-0.47 + Math.cos(a) * 0.115, -0.33 + Math.sin(a) * 0.115);
+    g.lineTo(-0.47 + Math.cos(a) * 0.132, -0.33 + Math.sin(a) * 0.132);
+    g.stroke();
+  }
+  // condensador: soportes, tapas metálicas y tubo de vidrio vacío
+  for (const x of [0.29, 0.61]) {
+    roundRect(g, x - 0.035, -0.41, 0.07, 0.16, 0.02);
+    g.fillStyle = metalGrad(g, '#64748b', x - 0.035, -0.41, x + 0.035, -0.25);
+    g.fill();
+  }
+  roundRect(g, 0.31, -0.385, 0.28, 0.11, 0.055);
+  g.fillStyle = '#0d0620';
+  g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.7)';
+  g.lineWidth = 0.014;
+  g.stroke();
+  // marcas de nivel grabadas en el tubo
+  g.strokeStyle = 'rgba(226,232,240,.35)';
+  g.lineWidth = 0.006;
+  for (let i = 1; i < 5; i++) {
+    const x = 0.31 + (i / 5) * 0.28;
+    g.beginPath();
+    g.moveTo(x, -0.285);
+    g.lineTo(x, -0.305);
+    g.stroke();
+  }
+  // electrodos en las puntas
+  for (const x of [0.32, 0.58]) {
+    g.fillStyle = '#cbd5e1';
+    g.beginPath();
+    g.arc(x, -0.33, 0.016, 0, TAU);
+    g.fill();
   }
   // Lámina térmica dorada (MLI) en franja baja, con remates de aviso (la franja de la v1)
   roundRect(g, -0.56, 0.37, 1.12, 0.13, 0.04);

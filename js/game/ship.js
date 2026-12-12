@@ -14,6 +14,15 @@ import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL,
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 export const modelOf = (skin) => MODELS[skin.model] ?? MODELS.recon;
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
 function disc(g, x, y, r, fill) {
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
@@ -244,39 +253,109 @@ const LIVE = {
         g.stroke();
       }
     }
-    // Pantalla izquierda: telemetría (onda verde que avanza; se agita al absorber)
+    // Radar de arrastre (izquierda): barrido de fósforo; la chatarra de la red aparece como
+    // ecos y cada pieza absorbida lanza un «ping» desde el centro
+    const RX = -0.47;
+    const RY = -0.33;
+    const RR = 0.11;
     g.save();
     g.beginPath();
-    g.rect(-0.585, -0.44, 0.3, 0.18);
+    g.arc(RX, RY, RR, 0, TAU);
     g.clip();
-    g.globalAlpha = 0.9;
-    g.strokeStyle = '#34d399';
-    g.lineWidth = 0.014;
-    g.beginPath();
-    for (let i = 0; i <= 24; i++) {
-      const x = -0.585 + (i / 24) * 0.3;
-      const y = -0.35 + Math.sin(i * 0.9 - t * 7) * (0.03 + tk * 0.04) + Math.sin(i * 2.3 + t * 3) * 0.012;
-      if (i) g.lineTo(x, y);
-      else g.moveTo(x, y);
+    const sw = t * 2.4;
+    for (let k = 0; k < 8; k++) {
+      g.globalAlpha = 0.32 * (1 - k / 8);
+      g.fillStyle = '#34d399';
+      g.beginPath();
+      g.moveTo(RX, RY);
+      g.arc(RX, RY, RR, sw - (k + 1) * 0.12, sw - k * 0.12);
+      g.closePath();
+      g.fill();
     }
+    g.globalAlpha = 0.95;
+    g.strokeStyle = '#a7f3d0';
+    g.lineWidth = 0.01;
+    g.beginPath();
+    g.moveTo(RX, RY);
+    g.lineTo(RX + Math.cos(sw) * RR, RY + Math.sin(sw) * RR);
     g.stroke();
-    g.globalAlpha = 0.25;
-    g.fillStyle = '#34d399';
-    g.fillRect(-0.585 + ((t * 0.25) % 1) * 0.3, -0.44, 0.012, 0.18);
-    g.restore();
-    // Pantalla derecha: barras de energía del pulso (se vacían al disparar y se recargan)
-    g.save();
-    g.beginPath();
-    g.rect(0.285, -0.44, 0.3, 0.18);
-    g.clip();
-    for (let i = 0; i < 5; i++) {
-      const lit = energy * 5 > i + 0.2;
-      const h = 0.04 + (i / 4) * 0.1;
-      g.globalAlpha = lit ? 0.9 : 0.18;
-      g.fillStyle = lit && energy > 0.95 ? '#ffffff' : c.b;
-      g.fillRect(0.305 + i * 0.054, -0.275 - h, 0.036, h);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + 0.6;
+      const r = RR * (0.3 + ((i * 0.37) % 0.6));
+      // el eco se aviva cuando el barrido pasa por encima
+      const since = (((sw - a) % TAU) + TAU) % TAU;
+      const ex = RX + Math.cos(a) * r;
+      const ey = RY + Math.sin(a) * r;
+      g.globalAlpha = 0.45 + 0.55 * Math.max(0, 1 - since / 2.2);
+      g.drawImage(glowDot(full ? '#ffffff' : '#6ee7b7'), ex - 0.035, ey - 0.035, 0.07, 0.07);
+      g.fillStyle = full ? '#ffffff' : '#d1fae5';
+      g.beginPath();
+      g.arc(ex, ey, 0.009, 0, TAU);
+      g.fill();
+    }
+    if (tk > 0) {
+      g.globalAlpha = tk;
+      g.strokeStyle = '#a7f3d0';
+      g.lineWidth = 0.012;
+      g.beginPath();
+      g.arc(RX, RY, RR * (1 - tk) + 0.01, 0, TAU);
+      g.stroke();
     }
     g.restore();
+    // Condensador de pulso (derecha): plasma violeta que llena el tubo con la energía;
+    // ondula y burbujea, se vuelve blanco al estar lleno y se vacía de golpe al disparar
+    const CX0 = 0.31;
+    const CW = 0.28;
+    const CY0 = -0.385;
+    const CH = 0.11;
+    g.save();
+    roundRect(g, CX0, CY0, CW, CH, CH / 2);
+    g.clip();
+    const lvl = Math.max(0, energy - pk * 0.6);
+    const fx = CX0 + CW * lvl;
+    const ready = energy > 0.97;
+    g.globalAlpha = 0.85;
+    const pg = g.createLinearGradient(CX0, 0, fx, 0);
+    pg.addColorStop(0, '#4c1d95');
+    pg.addColorStop(1, ready ? '#f5f3ff' : c.b);
+    g.fillStyle = pg;
+    g.beginPath();
+    g.moveTo(CX0, CY0);
+    for (let i = 0; i <= 8; i++) {
+      const y = CY0 + (i / 8) * CH;
+      g.lineTo(fx + Math.sin(i * 1.3 + t * 8) * 0.008, y);
+    }
+    g.lineTo(CX0, CY0 + CH);
+    g.closePath();
+    g.fill();
+    // burbujas de plasma que avanzan
+    g.fillStyle = 'rgba(245,243,255,.8)';
+    for (let i = 0; i < 4; i++) {
+      const bx = CX0 + ((t * 0.12 + i * 0.27) % 1) * (fx - CX0);
+      const by = CY0 + CH * (0.25 + ((i * 0.41) % 0.5));
+      g.beginPath();
+      g.arc(bx, by, 0.009 + (i % 2) * 0.005, 0, TAU);
+      g.fill();
+    }
+    // reflejo del vidrio
+    g.globalAlpha = 0.35;
+    g.fillStyle = '#ffffff';
+    g.fillRect(CX0, CY0 + CH * 0.18, CW, CH * 0.12);
+    g.restore();
+    if (ready || pk > 0) {
+      g.globalAlpha = ready ? 0.45 + 0.25 * Math.sin(t * 10) : pk;
+      g.drawImage(glowDot(ready ? '#ffffff' : c.b), CX0 + CW / 2 - 0.2, CY0 + CH / 2 - 0.12, 0.4, 0.24);
+    }
+    // chispa entre electrodos al descargar
+    if (pk > 0.3) {
+      g.globalAlpha = pk;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 0.01;
+      g.beginPath();
+      g.moveTo(0.32, -0.33);
+      for (let i = 1; i < 6; i++) g.lineTo(0.32 + i * 0.052, -0.33 + Math.sin(i * 7 + now * 60) * 0.025);
+      g.stroke();
+    }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
