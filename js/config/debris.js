@@ -1,4 +1,4 @@
-// Catálogo de debris recolectable: 6 categorías y 40 diseños.
+// Catálogo de debris recolectable: 6 categorías y 51 diseños.
 // Solo datos: el arte vive en js/game/art/ y las animaciones se describen aquí (anim).
 //
 // CONTROL DE SALIDA (para no regalar puntos altos):
@@ -47,6 +47,10 @@ export const DESIGNS = [
   { id: 'n_foil', cat: 'normal', r: 0.013, vs: 1.23, pts: 11, w: 0.95, anim: { spin: [0.3, 0.8], sweep: ['#fef3c7', 0.45] } },
   { id: 'n_strut', cat: 'normal', r: 0.0145, vs: 1.21, pts: 12, w: 0.8, anim: { spin: [0.3, 0.7] } },
   { id: 'n_hull', cat: 'normal', r: 0.016, pts: 13, w: 0.7, anim: { spin: [0.15, 0.45], sweep: ['#ffffff', 0.25] } },
+  { id: 'n_valve', cat: 'normal', r: 0.0125, vs: 1.1, pts: 10, w: 1.05, anim: { spin: [0.4, 1], sweep: ['#ffffff', 0.35] } },
+  { id: 'n_rail', cat: 'normal', r: 0.012, vs: 1.3, pts: 11, w: 1, anim: { spin: [0.5, 1.1], sweep: ['#ffffff', 0.3] } },
+  { id: 'n_tank', cat: 'normal', r: 0.0135, pts: 11, w: 0.95, anim: { spin: [0.25, 0.6], sweep: ['#ffffff', 0.3], puff: [[0.62, -0.95, -0.4, '#e2e8f0', 0.9, 0.2]] } },
+  { id: 'n_hatch', cat: 'normal', r: 0.0145, pts: 12, w: 0.85, anim: { spin: [0.2, 0.5], sweep: ['#ffffff', 0.25] } },
 
   // ─── SATÉLITE · restos de satélites (ámbar) ──────────────────────────────
   { id: 's_board', cat: 'satellite', r: 0.011, vs: 1.19, pts: 14, w: 1.2, anim: { spin: [0.6, 1.3], lights: [[-0.45, -0.25, '#fbbf24', 1.3, 0, 0.22]] } },
@@ -57,6 +61,8 @@ export const DESIGNS = [
   { id: 's_cubesat', cat: 'satellite', r: 0.0145, pts: 18, w: 0.9, anim: { spin: [0.3, 0.8], lights: [[0.25, -0.75, '#4ade80', 1.2, 0, 0.25]] } },
   { id: 's_panel', cat: 'satellite', r: 0.016, pts: 19, w: 0.8, anim: { spin: [0.2, 0.6], sweep: ['#c7d2fe', 0.4], flick: [-1.05, 0.25, '#fbbf24', 0.25] } },
   { id: 's_mesh', cat: 'satellite', r: 0.0175, vs: 1.2, pts: 20, w: 0.7, anim: { spin: [0.15, 0.4], sweep: ['#fde68a', 0.3] } },
+  { id: 's_tracker', cat: 'satellite', r: 0.0125, vs: 1.1, pts: 16, w: 1, anim: { spin: [0.4, 0.9], lights: [[0.08, 0.1, '#7dd3fc', 0.8, 0, 0.3]] } },
+  { id: 's_dish', cat: 'satellite', r: 0.015, vs: 1.05, pts: 18, w: 0.85, anim: { spin: [0.25, 0.6], lights: [[0.35, -0.55, '#fbbf24', 1.1, 0, 0.28]], sweep: ['#ffffff', 0.25] } },
 
   // ─── MILITAR · defensa orbital destruida (azul) ──────────────────────────
   { id: 'm_slug', cat: 'military', r: 0.0105, vs: 1.75, pts: 20, w: 1.3, anim: { spin: [1.8, 3], flick: [0, -0.98, '#fb923c', 0.3] } },
@@ -84,11 +90,16 @@ export const DESIGNS = [
   { id: 'a_mask', cat: 'ancient', r: 0.016, pts: 52, w: 1, anim: { spin: [0.1, 0.3], lights: [[0, -0.05, '#e879f9', 0.3, 0, 0.9]] } },
   { id: 'a_idol', cat: 'ancient', r: 0.017, pts: 55, w: 0.9, anim: { spin: [0.2, 0.4], pulse: ['#c084fc', 0.35, 0.55, 1.2] } },
   { id: 'a_obelisk', cat: 'ancient', r: 0.019, pts: 58, w: 0.8, anim: { spin: [0.1, 0.25], lights: [[0, -0.55, '#d8b4fe', 0.4, 0, 0.45], [0, 0, '#d8b4fe', 0.4, 0.33, 0.45], [0, 0.55, '#d8b4fe', 0.4, 0.66, 0.45]] } },
+  { id: 'a_scepter', cat: 'ancient', r: 0.0145, vs: 1.25, pts: 49, w: 1.15, anim: { spin: [0.3, 0.7], lights: [[0.55, -0.55, '#e879f9', 0.5, 0, 0.55]] } },
+  { id: 'a_disc', cat: 'ancient', r: 0.016, pts: 53, w: 1, anim: { spin: [0.15, 0.35], lights: [[0, 0, '#e879f9', 0.4, 0, 0.6]] } },
+  { id: 'a_urn', cat: 'ancient', r: 0.0165, pts: 54, w: 0.95, anim: { spin: [0.12, 0.3], flick: [0.3, 0.3, '#e879f9', 0.35] } },
 
   // ─── LEGENDARIO · artefactos únicos (dorado) ─────────────────────────────
   { id: 'l_heart', cat: 'legendary', r: 0.017, pts: 80, w: 1.1, anim: { spin: [0.6, 0.9], pulse: ['#f472b6', 0.8, 0.45, 1.1] } },
   { id: 'l_antimatter', cat: 'legendary', r: 0.0185, pts: 85, w: 1, anim: { spin: [0.15, 0.3], pulse: ['#a855f7', 0.7, 0.5, 1.05], lights: [[0.87, 0, '#a5b4fc', 0.8, 0, 0.25], [-0.87, 0, '#a5b4fc', 0.8, 0.5, 0.25], [0, 0.87, '#a5b4fc', 0.8, 0.25, 0.25], [0, -0.87, '#a5b4fc', 0.8, 0.75, 0.25]] } },
   { id: 'l_magnetar', cat: 'legendary', r: 0.02, pts: 90, w: 0.9, anim: { spin: [0.2, 0.35], pulse: ['#7dd3fc', 1.4, 0.5, 1.1], flick: [0, 0, '#e0f2fe', 0.42], lights: [[0.69, 0.40, '#bae6fd', 0.9, 0.00, 0.2], [0.00, 0.80, '#bae6fd', 0.9, 0.17, 0.2], [-0.69, 0.40, '#bae6fd', 0.9, 0.33, 0.2], [-0.69, -0.40, '#bae6fd', 0.9, 0.50, 0.2], [-0.00, -0.80, '#bae6fd', 0.9, 0.67, 0.2], [0.69, -0.40, '#bae6fd', 0.9, 0.83, 0.2]] } },
+  { id: 'l_dyson', cat: 'legendary', r: 0.0185, pts: 86, w: 1, anim: { spin: [0.2, 0.4], pulse: ['#fbbf24', 0.9, 0.5, 0.75], lights: [[-0.84, -0.09, '#7dd3fc', 0.7, 0.00, 0.22], [-0.00, -0.84, '#7dd3fc', 0.7, 0.33, 0.22], [0.84, -0.09, '#7dd3fc', 0.7, 0.67, 0.22]] } },
+  { id: 'l_quasar', cat: 'legendary', r: 0.019, pts: 88, w: 0.95, anim: { spin: [0.25, 0.45], pulse: ['#c4b5fd', 1.2, 0.55, 0.7], flick: [0, 0, '#ffffff', 0.3] } },
 ];
 
 // Masa: más grande y más rara → más pesada (atrae más lento con el campo)

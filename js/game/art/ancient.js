@@ -1,8 +1,8 @@
-// Categoría ANCESTRAL — reliquias de una civilización perdida (piedra oscura y glifos púrpura). 5 diseños.
+// Categoría ANCESTRAL — reliquias de una civilización perdida (piedra oscura y glifos púrpura). 8 diseños.
 // 2.0: piedra con grano y estratos, glifos tallados (surco, brillo interior y canto),
 // grietas con energía, incrustaciones metálicas y cantos desgastados; mismas siluetas
 // y mismos puntos de luz animados.
-import { TAU, poly, circle, radial, metal, stroke, halo, line, slab, bevel, ao, spec } from './kit.js';
+import { TAU, poly, rr, circle, radial, metal, stroke, halo, line, slab, bevel, ao, spec } from './kit.js';
 
 const STONE = '#2a2340';
 
@@ -359,6 +359,210 @@ export const ANCIENT = {
     ao(g, P, 0.18, 0.4);
     bevel(g, P, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
     P(g);
+    stroke(g, '#a855f7', lw * 1.6);
+  },
+  // Disco-calendario: tres anillos de piedra tallados que giraban, con cristal en el eje
+  a_disc(g, rnd, lw) {
+    const C = (c) => {
+      c.beginPath();
+      c.arc(0, 0, 0.96, 0.35, TAU - 0.1);
+      c.lineTo(Math.cos(0.12) * 0.7, Math.sin(0.12) * 0.7);
+      c.closePath();
+    };
+    slab(g, (() => {
+      const p = [];
+      for (let i = 0; i <= 24; i++) {
+        const a = 0.35 + (i / 24) * (TAU - 0.45);
+        p.push(Math.cos(a) * 0.96, Math.sin(a) * 0.96);
+      }
+      p.push(Math.cos(0.12) * 0.7, Math.sin(0.12) * 0.7);
+      return p;
+    })(), 0.1, '#0b0716');
+    C(g);
+    g.fillStyle = stone(g, -1, -1, 1, 1);
+    g.fill();
+    grain(g, rnd, C, lw);
+    // Tres anillos concéntricos, cada uno girado y con su escala de marcas y glifos
+    for (const [r0, r1, n, off] of [[0.68, 0.94, 12, 0.2], [0.42, 0.66, 8, 0.9], [0.22, 0.4, 5, 0.4]]) {
+      g.save();
+      C(g);
+      g.clip();
+      circle(g, 0, 0, r1);
+      g.strokeStyle = 'rgba(5,2,12,.8)';
+      g.lineWidth = lw * 2.4;
+      g.stroke();
+      circle(g, 0, 0, r1 - lw * 1.2);
+      g.strokeStyle = 'rgba(167,139,250,.3)';
+      g.lineWidth = lw * 0.8;
+      g.stroke();
+      for (let i = 0; i < n * 3; i++) {
+        const a = off + (i / (n * 3)) * TAU;
+        const long = i % 3 === 0;
+        line(g, [Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(a) * (r0 + (long ? 0.06 : 0.035)), Math.sin(a) * (r0 + (long ? 0.06 : 0.035))], 'rgba(216,180,254,.55)', lw * 0.8);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = off + ((i + 0.5) / n) * TAU;
+        const rm = (r0 + r1) / 2 + 0.02;
+        glyph(g, rnd, Math.cos(a) * rm, Math.sin(a) * rm, (r1 - r0) * 0.55, 'rgba(233,213,255,.85)', lw * 0.9);
+      }
+      g.restore();
+    }
+    // Eje con cristal (aquí late su luz)
+    halo(g, '#e879f9', 0.4, 0.4);
+    circle(g, 0, 0, 0.2);
+    g.fillStyle = metal(g, '#a16207', '#fde68a', '#422006', -0.2, -0.2, 0.2, 0.2);
+    g.fill();
+    poly(g, [0, -0.15, 0.13, 0, 0, 0.15, -0.13, 0]);
+    g.fillStyle = radial(g, -0.03, -0.04, 0.16, [[0, '#ffffff'], [0.4, '#f0abfc'], [1, '#7e22ce']]);
+    g.fill();
+    line(g, [0, -0.15, 0, 0.15], 'rgba(255,255,255,.5)', lw * 0.7);
+    // Trozo perdido: canto partido con grieta luminosa
+    rift(g, rnd, Math.cos(0.12) * 0.72, Math.sin(0.12) * 0.72, 0.6, lw, C);
+    ao(g, C, 0.18, 0.4);
+    bevel(g, C, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
+    C(g);
+    stroke(g, '#a855f7', lw * 1.6);
+  },
+
+  // Cetro ceremonial partido: asta de piedra con anillos de metal y garras con un cristal
+  a_scepter(g, rnd, lw) {
+    const ax = (t) => [-0.8 + t * 1.2, 0.8 - t * 1.2];
+    // Asta (de abajo-izquierda al cristal arriba-derecha), partida por abajo
+    const shaft = (c) => {
+      c.beginPath();
+      c.moveTo(-0.78, 0.68);
+      c.lineTo(-0.86, 0.76);
+      c.lineTo(-0.8, 0.86);
+      c.lineTo(-0.7, 0.8);
+      c.lineTo(0.4, -0.3);
+      c.lineTo(0.3, -0.4);
+      c.closePath();
+    };
+    g.save();
+    g.translate(0.05, 0.07);
+    shaft(g);
+    g.fillStyle = 'rgba(0,0,0,.5)';
+    g.fill();
+    g.restore();
+    shaft(g);
+    g.fillStyle = stone(g, -0.86, -0.4, 0.4, 0.86);
+    g.fill();
+    line(g, [-0.78, 0.7, 0.32, -0.38], 'rgba(196,181,253,.35)', lw);
+    // Anillos de metal antiguo con glifos
+    for (const t of [0.12, 0.42, 0.72]) {
+      const [x, y] = ax(t);
+      g.save();
+      g.translate(x, y);
+      g.rotate(-Math.PI / 4);
+      rr(g, -0.1, -0.05, 0.2, 0.1, 0.03);
+      g.fillStyle = metal(g, '#a16207', '#fde68a', '#422006', -0.1, -0.05, 0.1, 0.05);
+      g.fill();
+      line(g, [-0.07, 0, 0.07, 0], 'rgba(66,32,6,.6)', lw * 0.7);
+      g.restore();
+    }
+    // Pomo inferior roto
+    circle(g, -0.8, 0.8, 0.09);
+    g.fillStyle = stone(g, -0.9, 0.7, -0.7, 0.9);
+    g.fill();
+    rift(g, rnd, -0.8, 0.8, 0.3, lw, (c) => circle(c, -0.8, 0.8, 0.09));
+    // Cabeza: tres garras sujetando el cristal
+    const cx = 0.55;
+    const cy = -0.55;
+    for (const a of [-2.6, -1.0, 0.6]) {
+      const base = [0.4 + Math.cos(a + Math.PI) * 0.02, -0.4];
+      const tip = [cx + Math.cos(a) * 0.32, cy + Math.sin(a) * 0.32];
+      g.beginPath();
+      g.moveTo(0.35, -0.35);
+      g.quadraticCurveTo(base[0] + Math.cos(a) * 0.4, base[1] + Math.sin(a) * 0.4, tip[0], tip[1]);
+      g.strokeStyle = '#1a0f2e';
+      g.lineWidth = 0.1;
+      g.lineCap = 'round';
+      g.stroke();
+      g.strokeStyle = '#6d28d9';
+      g.lineWidth = 0.065;
+      g.stroke();
+      g.strokeStyle = 'rgba(233,213,255,.55)';
+      g.lineWidth = 0.02;
+      g.stroke();
+    }
+    // Cristal (aquí late su luz)
+    halo(g, '#e879f9', 0.5, 0.5, cx, cy);
+    const cr = [cx, cy - 0.3, cx + 0.17, cy - 0.05, cx + 0.1, cy + 0.22, cx - 0.12, cy + 0.2, cx - 0.17, cy - 0.06];
+    poly(g, cr);
+    g.fillStyle = radial(g, cx - 0.05, cy - 0.1, 0.35, [[0, '#fae8ff'], [0.35, '#e879f9'], [1, '#581c87']]);
+    g.fill();
+    for (let i = 0; i < 5; i++) {
+      const j = (i + 1) % 5;
+      poly(g, [cx, cy - 0.02, cr[i * 2], cr[i * 2 + 1], cr[j * 2], cr[j * 2 + 1]]);
+      g.fillStyle = i < 2 ? 'rgba(255,255,255,.2)' : 'rgba(46,16,101,.3)';
+      g.fill();
+    }
+    spec(g, cx - 0.05, cy - 0.12, 0.04, 0.1, 0.8, 0.4);
+    poly(g, cr);
+    stroke(g, '#f5d0fe', lw * 1.2);
+    bevel(g, shaft, 0.04, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
+    shaft(g);
+    stroke(g, '#a855f7', lw * 1.4);
+  },
+
+  // Urna sellada con tapa de metal: una grieta deja escapar la energía de dentro
+  a_urn(g, rnd, lw) {
+    const body = (c) => {
+      c.beginPath();
+      c.moveTo(-0.3, -0.62);
+      c.bezierCurveTo(-0.32, -0.45, -0.75, -0.3, -0.72, 0.15);
+      c.bezierCurveTo(-0.7, 0.6, -0.35, 0.85, -0.25, 0.92);
+      c.lineTo(0.25, 0.92);
+      c.bezierCurveTo(0.35, 0.85, 0.7, 0.6, 0.72, 0.15);
+      c.bezierCurveTo(0.75, -0.3, 0.32, -0.45, 0.3, -0.62);
+      c.closePath();
+    };
+    g.save();
+    g.translate(0.06, 0.08);
+    body(g);
+    g.fillStyle = 'rgba(0,0,0,.5)';
+    g.fill();
+    g.restore();
+    body(g);
+    g.fillStyle = radial(g, -0.25, -0.15, 1.1, [[0, '#6d5ca8'], [0.45, STONE], [1, '#07040f']]);
+    g.fill();
+    grain(g, rnd, body, lw);
+    // Frisos tallados: banda de glifos y greca en zigzag
+    g.save();
+    body(g);
+    g.clip();
+    g.fillStyle = 'rgba(5,2,12,.35)';
+    g.fillRect(-0.8, -0.12, 1.6, 0.3);
+    for (let i = 0; i < 5; i++) glyph(g, rnd, -0.5 + i * 0.25, 0.03, 0.18, 'rgba(233,213,255,.85)', lw);
+    const zig = [];
+    for (let i = 0; i <= 12; i++) zig.push(-0.7 + i * 0.12, i % 2 ? 0.45 : 0.36);
+    line(g, zig, 'rgba(5,2,12,.7)', lw * 2);
+    line(g, zig.map((v, i) => v + (i % 2 ? 0.012 : 0.01)), 'rgba(196,181,253,.4)', lw * 0.8);
+    g.restore();
+    // Grieta por donde escapa la energía (aquí titila su luz)
+    halo(g, '#e879f9', 0.45, 0.35, 0.3, 0.3);
+    rift(g, rnd, 0.3, 0.3, 0.7, lw, body);
+    rift(g, rnd, 0.3, 0.3, 0.5, lw, body);
+    // Cuello y tapa de metal antiguo con sello
+    rr(g, -0.32, -0.72, 0.64, 0.14, 0.04);
+    g.fillStyle = metal(g, '#a16207', '#fde68a', '#422006', -0.32, -0.72, 0.32, -0.58);
+    g.fill();
+    g.beginPath();
+    g.ellipse(0, -0.74, 0.36, 0.1, 0, 0, TAU);
+    g.fillStyle = metal(g, '#ca8a04', '#fef3c7', '#422006', -0.36, -0.84, 0.36, -0.64);
+    g.fill();
+    poly(g, [0, -0.98, 0.1, -0.84, 0, -0.76, -0.1, -0.84]);
+    g.fillStyle = radial(g, -0.02, -0.9, 0.12, [[0, '#fae8ff'], [0.5, '#c084fc'], [1, '#581c87']]);
+    g.fill();
+    line(g, [-0.36, -0.74, -0.42, -0.55, 0.42, -0.55, 0.36, -0.74], 'rgba(253,230,138,.7)', lw);
+    // Base
+    rr(g, -0.32, 0.88, 0.64, 0.1, 0.03);
+    g.fillStyle = stone(g, -0.32, 0.88, 0.32, 0.98);
+    g.fill();
+    ao(g, body, 0.2, 0.45);
+    bevel(g, body, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
+    spec(g, -0.38, -0.15, 0.08, 0.25, 0.3, 0.2);
+    body(g);
     stroke(g, '#a855f7', lw * 1.6);
   },
 };

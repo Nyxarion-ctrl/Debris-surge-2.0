@@ -7,7 +7,7 @@ import { ACHIEVEMENTS, BY_STAT } from '../config/achievements.js';
 import { SKINS, isUnlocked } from '../config/skins.js';
 
 const CATS6 = ['normal', 'satellite', 'military', 'special', 'ancient', 'legendary'];
-const LEGENDS = ['l_heart', 'l_antimatter', 'l_magnetar'];
+const LEGENDS = ['l_heart', 'l_antimatter', 'l_magnetar', 'l_dyson', 'l_quasar'];
 const MODES = ['normal', 'caos', 'blitz'];
 const HAZARDS = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
 const bits = (n) => {

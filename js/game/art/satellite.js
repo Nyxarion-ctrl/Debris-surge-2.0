@@ -1,4 +1,4 @@
-// Categoría SATÉLITE — restos de satélites modernos (lámina MLI dorada, acentos ámbar). 8 diseños.
+// Categoría SATÉLITE — restos de satélites modernos (lámina MLI dorada, acentos ámbar). 10 diseños.
 // 2.0: volumen (grosor y sombra de contacto), biseles, tornillería, componentes electrónicos,
 // rotulación y desgaste; mismas siluetas y mismos puntos de luz animados que antes.
 import {
@@ -668,5 +668,167 @@ export const SATELLITE = {
     g.fill();
     bolt(g, -0.95, 0.02, 0.03);
     wires(g, rnd, -0.98, 0.3, Math.PI * 0.6, 2, 0.3, 0.045);
+  },
+  // Antena parabólica de banda Ka arrancada con su cardán (luz en la bocina)
+  s_dish(g, rnd, lw) {
+    // Brazo del cardán partido
+    for (const [w, c] of [[0.13, '#1f2937'], [0.09, '#cbd5e1'], [0.025, 'rgba(255,255,255,.8)']]) line(g, [-0.2, 0.35, -0.55, 0.75, -0.85, 0.72], c, w);
+    circle(g, -0.2, 0.35, 0.09);
+    g.fillStyle = metal(g, '#f97316', '#fed7aa', '#7c2d12', -0.29, 0.26, -0.11, 0.44);
+    g.fill();
+    bolt(g, -0.2, 0.35, 0.035);
+    rr(g, -0.98, 0.62, 0.16, 0.2, 0.03);
+    g.fillStyle = cyl(g, -0.98, -0.82, '#3f3f46', '#a1a1aa', '#18181b');
+    g.fill();
+    wires(g, rnd, -0.9, 0.8, Math.PI * 0.6, 2, 0.25, 0.04);
+    // Reflector visto en escorzo: sombra, dorso y cara cóncava
+    const rim = (c) => {
+      c.beginPath();
+      c.ellipse(0.05, -0.1, 0.78, 0.55, -0.55, 0, TAU);
+    };
+    g.save();
+    g.translate(0.07, 0.09);
+    rim(g);
+    g.fillStyle = 'rgba(0,0,0,.45)';
+    g.fill();
+    g.restore();
+    rim(g);
+    g.fillStyle = radial(g, 0.25, 0.1, 0.9, [[0, '#f8fafc'], [0.55, '#cbd5e1'], [1, '#64748b']]);
+    g.fill();
+    g.save();
+    rim(g);
+    g.clip();
+    // concavidad: sombra en el lado de la luz, brillo en el contrario
+    g.fillStyle = radial(g, -0.35, -0.4, 0.7, [[0, 'rgba(15,23,42,.35)'], [1, 'rgba(15,23,42,0)']]);
+    g.fillRect(-1, -1, 2, 2);
+    // paneles del reflector
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      line(g, [0.05, -0.1, 0.05 + Math.cos(a) * 0.9, -0.1 + Math.sin(a) * 0.9], 'rgba(100,116,139,.45)', lw * 0.8);
+    }
+    for (const k of [0.35, 0.65]) {
+      g.beginPath();
+      g.ellipse(0.05, -0.1, 0.78 * k, 0.55 * k, -0.55, 0, TAU);
+      g.strokeStyle = 'rgba(100,116,139,.45)';
+      g.lineWidth = lw * 0.8;
+      g.stroke();
+    }
+    // abolladura de micrometeorito
+    circle(g, 0.4, 0.15, 0.08);
+    g.fillStyle = 'rgba(15,23,42,.45)';
+    g.fill();
+    cracks(g, rnd, 0.4, 0.15, 0.4, 3, 'rgba(15,23,42,.5)', lw);
+    g.restore();
+    // Aro del reflector (ámbar) con bisel
+    rim(g);
+    g.strokeStyle = '#78350f';
+    g.lineWidth = lw * 3.4;
+    g.stroke();
+    rim(g);
+    g.strokeStyle = '#fbbf24';
+    g.lineWidth = lw * 1.6;
+    g.stroke();
+    // Puntales del subreflector y bocina de alimentación
+    for (const a of [0.3, 2.4, 4.4]) {
+      const x = 0.05 + Math.cos(a) * 0.55;
+      const y = -0.1 + Math.sin(a) * 0.38;
+      line(g, [x, y, 0.35, -0.55], '#334155', 0.04);
+      line(g, [x, y, 0.35, -0.55], '#e5e7eb', 0.022);
+    }
+    circle(g, 0.37, -0.53, 0.11);
+    g.fillStyle = 'rgba(0,0,0,.4)';
+    g.fill();
+    circle(g, 0.35, -0.55, 0.1);
+    g.fillStyle = metal(g, '#d4d4d8', '#ffffff', '#3f3f46', 0.25, -0.65, 0.45, -0.45);
+    g.fill();
+    circle(g, 0.35, -0.55, 0.045);
+    g.fillStyle = '#fbbf24';
+    g.fill();
+    stencil(g, 'Ka-BAND', -0.15, 0.25, 0.08, '#475569', -0.55, 0.7);
+    spec(g, 0.2, 0.0, 0.25, 0.1, 0.35);
+  },
+
+  // Rastreador estelar: parasol con anillos deflectores, óptica encendida y su electrónica
+  s_tracker(g, rnd, lw) {
+    // Caja de electrónica (detrás)
+    rr(g, -0.92, 0.12, 0.62, 0.62, 0.06);
+    g.fillStyle = 'rgba(0,0,0,.45)';
+    g.translate(0.05, 0.06);
+    g.fill();
+    g.translate(-0.05, -0.06);
+    rr(g, -0.92, 0.12, 0.62, 0.62, 0.06);
+    g.fillStyle = metal(g, '#3f3f46', '#a1a1aa', '#09090b', -0.92, 0.12, -0.3, 0.74);
+    g.fill();
+    foil(g, -0.86, 0.18, 0.5, 0.3, rnd);
+    for (const [x, y] of [[-0.86, 0.66], [-0.38, 0.66]]) bolt(g, x, y, 0.03);
+    rr(g, -0.84, 0.52, 0.2, 0.08, 0.02);
+    g.fillStyle = '#111827';
+    g.fill();
+    circle(g, -0.8, 0.56, 0.02);
+    g.fillStyle = '#22c55e';
+    g.fill();
+    // Parasol: tubo cónico en perspectiva (boca grande arriba-derecha)
+    const shade = (c) => {
+      c.beginPath();
+      c.moveTo(-0.25, 0.35);
+      c.lineTo(0.18, -0.95);
+      c.quadraticCurveTo(0.65, -0.95, 0.98, -0.5);
+      c.lineTo(0.35, 0.55);
+      c.quadraticCurveTo(0.0, 0.6, -0.25, 0.35);
+      c.closePath();
+    };
+    g.save();
+    g.translate(0.06, 0.08);
+    shade(g);
+    g.fillStyle = 'rgba(0,0,0,.45)';
+    g.fill();
+    g.restore();
+    shade(g);
+    g.fillStyle = metal(g, '#1f2937', '#6b7280', '#030712', -0.25, -0.95, 0.98, 0.55);
+    g.fill();
+    // Boca del parasol con los anillos deflectores interiores (de grande a chico)
+    for (let k = 0; k < 6; k++) {
+      const t = k / 6;
+      const cx = 0.58 - t * 0.5;
+      const cy = -0.72 + t * 0.82;
+      const rx = 0.42 - t * 0.27;
+      const ry = 0.22 - t * 0.14;
+      g.beginPath();
+      g.ellipse(cx, cy, rx, ry, 0.62, 0, TAU);
+      g.fillStyle = k === 0 ? '#020617' : `rgba(2,6,23,${0.5 + t * 0.3})`;
+      g.fill();
+      g.beginPath();
+      g.ellipse(cx, cy, rx, ry, 0.62, Math.PI * 0.1, Math.PI * 1.1);
+      g.strokeStyle = `rgba(148,163,184,${0.55 - t * 0.35})`;
+      g.lineWidth = lw;
+      g.stroke();
+    }
+    // Óptica al fondo (centro de la pieza): lente que aún brilla
+    circle(g, 0.08, 0.1, 0.1);
+    g.fillStyle = radial(g, 0.05, 0.07, 0.1, [[0, '#ffffff'], [0.4, '#7dd3fc'], [1, '#0c4a6e']]);
+    g.fill();
+    spec(g, 0.05, 0.07, 0.03, 0.02, 0.9);
+    // Aro de la boca en ámbar y lámina en el exterior
+    g.beginPath();
+    g.ellipse(0.58, -0.72, 0.42, 0.22, 0.62, 0, TAU);
+    g.strokeStyle = '#78350f';
+    g.lineWidth = lw * 3.2;
+    g.stroke();
+    g.beginPath();
+    g.ellipse(0.58, -0.72, 0.42, 0.22, 0.62, 0, TAU);
+    g.strokeStyle = '#fbbf24';
+    g.lineWidth = lw * 1.5;
+    g.stroke();
+    // Bandas del tubo y soporte
+    for (const t of [0.35, 0.7]) {
+      line(g, [-0.25 + t * 0.43, 0.35 - t * 1.3, 0.35 + t * 0.63, 0.55 - t * 1.05], 'rgba(148,163,184,.4)', lw * 1.4);
+    }
+    rr(g, -0.42, 0.25, 0.3, 0.14, 0.03);
+    g.fillStyle = cyl(g, -0.42, -0.12, '#f97316', '#fed7aa', '#7c2d12');
+    g.fill();
+    bolt(g, -0.27, 0.32, 0.03);
+    stencil(g, 'STR-1', 0.42, 0.05, 0.08, '#94a3b8', -0.95, 0.7);
+    wires(g, rnd, -0.6, 0.74, Math.PI * 0.55, 2, 0.25, 0.04);
+    bevel(g, shade, 0.05, 'rgba(255,255,255,.25)');
   },
 };

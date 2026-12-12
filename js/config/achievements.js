@@ -51,7 +51,7 @@ export const DESC = {
   lastLife: { es: 'Sobrevive una oleada completa con tu última vida.', en: 'Survive a full wave on your last life.', pt: 'Sobreviva a uma onda inteira com sua última vida.', ja: '残り1機でウェーブを1つ生き延びる。' },
   hitless: { es: 'Llega a la oleada {n} sin perder ninguna vida.', en: 'Reach wave {n} without losing a life.', pt: 'Chegue à onda {n} sem perder nenhuma vida.', ja: 'ノーミスでウェーブ{n}に到達する。' },
   legendFirst: { es: 'Absorbe tu primera pieza legendaria.', en: 'Absorb your first legendary piece.', pt: 'Absorva sua primeira peça lendária.', ja: '初めて伝説のパーツを吸収する。' },
-  legendAll: { es: 'Absorbe las 3 piezas legendarias distintas.', en: 'Absorb all 3 different legendary pieces.', pt: 'Absorva as 3 peças lendárias diferentes.', ja: '3種の伝説パーツをすべて吸収する。' },
+  legendAll: { es: 'Absorbe las 5 piezas legendarias distintas.', en: 'Absorb all 5 different legendary pieces.', pt: 'Absorva as 5 peças lendárias diferentes.', ja: '5種の伝説パーツをすべて吸収する。' },
   surgeX25: { es: 'Desata el combo SURGE x25.', en: 'Unleash the x25 SURGE combo.', pt: 'Libere o combo SURGE x25.', ja: 'x25 SURGEコンボを発動する。' },
   overloadSurvive: { es: 'Sobrevive a una sobrecarga orbital y sigue jugando.', en: 'Survive an orbital overload and keep going.', pt: 'Sobreviva a uma sobrecarga orbital e continue.', ja: '軌道オーバーロードを生き延びる。' },
   zeroSat: { es: 'Termina una oleada con la saturación por debajo del 10 %.', en: 'Finish a wave with saturation under 10%.', pt: 'Termine uma onda com saturação abaixo de 10%.', ja: '飽和度10%未満でウェーブを終える。' },
@@ -249,7 +249,7 @@ feat('collect', 'cat_special', 'cat_special', 'life', 150, 3, 'c_special', 'Tecn
 feat('collect', 'cat_ancient', 'cat_ancient', 'life', 75, 3, 'c_ancient', 'Arqueólogo estelar', 'Star Archaeologist', 'Arqueólogo estelar');
 feat('collect', 'cat_legendary', 'cat_legendary', 'life', 10, 4, 'c_legendary', 'Coleccionista de leyendas', 'Legend Collector', 'Colecionador de lendas');
 feat('collect', 'legendFirst', 'cat_legendary', 'life', 1, 2, 'c_legendary', 'Hallazgo legendario', 'Legendary Find', 'Achado lendário');
-feat('collect', 'legendAll', 'legendAll', 'life', 3, 4, 'c_legendary', 'Trinidad', 'Trinity', 'Trindade');
+feat('collect', 'legendAll', 'legendAll', 'life', 5, 4, 'c_legendary', 'Panteón legendario', 'Legendary Pantheon', 'Panteão lendário');
 feat('collect', 'runCats', 'runCats', 'run', 6, 3, 'collection', 'Muestrario completo', 'Full Sample', 'Mostruário completo');
 feat('collect', 'rHazards_10', 'rHazards', 'run', 10, 2, 'toxic', 'Zona de exclusión', 'Exclusion Zone', 'Zona de exclusão');
 feat('collect', 'zeroSat', 'zeroSat', 'run', 1, 2, 'clean', 'Cristalino', 'Crystal Clear', 'Cristalino');

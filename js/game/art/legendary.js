@@ -1,4 +1,5 @@
-// Categoría LEGENDARIA — artefactos únicos: nebulosa, antimateria y magnetar. 3 diseños.
+// Categoría LEGENDARIA — artefactos únicos: nebulosa, antimateria, magnetar, enjambre de
+// Dyson y reloj de cuásar. 5 diseños.
 // 2.0: cada uno con silueta propia (relicario, trampa de antimateria en cruz y jaula
 // giroscópica hexagonal), oro con volumen, grabados, gemas talladas, daños y núcleo
 // luminoso por capas. Mismos puntos de luz animados que antes (centro, bobinas y emisores).
@@ -534,5 +535,212 @@ export const LEGENDARY = {
     }
     // Gema-sello en el vértice superior del marco
     gem(g, 0, -0.9, 0.06, '#38bdf8', '#e0f2fe', '#075985');
+  },
+  // Fragmento de enjambre de Dyson: arco de oro con espejos hexagonales que rodea una
+  // estrella diminuta capturada en su foco (luces en los espejos, latido en la estrella)
+  l_dyson(g, rnd, lw) {
+    halo(g, '#fbbf24', 0.42, 1.55);
+    // Estrella capturada: corona, disco y manchas
+    halo(g, '#fde68a', 0.7, 0.55);
+    circle(g, 0, 0, 0.2);
+    g.fillStyle = radial(g, -0.04, -0.05, 0.22, [[0, '#ffffff'], [0.35, '#fef3c7'], [0.75, '#f59e0b'], [1, '#b45309']]);
+    g.fill();
+    g.save();
+    circle(g, 0, 0, 0.2);
+    g.clip();
+    for (let i = 0; i < 5; i++) {
+      circle(g, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, 0.02 + rnd() * 0.025);
+      g.fillStyle = 'rgba(146,64,14,.45)';
+      g.fill();
+    }
+    g.restore();
+    // Protuberancias solares
+    for (let i = 0; i < 3; i++) {
+      const a = rnd() * TAU;
+      g.beginPath();
+      g.arc(Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0.07, a + Math.PI * 0.3, a + Math.PI * 1.7, true);
+      g.strokeStyle = 'rgba(251,146,60,.8)';
+      g.lineWidth = lw * 1.4;
+      g.stroke();
+    }
+    // Rayos de luz hacia los espejos
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * 0.82 + (i / 6) * Math.PI * 1.36;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * 0.22, Math.sin(a) * 0.22);
+      g.lineTo(Math.cos(a) * 0.68, Math.sin(a) * 0.68);
+      g.strokeStyle = 'rgba(254,243,199,.18)';
+      g.lineWidth = 0.06;
+      g.stroke();
+    }
+    // Arco estructural de oro (le falta un tercio: se arrancó)
+    const A0 = Math.PI * 0.75;
+    const A1 = Math.PI * 2.25;
+    const arc = (r0, r1) => {
+      g.beginPath();
+      g.arc(0, 0, r1, A0, A1);
+      g.arc(0, 0, r0, A1, A0, true);
+      g.closePath();
+    };
+    g.save();
+    g.translate(0.04, 0.05);
+    arc(0.7, 0.98);
+    g.fillStyle = 'rgba(0,0,0,.5)';
+    g.fill();
+    g.restore();
+    arc(0.7, 0.98);
+    g.fillStyle = GOLD(g, -0.98, -0.98, 0.98, 0.98);
+    g.fill();
+    // Celosía del arco
+    g.save();
+    arc(0.7, 0.98);
+    g.clip();
+    for (let i = 0; i < 26; i++) {
+      const a = A0 + (i / 26) * (A1 - A0);
+      line(g, [Math.cos(a) * 0.7, Math.sin(a) * 0.7, Math.cos(a + 0.12) * 0.98, Math.sin(a + 0.12) * 0.98], 'rgba(69,26,3,.4)', lw);
+    }
+    g.restore();
+    for (const [r, c] of [[0.97, 'rgba(255,251,235,.7)'], [0.71, 'rgba(69,26,3,.7)']]) {
+      g.beginPath();
+      g.arc(0, 0, r, A0, A1);
+      g.strokeStyle = c;
+      g.lineWidth = lw * 1.2;
+      g.stroke();
+    }
+    // Espejos hexagonales mirando a la estrella (azul celeste que refleja el oro)
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = A0 + 0.16 + (i / (n - 1)) * (A1 - A0 - 0.32);
+      const x = Math.cos(a) * 0.84;
+      const y = Math.sin(a) * 0.84;
+      const hx = [];
+      for (let k = 0; k < 6; k++) hx.push(x + Math.cos(a + (k / 6) * TAU) * 0.12, y + Math.sin(a + (k / 6) * TAU) * 0.12);
+      poly(g, hx.map((v, k) => v + (k % 2 ? 0.02 : 0.015)));
+      g.fillStyle = 'rgba(0,0,0,.5)';
+      g.fill();
+      poly(g, hx);
+      g.fillStyle = radial(g, x - Math.cos(a) * 0.06, y - Math.sin(a) * 0.06, 0.16, [[0, '#fef9c3'], [0.35, '#7dd3fc'], [1, '#1e3a8a']]);
+      g.fill();
+      line(g, [hx[0], hx[1], hx[6], hx[7]], 'rgba(255,255,255,.5)', lw * 0.7);
+      poly(g, hx);
+      stroke(g, '#fde68a', lw * 1.1);
+      if (i === 4) cracks(g, rnd, x, y, 0.2, 3, 'rgba(255,255,255,.8)', lw * 0.8, (c) => poly(c, hx));
+    }
+    // Extremos arrancados del arco con chispas
+    for (const a of [A0, A1]) {
+      const x = Math.cos(a) * 0.84;
+      const y = Math.sin(a) * 0.84;
+      line(g, [Math.cos(a) * 0.7, Math.sin(a) * 0.7, Math.cos(a) * 0.98, Math.sin(a) * 0.98], 'rgba(253,186,116,.9)', lw * 1.6);
+      circle(g, x + Math.cos(a + 1.5) * 0.06, y + Math.sin(a + 1.5) * 0.06, 0.025);
+      g.fillStyle = '#fde68a';
+      g.fill();
+    }
+  },
+
+  // Reloj de cuásar: reloj de arena de cristal con columnas de oro; en el cuello gira un
+  // cuásar (disco de acreción) cuyos chorros atraviesan los dos conos
+  l_quasar(g, rnd, lw) {
+    halo(g, '#a78bfa', 0.42, 1.55);
+    const cone = (s) => {
+      g.beginPath();
+      g.moveTo(-0.5, s * 0.78);
+      g.quadraticCurveTo(-0.48, s * 0.3, -0.06, s * 0.05);
+      g.lineTo(0.06, s * 0.05);
+      g.quadraticCurveTo(0.48, s * 0.3, 0.5, s * 0.78);
+      g.closePath();
+    };
+    // Conos de cristal con nebulosa interior
+    for (const s of [-1, 1]) {
+      cone(s);
+      g.fillStyle = radial(g, 0, s * 0.45, 0.6, [[0, 'rgba(196,181,253,.45)'], [0.6, 'rgba(76,29,149,.55)'], [1, 'rgba(15,5,40,.8)']]);
+      g.fill();
+      g.save();
+      cone(s);
+      g.clip();
+      stars(g, rnd, 9, 0.45, 0.4, lw);
+      // arena de luz acumulada en el cono inferior
+      if (s > 0) {
+        g.beginPath();
+        g.moveTo(-0.44, 0.75);
+        g.quadraticCurveTo(0, 0.5, 0.44, 0.75);
+        g.closePath();
+        g.fillStyle = radial(g, 0, 0.7, 0.45, [[0, 'rgba(254,243,199,.9)'], [1, 'rgba(251,191,36,.3)']]);
+        g.fill();
+      }
+      g.fillStyle = 'rgba(255,255,255,.2)';
+      g.fillRect(-0.4, s > 0 ? 0.1 : -0.78, 0.08, 0.68);
+      g.restore();
+    }
+    // Chorros relativistas atravesando los conos
+    for (const s of [-1, 1]) {
+      for (const [w, c0] of [[0.07, 'rgba(167,139,250,.6)'], [0.025, 'rgba(255,255,255,.95)']]) {
+        const jet = g.createLinearGradient(0, 0, 0, s * 0.95);
+        jet.addColorStop(0, c0);
+        jet.addColorStop(1, 'rgba(167,139,250,0)');
+        poly(g, [-w, 0, w, 0, w * 0.3, s * 0.95, -w * 0.3, s * 0.95]);
+        g.fillStyle = jet;
+        g.fill();
+      }
+    }
+    // Disco de acreción en el cuello
+    halo(g, '#ffffff', 0.8, 0.32);
+    for (const [rx, ry, c, w] of [[0.36, 0.09, 'rgba(124,58,237,.7)', 0.1], [0.3, 0.075, 'rgba(244,114,182,.85)', 0.05], [0.22, 0.055, 'rgba(254,243,199,.95)', 0.03]]) {
+      g.beginPath();
+      g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.stroke();
+    }
+    circle(g, 0, 0, 0.06);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    // Contorno del cristal
+    for (const s of [-1, 1]) {
+      cone(s);
+      stroke(g, 'rgba(221,214,254,.8)', lw * 1.2);
+    }
+    spec(g, -0.3, -0.5, 0.05, 0.18, 0.6, 0.2);
+    // Tapas de oro arriba y abajo con gemas
+    for (const s of [-1, 1]) {
+      const y = s * 0.84;
+      rr(g, -0.66, y - 0.08 + 0.04, 1.32, 0.16, 0.05);
+      g.fillStyle = 'rgba(0,0,0,.5)';
+      g.fill();
+      rr(g, -0.68, y - 0.08, 1.36, 0.16, 0.05);
+      g.fillStyle = GOLD(g, -0.68, y - 0.08, 0.68, y + 0.08);
+      g.fill();
+      line(g, [-0.64, y - 0.05, 0.64, y - 0.05], 'rgba(255,251,235,.7)', lw);
+      line(g, [-0.64, y + 0.05, 0.64, y + 0.05], 'rgba(69,26,3,.6)', lw);
+      for (let i = 0; i < 7; i++) {
+        circle(g, -0.54 + i * 0.18, y, 0.018);
+        g.fillStyle = 'rgba(69,26,3,.55)';
+        g.fill();
+      }
+      gem(g, 0, y + s * 0.12, 0.05, '#a78bfa', '#ede9fe', '#4c1d95');
+    }
+    // Columnas torneadas de oro (una partida)
+    for (const x of [-0.6, 0.6]) {
+      const broken = x > 0;
+      const y1 = broken ? 0.2 : 0.78;
+      rr(g, x - 0.05, -0.78, 0.1, y1 + 0.78, 0.04);
+      g.fillStyle = cyl(g, x - 0.05, x + 0.05, '#b45309', '#fef3c7', '#451a03');
+      g.fill();
+      for (let k = 0; k < 6; k++) {
+        const y = -0.7 + k * 0.28;
+        if (y > y1 - 0.05) break;
+        g.beginPath();
+        g.ellipse(x, y, 0.065, 0.03, 0, 0, TAU);
+        g.fillStyle = GOLD(g, x - 0.065, y - 0.03, x + 0.065, y + 0.03);
+        g.fill();
+      }
+      if (broken) {
+        poly(g, [x - 0.05, 0.2, x - 0.02, 0.26, x + 0.02, 0.21, x + 0.05, 0.25, x + 0.05, 0.2]);
+        g.fillStyle = '#fde68a';
+        g.fill();
+        rr(g, x - 0.05, 0.55, 0.1, 0.23, 0.04);
+        g.fillStyle = cyl(g, x - 0.05, x + 0.05, '#b45309', '#fef3c7', '#451a03');
+        g.fill();
+      }
+    }
   },
 };
