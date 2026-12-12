@@ -45,18 +45,20 @@ export const BALANCE = Object.freeze({
     // OLEADAS NORMALES (waves.js · buildPlan). Sus ÚNICOS peligros son meteoros y tóxicos:
     // cascos pesados y núcleos inestables solo salen en las oleadas de jefe.
     //  piezas = base + grow·n (tope max) · peligros = haz0 + hazGrow·(n−1) (tope hazMax)
-    //  Oleada 1: 16 piezas, 3 peligros · 5: 32 / 9 · 9: 48 / 14 · desde la 14: 60 / 20
-    plan: { base: 12, grow: 4, max: 60, haz0: 3, hazGrow: 1.4, hazMax: 20, meteorShare: 0.56 },
+    //  Los meteoros y tóxicos ocupan el hueco que dejaron cascos y núcleos: el total de
+    //  peligros por oleada es el mismo que antes (con pesados incluidos), tope 24.
+    //  Oleada 1: 16 piezas, 3 peligros · 5: 32 / 10 · 9: 48 / 17 · 11: 56 / 20 · desde la 13: 60 / 24
+    plan: { base: 12, grow: 4, max: 60, haz0: 3, hazGrow: 1.75, hazMax: 24, meteorShare: 0.56 },
     // OLEADA DE JEFE cada `every` oleadas (10, 20, 30…). Composición controlada por jefe k
     // (1.º, 2.º…): [base, +por jefe, tope]. Se lanza por tramos: entre cada pesado van
     // meteoros, tóxicos y piezas; termina cuando no queda ninguna amenaza (o a los `clear` s).
-    //  Jefe 1: 9 meteoros · 6 tóxicos · 2 cascos · 2 núcleos · 10 piezas · 1 mejora
-    //  Jefe 2: 12 · 8 · 3 · 3 · 12 · 1   Jefe 3: 15 · 10 · 4 · 4 · 14 · 1   Jefe 4: 18 · 12 · 5 · 5
-    //  Desde el 5.º: 18 · 12 · 6 · 5 (tope). Siempre más peligros que la oleada normal de
-    //  tope (20) y además los pesados, separados entre sí por tramos de piezas.
+    //  Jefe 1: 10 meteoros · 7 tóxicos · 2 cascos · 2 núcleos · 10 piezas · 1 mejora (21 peligros)
+    //  Jefe 2: 13 · 9 · 3 · 3 (28)   Jefe 3: 16 · 11 · 4 · 4 (35)   Jefe 4: 19 · 13 · 5 · 5 (42)
+    //  Desde el 5.º: 20 · 14 · 6 · 5 (tope, 45). Siempre más peligros que la oleada normal
+    //  anterior y además los pesados, separados entre sí por tramos de piezas.
     boss: {
       every: 10,
-      comp: { meteor: [9, 3, 18], toxic: [6, 2, 12], hulk: [2, 1, 6], unstable: [2, 1, 5], collect: [10, 2, 18], pu: [1, 0, 1] },
+      comp: { meteor: [10, 3, 20], toxic: [7, 2, 14], hulk: [2, 1, 6], unstable: [2, 1, 5], collect: [10, 2, 18], pu: [1, 0, 1] },
       warn: 3, // s de aviso antes del jefe (sin goteo de piezas)
       clear: 30, // s máximos esperando a que se resuelvan las amenazas tras lanzarlo todo
       // FASE DE RECUPERACIÓN tras cada jefe: `rest` s sin ninguna aparición nueva
@@ -113,6 +115,17 @@ export const BALANCE = Object.freeze({
     hazard: { acid: 0.85, wave: 0.24, hit: 0.85, size: 1.25 },
   },
   desk: { reach: { meteor: 2.8, other: 2.4 } },
+
+  // PROYECTILES QUE DAÑAN AL ROMPERSE un meteoro (hazardfx.js): perdigones de la condrita,
+  // cristales de la palasita, lava del magma y esquirlas de la METRALLA. La cantidad no
+  // cambia (6 · 4 · 5 · 5); speed y life multiplican su velocidad y duración (alcance), un
+  // poco menos en PC y algo más en táctil, donde esquivar con el dedo cuesta más.
+  // blastHit: radio de daño del VOLÁTIL (fracción de su onda), igual que siempre.
+  //   alcance de un perdigón: antes 0,46 u · PC 0,35 u · táctil 0,27 u
+  shrapnel: {
+    desk: { speed: 0.85, life: 0.85, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+    touch: { speed: 0.7, life: 0.75, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+  },
 
   limits: {
     // El tope de piezas es el MISMO en todas las calidades: es parte de la partida (antes la
