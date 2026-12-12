@@ -286,7 +286,7 @@ export default {
   "ht.cat.ancient": "Ancestral",
   "ht.cat.ancient.d": "Reliquias de origen desconocido. Escasas y muy valiosas.",
   "ht.cat.legendary": "Legendario",
-  "ht.cat.legendary.d": "Tres piezas únicas. Aparecen muy de vez en cuando desde la oleada 5.",
+  "ht.cat.legendary.d": "Cinco piezas únicas. Aparecen muy de vez en cuando desde la oleada 5.",
   "ht.hazards": "Peligros: expúlsalos",
   "ht.hazards.s": "meteoros y tóxicos llevan aviso ⚠: no los toques · lo pesado se empuja sin daño",
   "ht.haz.toxic": "Residuo tóxico",

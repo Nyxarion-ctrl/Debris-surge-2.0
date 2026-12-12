@@ -286,7 +286,7 @@ export default {
   "ht.cat.ancient": "Ancient",
   "ht.cat.ancient.d": "Relics of unknown origin. Scarce and very valuable.",
   "ht.cat.legendary": "Legendary",
-  "ht.cat.legendary.d": "Three unique pieces. They show up once in a while from wave 5.",
+  "ht.cat.legendary.d": "Five unique pieces. They show up once in a while from wave 5.",
   "ht.hazards": "Hazards: expel them",
   "ht.hazards.s": "meteors and toxics carry a ⚠ warning: don’t touch · heavy pieces can be pushed safely",
   "ht.haz.toxic": "Toxic waste",
