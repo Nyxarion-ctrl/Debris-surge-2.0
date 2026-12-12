@@ -232,8 +232,9 @@ function reconDraw(g, c0, skin) {
     const cols = style === 'heavy' ? 7 : style === 'split' ? 5 : 6;
     const rows = style === 'split' ? 2 : 3;
     if (style === 'wide') {
+      // un solo color fijo en las dos alas (antes una de cada color)
       solarWing(g, c.a, -1);
-      solarWing(g, c.b, 1);
+      solarWing(g, c.a, 1);
     } else {
       for (const s of shapes) {
         cells(g, s, c.a, cols, rows);
@@ -293,9 +294,14 @@ function reconDraw(g, c0, skin) {
     g.fillRect(s * 0.42 - 0.07, 0.86, 0.14, 0.08);
   }
 
-  // ── Bus principal (centro): lámina térmica, pantallas de misión y franja de servicio ──
-  // Mismo aluminio que la cabina y el módulo de propulsión: el satélite es una sola pieza
-  roundRect(g, -0.66, -0.5, 1.32, 1.06, 0.18);
+  // ── Bus principal (centro): NÚCLEO RESONADOR de la Onda de choque ──
+  // Diseño propio del Recon (2.0), tomando como referencia los detalles de la v1 (pantallas
+  // de misión, franja de servicio y lámina dorada) pero reinterpretados: en el centro, el
+  // emisor resonador que lanza la onda de choque y el pulso; a su alrededor, el anillo de
+  // 12 celdas que se encienden con la chatarra que lleva la red de arrastre (capacidad 12).
+  // Lo animado (lente, celdas, pantallas, destellos) va en ship.js · LIVE.recon.
+  const BUS = (gg) => roundRect(gg, -0.66, -0.5, 1.32, 1.06, 0.18);
+  BUS(g);
   const body = g.createLinearGradient(-0.66, -0.5, 0.66, 0.56);
   body.addColorStop(0, '#e2e8f0');
   body.addColorStop(0.3, '#94a3b8');
@@ -304,95 +310,172 @@ function reconDraw(g, c0, skin) {
   g.fillStyle = body;
   g.fill();
   g.save();
+  BUS(g);
   g.clip();
-  // Paneles de servicio laterales con juntas y rejillas de ventilación
+  // Placas del casco: cuatro cuadrantes con junta en cruz y bisel
+  g.strokeStyle = 'rgba(15,23,42,.55)';
+  g.lineWidth = 0.022;
+  g.beginPath();
+  g.moveTo(-0.66, 0.0);
+  g.lineTo(0.66, 0.0);
+  g.moveTo(0, -0.5);
+  g.lineTo(0, 0.56);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.18)';
+  g.lineWidth = 0.01;
+  g.beginPath();
+  g.moveTo(-0.66, 0.02);
+  g.lineTo(0.66, 0.02);
+  g.moveTo(0.02, -0.5);
+  g.lineTo(0.02, 0.56);
+  g.stroke();
+  // Rejillas de ventilación laterales (como en la v1, más finas)
   for (const sx of [-1, 1]) {
-    roundRect(g, sx > 0 ? 0.54 : -0.64, -0.44, 0.1, 0.9, 0.03);
-    g.fillStyle = '#334155';
+    roundRect(g, sx > 0 ? 0.56 : -0.64, -0.2, 0.08, 0.5, 0.03);
+    g.fillStyle = '#273244';
     g.fill();
-    for (let k = 0; k < 6; k++) {
-      g.fillStyle = '#0f172a';
-      g.fillRect(sx > 0 ? 0.565 : -0.615, -0.38 + k * 0.08, 0.05, 0.03);
+    for (let k = 0; k < 7; k++) {
+      g.fillStyle = '#0b1220';
+      g.fillRect(sx > 0 ? 0.575 : -0.625, -0.16 + k * 0.064, 0.05, 0.026);
+      g.fillStyle = 'rgba(255,255,255,.15)';
+      g.fillRect(sx > 0 ? 0.575 : -0.625, -0.134 + k * 0.064, 0.05, 0.006);
     }
   }
-  // Placa de instrumentos hundida (donde van las pantallas)
-  roundRect(g, -0.56, -0.43, 1.12, 0.37, 0.06);
-  g.fillStyle = '#111827';
-  g.fill();
-  g.strokeStyle = 'rgba(226,232,240,.35)';
-  g.lineWidth = 0.02;
-  g.stroke();
-  // Brillo del metal
-  g.fillStyle = 'rgba(255,255,255,.1)';
-  g.beginPath();
-  g.moveTo(-0.66, -0.5);
-  g.lineTo(-0.2, -0.5);
-  g.lineTo(-0.66, 0.1);
-  g.fill();
-  // Pantallas de misión (verde: telemetría, violeta: barras de energía)
-  g.fillStyle = '#04140c';
-  g.fillRect(-0.52, -0.38, 0.44, 0.26);
-  g.strokeStyle = '#34d399';
-  g.lineWidth = 0.025;
-  g.strokeRect(-0.52, -0.38, 0.44, 0.26);
-  g.beginPath();
-  g.moveTo(-0.48, -0.2);
-  for (let i = 1; i <= 8; i++) g.lineTo(-0.48 + i * 0.045, -0.25 + Math.sin(i * 1.7) * 0.06);
-  g.stroke();
-  g.fillStyle = '#12052a';
-  g.fillRect(0.08, -0.38, 0.44, 0.26);
-  g.strokeStyle = c.b;
-  g.strokeRect(0.08, -0.38, 0.44, 0.26);
-  g.fillStyle = c.b;
-  for (let i = 0; i < 5; i++) g.fillRect(0.13 + i * 0.075, -0.16 - (0.05 + ((i * 37) % 11) / 70), 0.045, 0.05 + ((i * 37) % 11) / 70);
-  // Franja de servicio con avisos
-  g.fillStyle = 'rgba(250,204,21,.85)';
-  g.fillRect(-0.66, 0.0, 1.32, 0.07);
-  g.fillStyle = '#111827';
-  for (let x = -0.66; x < 0.66; x += 0.14) {
-    g.beginPath();
-    g.moveTo(x, 0.07);
-    g.lineTo(x + 0.07, 0.0);
-    g.lineTo(x + 0.11, 0.0);
-    g.lineTo(x + 0.04, 0.07);
+  // Pantallas de misión (v1 mejorada): dos visores biselados en las esquinas superiores
+  for (const sx of [-1, 1]) {
+    const x0 = sx < 0 ? -0.6 : 0.27;
+    roundRect(g, x0 - 0.015, -0.465, 0.36, 0.23, 0.045);
+    g.fillStyle = metalGrad(g, '#64748b', x0, -0.465, x0 + 0.36, -0.235);
     g.fill();
+    roundRect(g, x0 + 0.015, -0.44, 0.3, 0.18, 0.03);
+    g.fillStyle = sx < 0 ? '#03140d' : '#0d0620';
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.6)';
+    g.lineWidth = 0.015;
+    g.stroke();
+  }
+  // Lámina térmica dorada (MLI) en franja baja, con remates de aviso (la franja de la v1)
+  roundRect(g, -0.56, 0.37, 1.12, 0.13, 0.04);
+  const mli = g.createLinearGradient(-0.56, 0.37, 0.56, 0.5);
+  mli.addColorStop(0, '#fde68a');
+  mli.addColorStop(0.3, '#b45309');
+  mli.addColorStop(0.55, '#fbbf24');
+  mli.addColorStop(0.8, '#92400e');
+  mli.addColorStop(1, '#fcd34d');
+  g.fillStyle = mli;
+  g.fill();
+  g.strokeStyle = 'rgba(69,26,3,.55)';
+  g.lineWidth = 0.012;
+  g.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const x = -0.5 + i * 0.17;
+    g.moveTo(x, 0.38);
+    g.lineTo(x + 0.08, 0.49);
+  }
+  g.stroke();
+  for (const sx of [-1, 1]) {
+    g.save();
+    roundRect(g, sx < 0 ? -0.56 : 0.4, 0.37, 0.16, 0.13, 0.03);
+    g.clip();
+    g.fillStyle = '#facc15';
+    g.fillRect(-0.6, 0.36, 1.2, 0.16);
+    g.fillStyle = '#111827';
+    for (let x = -0.6; x < 0.6; x += 0.08) {
+      g.beginPath();
+      g.moveTo(x, 0.5);
+      g.lineTo(x + 0.04, 0.37);
+      g.lineTo(x + 0.065, 0.37);
+      g.lineTo(x + 0.025, 0.5);
+      g.fill();
+    }
+    g.restore();
   }
   g.restore();
-  // Marco: aluminio con un filo fino del color de la skin
-  roundRect(g, -0.66, -0.5, 1.32, 1.06, 0.18);
+  // Marco del bus: aluminio con un filo fino del color de la unidad
+  BUS(g);
   g.strokeStyle = '#cbd5e1';
   g.lineWidth = 0.06;
   g.stroke();
   roundRect(g, -0.61, -0.45, 1.22, 0.96, 0.14);
-  g.strokeStyle = rgba(c.a, 0.85);
-  g.lineWidth = 0.022;
+  g.strokeStyle = rgba(c.a, 0.7);
+  g.lineWidth = 0.018;
   g.stroke();
 
-  // Lámina térmica dorada (MLI) en la parte baja del bus
-  g.save();
-  roundRect(g, -0.5, 0.16, 1.0, 0.3, 0.05);
-  g.clip();
-  const mli = g.createLinearGradient(-0.5, 0.16, 0.5, 0.46);
-  mli.addColorStop(0, '#fde68a');
-  mli.addColorStop(0.35, '#b45309');
-  mli.addColorStop(0.6, '#fbbf24');
-  mli.addColorStop(1, '#78350f');
-  g.fillStyle = mli;
-  g.fillRect(-0.5, 0.16, 1.0, 0.3);
-  g.strokeStyle = 'rgba(69,26,3,.5)';
-  g.lineWidth = 0.02;
+  // ── Núcleo resonador ──
+  const ER = 0.35;
+  // sombra y carcasa del emisor (corona de aluminio torneado)
+  g.fillStyle = 'rgba(0,0,0,.45)';
   g.beginPath();
-  for (const [x0, y0, x1, y1] of [[-0.45, 0.2, -0.15, 0.42], [-0.15, 0.18, 0.2, 0.44], [0.12, 0.22, 0.45, 0.4]]) {
-    g.moveTo(x0, y0);
-    g.lineTo(x1, y1);
+  g.arc(0.025, 0.035, ER + 0.02, 0, TAU);
+  g.fill();
+  const bez = g.createLinearGradient(-ER, -ER, ER, ER);
+  bez.addColorStop(0, '#f1f5f9');
+  bez.addColorStop(0.4, '#94a3b8');
+  bez.addColorStop(1, '#1e293b');
+  g.fillStyle = bez;
+  g.beginPath();
+  g.arc(0, 0, ER, 0, TAU);
+  g.fill();
+  // estrías de torneado
+  g.strokeStyle = 'rgba(15,23,42,.35)';
+  g.lineWidth = 0.006;
+  for (let r = ER - 0.012; r > ER - 0.06; r -= 0.012) {
+    g.beginPath();
+    g.arc(0, 0, r, 0, TAU);
+    g.stroke();
   }
+  // anillo de 12 celdas de la red (apagadas: se encienden en LIVE.recon)
+  for (let i = 0; i < 12; i++) {
+    const a0 = -Math.PI / 2 + (i / 12) * TAU + 0.05;
+    const a1 = -Math.PI / 2 + ((i + 1) / 12) * TAU - 0.05;
+    g.beginPath();
+    g.arc(0, 0, ER - 0.07, a0, a1);
+    g.arc(0, 0, ER - 0.13, a1, a0, true);
+    g.closePath();
+    g.fillStyle = '#0b1220';
+    g.fill();
+    g.strokeStyle = 'rgba(148,163,184,.35)';
+    g.lineWidth = 0.008;
+    g.stroke();
+  }
+  // cuatro tornillos de la corona
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    const bx = Math.cos(a) * (ER - 0.035);
+    const by = Math.sin(a) * (ER - 0.035);
+    g.fillStyle = '#1e293b';
+    g.beginPath();
+    g.arc(bx, by, 0.022, 0, TAU);
+    g.fill();
+    g.fillStyle = '#e2e8f0';
+    g.beginPath();
+    g.arc(bx - 0.005, by - 0.005, 0.012, 0, TAU);
+    g.fill();
+  }
+  // pozo de la lente (fondo oscuro; la lente viva se dibuja encima)
+  const well = g.createRadialGradient(0, 0, 0.02, 0, 0, ER - 0.14);
+  well.addColorStop(0, rgba(c.a, 0.35));
+  well.addColorStop(0.6, '#06101f');
+  well.addColorStop(1, '#02040a');
+  g.fillStyle = well;
+  g.beginPath();
+  g.arc(0, 0, ER - 0.14, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(226,232,240,.55)';
+  g.lineWidth = 0.014;
   g.stroke();
-  g.restore();
+  // brillo de la corona arriba a la izquierda
+  g.strokeStyle = 'rgba(255,255,255,.6)';
+  g.lineWidth = 0.016;
+  g.beginPath();
+  g.arc(0, 0, ER - 0.008, Math.PI * 1.05, Math.PI * 1.45);
+  g.stroke();
+
   // Remaches del bus
   g.fillStyle = 'rgba(15,23,42,.7)';
-  for (const [x, y] of [[-0.47, 0.5], [-0.2, 0.5], [0.2, 0.5], [0.47, 0.5], [-0.47, -0.47], [0.47, -0.47]]) {
+  for (const [x, y] of [[-0.47, 0.53], [-0.2, 0.53], [0.2, 0.53], [0.47, 0.53], [-0.47, -0.48], [0.47, -0.48]]) {
     g.beginPath();
-    g.arc(x, y, 0.03, 0, TAU);
+    g.arc(x, y, 0.025, 0, TAU);
     g.fill();
   }
 

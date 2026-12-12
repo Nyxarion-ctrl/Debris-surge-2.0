@@ -11,7 +11,7 @@ import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
 import { drawAbility } from './abilities.js';
-import { drawCargo, phantomGun, titanGuns } from './cargo.js';
+import { drawCargo, phantomGun, titanGuns, cargoInfo } from './cargo.js';
 import { drawAbsorb } from './absorb.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
 import { rgba } from './color.js';
@@ -621,7 +621,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     place(s.x - Math.sin(s.rot) * kick, s.y + Math.cos(s.rot) * kick, s.rot, B.sat.r * G.ES * 0.9);
     // Propulsores laterales: en las naves que giran, según el giro; en el resto, según el desplazamiento
     const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, s.vx / 0.6));
-    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones', gun, guns: sk.model === 'titan' && G.phase === 'playing' ? titanGuns() : null });
+    drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, deployed: ab === 'drones', gun, guns: sk.model === 'titan' && G.phase === 'playing' ? titanGuns() : null, net: sk.model === 'recon' ? cargoInfo() : null, energy: s.energy });
     ctx.globalAlpha = 1;
     // ...y lo que entra en su núcleo de energía (por encima)
     world();

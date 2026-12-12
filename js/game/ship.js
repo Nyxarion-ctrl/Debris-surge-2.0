@@ -8,6 +8,7 @@
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
+import { on } from '../core/events.js';
 import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
 
 const cache = new Map();
@@ -157,7 +158,128 @@ const AURAS = {
 // -------------------------------------------------------------------------------------
 //  Partes móviles propias de cada modelo (encima del sprite)
 // -------------------------------------------------------------------------------------
+// Recon: momentos del último pulso y de la última pieza absorbida (para los destellos)
+let reconPulseAt = -9;
+let reconTakeAt = -9;
+on('pulse', () => {
+  reconPulseAt = performance.now() / 1000;
+});
+on('absorb', () => {
+  reconTakeAt = performance.now() / 1000;
+});
+
 const LIVE = {
+  // ORBITAL RECON · núcleo resonador del bus (ver reconDraw en art/ships.js)
+  //  · anillo de 12 celdas = chatarra en la red de arrastre (se encienden al absorber; con
+  //    la red llena laten juntas: lista para lanzarla en abanico con el pulso)
+  //  · lente con dos anillos de enfoque que giran más rápido cuanto más carga lleva
+  //  · pulso: destello del núcleo y onda que sale de la corona
+  //  · Onda de choque (habilidad): lente al blanco y frentes de onda continuos
+  //  · pantallas: telemetría (izquierda) y barras de energía del pulso (derecha)
+  recon(g, c, t, o) {
+    const now = performance.now() / 1000;
+    const ER = 0.35;
+    const cap = o.net?.cap ?? 12;
+    // sin datos de partida (hangar, manual): la red se llena y se vacía en bucle
+    const n = o.net ? Math.min(cap, o.net.n) : Math.floor((t * 1.6) % (cap + 4)) % (cap + 1);
+    const energy = o.energy ?? 0.55 + 0.45 * Math.sin(t * 0.9);
+    const boost = o.boost ?? 0;
+    const pk = Math.max(0, 1 - (now - reconPulseAt) / 0.4); // destello del pulso 0..1
+    const tk = Math.max(0, 1 - (now - reconTakeAt) / 0.3); // pieza recién absorbida
+    const full = n >= cap;
+    g.globalCompositeOperation = 'lighter';
+    // Anillo de celdas de la red
+    for (let i = 0; i < cap; i++) {
+      const a0 = -Math.PI / 2 + (i / cap) * TAU + 0.05;
+      const a1 = -Math.PI / 2 + ((i + 1) / cap) * TAU - 0.05;
+      const on1 = i < n;
+      let v = on1 ? (full ? 0.65 + 0.35 * Math.sin(t * 9) : 0.85) : 0.08 + 0.05 * Math.sin(t * 2 + i);
+      if (on1 && i === n - 1) v = Math.min(1, v + tk * 0.8);
+      v *= 1 - pk * 0.8;
+      g.globalAlpha = v;
+      g.fillStyle = on1 ? (full ? '#ffffff' : c.a) : c.a;
+      g.beginPath();
+      g.arc(0, 0, ER - 0.075, a0, a1);
+      g.arc(0, 0, ER - 0.125, a1, a0, true);
+      g.closePath();
+      g.fill();
+    }
+    // Lente: resplandor del núcleo (energía del pulso) y anillos de enfoque que giran
+    const core = 0.35 + energy * 0.35 + pk * 0.6 + boost * 0.5 + (full ? 0.15 * Math.sin(t * 9) : 0);
+    g.globalAlpha = Math.min(1, core);
+    g.drawImage(glowDot(boost > 0.05 || pk > 0.2 ? '#ffffff' : c.a), -0.24, -0.24, 0.48, 0.48);
+    const spin = t * (0.8 + n * 0.22 + boost * 6);
+    g.lineWidth = 0.016;
+    for (const [r, dir, segs, col] of [[0.17, 1, 3, c.a], [0.115, -1.6, 4, '#e0f2fe']]) {
+      g.strokeStyle = col;
+      g.globalAlpha = 0.75;
+      for (let k = 0; k < segs; k++) {
+        const a = spin * dir + (k / segs) * TAU;
+        g.beginPath();
+        g.arc(0, 0, r, a, a + (TAU / segs) * 0.55);
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 0.9;
+    g.drawImage(glowDot('#ffffff'), -0.05, -0.05, 0.1, 0.1);
+    // Pulso: onda que sale de la corona
+    if (pk > 0) {
+      const r = ER - 0.1 + (1 - pk) * 0.75;
+      g.globalAlpha = pk;
+      g.strokeStyle = c.a;
+      g.lineWidth = 0.06 * pk;
+      g.beginPath();
+      g.arc(0, 0, r, 0, TAU);
+      g.stroke();
+    }
+    // Onda de choque activa: frentes de onda continuos
+    if (boost > 0.05) {
+      for (let k = 0; k < 3; k++) {
+        const f = (t * 2.2 + k / 3) % 1;
+        g.globalAlpha = boost * (1 - f) * 0.9;
+        g.strokeStyle = k % 2 ? '#ffffff' : c.a;
+        g.lineWidth = 0.05 * (1 - f) + 0.01;
+        g.beginPath();
+        g.arc(0, 0, ER * 0.6 + f * 1.1, 0, TAU);
+        g.stroke();
+      }
+    }
+    // Pantalla izquierda: telemetría (onda verde que avanza; se agita al absorber)
+    g.save();
+    g.beginPath();
+    g.rect(-0.585, -0.44, 0.3, 0.18);
+    g.clip();
+    g.globalAlpha = 0.9;
+    g.strokeStyle = '#34d399';
+    g.lineWidth = 0.014;
+    g.beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const x = -0.585 + (i / 24) * 0.3;
+      const y = -0.35 + Math.sin(i * 0.9 - t * 7) * (0.03 + tk * 0.04) + Math.sin(i * 2.3 + t * 3) * 0.012;
+      if (i) g.lineTo(x, y);
+      else g.moveTo(x, y);
+    }
+    g.stroke();
+    g.globalAlpha = 0.25;
+    g.fillStyle = '#34d399';
+    g.fillRect(-0.585 + ((t * 0.25) % 1) * 0.3, -0.44, 0.012, 0.18);
+    g.restore();
+    // Pantalla derecha: barras de energía del pulso (se vacían al disparar y se recargan)
+    g.save();
+    g.beginPath();
+    g.rect(0.285, -0.44, 0.3, 0.18);
+    g.clip();
+    for (let i = 0; i < 5; i++) {
+      const lit = energy * 5 > i + 0.2;
+      const h = 0.04 + (i / 4) * 0.1;
+      g.globalAlpha = lit ? 0.9 : 0.18;
+      g.fillStyle = lit && energy > 0.95 ? '#ffffff' : c.b;
+      g.fillRect(0.305 + i * 0.054, -0.275 - h, 0.036, h);
+    }
+    g.restore();
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
   // Filamentos de corona solar que salen de la esfera
   nova(g, c, t) {
     g.globalCompositeOperation = 'lighter';
@@ -1347,7 +1469,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   if (dmg) g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   g.restore();
-  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns });
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy });
   g.save();
   if (spin) g.rotate(t * 0.25);
   if (!M.noGlint) glint(g, M, skin, t + skin.id.length, spr);
