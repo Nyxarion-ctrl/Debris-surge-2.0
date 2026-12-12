@@ -2417,7 +2417,7 @@ export const MODELS = {
     lights: [[-WARDEN_PX, -1.0, '#f43f5e', 1.2, 0, 0.45], [WARDEN_PX, -1.0, '#34d399', 1.2, 0.5, 0.45], [0, -1.84, 'b', 0.8, 0, 0.45],
       ...WARDEN_BAYS.map(([x, y], i) => [x + Math.sign(x) * 0.26, y, 'b', 0.9, i / 6, 0.3])],
     core: [0, -0.2, 0.85],
-    dmg: [[1.35, 0.25], [-1.3, -0.35], [0.4, 0.2]],
+    dmg: [[1.35, 0.25], [-1.3, -0.35], [0.32, 0.12]],
   },
   chrono: {
     ext: [2.15, 2.15], dmgStyle: 'chrono', draw: chrono, scale: 1.05, glowA: 1.1,

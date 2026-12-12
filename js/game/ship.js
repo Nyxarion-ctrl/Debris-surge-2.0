@@ -1604,6 +1604,7 @@ const WOUNDS = {
   // hacia fuera; detrás asoman los conductos de la nave: uno roto escupe fluido ámbar a
   // chorros y una baliza de aviso rota parpadea en rojo/ámbar
   warden(g, x, y, i, c, t, cr) {
+    if (i === 2) return wardenCore(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
     scorch(g, x, y, 0.42, 0.75);
     // hueco rectangular (rotura siguiendo las juntas de las planchas)
@@ -1876,6 +1877,109 @@ const WOUNDS = {
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
 };
+// SWARM MATRIARCH · cuerpo central: el impacto raja la carcasa del reactor-turbina
+// siguiendo su anillo; por la raja se ve el plasma verde que late, un álabe partido
+// asoma doblado y las grietas que salen del anillo se iluminan de verde a pulsos
+function wardenCore(g, x, y, i, c, t, cr) {
+  const rnd = woundRnd(cr);
+  // centro del reactor (0,-0.2 de la nave) en coordenadas de esta herida (escala 1.7)
+  const S = MODELS.warden.dmgScale ?? 1.7;
+  const cx = x + (0 - MODELS.warden.dmg[2][0]) / S;
+  const cy = y + (-0.2 - MODELS.warden.dmg[2][1]) / S;
+  const R = 0.45 / S; // borde del anillo de la turbina
+  const a0 = Math.atan2(y - cy, x - cx);
+  const span = 0.85;
+  scorch(g, x, y, 0.38, 0.7);
+  // raja en arco a lo largo del anillo (más ancha en el centro del impacto)
+  const N = 10;
+  g.beginPath();
+  for (let k = 0; k <= N; k++) {
+    const u = k / N;
+    const a = a0 - span + u * span * 2;
+    const w = 0.06 * Math.sin(u * Math.PI) + 0.008;
+    const r = R + w + (rnd() - 0.5) * 0.015;
+    g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  for (let k = N; k >= 0; k--) {
+    const u = k / N;
+    const a = a0 - span + u * span * 2;
+    const w = 0.06 * Math.sin(u * Math.PI) + 0.008;
+    const r = R - w + (rnd() - 0.5) * 0.015;
+    g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fillStyle = '#020602';
+  g.fill();
+  // plasma verde dentro de la raja, latiendo
+  const beat = 0.55 + 0.45 * Math.sin(t * 6 + i);
+  g.save();
+  g.clip();
+  g.fillStyle = rad(g, x, y, 0.22, [[0, `rgba(236,252,203,${0.9 * beat})`], [0.35, rgba(c.a, 0.85)], [1, 'rgba(20,83,45,.2)']]);
+  g.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
+  // ondas de plasma que corren a lo largo de la raja
+  for (let k = 0; k < 3; k++) {
+    const u = (t * 0.8 + k / 3) % 1;
+    const a = a0 - span + u * span * 2;
+    g.drawImage(glowDot('#ecfccb'), cx + Math.cos(a) * R - 0.04, cy + Math.sin(a) * R - 0.04, 0.08, 0.08);
+  }
+  g.restore();
+  // borde de la carcasa levantado (labio exterior claro, interior en sombra)
+  g.strokeStyle = 'rgba(228,228,231,.7)';
+  g.lineWidth = 0.012;
+  g.beginPath();
+  g.arc(cx, cy, R + 0.07, a0 - span * 0.7, a0 + span * 0.7);
+  g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,.6)';
+  g.beginPath();
+  g.arc(cx, cy, R - 0.07, a0 - span * 0.7, a0 + span * 0.7);
+  g.stroke();
+  // álabe de turbina partido, doblado hacia fuera por la raja
+  const ba = a0 + 0.12;
+  const bx = cx + Math.cos(ba) * (R - 0.02);
+  const by = cy + Math.sin(ba) * (R - 0.02);
+  g.save();
+  g.translate(bx, by);
+  g.rotate(ba + 1.9 + Math.sin(t * 14) * 0.03);
+  const bg = g.createLinearGradient(0, -0.02, 0, 0.02);
+  bg.addColorStop(0, '#d4d4d8');
+  bg.addColorStop(1, '#3f3f46');
+  g.fillStyle = bg;
+  g.beginPath();
+  g.moveTo(-0.02, -0.018);
+  g.lineTo(0.09, -0.028);
+  g.lineTo(0.075, -0.004);
+  g.lineTo(0.095, 0.012);
+  g.lineTo(-0.02, 0.018);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(24,24,27,.8)';
+  g.lineWidth = 0.007;
+  g.stroke();
+  g.restore();
+  // grietas que salen del anillo hacia fuera, iluminadas de verde a pulsos
+  g.lineCap = 'round';
+  for (let k = 0; k < 4; k++) {
+    const a = a0 - span * 0.8 + (k / 3) * span * 1.6;
+    let px = cx + Math.cos(a) * (R + 0.07);
+    let py = cy + Math.sin(a) * (R + 0.07);
+    g.beginPath();
+    g.moveTo(px, py);
+    for (let q = 0; q < 3; q++) {
+      const d = a + (rnd() - 0.5) * 0.8;
+      px += Math.cos(d) * 0.05;
+      py += Math.sin(d) * 0.05;
+      g.lineTo(px, py);
+    }
+    g.strokeStyle = 'rgba(0,0,0,.7)';
+    g.lineWidth = 0.022;
+    g.stroke();
+    g.strokeStyle = rgba(c.a, 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - k * 0.9 + i)));
+    g.lineWidth = 0.009;
+    g.stroke();
+  }
+  leakGlow(g, c.a, x, y, 0.22 + 0.05 * beat, t, i);
+}
+
 // GOLDEN TITAN · alas: un cañonazo de refilón abre un tajo largo en el blindaje; las
 // placas de oro se levantan en tiras, asoman las costillas de la estructura y por dentro
 // arde una línea de combustible con lenguas de fuego que bailan
