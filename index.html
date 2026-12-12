@@ -276,7 +276,8 @@
         n.restore();
         // polvo fino de la banda
         n.globalCompositeOperation = 'source-over';
-        for (var i = 0; i < 2600; i++) {
+        // (por área: antes eran 2600 fijos y en móvil la banda quedaba 6 veces más densa)
+        for (var i = 0, nb = Math.round((W * H) / 800); i < nb; i++) {
           var u = Math.random() * 2 - 1, v = (Math.random() + Math.random() + Math.random() - 1.5) * 0.18;
           var px = w / 2 + (u * Math.cos(-0.5) - v * Math.sin(-0.5)) * m, py = h / 2 + (u * Math.sin(-0.5) + v * Math.cos(-0.5)) * m;
           n.globalAlpha = Math.random() * 0.35; n.fillStyle = '#e0e7ff'; n.fillRect(px, py, D * 0.7, D * 0.7);
@@ -291,7 +292,12 @@
         n.globalAlpha = 1;
         // estrellas en 3 capas (lejanas pequeñas, cercanas grandes y con halo)
         stars = [];
-        var count = Math.round(Math.min(760, (W * H) / 1500));
+        // Misma densidad que el menú y la partida (js/game/space/starfield.js): estrellas por
+        // cada 100 000 px CSS² según la calidad guardada, igual en PC, móvil y tablet; así al
+        // pasar de la carga al menú el cielo no cambia de densidad
+        var lowQ = false;
+        try { lowQ = (JSON.parse(localStorage.getItem('ds2:save') || '{}') || {}).quality === 'low'; } catch (e) { lowQ = false; }
+        var count = Math.round(Math.max(60, Math.min(lowQ ? 420 : 1000, ((W * H) / 1e5) * (lowQ ? 26 : 44))));
         for (var j = 0; j < count; j++) {
           var layer = Math.random() < 0.6 ? 0 : Math.random() < 0.7 ? 1 : 2;
           stars.push({ x: Math.random() * W, y: Math.random() * H, l: layer, s: [0.7, 1.05, 1.6][layer] * (0.8 + Math.random() * 0.5),

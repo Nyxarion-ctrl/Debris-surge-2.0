@@ -214,9 +214,12 @@ function buildNebula(G, play = false) {
   g.drawImage(small, 0, 0, nw, nh);
 
   // Fondo de campo profundo: pocas y muy tenues (las estrellas visibles son las vivas)
-  const count = Math.round((nw * nh) / (low ? 900 : 620));
+  // Por área CSS (no por píxeles físicos: antes un móvil de alta densidad horneaba 7 veces
+  // más puntitos, tan diminutos que apenas se veían) y del mismo tamaño visual en todos
+  const count = Math.round((G.W * G.H * 1.1236) / (low ? 4450 : 1720));
   const sx = nw / gw;
   const sy = nh / gh;
+  const dotPx = Math.max(1, 1.4 * G.dpr * scale); // ≈1,4 px CSS en cualquier pantalla
   for (let n = 0; n < count; n++) {
     let x = Math.random() * nw;
     let y = Math.random() * nh;
@@ -229,8 +232,7 @@ function buildNebula(G, play = false) {
     }
     g.globalAlpha = 0.08 + Math.random() ** 3 * 0.32;
     g.fillStyle = STAR_TEMPS[pickTemp()][0];
-    const s = 1;
-    g.fillRect(x, y, s, s);
+    g.fillRect(x, y, dotPx, dotPx);
   }
   g.globalAlpha = 1;
 
@@ -254,17 +256,29 @@ let order = null; // puntos ordenados por color: menos cambios de fillStyle
 let glowIdx = null;
 let flareIdx = null;
 
+// DENSIDAD EQUILIBRADA (PC, móvil y tablet): misma cantidad de estrellas por área de
+// pantalla en px CSS. Un px CSS ocupa casi el mismo ángulo a la vista en todos los
+// dispositivos (el móvil tiene píxeles más pequeños pero se mira más cerca), así que con
+// la misma densidad el cielo se ve igual de poblado en un monitor grande, un portátil,
+// un móvil o una tablet. Antes un tope fijo dejaba los monitores grandes con la mitad de
+// estrellas que un portátil, y los destellos grandes eran fijos: en móvil había 5 veces más.
+const DENSITY = { high: 44, low: 26 }; // estrellas vivas por cada 100 000 px CSS²
+const FLARES = { high: 0.75, low: 0.4 }; // destellos de difracción por cada 100 000 px CSS²
+// Tope de dibujo según la gama del dispositivo (solo afecta a pantallas enormes)
+const CAP = { high: 1000, mid: 920, low: 520 };
+
 function buildStars(G) {
   const low = G.quality === 'low';
-  // Densidad por área; en táctiles algo menor (pantalla pequeña y muy cerca del ojo: con
-  // menos estrellas se ve igual de poblado y son cientos de dibujos menos por fotograma)
-  const per = (low ? 2600 : 1500) * (G.touch ? 1.5 : 1);
-  const count = Math.round(Math.max(90, Math.min(low ? 260 : 560, (G.W * G.H) / per)));
+  const area = (G.W * G.H) / 1e5;
+  const cap = Math.min(CAP[G.tier] ?? CAP.mid, low ? 420 : Infinity);
+  const count = Math.round(Math.max(60, Math.min(cap, area * DENSITY[low ? 'low' : 'high'])));
+  // si el tope recorta la cantidad, los destellos se recortan en la misma proporción
+  const kept = count / Math.max(1, area * DENSITY[low ? 'low' : 'high']);
   stars = new Float32Array(count * F);
   const dots = [];
   const glows = [];
   const fl = [];
-  const maxFlares = low ? 6 : 12;
+  const maxFlares = Math.max(2, Math.round(area * FLARES[low ? 'low' : 'high'] * Math.min(1, kept)));
   for (let i = 0; i < count; i++) {
     const o = i * F;
     const layer = i % 3;
@@ -315,7 +329,7 @@ export function warmStarfield(G) {
 // resolución interna (gobernador de rendimiento) se reutiliza y no hay tirón.
 let nebKey = '';
 export function buildStarfield(G) {
-  const key = `${G.W}x${G.H}:${G.quality}`;
+  const key = `${G.W}x${G.H}:${G.quality}:${G.tier}`;
   if (key !== nebKey || !nebula) {
     nebKey = key;
     nebula = buildNebula(G);
@@ -359,10 +373,10 @@ function drawStars(ctx, G, rt, menuMix) {
   //    turbulencia del aire) y, de vez en cuando, un destello breve en el que la estrella
   //    crece y se aclara. Solo drawImage de un sprite de 16 px por estrella.
   ctx.globalCompositeOperation = 'lighter';
-  // En partida en táctiles, los puntos tenues se dibujan uno de cada dos (el cielo de la
-  // partida va atenuado detrás de la acción; los de halo y destello se dibujan todos)
-  const step = G.touch && menuMix < 0.5 ? 2 : 1;
-  for (let j = 0; j < order.length; j += step) {
+  // Todas las estrellas se dibujan también en partida (antes en táctiles solo la mitad de
+  // los puntos: el cielo de móvil y tablet quedaba con la mitad de densidad que en PC).
+  // El coste lo controla la densidad por área y el tope por gama de buildStars.
+  for (let j = 0; j < order.length; j++) {
     const o = order[j] * F;
     starPos(o, G, rt, menuMix, P);
     const ph = stars[o + 3];
