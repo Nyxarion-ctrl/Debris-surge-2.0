@@ -359,66 +359,171 @@ const HIT = {
 };
 
 // ═══ DESTRUCCIÓN FINAL (mismos tiempos que js/game/shipfx.js) ══════════════════════════
-const blast = (t, k = 1) => {
-  boom(t, 85, 1, 0.55 * k);
-  noise(WET, t, 'lowpass', 3200, 90, 1, 0.45 * k, 0.8);
-  noise(DRY, t, 'highpass', 4000, 0, 0.06, 0.3 * k);
-};
+// Cada destrucción suena a SU nave y va sincronizada con su animación (js/game/shipfx.js ·
+// DEATHS: mismos tiempos de cada fase). Ninguna comparte el estallido final.
+const clank = (t, f, vol, pan = 0, d = 0.5) => voice(WET, t, { wave: 'sine', f, fm: [2.76, 3, d * 0.6], d, vol, pan });
 const DEATH = {
+  // ORBITAL RECON (0 · 0,35 · 0,95): la estructura cruje, los mástiles se parten con un
+  // chasquido metálico, la telemetría pita cada vez más rápido y se corta; estalla y los
+  // paneles solares caen tintineando
   breakup(t) {
-    noise(DRY, t, 'bandpass', 1800, 0, 0.2, 0.25);
-    noise(DRY, t + 0.35, 'bandpass', 2400, 0, 0.2, 0.25);
-    blast(t + 0.95);
-    for (let i = 0; i < 4; i++) voice(WET, t + 1 + i * 0.12, { wave: 'sine', f: R(1500, 3000), fm: [2.76, 1.4, 0.2], d: 0.3, vol: 0.05 });
+    tone(WET, t, 'sawtooth', 70, 46, 0.95, 0.05, { flt: ['lowpass', 500, 0, 0, 4], vib: [7, 40] });
+    for (const [k, pan] of [[0, -0.5], [0.35, 0.5]]) {
+      noise(DRY, t + k, 'bandpass', 2600, 900, 0.12, 0.3, 3);
+      clank(t + k, R(380, 520), 0.12, pan, 0.6);
+      noise(DRY, t + k + 0.02, 'highpass', 5000, 0, 0.25, 0.08);
+    }
+    // telemetría: pitidos que se aceleran hasta cortarse
+    for (let i = 0; i < 9; i++) voice(DRY, t + 0.88 * (1 - (1 - i / 9) ** 1.7), { wave: 'square', n: 88, d: 0.04, vol: 0.035, flt: ['lowpass', 3000, 0, 0, 1] });
+    tone(DRY, t + 0.9, 'square', 1320, 300, 0.12, 0.03);
+    // estallido de satélite: seco, de chapa, sin grave enorme
+    boom(t + 0.95, 120, 0.6, 0.5, DRY);
+    noise(WET, t + 0.95, 'bandpass', 1800, 300, 0.8, 0.5, 0.9);
+    noise(DRY, t + 0.95, 'highpass', 3500, 0, 0.08, 0.25);
+    for (let i = 0; i < 9; i++) clank(t + 1.05 + i * R(0.07, 0.14), R(1400, 3200), 0.045, R(-0.8, 0.8), 0.35);
   },
+
+  // PHANTOM WRAITH (0,8): el camuflaje falla — tartamudeo digital cada vez más rápido,
+  // el sonido se «rompe» en bits, y se deshace en un chasquido de datos con un silbido
+  // que se apaga. Sin explosión: un furtivo desaparece
   glitch(t) {
-    for (let i = 0; i < 10; i++) voice(DRY, t + i * 0.075, { wave: 'square', f: R(200, 2400), d: 0.05, vol: 0.05, flt: ['bandpass', 1500, 0, 0, 2] });
-    noise(HALL, t + 0.8, 'highpass', 4000, 0, 0.6, 0.2);
-    tone(HALL, t + 0.8, 'sine', 1800, 200, 0.5, 0.07);
+    noise(HALL, t, 'highpass', 900, 7000, 0.8, 0.07, 1, 0.7);
+    for (let i = 0; i < 14; i++) {
+      const at = 0.76 * (1 - (1 - i / 14) ** 1.8);
+      const f = [220, 440, 1760, 330, 2640, 880][i % 6];
+      voice(DRY, t + at, { wave: 'square', f, f2: f * R(0.5, 2), pt: 0.03, d: 0.035, vol: 0.05, pan: i % 2 ? 0.6 : -0.6, flt: ['bandpass', 1800, 0, 0, 1.5] });
+    }
+    // cortes de «señal» (silencios con zumbido de 50 Hz)
+    for (const k of [0.25, 0.5, 0.68]) voice(DRY, t + k, { wave: 'sawtooth', f: 50, d: 0.06, vol: 0.06, flt: ['lowpass', 400, 0, 0, 1] });
+    // desintegración
+    noise(DRY, t + 0.8, 'highpass', 6000, 0, 0.05, 0.35);
+    for (let i = 0; i < 12; i++) voice(DRY, t + 0.8 + i * 0.025, { wave: 'square', f: R(3000, 9000), d: 0.02, vol: 0.03, pan: R(-1, 1) });
+    tone(HALL, t + 0.8, 'sine', 2400, 120, 0.7, 0.12);
+    boom(t + 0.8, 70, 0.3, 0.3, DRY);
   },
+
+  // ARC TEMPEST (0,3 · 0,6 · 1,0): las bobinas se sobrecargan — zumbido de red que sube,
+  // condensador que chilla, dos descargas de arco, y un pulso PEM que corta todo con un
+  // latigazo eléctrico y deja un zumbido que se apaga
   overload(t) {
-    tone(DRY, t, 'sawtooth', 200, 3200, 1, 0.06, { flt: ['bandpass', 1000, 5000, 1, 4] });
-    for (const k of [0.3, 0.6, 0.8]) noise(DRY, t + k, 'highpass', 3000, 0, 0.1, 0.25);
-    blast(t + 1.0, 0.9);
-    noise(WET, t + 1.0, 'bandpass', 4000, 600, 0.5, 0.25, 2);
+    voice(WET, t, { wave: 'sawtooth', f: 60, f2: 240, pt: 1, d: 1, vol: 0.06, uni: [2, 15], flt: ['lowpass', 600, 2400, 1, 2] });
+    voice(DRY, t, { wave: 'sine', f: 900, f2: 7000, pt: 1, d: 1, vol: 0.035 });
+    for (const [k, pan] of [[0.3, -0.5], [0.6, 0.5]]) {
+      for (let i = 0; i < 5; i++) noise(DRY, t + k + i * 0.018, 'bandpass', R(2500, 6000), 0, 0.03, 0.22, 4, 0.001);
+      voice(DRY, t + k, { wave: 'sawtooth', f: 2800, f2: 200, pt: 0.12, d: 0.14, vol: 0.06, pan });
+    }
+    // PEM
+    noise(DRY, t + 1, 'highpass', 2000, 0, 0.06, 0.5);
+    boom(t + 1, 75, 0.5, 0.35, DRY);
+    voice(WET, t + 1, { wave: 'sawtooth', f: 4000, f2: 40, pt: 0.35, d: 0.45, vol: 0.22, drive: 3 });
+    voice(WET, t + 1, { wave: 'square', f: 120, f2: 30, pt: 0.6, d: 0.7, vol: 0.15, flt: ['lowpass', 1200, 150, 0.6, 1] });
+    for (let i = 0; i < 8; i++) noise(HALL, t + 1.1 + i * R(0.05, 0.12), 'bandpass', R(3000, 7000), 0, 0.02, 0.1, 6, 0.001);
+    voice(HALL, t + 1.05, { wave: 'sine', f: 120, d: 1.4, vol: 0.05, vib: [9, 20] });
   },
+
+  // SOLAR NOVA (1,1): se recalienta — rugido de plasma que crece y se agudiza y una nota
+  // que sube; al llegar al blanco estalla como una pequeña estrella: golpe cálido y grave,
+  // llamarada que se expande y un acorde luminoso que queda brillando
   solarflare(t) {
-    noise(WET, t, 'highpass', 800, 0, 1.1, 0.12, 1, 0.9);
-    tone(WET, t, 'sine', 220, 1760, 1.1, 0.06);
-    blast(t + 1.1, 1.1);
-    [64, 71, 76].forEach((n, i) => bell(t + 1.15 + i * 0.05, n, 1.6, 0.05));
+    noise(WET, t, 'lowpass', 250, 5000, 1.1, 0.16, 1.5, 1.0);
+    voice(WET, t, { wave: 'sawtooth', f: 110, f2: 880, pt: 1.1, d: 1.1, vol: 0.05, uni: [3, 20], flt: ['lowpass', 500, 4000, 1.1, 1], a: 0.8 });
+    boom(t + 1.1, 55, 1.8, 0.6);
+    noise(WET, t + 1.1, 'lowpass', 6000, 200, 1.6, 0.35, 0.7);
+    noise(HALL, t + 1.15, 'bandpass', 1200, 400, 1.4, 0.12, 1, 0.15);
+    pad(t + 1.15, [64, 68, 71, 76], 1.2, 0.03, 'triangle');
+    [76, 83, 88].forEach((n, i) => bell(t + 1.2 + i * 0.09, n, 1.8, 0.04));
   },
+
+  // GOLDEN TITAN (0,2 · 0,55 · 1,15): crucero pesado — sirena de alarma de dos tonos,
+  // los motores revientan uno tras otro (golpe grave saturado), el casco gime, y el
+  // reactor estalla con un trueno largo y grave y chatarra pesada que rebota
   reactor(t) {
-    for (const k of [0.2, 0.55]) { boom(t + k, 110, 0.4, 0.35, DRY); noise(DRY, t + k, 'lowpass', 2000, 0, 0.3, 0.25); }
-    tone(WET, t, 'sawtooth', 60, 30, 1.1, 0.08, { drive: 4 });
-    blast(t + 1.15, 1.25);
+    for (let i = 0; i < 4; i++) voice(DRY, t + i * 0.28, { wave: 'square', n: i % 2 ? 62 : 67, d: 0.26, s: 0.7, dur: 0.22, r: 0.03, vol: 0.035, flt: ['lowpass', 1800, 0, 0, 1] });
+    tone(WET, t, 'sawtooth', 48, 30, 1.15, 0.07, { drive: 4, flt: ['lowpass', 300, 0, 0, 2] });
+    for (const [k, pan] of [[0.2, -0.6], [0.55, 0.6]]) {
+      voice(WET, t + k, { wave: 'sine', f: 90, f2: 30, pt: 0.3, d: 0.45, vol: 0.28, drive: 5, pan });
+      noise(DRY, t + k, 'lowpass', 1500, 200, 0.35, 0.3, 1, 0.002);
+      clank(t + k + 0.05, R(160, 220), 0.1, pan, 0.8);
+    }
+    // núcleo
+    voice(WET, t + 1.15, { wave: 'sine', f: 42, f2: 22, pt: 1.6, d: 2.2, vol: 0.42, drive: 3 });
+    noise(WET, t + 1.15, 'lowpass', 2200, 60, 2.2, 0.32, 0.8);
+    noise(DRY, t + 1.15, 'highpass', 2500, 0, 0.1, 0.25);
+    for (let i = 0; i < 5; i++) clank(t + 1.35 + i * R(0.12, 0.25), R(110, 260), 0.09, R(-0.7, 0.7), 1);
   },
+
+  // AURORA PRISM (0,9): el cristal se tensa — un canto vítreo que sube y vibra, grietas que
+  // crujen cada vez más seguidas, y estalla en esquirlas: un estallido de vidrio brillante
+  // con una lluvia de campanitas que caen por todo el estéreo
   shatter(t) {
-    for (let i = 0; i < 5; i++) noise(DRY, t + i * 0.16, 'bandpass', R(3000, 6000), 0, 0.03, 0.12, 5);
-    noise(HALL, t + 0.9, 'highpass', 5000, 0, 0.8, 0.3);
-    for (let i = 0; i < 7; i++) bell(t + 0.9 + i * 0.03, 84 + ((Math.random() * 12) | 0), 0.9, 0.05);
+    voice(HALL, t, { wave: 'sine', f: 1100, f2: 2300, pt: 0.9, d: 0.9, vol: 0.05, vib: [6, 25], a: 0.3 });
+    voice(HALL, t, { wave: 'sine', f: 1650, f2: 3450, pt: 0.9, d: 0.9, vol: 0.025, a: 0.3 });
+    for (let i = 0; i < 10; i++) noise(DRY, t + 0.05 + 0.82 * (1 - (1 - i / 10) ** 1.8), 'bandpass', R(3500, 7000), 0, 0.02, 0.14, 8, 0.001);
+    noise(DRY, t + 0.9, 'highpass', 3000, 0, 0.18, 0.55);
+    noise(HALL, t + 0.9, 'highpass', 6000, 0, 0.9, 0.18);
+    for (let i = 0; i < 14; i++) voice(HALL, t + 0.92 + i * R(0.03, 0.08), { wave: 'sine', n: 86 + ((Math.random() * 14) | 0), fm: [3.01, 1.5, 0.3], d: R(0.4, 1), vol: 0.05, pan: R(-0.9, 0.9) });
+    boom(t + 0.9, 160, 0.25, 0.15, DRY);
   },
+
+  // SWARM MATRIARCH (0,05 · 1,0): los drones huyen de la nodriza — seis despegues
+  // zumbantes que se reparten por el estéreo y se alejan; el panal queda vacío con una
+  // alarma que pita, y estalla como un hangar: golpe hueco con chapa y eco
   scatter(t) {
-    for (let i = 0; i < 6; i++) tone(DRY, t + 0.05 + i * 0.04, 'sawtooth', 400, 1200, 0.2, 0.03, { flt: ['bandpass', 1400, 0, 0, 2] });
-    blast(t + 1.0);
+    for (let i = 0; i < 6; i++) {
+      const pan = (i % 2 ? 1 : -1) * (0.3 + (i >> 1) * 0.3);
+      voice(DRY, t + 0.05 + i * 0.06, { wave: 'sawtooth', f: 180, f2: 620, pt: 0.25, d: 0.5, vol: 0.035, pan, vib: [28, 40], flt: ['bandpass', 1200, 0, 0, 2] });
+      voice(WET, t + 0.35 + i * 0.06, { wave: 'triangle', f: 620, f2: 380, pt: 0.5, d: 0.55, vol: 0.02, pan: pan * 1.4, vib: [28, 30] });
+    }
+    for (let i = 0; i < 3; i++) voice(DRY, t + 0.45 + i * 0.16, { wave: 'square', n: 81, d: 0.07, vol: 0.035, flt: ['lowpass', 2500, 0, 0, 1] });
+    // hangar
+    boom(t + 1, 95, 0.8, 0.45);
+    noise(WET, t + 1, 'bandpass', 900, 250, 0.9, 0.35, 1.2);
+    voice(HALL, t + 1, { wave: 'sine', f: 240, fm: [1.41, 4, 0.6], d: 1.1, vol: 0.07 });
+    noise(DRY, t + 1, 'highpass', 3000, 0, 0.06, 0.22);
+    for (let i = 0; i < 4; i++) clank(t + 1.15 + i * R(0.08, 0.16), R(600, 1300), 0.05, R(-0.7, 0.7), 0.5);
   },
+
+  // CHRONO BASTION (1,2): el tiempo se detiene — tic-tac que se acelera mientras todo
+  // «se frena» como cinta al pararse; el reloj se rompe con un gong grave, un resorte que
+  // salta y engranajes que tintinean lentos en el aire, con un eco que se congela
   rewind(t) {
-    for (let i = 0; i < 14; i++) tone(DRY, t + 1.2 * (1 - (1 - i / 14) ** 0.6), 'sine', 1900, 0, 0.04, 0.06, { fm: [2.3, 1.5, 0.03] });
-    tone(WET, t + 0.4, 'sawtooth', 300, 40, 0.8, 0.07, { flt: ['lowpass', 2000, 100, 0.8] });
-    bell(t + 1.2, 40, 3, 0.2);
-    noise(HALL, t + 1.2, 'highpass', 5000, 0, 0.8, 0.15);
+    for (let i = 0; i < 16; i++) {
+      const at = 1.2 * (1 - (1 - i / 16) ** 0.6);
+      tone(DRY, t + at, 'sine', i % 2 ? 1900 : 1500, 0, 0.035, 0.06, { fm: [2.3, 1.5, 0.03] });
+    }
+    voice(WET, t + 0.3, { wave: 'sawtooth', f: 330, f2: 25, pt: 0.9, d: 0.9, vol: 0.06, flt: ['lowpass', 2500, 120, 0.9, 1.5], uni: [2, 10] });
+    noise(HALL, t + 0.2, 'bandpass', 3000, 300, 1, 0.06, 2, 0.8);
+    bell(t + 1.2, 38, 3.2, 0.22);
+    bell(t + 1.2, 45, 2.6, 0.08);
+    // resorte que salta
+    voice(WET, t + 1.25, { wave: 'triangle', f: 700, f2: 180, pt: 0.5, d: 0.6, vol: 0.06, vib: [22, 120] });
+    for (let i = 0; i < 7; i++) clank(t + 1.4 + i * R(0.12, 0.28), R(1800, 3600), 0.035, R(-0.8, 0.8), 0.45);
+    noise(HALL, t + 1.2, 'highpass', 5000, 0, 1.2, 0.1, 1, 0.3);
   },
+
+  // QUANTUM VOID (0 → 1,0): implosión — el sonido entero es ABSORBIDO: un viento que crece
+  // y se oscurece hacia dentro y una nota que cae al subgrave; silencio de un instante y
+  // el vacío revienta con un golpe sub profundo y un eco violeta invertido
   collapse(t) {
-    noise(WET, t, 'lowpass', 150, 6000, 1, 0.3, 1, 0.95);
-    tone(WET, t, 'sine', 60, 900, 1, 0.08);
-    boom(t + 1.0, 55, 1.4, 0.7);
-    noise(HALL, t + 1.0, 'lowpass', 2500, 80, 1.2, 0.3);
+    noise(WET, t, 'lowpass', 7000, 120, 0.95, 0.28, 1.2, 0.9);
+    voice(WET, t, { wave: 'sine', f: 420, f2: 32, pt: 0.95, d: 0.95, vol: 0.12, a: 0.6 });
+    voice(WET, t, { wave: 'sine', f: 427, f2: 33, pt: 0.95, d: 0.95, vol: 0.1, a: 0.6 });
+    // golpe del vacío (tras un hueco)
+    voice(WET, t + 1.02, { wave: 'sine', f: 70, f2: 24, pt: 0.9, d: 1.6, vol: 0.75 });
+    voice(HALL, t + 1.02, { wave: 'sawtooth', f: 90, f2: 900, pt: 0.6, d: 0.9, vol: 0.05, flt: ['lowpass', 300, 3000, 0.6, 3], uni: [3, 25] });
+    noise(HALL, t + 1.02, 'bandpass', 400, 2400, 1.2, 0.18, 2, 0.4);
   },
+
+  // SERAPH ASCENDANT (1,3): se eleva en un pilar de luz — coro que sube, aliento de luz y
+  // arpa ascendente; al disolverse, una cascada de campanas y un acorde mayor luminoso.
+  // Sin explosión: asciende
   ascend(t) {
     pad(t, [57, 64, 69, 73, 76], 1.3, 0.035, 'triangle');
-    noise(HALL, t, 'highpass', 3000, 0, 1.3, 0.06, 1, 1.2);
-    [81, 85, 88, 93, 97].forEach((n, i) => bell(t + 1.3 + i * 0.06, n, 2, 0.06));
-    boom(t + 1.3, 70, 1.2, 0.4);
+    voice(HALL, t, { wave: 'noise', flt: ['bandpass', 800, 3200, 1.3, 8], a: 1, d: 0.35, vol: 0.12 });
+    [69, 73, 76, 81, 85, 88, 93].forEach((n, i) => voice(HALL, t + 0.2 + i * 0.15, { wave: 'triangle', n, d: 0.9, vol: 0.05, pan: (i % 2 ? 0.4 : -0.4) }));
+    [81, 85, 88, 93, 97, 100].forEach((n, i) => bell(t + 1.3 + i * 0.07, n, 2.2, 0.07));
+    pad(t + 1.3, [69, 76, 81, 85], 1.6, 0.03, 'sine');
+    boom(t + 1.3, 90, 0.8, 0.18);
   },
 };
 
