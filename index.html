@@ -95,7 +95,7 @@
     <canvas class="boot__sky" id="boot-sky" aria-hidden="true"></canvas>
     <div class="boot__hud" aria-hidden="true">
       <i></i><i></i><i></i><i></i>
-      <p class="boot__tele boot__tele--l">Sector <b>7</b> · Órbita <b>LEO</b><br>Enlace <b id="boot-link">--</b></p>
+      <p class="boot__tele boot__tele--l"><span data-boot="sec">Sector</span> <b>7</b> · <span data-boot="orb">Órbita</span> <b>LEO</b><br><span data-boot="lnk">Enlace</span> <b id="boot-link">--</b></p>
       <p class="boot__tele boot__tele--r">O.R.B.I.T. <b>v2.0</b><br>T+ <b id="boot-clock">00:00.0</b></p>
     </div>
     <div class="boot__in">
@@ -116,10 +116,10 @@
     // Progreso: avanza solo mientras llegan los archivos; main.js marca cada etapa real
     // con window.__boot.step(valor, clave). La barra se mueve suave (interpolada por frame).
     (function () {
-      var L = { es: { k: 'O.R.B.I.T. · Sector 7', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable' },
-        en: { k: 'O.R.B.I.T. · Sector 7', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable' },
-        pt: { k: 'O.R.B.I.T. · Setor 7', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável' },
-        ja: { k: 'O.R.B.I.T. · セクター7', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定' } };
+      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable' },
+        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable' },
+        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável' },
+        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定' } };
       var lang = 'es';
       try { lang = (JSON.parse(localStorage.getItem('ds2:save') || '{}').lang) || (navigator.language || 'es').slice(0, 2); } catch (e) {}
       var T = L[lang] || L.en;
@@ -130,7 +130,7 @@
       var track = fill.parentNode;
       var steps = document.getElementById('boot-steps').children;
       var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
-      q('kicker').textContent = T.k; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
+      q('kicker').textContent = T.k; q('sec').textContent = T.sec; q('orb').textContent = T.orb; q('lnk').textContent = T.lnk; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
       var t0 = performance.now(), stage = 0, shownV = 0;
       // Ritmo de carga constante: la barra sigue una línea de tiempo fija (DUR s con
       // entrada y salida suaves), así la carga dura siempre lo mismo y encaja con el diseño.
@@ -707,7 +707,7 @@
     <div class="hud-achs" data-hud="achs"></div>
     <div class="hud__bottom">
       <div class="energy">
-        <div class="energy__head"><svg class="i"><use href="#i-pulse"/></svg><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd>Space</kbd></span></div>
+        <div class="energy__head"><svg class="i"><use href="#i-pulse"/></svg><span data-i18n="hud.pulse"></span><span class="keys"><kbd data-i18n="hud.click"></kbd><kbd data-i18n="ht.k.space"></kbd></span></div>
         <div class="energy__bar"><i data-hud="energy"></i></div>
       </div>
       <div class="ctrls">
