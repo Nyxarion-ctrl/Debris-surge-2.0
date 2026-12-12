@@ -315,7 +315,7 @@ export default {
   "ht.haz.unstable.tag": "explodes",
   "ht.haz.unstable.d": "Heavy and fused: you can push it safely, but expel it before the fuse runs out. A fast hit sends it into critical countdown: it shakes, beeps and blows within seconds. When it blows it flings everything nearby and hurts you inside its radius.",
   "ht.combo": "Combo & multiplier",
-  "ht.combo.d": "Every piece you absorb or expel adds to the combo if no more than 2.4 s pass. Every 5 combo the score multiplier rises ×0.5 (up to ×6). Milestones are celebrated on screen:",
+  "ht.combo.d": "Every piece you absorb or expel adds to the combo if no more than 2.4 s pass. Every 10 combo the score multiplier rises ×0.5 (up to ×4). Milestones are celebrated on screen:",
   "ht.carom": "Carom: if an expelled piece knocks out others on its way, the chain multiplies the points and recharges your ability.",
   "ht.ability": "Special ability",
   "ht.ability.d": "The SURGE meter fills with every absorb, expel and carom (and completely at x25). When the ⚡ button glows, trigger it: every unit has its own ability.",

@@ -5,51 +5,77 @@
 // goals = [fácil, media, difícil] para las diarias · week = meta semanal.
 // Los textos usan {n} para la meta (es, en, pt y ja).
 
+// group: recolección · combate · técnica · progreso. Las 3 diarias salen de 3 grupos
+// distintos (y las 3 semanales también): nunca tres misiones del mismo tipo.
+// slots: en qué diarias puede salir (0 fácil · 1 media · 2 difícil); [] = solo semanal.
+// Metas calibradas con el puntaje y las oleadas de la v2 (jefe cada 10 oleadas).
+export const MISSION_GROUPS = ['collect', 'combat', 'skill', 'progress'];
+
 export const MISSION_TEMPLATES = [
-  { id: 'absorb', stat: 'absorb', type: 'sum', icon: 'absorb', goals: [60, 150, 300], week: 1200,
+  // ─── RECOLECCIÓN ───────────────────────────────────────────────────────────────
+  { id: 'absorb', group: 'collect', stat: 'absorb', type: 'sum', icon: 'absorb', goals: [60, 150, 300], week: 1200,
     d: { es: 'Absorbe {n} fragmentos', en: 'Absorb {n} fragments', pt: 'Absorva {n} fragmentos', ja: 'デブリを{n}個回収する' } },
-  { id: 'expel', stat: 'expel', type: 'sum', icon: 'expel', goals: [25, 60, 120], week: 450,
-    d: { es: 'Expulsa {n} piezas de la órbita', en: 'Expel {n} pieces from orbit', pt: 'Expulse {n} peças da órbita', ja: '軌道から{n}個排出する' } },
-  { id: 'hazard', stat: 'hazard', type: 'sum', icon: 'toxic', goals: [8, 20, 40], week: 150,
-    d: { es: 'Expulsa {n} peligros (tóxicos, meteoros, cascos o núcleos)', en: 'Expel {n} hazards (toxic, meteors, hulks or cores)', pt: 'Expulse {n} perigos (tóxicos, meteoros, cascos ou núcleos)', ja: '危険物を{n}個排出する（有害物、隕石、船体、コア）' } },
-  { id: 'meteor', stat: 'meteor', type: 'sum', icon: 'meteor', goals: [4, 10, 20], week: 70,
-    d: { es: 'Desvía {n} meteoros antes del impacto', en: 'Deflect {n} meteors before impact', pt: 'Desvie {n} meteoros antes do impacto', ja: '衝突前に隕石を{n}個そらす' } },
-  { id: 'sat', stat: 'satellite', type: 'sum', icon: 'c_satellite', goals: [15, 35, 70], week: 260,
+  { id: 'sat', group: 'collect', stat: 'satellite', type: 'sum', icon: 'c_satellite', goals: [15, 35, 70], week: 260,
     d: { es: 'Absorbe {n} restos de satélite', en: 'Absorb {n} satellite parts', pt: 'Absorva {n} restos de satélite', ja: '衛星の残骸を{n}個回収する' } },
-  { id: 'mil', stat: 'military', type: 'sum', icon: 'c_military', goals: [10, 25, 50], week: 180,
+  { id: 'mil', group: 'collect', stat: 'military', type: 'sum', icon: 'c_military', goals: [10, 25, 50], week: 180,
     d: { es: 'Absorbe {n} piezas militares', en: 'Absorb {n} military pieces', pt: 'Absorva {n} peças militares', ja: '軍事パーツを{n}個回収する' } },
-  { id: 'special', stat: 'special', type: 'sum', icon: 'c_special', goals: [4, 10, 20], week: 70,
+  { id: 'special', group: 'collect', stat: 'special', type: 'sum', icon: 'c_special', goals: [4, 10, 20], week: 70,
     d: { es: 'Absorbe {n} piezas especiales', en: 'Absorb {n} special pieces', pt: 'Absorva {n} peças especiais', ja: 'スペシャルパーツを{n}個回収する' } },
-  { id: 'ancient', stat: 'ancient', type: 'sum', icon: 'c_ancient', goals: [1, 3, 6], week: 20,
+  { id: 'ancient', group: 'collect', stat: 'ancient', type: 'sum', icon: 'c_ancient', goals: [1, 3, 6], week: 20,
     d: { es: 'Recupera {n} reliquias ancestrales', en: 'Recover {n} ancient relics', pt: 'Recupere {n} relíquias ancestrais', ja: '古代の遺物を{n}個回収する' } },
-  { id: 'caroms', stat: 'caroms', type: 'sum', icon: 'carom', goals: [4, 12, 25], week: 90,
-    d: { es: 'Logra {n} carambolas', en: 'Land {n} caroms', pt: 'Consiga {n} carambolas', ja: 'キャロムを{n}回決める' } },
-  { id: 'chain', stat: 'chain', type: 'max', icon: 'carom', goals: [2, 3, 4], week: 5,
-    d: { es: 'Encadena una carambola de {n} piezas', en: 'Chain a {n}-piece carom', pt: 'Encadeie uma carambola de {n} peças', ja: '{n}個連鎖のキャロムを決める' } },
-  { id: 'combo', stat: 'combo', type: 'max', icon: 'combo', goals: [10, 18, 25], week: 35,
-    d: { es: 'Alcanza un combo de x{n} en una partida', en: 'Reach a x{n} combo in one run', pt: 'Alcance um combo x{n} em uma partida', ja: '1回のプレイでx{n}コンボに到達する' } },
-  { id: 'wave', stat: 'wave', type: 'max', icon: 'wave', goals: [3, 5, 8], week: 11,
-    d: { es: 'Llega a la oleada {n} en una partida', en: 'Reach wave {n} in one run', pt: 'Chegue à onda {n} em uma partida', ja: '1回のプレイでウェーブ{n}に到達する' } },
-  { id: 'score', stat: 'score', type: 'max', icon: 'score', goals: [2000, 6000, 12000], week: 25000,
-    d: { es: 'Consigue {n} puntos en una partida', en: 'Score {n} points in one run', pt: 'Faça {n} pontos em uma partida', ja: '1回のプレイで{n}ポイント獲得する' } },
-  { id: 'total', stat: 'total', type: 'sum', icon: 'record', goals: [5000, 15000, 40000], week: 150000,
-    d: { es: 'Suma {n} puntos entre todas tus partidas', en: 'Score {n} points across all your runs', pt: 'Some {n} pontos entre todas as partidas', ja: '全プレイ合計で{n}ポイント獲得する' } },
-  { id: 'games', stat: 'games', type: 'sum', icon: 'games', goals: [3, 5, 8], week: 30,
-    d: { es: 'Juega {n} partidas', en: 'Play {n} runs', pt: 'Jogue {n} partidas', ja: '{n}回プレイする' } },
-  { id: 'ability', stat: 'ability', type: 'sum', icon: 'ability', goals: [2, 5, 10], week: 40,
-    d: { es: 'Activa tu habilidad especial {n} veces', en: 'Trigger your special ability {n} times', pt: 'Ative sua habilidade especial {n} vezes', ja: '特殊アビリティを{n}回発動する' } },
-  { id: 'power', stat: 'power', type: 'sum', icon: 'power', goals: [3, 6, 12], week: 45,
+  { id: 'legend', group: 'collect', stat: 'legendary', type: 'sum', icon: 'c_legendary', goals: [1, 1, 1], slots: [2], week: 4,
+    d: { es: 'Absorbe {n} piezas legendarias', en: 'Absorb {n} legendary pieces', pt: 'Absorva {n} peças lendárias', ja: '伝説のパーツを{n}個回収する' } },
+  { id: 'power', group: 'collect', stat: 'power', type: 'sum', icon: 'power', goals: [3, 6, 12], week: 45,
     d: { es: 'Recoge {n} mejoras', en: 'Collect {n} power-ups', pt: 'Colete {n} melhorias', ja: 'パワーアップを{n}個取る' } },
-  { id: 'clean', stat: 'clean', type: 'sum', icon: 'clean', goals: [1, 3, 6], week: 20,
-    d: { es: 'Deja la órbita limpia {n} veces', en: 'Leave the orbit clean {n} times', pt: 'Deixe a órbita limpa {n} vezes', ja: '軌道を{n}回きれいにする' } },
-  { id: 'blitz', stat: 'blitz', type: 'sum', icon: 'blitz', goals: [1, 2, 4], week: 12,
-    d: { es: 'Juega {n} partidas en modo Blitz', en: 'Play {n} Blitz runs', pt: 'Jogue {n} partidas no modo Blitz', ja: 'ブリッツモードを{n}回プレイする' } },
-  { id: 'caos', stat: 'caosWave', type: 'max', icon: 'chaos', goals: [2, 4, 6], week: 8,
-    d: { es: 'Llega a la oleada {n} en modo Caos', en: 'Reach wave {n} in Chaos mode', pt: 'Chegue à onda {n} no modo Caos', ja: 'カオスモードでウェーブ{n}に到達する' } },
-  { id: 'bigpulse', stat: 'bigPulse', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
+  // ─── COMBATE ───────────────────────────────────────────────────────────────────
+  { id: 'expel', group: 'combat', stat: 'expel', type: 'sum', icon: 'expel', goals: [25, 60, 120], week: 450,
+    d: { es: 'Expulsa {n} piezas de la órbita', en: 'Expel {n} pieces from orbit', pt: 'Expulse {n} peças da órbita', ja: '軌道から{n}個排出する' } },
+  { id: 'hazard', group: 'combat', stat: 'hazard', type: 'sum', icon: 'toxic', goals: [8, 20, 40], week: 150,
+    d: { es: 'Expulsa {n} peligros (tóxicos, meteoros, cascos o núcleos)', en: 'Expel {n} hazards (toxic, meteors, hulks or cores)', pt: 'Expulse {n} perigos (tóxicos, meteoros, cascos ou núcleos)', ja: '危険物を{n}個排出する（有害物、隕石、船体、コア）' } },
+  { id: 'meteor', group: 'combat', stat: 'meteor', type: 'sum', icon: 'meteor', goals: [5, 12, 25], week: 90,
+    d: { es: 'Desvía {n} meteoros antes del impacto', en: 'Deflect {n} meteors before impact', pt: 'Desvie {n} meteoros antes do impacto', ja: '衝突前に隕石を{n}個そらす' } },
+  { id: 'toxic', group: 'combat', stat: 'toxic', type: 'sum', icon: 'toxic', goals: [4, 10, 20], week: 75,
+    d: { es: 'Expulsa {n} residuos tóxicos', en: 'Expel {n} toxic hazards', pt: 'Expulse {n} resíduos tóxicos', ja: '有毒物を{n}個排出する' } },
+  { id: 'hulk', group: 'combat', stat: 'hulk', type: 'sum', icon: 'hulk', goals: [1, 2, 4], slots: [1, 2], week: 12,
+    d: { es: 'Rompe o expulsa {n} cascos pesados', en: 'Break or expel {n} heavy hulks', pt: 'Quebre ou expulse {n} cascos pesados', ja: '重い残骸を{n}個破壊または排出する' } },
+  { id: 'core', group: 'combat', stat: 'unstable', type: 'sum', icon: 'unstable', goals: [1, 2, 3], slots: [1, 2], week: 8,
+    d: { es: 'Expulsa {n} núcleos inestables antes de que estallen', en: 'Expel {n} unstable cores before they blow', pt: 'Expulse {n} núcleos instáveis antes que explodam', ja: '不安定コアを爆発前に{n}個排出する' } },
+  { id: 'caroms', group: 'combat', stat: 'caroms', type: 'sum', icon: 'carom', goals: [4, 12, 25], week: 90,
+    d: { es: 'Logra {n} carambolas', en: 'Land {n} caroms', pt: 'Consiga {n} carambolas', ja: 'キャロムを{n}回決める' } },
+  { id: 'chain', group: 'combat', stat: 'chain', type: 'max', icon: 'carom', goals: [2, 3, 4], week: 5,
+    d: { es: 'Encadena una carambola de {n} piezas', en: 'Chain a {n}-piece carom', pt: 'Encadeie uma carambola de {n} peças', ja: '{n}個連鎖のキャロムを決める' } },
+  { id: 'bigpulse', group: 'combat', stat: 'bigPulse', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
     d: { es: 'Lanza {n} pulsos que golpeen 3 piezas o más', en: 'Fire {n} pulses that hit 3+ pieces', pt: 'Dispare {n} pulsos que atinjam 3+ peças', ja: '3個以上に当たるパルスを{n}回撃つ' } },
-  { id: 'minutes', stat: 'minutes', type: 'sum', icon: 'time', goals: [5, 12, 25], week: 120,
+  // ─── TÉCNICA ───────────────────────────────────────────────────────────────────
+  { id: 'combo', group: 'skill', stat: 'combo', type: 'max', icon: 'combo', goals: [10, 20, 30], week: 40,
+    d: { es: 'Alcanza un combo de x{n} en una partida', en: 'Reach a x{n} combo in one run', pt: 'Alcance um combo x{n} em uma partida', ja: '1回のプレイでx{n}コンボに到達する' } },
+  { id: 'mult', group: 'skill', stat: 'mult', type: 'max', icon: 'mult', goals: [2, 3, 4], week: 4,
+    d: { es: 'Sube el multiplicador de puntos a ×{n}', en: 'Raise the score multiplier to ×{n}', pt: 'Suba o multiplicador de pontos para ×{n}', ja: 'スコア倍率を×{n}まで上げる' } },
+  { id: 'ability', group: 'skill', stat: 'ability', type: 'sum', icon: 'ability', goals: [2, 5, 10], week: 40,
+    d: { es: 'Activa tu habilidad especial {n} veces', en: 'Trigger your special ability {n} times', pt: 'Ative sua habilidade especial {n} vezes', ja: '特殊アビリティを{n}回発動する' } },
+  { id: 'clean', group: 'skill', stat: 'clean', type: 'sum', icon: 'clean', goals: [1, 3, 6], week: 20,
+    d: { es: 'Deja la órbita limpia {n} veces', en: 'Leave the orbit clean {n} times', pt: 'Deixe a órbita limpa {n} vezes', ja: '軌道を{n}回きれいにする' } },
+  { id: 'hitless', group: 'skill', stat: 'hitless', type: 'max', icon: 'shield', goals: [3, 5, 8], week: 10,
+    d: { es: 'Llega a la oleada {n} sin perder ninguna vida', en: 'Reach wave {n} without losing a life', pt: 'Chegue à onda {n} sem perder nenhuma vida', ja: 'ノーミスでウェーブ{n}に到達する' } },
+  // ─── PROGRESO ──────────────────────────────────────────────────────────────────
+  { id: 'wave', group: 'progress', stat: 'wave', type: 'max', icon: 'wave', goals: [3, 6, 9], week: 12,
+    d: { es: 'Llega a la oleada {n} en una partida', en: 'Reach wave {n} in one run', pt: 'Chegue à onda {n} em uma partida', ja: '1回のプレイでウェーブ{n}に到達する' } },
+  { id: 'boss', group: 'progress', stat: 'boss', type: 'sum', icon: 'crown', goals: [1, 1, 1], slots: [2], week: 3,
+    d: { es: 'Derrota {n} oleadas jefe', en: 'Defeat {n} boss waves', pt: 'Derrote {n} ondas chefe', ja: 'ボスウェーブを{n}回撃破する' } },
+  { id: 'repair', group: 'progress', stat: 'repair', type: 'sum', icon: 'heart', goals: [1, 1, 1], slots: [], week: 3,
+    d: { es: 'Repara tu nave {n} veces tras vencer a un jefe', en: 'Repair your ship {n} times after beating a boss', pt: 'Repare sua nave {n} vezes após vencer um chefe', ja: 'ボス撃破後に機体を{n}回修理する' } },
+  { id: 'score', group: 'progress', stat: 'score', type: 'max', icon: 'score', goals: [2500, 6000, 12000], week: 30000,
+    d: { es: 'Consigue {n} puntos en una partida', en: 'Score {n} points in one run', pt: 'Faça {n} pontos em uma partida', ja: '1回のプレイで{n}ポイント獲得する' } },
+  { id: 'total', group: 'progress', stat: 'total', type: 'sum', icon: 'record', goals: [6000, 15000, 35000], week: 120000,
+    d: { es: 'Suma {n} puntos entre todas tus partidas', en: 'Score {n} points across all your runs', pt: 'Some {n} pontos entre todas as partidas', ja: '全プレイ合計で{n}ポイント獲得する' } },
+  { id: 'games', group: 'progress', stat: 'games', type: 'sum', icon: 'games', goals: [3, 5, 8], week: 30,
+    d: { es: 'Juega {n} partidas', en: 'Play {n} runs', pt: 'Jogue {n} partidas', ja: '{n}回プレイする' } },
+  { id: 'minutes', group: 'progress', stat: 'minutes', type: 'sum', icon: 'time', goals: [5, 12, 25], week: 120,
     d: { es: 'Vuela {n} minutos', en: 'Fly for {n} minutes', pt: 'Voe por {n} minutos', ja: '{n}分間飛行する' } },
+  { id: 'blitz', group: 'progress', stat: 'blitz', type: 'sum', icon: 'blitz', goals: [1, 2, 4], week: 12,
+    d: { es: 'Juega {n} partidas en modo Blitz', en: 'Play {n} Blitz runs', pt: 'Jogue {n} partidas no modo Blitz', ja: 'ブリッツモードを{n}回プレイする' } },
+  { id: 'caos', group: 'progress', stat: 'caosWave', type: 'max', icon: 'chaos', goals: [2, 4, 6], week: 10,
+    d: { es: 'Llega a la oleada {n} en modo Caos', en: 'Reach wave {n} in Chaos mode', pt: 'Chegue à onda {n} no modo Caos', ja: 'カオスモードでウェーブ{n}に到達する' } },
 ];
 
 export const MISSION_BY_ID = Object.fromEntries(MISSION_TEMPLATES.map((m) => [m.id, m]));
@@ -60,8 +86,8 @@ export const MISSION_BY_ID = Object.fromEntries(MISSION_TEMPLATES.map((m) => [m.
 // Con eso: Recluta el primer día completo, Piloto en ~3 días, Piloto veterano en ~1 semana,
 // Capitán en ~2,5 semanas, Comandante en ~6 y Leyenda orbital en ~3 meses y medio.
 export const XP = { day: [50, 80, 120], week: [300, 400, 500], dailyBonus: 80, weeklyBonus: 300 };
-// XP de vuelo por partida: 1 cada 350 puntos, máximo 40
-export const RUN_XP = { per: 350, max: 40 };
+// XP de vuelo por partida: 1 cada 300 puntos, máximo 50 (≈ hasta la oleada 8)
+export const RUN_XP = { per: 300, max: 50 };
 
 // Rangos de piloto (XP mínima). Insignia: nº de galones y color. Cada salto pide algo más
 // que el anterior: 300 · 700 · 1.200 · 1.800 · 2.500 · 3.500 · 4.500 · 5.500 · 7.000 · 9.000

@@ -2,10 +2,10 @@
 // Escucha los mismos eventos que los logros. Guarda en save.mis (xp + medidas s) y en
 // save.runs (mejores partidas por modo, como texto compacto).
 import { on as onEvent, emit } from '../core/events.js';
-import { MISSION_TEMPLATES, MISSION_BY_ID, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
+import { MISSION_TEMPLATES, MISSION_BY_ID, MISSION_GROUPS, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
-const KINDS = new Set(['satellite', 'military', 'special', 'ancient']);
+const KINDS = new Set(['satellite', 'military', 'special', 'ancient', 'legendary']);
 const DAY = 86400000;
 const TOP = 10; // partidas guardadas por modo
 
@@ -32,27 +32,44 @@ function rnd(seed) {
   };
 }
 
-// Elige plantillas distintas de forma estable para un periodo
-function pick(seed, n, avoid = []) {
-  const r = rnd(seed);
-  const pool = MISSION_TEMPLATES.filter((m) => !avoid.includes(m.id));
-  const out = [];
-  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0].id);
-  return out;
+// Plantilla estable (misma semilla → misma misión) de un grupo, apta para la ranura
+// (slot 0 fácil · 1 media · 2 difícil · -1 semanal) y sin repetir las de `avoid`
+const fits = (m, slot) => (slot < 0 ? m.week != null : (m.slots ?? [0, 1, 2]).includes(slot));
+function pickIn(r, group, slot, avoid) {
+  const pool = MISSION_TEMPLATES.filter((m) => m.group === group && fits(m, slot) && !avoid.includes(m.id));
+  return pool.length ? pool[Math.floor(r() * pool.length)].id : null;
+}
+// 3 grupos distintos (de los 4), en orden estable para el periodo
+function groups(r) {
+  const g = [...MISSION_GROUPS];
+  for (let i = g.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [g[i], g[j]] = [g[j], g[i]];
+  }
+  return g.slice(0, 3);
 }
 
 function dailyIds() {
   const d = S.day;
   const wk = weeklyIds(); // las diarias no repiten las de la semana
-  const base = pick(d * 7919 + 13, 3, wk);
+  const r = rnd(d * 7919 + 13);
+  const gs = groups(r);
+  const base = [];
+  gs.forEach((g, i) => base.push(pickIn(r, g, i, [...base, ...wk]) ?? pickIn(r, g, i, base)));
+  // «Cambiar»: otra misión del MISMO grupo y la misma dificultad
   return base.map((id, i) => {
     const k = S[`ro${i}`] ?? 0;
     if (!k) return id;
     const others = base.filter((_, j) => j !== i);
-    return pick(d * 104729 + i * 131 + k * 977, 1, [...others, id, ...wk])[0];
+    return pickIn(rnd(d * 104729 + i * 131 + k * 977), gs[i], i, [...others, id, ...wk]) ?? id;
   });
 }
-const weeklyIds = () => pick(S.week * 6151 + 7, 3);
+function weeklyIds() {
+  const r = rnd(S.week * 6151 + 7);
+  const out = [];
+  for (const g of groups(r)) out.push(pickIn(r, g, -1, out));
+  return out;
+}
 
 // Lista de misiones activas con su estado
 export function missionList() {
@@ -113,6 +130,13 @@ export function initMissions(game, saveData, saveFn) {
     save.mis.v2 = 1;
     persist();
   }
+  // Misiones v3 (grupos, nuevas plantillas y puntaje nuevo): el progreso del día y de la
+  // semana en curso pertenecía a otras misiones → se empieza de cero (la XP no se toca)
+  if (!save.mis.v3) {
+    for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db|w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
+    save.mis.v3 = 1;
+    persist();
+  }
   roll();
   // Historial: si aún no hay partidas guardadas, el mejor puntaje previo cuenta como una
   if (!save.runs.length) {
@@ -128,8 +152,14 @@ export function initMissions(game, saveData, saveFn) {
     if (!playing()) return;
     add('expel');
     if (HAZ.has(e.kind)) add('hazard');
-    if (e.kind === 'meteor') add('meteor');
+    if (e.kind === 'meteor' || e.kind === 'toxic' || e.kind === 'unstable' || e.kind === 'hulk') add(e.kind);
   });
+  // casco partido (a embestidas, por choque o con una habilidad)
+  on('hulkBreak', () => playing() && add('hulk'));
+  on('comboMult', (m) => playing() && best('mult', m));
+  on('bossDown', () => playing() && add('boss'));
+  on('repaired', () => playing() && add('repair'));
+  on('hit', () => { hitRun = true; });
   on('carom', (e) => {
     if (!playing()) return;
     add('caroms');
@@ -144,13 +174,16 @@ export function initMissions(game, saveData, saveFn) {
     if (!playing()) return;
     best('wave', e.n);
     if (G.mode === 'caos') best('caosWave', e.n);
+    if (!hitRun && !G.modeCfg.time) best('hitless', e.n);
   });
 }
 
 let lastScore = 0;
+let hitRun = false;
 export function beginRunMissions() {
   lastScore = 0;
   runXp = 0;
+  hitRun = false;
 }
 
 export function tickMissions(dt) {

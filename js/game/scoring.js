@@ -109,8 +109,10 @@ export function onDestroy(G, d) {
   else if (d.type.fuse) detonate(G, d);
 }
 
+// Órbita limpia: premio FIJO por oleada (el multiplicador de combo no lo infla)
 export function onClean(G) {
-  const pts = award(G, B.score.cleanBonus * G.wave.n);
+  const pts = Math.round(B.score.cleanBonus * G.wave.n * mod(G, 'score'));
+  G.score += pts;
   emit('clean', { pts });
 }
 

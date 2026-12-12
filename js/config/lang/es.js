@@ -315,7 +315,7 @@ export default {
   "ht.haz.unstable.tag": "estalla",
   "ht.haz.unstable.d": "Pesado y con mecha: puedes empujarlo sin daño, pero expúlsalo antes de que se agote. Un choque rápido lo pone en cuenta crítica: tiembla, pita y estalla en segundos. Al estallar lanza todo lo cercano y te daña si estás dentro de su radio.",
   "ht.combo": "Combo y multiplicador",
-  "ht.combo.d": "Cada pieza absorbida o expulsada suma al combo si no dejas pasar más de 2,4 s. Cada 5 de combo el multiplicador de puntos sube ×0,5 (hasta ×6). Los hitos se celebran en pantalla:",
+  "ht.combo.d": "Cada pieza absorbida o expulsada suma al combo si no dejas pasar más de 2,4 s. Cada 10 de combo el multiplicador de puntos sube ×0,5 (hasta ×4). Los hitos se celebran en pantalla:",
   "ht.carom": "Carambola: si una pieza expulsada golpea a otras al salir, la cadena multiplica los puntos y recarga tu habilidad.",
   "ht.ability": "Habilidad especial",
   "ht.ability.d": "El medidor SURGE se llena con cada absorción, expulsión y carambola (y del todo al llegar a x25). Cuando el botón ⚡ brilla, actívalo: cada unidad tiene una habilidad propia.",

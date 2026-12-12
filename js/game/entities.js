@@ -51,7 +51,7 @@ export const TYPES = {
   hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, hits: 3, color: '#a78bfa', minWave: 2, designs: 8, animV: HULK_ANIM },
   // Fragmento de casco (no aparece solo: sale al partir un casco a embestidas). Recolectable;
   // variante = diseño del casco × 3 + pieza (art/hulkfrag.js)
-  hulk_frag: { id: 'hulk_frag', r: 0.029 * FRAG_K, esMax: 1.15, mass: 0.7, pts: 45, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,
+  hulk_frag: { id: 'hulk_frag', r: 0.029 * FRAG_K, esMax: 1.15, mass: 0.7, pts: 20, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,
     designs: HULKS.length * FRAG_N, animV: HULKS.flatMap((_, v) => Array.from({ length: FRAG_N }, (__, k) => fragAnim(v, k))) },
   unstable: { id: 'unstable', r: 0.0205, esMax: 1.15, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
   // Mejoras (6), cada una con forma propia (js/game/art/powerups.js), animación y baliza de

@@ -315,7 +315,7 @@ export default {
   "ht.haz.unstable.tag": "explode",
   "ht.haz.unstable.d": "Pesado e com pavio: pode empurrá-lo sem dano, mas expulse-o antes que o pavio acabe. Uma batida rápida o coloca em contagem crítica: treme, apita e explode em segundos. Ao explodir, lança tudo por perto e causa dano se você estiver no raio.",
   "ht.combo": "Combo e multiplicador",
-  "ht.combo.d": "Cada peça absorvida ou expulsa soma ao combo se não passarem mais de 2,4 s. A cada 5 de combo o multiplicador sobe ×0,5 (até ×6). Os marcos são celebrados na tela:",
+  "ht.combo.d": "Cada peça absorvida ou expulsa soma ao combo se não passarem mais de 2,4 s. A cada 10 de combo o multiplicador sobe ×0,5 (até ×4). Os marcos são celebrados na tela:",
   "ht.carom": "Carambola: se uma peça expulsa derruba outras no caminho, a cadeia multiplica os pontos e recarrega sua habilidade.",
   "ht.ability": "Habilidade especial",
   "ht.ability.d": "O medidor SURGE enche a cada absorção, expulsão e carambola (e por completo em x25). Quando o botão ⚡ brilhar, ative: cada unidade tem a sua habilidade.",

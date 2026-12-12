@@ -118,7 +118,7 @@ export const SKINS = [
     charge: 0.75,
     ability: { id: 'singularity', dur: 3.5, radius: 0.5, pull: 2.6, eat: 0.05 },
     death: 'collapse', voice: 'quantum', trail: 'warp',
-    req: [{ kind: 'blitz', n: 40000 }],
+    req: [{ kind: 'blitz', n: 8000 }],
   },
   {
     id: 'titan', name: 'Golden Titan', cls: 'ship', rarity: 'legendary', model: 'titan',
@@ -140,7 +140,7 @@ export const SKINS = [
     charge: 0.7,
     ability: { id: 'constellation', dur: 6.5, nodes: 7, ring: 0.26, spin: 0.42, rise: 0.6, lift: 1.05 },
     death: 'ascend', voice: 'seraph', trail: 'feathers',
-    req: [{ kind: 'skins', n: 9 }, { kind: 'score', n: 150000 }, { kind: 'games', n: 60 }],
+    req: [{ kind: 'skins', n: 9 }, { kind: 'score', n: 30000 }, { kind: 'games', n: 60 }],
   },
 ];
 

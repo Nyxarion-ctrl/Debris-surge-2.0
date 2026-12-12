@@ -26,12 +26,16 @@ export const BALANCE = Object.freeze({
     scale: { cMin: 0.55, cMax: 1.5, speedK: 0.35, speedMax: 0.3, massExp: 0.65, maxDv: 1.15, hulkHit: 0.34 },
   },
 
-  combo: { window: 2.4, step: 5, multStep: 0.5, multMax: 6, expelGain: 2 },
+  // multiplicador: +0,5 cada 10 de combo, hasta ×4 (antes cada 5, hasta ×6: inflaba todo)
+  combo: { window: 2.4, step: 10, multStep: 0.5, multMax: 4, expelGain: 2 },
   // Hitos de combo (x5…x25; después cada 25 repite el nivel máximo)
   milestones: [5, 10, 15, 20, 25],
   // Medidor SURGE: se llena jugando bien y dispara la habilidad de la nave
   surge: { absorb: 0.022, expel: 0.055, carom: 0.04, decay: 0.03 },
-  score: { expelMul: 2, chainBonus: 0.5, cleanBonus: 400 },
+  // PUNTAJE (scoring.js). Recoger es la base; desviar un peligro vale unas 4 piezas.
+  // cleanBonus: por oleada limpia, ×n.º de oleada, FIJO (no lo multiplica el combo).
+  // Referencia (sin golpes): oleada 5 ≈ 8.000 pts · 10 ≈ 30.000 · 20 ≈ 110.000
+  score: { expelMul: 2, chainBonus: 0.5, cleanBonus: 150 },
 
   spawn: { speed: 0.26, speedJitter: 0.08, tangential: 0.12, meteorSpeed: 0.3 },
   waves: {
@@ -46,12 +50,13 @@ export const BALANCE = Object.freeze({
     // OLEADA DE JEFE cada `every` oleadas (10, 20, 30…). Composición controlada por jefe k
     // (1.º, 2.º…): [base, +por jefe, tope]. Se lanza por tramos: entre cada pesado van
     // meteoros, tóxicos y piezas; termina cuando no queda ninguna amenaza (o a los `clear` s).
-    //  Jefe 1: 9 meteoros · 6 tóxicos · 1 casco · 1 núcleo · 10 piezas · 1 mejora
-    //  Jefe 2: 12 · 8 · 2 · 2 · 12 · 1   Jefe 3: 15 · 10 · 3 · 2 · 14 · 1   Jefe 4: 18 · 12 · 4 · 3
-    //  (siempre más peligros que la oleada normal de tope, 20, y además los pesados)
+    //  Jefe 1: 9 meteoros · 6 tóxicos · 2 cascos · 2 núcleos · 10 piezas · 1 mejora
+    //  Jefe 2: 12 · 8 · 3 · 3 · 12 · 1   Jefe 3: 15 · 10 · 4 · 4 · 14 · 1   Jefe 4: 18 · 12 · 5 · 5
+    //  Desde el 5.º: 18 · 12 · 6 · 5 (tope). Siempre más peligros que la oleada normal de
+    //  tope (20) y además los pesados, separados entre sí por tramos de piezas.
     boss: {
       every: 10,
-      comp: { meteor: [9, 3, 18], toxic: [6, 2, 12], hulk: [1, 1, 4], unstable: [1, 0.5, 3], collect: [10, 2, 18], pu: [1, 0, 1] },
+      comp: { meteor: [9, 3, 18], toxic: [6, 2, 12], hulk: [2, 1, 6], unstable: [2, 1, 5], collect: [10, 2, 18], pu: [1, 0, 1] },
       warn: 3, // s de aviso antes del jefe (sin goteo de piezas)
       clear: 30, // s máximos esperando a que se resuelvan las amenazas tras lanzarlo todo
       // FASE DE RECUPERACIÓN tras cada jefe: `rest` s sin ninguna aparición nueva
@@ -60,7 +65,7 @@ export const BALANCE = Object.freeze({
       // se cierra la última herida. Con las vidas completas: bonus·k puntos.
       repairEvery: 1, // cada cuántos jefes hay reparación (1 = siempre)
       repairDur: 3.2,
-      bonus: 2500,
+      bonus: 1500,
     },
     // RITMO por plataforma. move: aumento de velocidad de desplazamiento por oleada (tope
     // moveMax) · spawn: aumento del ritmo de aparición por oleada (tope spawnMax).

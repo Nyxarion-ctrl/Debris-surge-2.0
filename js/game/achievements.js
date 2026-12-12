@@ -33,6 +33,7 @@ const freshRun = () => ({
   hitless: 0, lastLife: 0, surgeX25: 0, multMax: 0, overloadSurvive: 0, zeroSat: 0, speedrun: 0,
   runMinutes: 0, runCats: 0, catMask: 0, puTrio: 0, puSet: new Set(), pacifist: 0, rPulses: 0,
   caosClean: 0, shieldSave: 0, record: 0, hit: false, overloaded: false, lastDist: 0,
+  rBosses: 0, bossFlawless: 0, bossCaos: 0, bossHit: false,
 });
 
 // Valor actual de una medida
@@ -78,8 +79,15 @@ export function initAchievements(game, saveData, saveFn) {
   G = game;
   save = saveData;
   persist = saveFn;
-  done = new Set(save.ach.done);
   life = save.ach.s;
+  // Logros revisados (metas nuevas): se quitan los que ya no existen y los «de una partida»
+  // cuya mejor marca guardada ya cumple la meta nueva se conceden sin aviso
+  const valid = new Set(ACHIEVEMENTS.map((a) => a.id));
+  save.ach.done = save.ach.done.filter((id) => valid.has(id));
+  for (const a of ACHIEVEMENTS) {
+    if (a.scope === 'run' && a.stat !== 'meta' && !save.ach.done.includes(a.id) && (life[`best_${a.stat}`] ?? 0) >= a.goal) save.ach.done.push(a.id);
+  }
+  done = new Set(save.ach.done);
   run = freshRun();
   syncUnits();
   // Revisión completa al arrancar (p. ej. metas ya cumplidas en guardados anteriores)
@@ -156,10 +164,24 @@ export function initAchievements(game, saveData, saveFn) {
     addL('clean');
     if (G.mode === 'caos') maxR('caosClean', 1);
   });
-  on('hit', () => { run.hit = true; });
+  on('hit', () => {
+    run.hit = true;
+    run.bossHit = true;
+  });
+  // Oleadas jefe: el golpe solo cuenta para «sin un rasguño» si es durante el jefe
+  on('bossDown', () => {
+    if (!playing()) return;
+    addL('bosses');
+    maxR('rBosses', run.rBosses + 1);
+    if (!run.bossHit) maxR('bossFlawless', 1);
+    if (G.mode === 'caos') maxR('bossCaos', 1);
+  });
+  on('repaired', () => playing() && addL('repairs'));
+  on('hulkBreak', () => playing() && addL('hulk'));
   on('overload', () => { run.overloaded = true; });
   on('wave', (e) => {
     if (!playing()) return;
+    if (e.boss && e.phase === 'calm') run.bossHit = false;
     maxR('wave', e.n);
     if (G.mode === 'caos') maxR('caosWave', e.n);
     if (!run.hit) maxR('hitless', e.n);
