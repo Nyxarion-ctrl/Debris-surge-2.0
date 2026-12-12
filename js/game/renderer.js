@@ -5,6 +5,7 @@ import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js
 import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
+import { createGLBatch } from './gl/batch.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
@@ -41,9 +42,85 @@ const ABILITY_VIEW = {
 };
 let VIEW_G = null;
 
-export function createRenderer(canvas, G) {
+export function createRenderer(canvas, G, { gl = true } = {}) {
   VIEW_G = G;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const base = canvas.getContext('2d', { alpha: false });
+  // Contexto activo para world()/place(): el 2D de fondo, la capa WebGL o la capa 2D superior
+  let cx = base;
+
+  // ── Capa WebGL (gl/batch.js) ────────────────────────────────────────────────────────
+  // Las imágenes de las piezas (sprites, estelas de meteoros, resplandores y luces animadas)
+  // se dibujan por lotes desde un atlas en un lienzo WebGL fuera de la página, que se pega
+  // en #game justo en su lugar del orden de dibujo. Así todo lo que va encima (trazos,
+  // nave, partículas, brillos aditivos) se sigue mezclando sobre las piezas como antes.
+  // Sin WebGL (o con ?gl=0, o si el navegador pierde el contexto) se dibuja como siempre.
+  let gb = null;
+  let glCanvas = null;
+  if (gl && !/[?&]gl=0\b/.test(location.search)) {
+    glCanvas = document.createElement('canvas');
+    gb = createGLBatch(glCanvas);
+    if (!gb) glCanvas = null;
+  }
+  // Elección automática: cada GPU/navegador es distinto, así que en la primera partida de
+  // este dispositivo se miden ambos caminos alternándolos (se ven idénticos, el jugador no
+  // nota el cambio) y se queda el más rápido. La elección se guarda; ?gl=1 la repite.
+  const PICK = 'ds2:render:v1';
+  let pick = null;
+  try {
+    pick = /[?&]gl=1\b/.test(location.search) ? null : localStorage.getItem(PICK);
+  } catch {
+    pick = null;
+  }
+  let useGL = !!gb;
+  if (gb && pick === '2d') dropGL();
+  G.renderer = gb ? 'webgl' : '2d';
+  function dropGL() {
+    gb = glCanvas = null;
+    useGL = false;
+    G.renderer = '2d';
+  }
+  function setGL(on) {
+    useGL = on;
+  }
+  // Prueba: 120 fotogramas de calentamiento y luego 6 tramos de 40 alternando WebGL / 2D
+  const T = { last: 0, f: 0, s: [[], []] };
+  const WARM = 120;
+  const WIN = 40;
+  function trial() {
+    if (G.phase !== 'playing') {
+      T.last = 0;
+      return;
+    }
+    const now = performance.now();
+    const dt = T.last ? now - T.last : 0;
+    T.last = now;
+    if (!dt || dt > 100) return; // pestaña oculta, carga, pausa: no cuenta
+    const k = T.f++ - WARM;
+    if (k < 0) return;
+    const w = Math.floor(k / WIN);
+    if (w >= 6) {
+      const avg = (a) => {
+        a.sort((x, y) => x - y);
+        a.length = Math.ceil(a.length * 0.95);
+        return a.reduce((x, y) => x + y, 0) / a.length;
+      };
+      const gms = avg(T.s[0]);
+      const cms = avg(T.s[1]);
+      pick = cms < gms * 0.92 ? '2d' : 'webgl';
+      try {
+        localStorage.setItem(PICK, pick);
+      } catch {
+        // sin almacenamiento: se repetirá la prueba la próxima vez
+      }
+      console.info(`[render] WebGL ${gms.toFixed(1)} ms · Canvas 2D ${cms.toFixed(1)} ms → ${pick}`);
+      if (pick === '2d') dropGL();
+      else setGL(true);
+      return;
+    }
+    const mode = w % 2; // 0 = WebGL, 1 = Canvas 2D
+    if (k % WIN === 0) setGL(mode === 0);
+    else if (k % WIN > 3) T.s[mode].push(dt); // tras cambiar de camino, 3 fotogramas de margen
+  }
 
   function resize() {
     // ULTRA: supermuestreo (se dibuja a 1,5× la densidad de la pantalla y el navegador lo
@@ -57,6 +134,11 @@ export function createRenderer(canvas, G) {
     const h = window.innerHeight;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
+    if (gb) {
+      glCanvas.width = canvas.width;
+      glCanvas.height = canvas.height;
+      gb.reset(); // los sprites se regeneran a la nueva resolución
+    }
     setViewport(w, h, dpr);
     updateCamera(0);
     clearSpriteCache();
@@ -65,7 +147,7 @@ export function createRenderer(canvas, G) {
 
   // Matriz de mundo (cámara + sacudida): [a b c d e f] en píxeles de dispositivo.
   const M = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, k: 1, roll: 0 };
-  const world = () => ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+  const world = () => cx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
   // Vista para los indicadores de peligro: proyección a px de pantalla para los avisos de borde
   const HAZARD_VIEW = {
     G,
@@ -93,6 +175,10 @@ export function createRenderer(canvas, G) {
     M.e = (G.ox + SH.x) * G.dpr;
     M.f = (G.oy + SH.y) * G.dpr;
 
+    if (gb?.lost) dropGL();
+    if (gb && !pick) trial();
+    const ctx = base;
+    cx = base;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawSky(ctx, G, rt, dt);
     drawModeAtmosphere(ctx, G, rt, canvas.width, canvas.height);
@@ -105,48 +191,85 @@ export function createRenderer(canvas, G) {
       drawPlanet(ctx, G, rt);
       drawPlanetHits(ctx, 1 / G.S);
       drawPlanetShield(ctx, rt);
-      drawDebris(ctx, rt);
-      if (G.ability) {
-        world();
-        drawAbility(ctx, ABILITY_VIEW, G.ability, rt, 1 / G.S);
-      }
-      if (G.phase === 'playing' || G.phase === 'paused') {
-        if (G.phase === 'playing') {
-          const [tx, ty] = nozzle();
-          pushTrail(tx, ty, Math.hypot(G.sat.vx, G.sat.vy), dt, modelOf(G.skin).engines.length ? G.sat.rot : null);
-        }
-        world();
-        drawPlayer(ctx, rt);
-        world();
-        drawPowerFx(ctx, G, rt, 1 / G.S); // mejoras activas (pufx.js)
-        world();
-        drawCargo(ctx, rt, 1 / G.S, M.k);
-      } else if (G.death) {
-        world();
-        drawDying(ctx, rt);
-      }
-      if (G.death) {
-        drawWreck(ctx, place, rt);
-        world();
-        drawWreckWorld(ctx, rt, 1 / G.S);
-      }
-      world();
-      drawParticles(ctx, G);
-      if (G.tut?.target) drawTutTarget(ctx, G.tut.target, rt);
+      if (useGL) {
+        // imágenes de las piezas por lotes en WebGL y se pegan aquí, en su sitio
+        gb.begin();
+        cx = gb.ctx;
+        drawDebris(cx, rt, 'img');
+        gb.end();
+        cx = base;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(glCanvas, 0, 0);
+        drawWorldTop(ctx, rt, dt, 'vec');
+      } else drawWorldTop(ctx, rt, dt, 'all');
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawFlash(ctx, canvas.width, canvas.height);
+  }
+
+  // Lo que va encima del planeta: piezas (o solo su parte vectorial en modo WebGL),
+  // habilidad, nave, mejoras, carga, restos, partículas y la marca del tutorial.
+  function drawWorldTop(ctx, rt, dt, part) {
+    if (part === 'all') drawDebris(ctx, rt, 'all');
+    else drawDebris(ctx, rt, 'vec');
+    if (G.ability) {
+      world();
+      drawAbility(ctx, ABILITY_VIEW, G.ability, rt, 1 / G.S);
+    }
+    if (G.phase === 'playing' || G.phase === 'paused') {
+      if (G.phase === 'playing') {
+        const [tx, ty] = nozzle();
+        pushTrail(tx, ty, Math.hypot(G.sat.vx, G.sat.vy), dt, modelOf(G.skin).engines.length ? G.sat.rot : null);
+      }
+      world();
+      drawPlayer(ctx, rt);
+      world();
+      drawPowerFx(ctx, G, rt, 1 / G.S); // mejoras activas (pufx.js)
+      world();
+      drawCargo(ctx, rt, 1 / G.S, M.k);
+    } else if (G.death) {
+      world();
+      drawDying(ctx, rt);
+    }
+    if (G.death) {
+      drawWreck(ctx, place, rt);
+      world();
+      drawWreckWorld(ctx, rt, 1 / G.S);
+    }
+    // partículas siempre en 2D y al final: sus brillos van por encima de la nave, como siempre
+    world();
+    drawParticles(ctx, G);
+    if (G.tut?.target) drawTutTarget(ctx, G.tut.target, rt);
   }
 
   // Coloca un objeto del mundo en (x, y) con giro propio y escala (sin save/restore).
   function place(x, y, rot, scale) {
     const a = rot + M.roll;
     const s = M.k * scale;
-    ctx.setTransform(Math.cos(a) * s, Math.sin(a) * s, -Math.sin(a) * s, Math.cos(a) * s, M.e + M.a * x + M.c * y, M.f + M.b * x + M.d * y);
+    cx.setTransform(Math.cos(a) * s, Math.sin(a) * s, -Math.sin(a) * s, Math.cos(a) * s, M.e + M.a * x + M.c * y, M.f + M.b * x + M.d * y);
   }
 
-  function drawDebris(ctx, rt) {
+  // part: 'all' = todo en orden (Canvas 2D); 'img' = solo imágenes (capa WebGL);
+  // 'vec' = solo trazos y marcas (capa 2D superior)
+  function drawDebris(ctx, rt, part) {
     const lw = 1 / G.S;
+    if (part === 'vec') {
+      for (const d of G.debris) {
+        if (d.dead || d.state === 'absorbing') continue;
+        const crit = d.type.fuse && d.fuse < CRIT.t ? 1 - d.fuse / CRIT.t : 0;
+        if (crit) drawCritical(ctx, d, rt, crit, lw, false, part);
+      }
+    } else drawDebrisImg(ctx, rt, part, lw);
+    if (part === 'img') return;
+    ctx.globalAlpha = 1;
+    world();
+    drawHazardFx(ctx, rt, lw);
+    drawHazardMarks(ctx, HAZARD_VIEW, rt, lw);
+    drawPowerupMarks(ctx, HAZARD_VIEW, rt, lw);
+  }
+
+  function drawDebrisImg(ctx, rt, part, lw) {
     const k = M.k;
     // Estela de entrada de los meteoros (en el sentido opuesto a su velocidad)
     ctx.globalCompositeOperation = 'lighter';
@@ -177,7 +300,7 @@ export function createRenderer(canvas, G) {
       let py = d.y;
       let sc = d.r * DV;
       if (crit) {
-        drawCritical(ctx, d, rt, crit, lw, true);
+        drawCritical(ctx, d, rt, crit, lw, true, part);
         const j = d.r * 0.22 * crit;
         px += Math.sin(rt * 91 + d.seed * 40) * j;
         py += Math.cos(rt * 83 + d.seed * 30) * j;
@@ -206,20 +329,18 @@ export function createRenderer(canvas, G) {
       if (an && (!lowFx || d.type.hazard || d.type.heavy || d.type.pu || d.type.fuse)) drawAnim(ctx, an, rt, d.seed, a * heat);
       // casco agrietado: chispas en las grietas (y humo en la etapa 2)
       if (d.dmg) drawAnim(ctx, damageAnim(d.variant % HULKS.length, d.dmg), rt, d.seed, a);
-      if (crit || d.joltK) drawCritical(ctx, d, rt, crit, lw, false);
+      if (crit || d.joltK) drawCritical(ctx, d, rt, crit, lw, false, part);
     }
     ctx.globalAlpha = 1;
-    world();
-    drawHazardFx(ctx, rt, lw);
-    drawHazardMarks(ctx, HAZARD_VIEW, rt, lw);
-    drawPowerupMarks(ctx, HAZARD_VIEW, rt, lw);
   }
 
   // Núcleo inestable alterado: detrás, un resplandor rojo que crece; delante, el núcleo al
   // blanco, arcos de energía que saltan (cambian ~16 veces por segundo) y, en el último
   // cuarto de segundo, una implosión (anillo que se cierra) justo antes de la explosión.
   // Todo con drawImage/trazos 'lighter': pocos núcleos a la vez, coste mínimo.
-  function drawCritical(ctx, d, rt, p, lw, behind) {
+  function drawCritical(ctx, d, rt, p, lw, behind, part) {
+    const img = part !== 'vec';
+    const vec = part !== 'img';
     world();
     ctx.globalCompositeOperation = 'lighter';
     if (behind) {
@@ -227,7 +348,7 @@ export function createRenderer(canvas, G) {
       ctx.globalAlpha = (0.15 + 0.55 * p) * (0.65 + 0.35 * Math.sin(rt * (8 + 30 * p)));
       ctx.drawImage(glowDot('#f43f5e'), d.x - R, d.y - R, R * 2, R * 2);
     } else {
-      if (d.joltK) {
+      if (d.joltK && img) {
         const R = d.r * (1.6 + 1.4 * (1 - d.joltK));
         ctx.globalAlpha = d.joltK;
         ctx.drawImage(glowDot('#ffffff'), d.x - R, d.y - R, R * 2, R * 2);
@@ -235,7 +356,9 @@ export function createRenderer(canvas, G) {
       if (p > 0) {
         const R = d.r * (0.5 + 0.9 * p);
         ctx.globalAlpha = p * (0.7 + 0.3 * Math.sin(rt * 40));
-        ctx.drawImage(glowDot('#fff1f2'), d.x - R, d.y - R, R * 2, R * 2);
+        if (img) ctx.drawImage(glowDot('#fff1f2'), d.x - R, d.y - R, R * 2, R * 2);
+      }
+      if (p > 0 && vec) {
         // arcos de energía
         const n = 2 + Math.floor(p * 3);
         const f = Math.floor(rt * 16);
