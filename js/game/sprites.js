@@ -36,7 +36,11 @@ const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { w
 const last = new Map(); // tipo:variante → último sprite generado (cualquier tamaño)
 let budget = 0;
 let budgetAt = 0;
+let spent = 0;
 const BUDGET = 3; // sprites nuevos como mucho por fotograma
+// ...y como mucho ~4 ms de dibujo de sprites por fotograma (los diseños 2.0 son más
+// detallados: así generar varios a la vez nunca provoca un tirón en móvil)
+const BUDGET_MS = 4;
 export function clearSpriteCache() {
   cache.clear();
 }
@@ -235,10 +239,11 @@ export function debrisSprite(type, variant, pxR, dmg = 0) {
   if (now - budgetAt > 6) {
     budgetAt = now;
     budget = BUDGET;
+    spent = 0;
   }
   const lk = `${type.id}:${variant}:${dmg}`;
   const old = last.get(lk);
-  if (budget <= 0 && old) return old;
+  if ((budget <= 0 || spent >= BUDGET_MS) && old) return old;
   budget--;
   const size = Math.ceil(bucket * PAD * 2);
   c = canvas(size);
@@ -261,6 +266,7 @@ export function debrisSprite(type, variant, pxR, dmg = 0) {
   c.trim = trimBox(c);
   cache.set(key, c);
   last.set(lk, c);
+  spent += performance.now() - now;
   return c;
 }
 

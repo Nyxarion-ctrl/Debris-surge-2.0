@@ -1,8 +1,11 @@
 // Categoría NORMAL — chatarra estructural común de 2041 (gris titanio).
 // Todo son restos: arrancados, partidos, quemados o perforados. 8 diseños.
+// 2.0: cada pieza tiene grosor (canto visible), bisel de luz, oclusión en los bordes,
+// arañazos, tornillería y rotulación; misma silueta que antes (las animaciones no cambian).
 import {
-  TAU, poly, rr, circle, jag, metal, shade, rivets, line, stroke,
+  TAU, poly, rr, circle, jag, metal, cyl, shade, line, stroke,
   torn, scorch, heatTint, carbon, cracks, wires, tiles,
+  slab, bevel, ao, scratches, grime, bolt, hole, freshEdge, stencil, spec,
 } from './kit.js';
 
 export const NORMAL = {
@@ -11,21 +14,40 @@ export const NORMAL = {
     g.rotate(-0.3);
     let pts = [-0.85, -0.85, -0.45, -0.85, -0.45, 0.4, 0.9, 0.4, 0.9, 0.8, -0.85, 0.8];
     pts = torn(rnd, pts, 2, 5, 0.12); // extremo arrancado
-    poly(g, pts);
+    const P = (c) => poly(c, pts);
+    slab(g, pts, 0.09, '#1a212c');
+    P(g);
     g.fillStyle = metal(g, '#8b95a5', '#eef2f7', '#1f2733');
     g.fill();
-    poly(g, pts);
-    shade(g, 0.35);
-    // Pliegue a 90°
-    line(g, [-0.45, 0.4, -0.85, 0.8], 'rgba(255,255,255,.35)', lw * 1.6);
-    // Agujeros de aligeramiento
-    g.fillStyle = '#050816';
-    for (const [x, y] of [[-0.65, -0.55], [-0.65, -0.1], [0.05, 0.6], [0.5, 0.6]]) {
-      circle(g, x, y, 0.1);
-      g.fill();
+    // Aluminio cepillado: vetas finas en el sentido de cada ala
+    g.save();
+    P(g);
+    g.clip();
+    g.lineWidth = lw * 0.6;
+    for (let i = 0; i < 16; i++) {
+      const y = 0.42 + rnd() * 0.36;
+      line(g, [-0.85, y, 0.9, y], `rgba(255,255,255,${0.06 + rnd() * 0.1})`, lw * 0.6);
+      const x = -0.84 + rnd() * 0.38;
+      line(g, [x, -0.85, x, 0.8], `rgba(0,0,0,${0.05 + rnd() * 0.08})`, lw * 0.6);
     }
+    g.restore();
+    P(g);
+    shade(g, 0.35);
+    ao(g, P, 0.2, 0.25);
+    bevel(g, P, 0.07);
+    // Pliegue a 90°: arista viva clara con sombra al lado
+    line(g, [-0.45, 0.4, -0.85, 0.8], 'rgba(255,255,255,.55)', lw * 1.8);
+    line(g, [-0.42, 0.44, -0.8, 0.82], 'rgba(0,0,0,.35)', lw * 1.4);
+    // Agujeros de aligeramiento (uno conserva su tornillo)
+    for (const [x, y] of [[-0.65, -0.55], [-0.65, -0.1], [0.5, 0.6]]) hole(g, x, y, 0.11, lw);
+    bolt(g, 0.05, 0.6, 0.085, 0.3);
+    // Rotulación de pieza
+    stencil(g, 'AL-7075', -0.64, 0.24, 0.13, '#1e293b', -Math.PI / 2, 0.55);
+    scratches(g, rnd, 9, P, lw, 0.3, 0.1);
     scorch(g, 0.85, 0.5, 0.45);
-    poly(g, pts);
+    grime(g, rnd, 3, 0.25, 0.18);
+    freshEdge(g, pts, 2, 7, lw, 'rgba(255,240,220,.8)');
+    P(g);
     stroke(g, 'rgba(226,232,240,.8)', lw);
   },
 
@@ -33,28 +55,64 @@ export const NORMAL = {
   n_shard(g, rnd, lw) {
     let pts = jag(rnd, 7, 0.4, 1, 0.75);
     pts = torn(rnd, pts, 2, 6, 0.16);
-    poly(g, pts);
+    const P = (c) => poly(c, pts);
+    slab(g, pts, 0.11, '#141a24');
+    // Capas del sándwich en el canto: aluminio, panal dorado y titanio
+    g.save();
+    g.translate(0.04, 0.055);
+    P(g);
+    g.strokeStyle = 'rgba(202,138,4,.5)';
+    g.lineWidth = lw * 1.2;
+    g.stroke();
+    g.restore();
+    P(g);
     g.fillStyle = metal(g, '#6b7686', '#f1f5f9', '#1b2230');
     g.fill();
-    heatTint(g, -1, -0.8, 1, 0.8, 0.45);
-    poly(g, pts);
+    heatTint(g, -1, -0.8, 1, 0.8, 0.5);
+    P(g);
     shade(g);
-    // Capa interior de panal de abeja asomando en el borde roto
+    // Capa interior de panal de abeja asomando por la rotura
     g.save();
-    poly(g, pts);
+    P(g);
     g.clip();
-    g.strokeStyle = 'rgba(250,204,21,.45)';
+    poly(g, [0.1, 0.15, 0.95, 0.05, 0.95, 0.8, 0.15, 0.7]);
+    g.fillStyle = 'rgba(66,32,6,.55)';
+    g.fill();
+    g.strokeStyle = 'rgba(250,204,21,.6)';
     g.lineWidth = lw;
-    for (let i = 0; i < 6; i++) {
-      const x = 0.2 + i * 0.12;
-      g.beginPath();
-      for (let k = 0; k < 6; k++) g.lineTo(x + Math.cos((k / 6) * TAU) * 0.06, 0.35 + Math.sin((k / 6) * TAU) * 0.06);
-      g.closePath();
-      g.stroke();
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 6; i++) {
+        const x = 0.22 + i * 0.12 + (r % 2) * 0.06;
+        const y = 0.24 + r * 0.11;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) g.lineTo(x + Math.cos((k / 6) * TAU) * 0.06, y + Math.sin((k / 6) * TAU) * 0.06);
+        g.closePath();
+        g.stroke();
+      }
     }
     g.restore();
+    // Fila de remaches avellanados que sobrevivieron
+    g.save();
+    P(g);
+    g.clip();
+    for (let i = 0; i < 4; i++) {
+      const x = -0.6 + i * 0.22;
+      const y = -0.28 + i * 0.03;
+      circle(g, x, y, 0.05);
+      g.fillStyle = 'rgba(0,0,0,.4)';
+      g.fill();
+      circle(g, x - 0.012, y - 0.012, 0.038);
+      g.fillStyle = '#d6dde8';
+      g.fill();
+    }
+    g.restore();
+    ao(g, P, 0.22, 0.28);
+    bevel(g, P, 0.07);
+    scratches(g, rnd, 10, P, lw, 0.3);
     scorch(g, 0.5, 0.4, 0.55);
-    poly(g, pts);
+    spec(g, -0.35, -0.35, 0.35, 0.12, 0.35);
+    freshEdge(g, pts, 2, 8, lw, 'rgba(255,237,213,.85)');
+    P(g);
     stroke(g, 'rgba(241,245,249,.8)', lw);
   },
 
@@ -63,27 +121,44 @@ export const NORMAL = {
     g.rotate(0.4);
     let pts = [-0.95, -0.55, 0.75, -0.6, 0.95, 0.5, -0.9, 0.62];
     pts = torn(rnd, pts, 1, 7, 0.2);
-    poly(g, pts);
+    const P = (c) => poly(c, pts);
+    slab(g, pts, 0.07, '#07080b');
+    P(g);
     carbon(g, -1, -1, 1, 1, 0.14);
-    poly(g, pts);
+    P(g);
     shade(g, 0.4);
-    // Reflejo de la resina
-    poly(g, pts);
+    // Laca transparente: reflejo amplio y otro fino
     g.save();
+    P(g);
     g.clip();
     const gr = g.createLinearGradient(-1, -0.6, 0.4, 0.6);
-    gr.addColorStop(0, 'rgba(255,255,255,.22)');
-    gr.addColorStop(0.5, 'rgba(255,255,255,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,.26)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0)');
     g.fillStyle = gr;
     g.fillRect(-1, -1, 2, 2);
+    line(g, [-0.95, 0.15, 0.9, -0.45], 'rgba(255,255,255,.18)', lw * 2.5);
+    // Delaminación: una capa levantada en la rotura
+    poly(g, [0.45, -0.6, 0.95, -0.4, 0.9, 0.1, 0.55, -0.1]);
+    g.fillStyle = 'rgba(148,163,184,.18)';
+    g.fill();
     g.restore();
-    // Fibras deshilachadas en la rotura
-    for (let i = 0; i < 9; i++) {
-      const y = -0.5 + i * 0.12;
-      line(g, [0.82, y, 0.95 + rnd() * 0.22, y + (rnd() - 0.5) * 0.12], 'rgba(156,163,175,.75)', lw * 0.8);
+    // Insertos metálicos de anclaje
+    for (const [x, y] of [[-0.75, -0.38], [-0.72, 0.42]]) {
+      circle(g, x, y, 0.1);
+      g.fillStyle = metal(g, '#9aa3b2', '#f8fafc', '#334155', x - 0.1, y - 0.1, x + 0.1, y + 0.1);
+      g.fill();
+      hole(g, x, y, 0.045, lw);
     }
-    poly(g, pts);
-    stroke(g, 'rgba(148,163,184,.7)', lw);
+    ao(g, P, 0.18, 0.3);
+    bevel(g, P, 0.05, 'rgba(255,255,255,.35)');
+    // Fibras deshilachadas en la rotura
+    for (let i = 0; i < 11; i++) {
+      const y = -0.52 + i * 0.1;
+      line(g, [0.82, y, 0.95 + rnd() * 0.24, y + (rnd() - 0.5) * 0.14], i % 2 ? 'rgba(156,163,175,.8)' : 'rgba(226,232,240,.7)', lw * 0.8);
+    }
+    stencil(g, 'CFRP', -0.15, 0.32, 0.16, '#e5e7eb', 0, 0.35);
+    P(g);
+    stroke(g, 'rgba(148,163,184,.75)', lw);
   },
 
   // Loseta cerámica de protección térmica rota, con restos de adhesivo
@@ -91,160 +166,295 @@ export const NORMAL = {
     g.rotate(-0.15);
     let pts = [-0.85, -0.85, 0.85, -0.85, 0.85, 0.85, -0.85, 0.85];
     pts = torn(rnd, pts, 1, 6, 0.22);
-    poly(g, pts);
+    const P = (c) => poly(c, pts);
+    // Fieltro blanco de la base (SIP) asomando por debajo
+    slab(g, pts, 0.07, '#b9bec6');
+    P(g);
     tiles(g, -0.9, -0.9, 0.95, 0.95, 0.42);
-    // Cara de fieltro blanco donde se partió (capa SIP)
+    // Cada loseta con su brillo vidriado arriba a la izquierda
+    g.save();
+    P(g);
+    g.clip();
+    for (let y = -0.9, r = 0; y < 0.95; y += 0.42, r++) {
+      for (let x = -0.9 - (r % 2) * 0.21; x < 0.95; x += 0.42) {
+        line(g, [x + 0.05, y + 0.24, x + 0.05, y + 0.05, x + 0.24, y + 0.05], 'rgba(255,255,255,.13)', lw);
+      }
+    }
+    // Una loseta perdida: hueco con adhesivo rojo (RTV) y fieltro
+    rr(g, 0.1, 0.1, 0.38, 0.38, 0.03);
+    g.fillStyle = '#e7e2d8';
+    g.fill();
+    for (let i = 0; i < 5; i++) {
+      circle(g, 0.17 + rnd() * 0.24, 0.17 + rnd() * 0.24, 0.03 + rnd() * 0.03);
+      g.fillStyle = 'rgba(185,28,28,.55)';
+      g.fill();
+    }
+    g.restore();
+    // Cara de fieltro donde se partió (capa SIP)
     poly(g, [0.85, -0.85, 0.95, -0.7, 0.95, 0.75, 0.85, 0.85]);
     g.fillStyle = '#e5e7eb';
     g.fill();
-    cracks(g, rnd, -0.2, 0.1, 1.2, 3, 'rgba(148,163,184,.55)', lw, (c) => poly(c, pts));
-    scorch(g, -0.7, -0.7, 0.6, 0.5);
-    poly(g, pts);
-    stroke(g, 'rgba(203,213,225,.55)', lw);
+    cracks(g, rnd, -0.2, 0.1, 1.2, 3, 'rgba(148,163,184,.6)', lw, P);
+    // Número de loseta (como en los transbordadores)
+    stencil(g, 'V070-391', -0.42, -0.5, 0.11, '#e2e8f0', 0, 0.45);
+    ao(g, P, 0.16, 0.35);
+    bevel(g, P, 0.05, 'rgba(255,255,255,.3)');
+    scorch(g, -0.7, -0.7, 0.6, 0.55);
+    P(g);
+    stroke(g, 'rgba(203,213,225,.6)', lw);
   },
 
   // Mazo de cables cortado: funda trenzada, conductores de cobre y fibra óptica encendida
   n_cable(g, rnd, lw) {
     g.rotate(0.6);
-    // Funda trenzada
-    rr(g, -0.3, -0.95, 0.6, 1.2, 0.28);
-    g.fillStyle = metal(g, '#3f4652', '#9aa3b2', '#0e1116', -0.3, -0.95, 0.3, 0.25);
+    const sheath = (c) => rr(c, -0.3, -0.95, 0.6, 1.2, 0.28);
+    // Sombra de contacto
+    g.save();
+    g.translate(0.05, 0.06);
+    sheath(g);
+    g.fillStyle = 'rgba(0,0,0,.45)';
     g.fill();
-    g.strokeStyle = 'rgba(15,23,42,.6)';
-    g.lineWidth = lw;
-    g.beginPath();
-    for (let y = -0.9; y < 0.25; y += 0.1) {
-      g.moveTo(-0.3, y);
-      g.lineTo(0.3, y + 0.1);
-      g.moveTo(0.3, y);
-      g.lineTo(-0.3, y + 0.1);
+    g.restore();
+    // Funda trenzada con volumen cilíndrico
+    sheath(g);
+    g.fillStyle = cyl(g, -0.3, 0.3, '#4b5363', '#b4bccb', '#0a0d12');
+    g.fill();
+    g.save();
+    sheath(g);
+    g.clip();
+    g.lineWidth = lw * 1.1;
+    for (let y = -0.98; y < 0.3; y += 0.085) {
+      line(g, [-0.3, y, 0.3, y + 0.085], 'rgba(10,13,18,.55)', lw);
+      line(g, [0.3, y, -0.3, y + 0.085], 'rgba(10,13,18,.55)', lw);
+      line(g, [-0.12, y + 0.03, -0.02, y + 0.05], 'rgba(255,255,255,.35)', lw * 0.8);
     }
-    g.stroke();
-    // Abrazadera
-    rr(g, -0.34, 0.05, 0.68, 0.16, 0.04);
-    g.fillStyle = metal(g, '#cbd5e1', '#ffffff', '#475569', -0.34, 0.05, 0.34, 0.21);
+    g.restore();
+    // Funda termorretráctil con etiqueta de colores
+    rr(g, -0.32, -0.55, 0.64, 0.2, 0.06);
+    g.fillStyle = cyl(g, -0.32, 0.32, '#b91c1c', '#fca5a5', '#450a0a');
     g.fill();
-    // Conductores cortados
-    wires(g, rnd, 0, 0.25, Math.PI / 2, 5, 0.6, 0.07);
+    stencil(g, 'J-14', 0, -0.45, 0.1, '#fef2f2', 0, 0.8);
+    // Abrazadera con tornillo
+    rr(g, -0.36, 0.05, 0.72, 0.17, 0.04);
+    g.fillStyle = cyl(g, -0.36, 0.36, '#94a3b8', '#ffffff', '#334155');
+    g.fill();
+    bolt(g, 0.3, 0.135, 0.06, 0.4);
+    // Conductores cortados con aislante y cobre
+    wires(g, rnd, 0, 0.25, Math.PI / 2, 5, 0.6, 0.075);
     // Fibra óptica con luz residual
-    line(g, [0.05, 0.25, 0.12, 0.9], '#a5f3fc', 0.04);
-    circle(g, 0.12, 0.92, 0.05);
+    line(g, [0.05, 0.25, 0.12, 0.9], '#67e8f9', 0.05);
+    line(g, [0.05, 0.25, 0.12, 0.9], '#ecfeff', 0.018);
+    circle(g, 0.12, 0.92, 0.06);
     g.fillStyle = '#ecfeff';
     g.fill();
+    spec(g, -0.1, -0.75, 0.08, 0.18, 0.45, 0);
   },
 
-  // Tramo de viga de celosía partido y doblado
+  // Tramo de viga de celosía tubular partido y doblado
   n_strut(g, rnd, lw) {
     g.rotate(-0.55);
     const x0 = -0.95;
     const x1 = 0.75;
     const top = -0.28;
     const bot = 0.28;
-    // Largueros (el superior doblado al final)
+    const chord = (c, y) => {
+      c.beginPath();
+      c.moveTo(x0, y);
+      c.lineTo(x1 - 0.2, y);
+      c.quadraticCurveTo(x1, y, x1 + 0.15, y + (y < 0 ? -0.35 : 0.1));
+    };
     g.lineCap = 'round';
-    for (const [y, c] of [[top, '#cbd5e1'], [bot, '#94a3b8']]) {
+    // Sombra proyectada de toda la viga
+    g.save();
+    g.translate(0.05, 0.07);
+    g.strokeStyle = 'rgba(0,0,0,.4)';
+    g.lineWidth = 0.16;
+    for (const y of [top, bot]) {
+      chord(g, y);
+      g.stroke();
+    }
+    g.restore();
+    // Celosía en zigzag (una diagonal rota con el extremo afilado)
+    const diag = (w, col) => {
+      g.strokeStyle = col;
+      g.lineWidth = w;
       g.beginPath();
-      g.moveTo(x0, y);
-      g.lineTo(x1 - 0.2, y);
-      g.quadraticCurveTo(x1, y, x1 + 0.15, y + (y < 0 ? -0.35 : 0.1));
-      g.strokeStyle = '#1e293b';
-      g.lineWidth = 0.16;
-      g.stroke();
-      g.strokeStyle = c;
-      g.lineWidth = 0.1;
-      g.stroke();
-    }
-    // Celosía en zigzag (una diagonal rota)
-    g.strokeStyle = '#a1a9b8';
-    g.lineWidth = 0.06;
-    g.beginPath();
-    for (let i = 0; i < 5; i++) {
-      const xa = x0 + i * 0.32;
-      const xb = xa + 0.32;
-      if (i === 3) {
+      for (let i = 0; i < 5; i++) {
+        const xa = x0 + i * 0.32;
+        const xb = xa + 0.32;
         g.moveTo(xa, i % 2 ? bot : top);
-        g.lineTo(xa + 0.12, 0);
-        continue;
+        if (i === 3) g.lineTo(xa + 0.12, 0);
+        else g.lineTo(xb, i % 2 ? top : bot);
       }
-      g.moveTo(xa, i % 2 ? bot : top);
-      g.lineTo(xb, i % 2 ? top : bot);
+      g.stroke();
+    };
+    diag(0.085, '#1e293b');
+    diag(0.06, '#8a93a3');
+    diag(0.02, 'rgba(255,255,255,.55)');
+    // Largueros tubulares: tres pasadas (canto oscuro, cuerpo, reflejo)
+    for (const [y, c] of [[top, '#c3cbd8'], [bot, '#8d97a7']]) {
+      chord(g, y);
+      g.strokeStyle = '#111827';
+      g.lineWidth = 0.17;
+      g.stroke();
+      chord(g, y);
+      g.strokeStyle = c;
+      g.lineWidth = 0.12;
+      g.stroke();
+      g.save();
+      g.translate(-0.012, -0.022);
+      chord(g, y);
+      g.strokeStyle = 'rgba(255,255,255,.75)';
+      g.lineWidth = 0.03;
+      g.stroke();
+      g.restore();
     }
-    g.stroke();
-    // Nudos de unión
-    rivets(g, [x0, top, x0, bot, -0.31, top, -0.31, bot, 0.33, top, 0.33, bot], 0.06, '#e2e8f0');
+    // Boca abierta del tubo partido
+    for (const [x, y] of [[x0, top], [x0, bot]]) {
+      g.save();
+      g.translate(x, y);
+      g.scale(0.045, 0.075);
+      circle(g, 0, 0, 1);
+      g.fillStyle = '#05070c';
+      g.fill();
+      g.restore();
+    }
+    // Nudos de unión con cartelas y tornillos
+    for (const x of [-0.63, -0.31, 0.01, 0.33]) {
+      for (const y of [top, bot]) {
+        rr(g, x - 0.08, y - 0.07, 0.16, 0.14, 0.03);
+        g.fillStyle = metal(g, '#7c8696', '#e2e8f0', '#1e293b', x - 0.08, y - 0.07, x + 0.08, y + 0.07);
+        g.fill();
+        bolt(g, x, y, 0.035, 0.2);
+      }
+    }
+    // Punta del larguero doblado al rojo vivo apagándose
     scorch(g, 0.75, 0, 0.45);
+    circle(g, x1 + 0.15, top - 0.35, 0.05);
+    g.fillStyle = 'rgba(251,146,60,.65)';
+    g.fill();
   },
 
   // Jirón de manta térmica multicapa (MLI plateada) arrugada y rasgada
   n_foil(g, rnd, lw) {
     let pts = jag(rnd, 9, 0.35, 1, 0.8);
     pts = torn(rnd, pts, 4, 8, 0.18);
-    poly(g, pts);
-    g.fillStyle = metal(g, '#a8b0bc', '#ffffff', '#3b4250');
-    g.fill();
-    // Arrugas: facetas claras y oscuras
+    const P = (c) => poly(c, pts);
+    // Capa interior de kapton dorado asomando por detrás
     g.save();
-    poly(g, pts);
-    g.clip();
-    for (let i = 0; i < 10; i++) {
-      const x = (rnd() - 0.5) * 1.6;
-      const y = (rnd() - 0.5) * 1.4;
-      poly(g, [x, y, x + (rnd() - 0.3) * 0.6, y + (rnd() - 0.5) * 0.5, x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.2) * 0.6]);
-      g.fillStyle = i % 2 ? 'rgba(255,255,255,.28)' : 'rgba(15,23,42,.28)';
-      g.fill();
-    }
-    // Capa interior dorada asomando
-    circle(g, 0.45, 0.3, 0.28);
-    g.fillStyle = 'rgba(217,119,6,.55)';
+    g.translate(0.07, 0.06);
+    P(g);
+    g.fillStyle = metal(g, '#b45309', '#fcd34d', '#451a03');
     g.fill();
     g.restore();
-    // Costura de la manta
-    line(g, [-0.8, -0.2, 0.7, -0.35], 'rgba(15,23,42,.35)', lw);
-    poly(g, pts);
-    stroke(g, 'rgba(241,245,249,.75)', lw);
+    P(g);
+    g.fillStyle = metal(g, '#a8b0bc', '#ffffff', '#3b4250');
+    g.fill();
+    // Arrugas: facetas claras y oscuras con aristas brillantes
+    g.save();
+    P(g);
+    g.clip();
+    for (let i = 0; i < 16; i++) {
+      const x = (rnd() - 0.5) * 1.7;
+      const y = (rnd() - 0.5) * 1.5;
+      const f = [x, y, x + (rnd() - 0.3) * 0.6, y + (rnd() - 0.5) * 0.5, x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.2) * 0.6];
+      poly(g, f);
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,.3)' : 'rgba(15,23,42,.3)';
+      g.fill();
+      line(g, [f[0], f[1], f[2], f[3]], 'rgba(255,255,255,.45)', lw * 0.7);
+    }
+    // Capa interior dorada asomando por un desgarro
+    circle(g, 0.45, 0.3, 0.28);
+    g.fillStyle = metal(g, '#d97706', '#fde68a', '#78350f', 0.17, 0.02, 0.73, 0.58);
+    g.fill();
+    g.restore();
+    // Costura de la manta (puntadas) y cinta de aluminio
+    g.setLineDash([0.06, 0.05]);
+    line(g, [-0.8, -0.2, 0.7, -0.35], 'rgba(15,23,42,.5)', lw);
+    g.setLineDash([]);
+    g.save();
+    g.translate(-0.3, 0.35);
+    g.rotate(-0.2);
+    rr(g, -0.32, -0.08, 0.64, 0.16, 0.02);
+    g.fillStyle = 'rgba(226,232,240,.85)';
+    g.fill();
+    g.restore();
+    // Ojal de sujeción
+    circle(g, -0.62, 0.05, 0.08);
+    g.fillStyle = metal(g, '#94a3b8', '#ffffff', '#334155', -0.7, -0.03, -0.54, 0.13);
+    g.fill();
+    hole(g, -0.62, 0.05, 0.04, lw);
+    ao(g, P, 0.18, 0.2);
+    spec(g, -0.25, -0.3, 0.3, 0.12, 0.5);
+    P(g);
+    stroke(g, 'rgba(241,245,249,.8)', lw);
   },
 
   // Placa de casco curva perforada por un micrometeorito (pétalos hacia fuera)
   n_hull(g, rnd, lw) {
     let pts = [-0.95, -0.7, 0.85, -0.8, 0.95, 0.65, -0.9, 0.78];
     pts = torn(rnd, pts, 3, 6, 0.15);
-    poly(g, pts);
+    const P = (c) => poly(c, pts);
+    slab(g, pts, 0.1, '#10151e');
+    P(g);
     g.fillStyle = metal(g, '#596372', '#e6ebf2', '#141a24');
     g.fill();
-    // Curvatura: franja de brillo
-    poly(g, pts);
+    // Curvatura: franja de brillo + paneles, juntas y remaches
     g.save();
+    P(g);
     g.clip();
     const gr = g.createLinearGradient(-1, 0, 1, 0);
-    gr.addColorStop(0.2, 'rgba(255,255,255,0)');
-    gr.addColorStop(0.38, 'rgba(255,255,255,.22)');
+    gr.addColorStop(0.15, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.36, 'rgba(255,255,255,.26)');
     gr.addColorStop(0.5, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.9, 'rgba(0,0,0,.18)');
     g.fillStyle = gr;
     g.fillRect(-1, -1, 2, 2);
-    // Paneles y remaches
-    g.strokeStyle = 'rgba(0,0,0,.35)';
-    g.lineWidth = lw * 1.5;
-    g.beginPath();
-    g.moveTo(-0.2, -0.85);
-    g.lineTo(-0.15, 0.85);
-    g.stroke();
+    for (const [a, b] of [[[-0.2, -0.85], [-0.15, 0.85]], [[-0.95, 0.38], [0.95, 0.3]]]) {
+      line(g, [a[0], a[1], b[0], b[1]], 'rgba(0,0,0,.45)', lw * 1.6);
+      line(g, [a[0] + 0.02, a[1], b[0] + 0.02, b[1]], 'rgba(255,255,255,.25)', lw * 0.8);
+    }
+    // Banda de pintura de la agencia, gastada
+    poly(g, [-0.95, -0.55, 0.95, -0.62, 0.95, -0.47, -0.95, -0.4]);
+    g.fillStyle = 'rgba(30,64,175,.55)';
+    g.fill();
     g.restore();
-    rivets(g, [-0.28, -0.55, -0.26, -0.15, -0.24, 0.25, -0.22, 0.62]);
-    // Perforación con pétalos
+    stencil(g, 'ISS-M4', -0.6, 0.58, 0.13, '#0f172a', 0, 0.5);
+    for (let i = 0; i < 5; i++) {
+      const y = -0.62 + i * 0.32;
+      circle(g, -0.25 + i * 0.02, y, 0.045);
+      g.fillStyle = 'rgba(0,0,0,.4)';
+      g.fill();
+      circle(g, -0.262 + i * 0.02, y - 0.012, 0.034);
+      g.fillStyle = '#e2e8f0';
+      g.fill();
+    }
+    // Perforación con pétalos hacia fuera (canto brillante, cara interior oscura)
     const cx = 0.35;
     const cy = 0.05;
-    g.fillStyle = '#c9d1dc';
+    scorch(g, cx, cy, 0.6, 0.6);
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU + rnd() * 0.3;
-      poly(g, [cx + Math.cos(a - 0.25) * 0.16, cy + Math.sin(a - 0.25) * 0.16, cx + Math.cos(a) * 0.38, cy + Math.sin(a) * 0.38, cx + Math.cos(a + 0.25) * 0.16, cy + Math.sin(a + 0.25) * 0.16]);
+      const pet = [cx + Math.cos(a - 0.25) * 0.16, cy + Math.sin(a - 0.25) * 0.16, cx + Math.cos(a) * 0.4, cy + Math.sin(a) * 0.4, cx + Math.cos(a + 0.25) * 0.16, cy + Math.sin(a + 0.25) * 0.16];
+      poly(g, pet);
+      g.fillStyle = metal(g, '#8f99a8', '#f1f5f9', '#1e2530', cx - 0.4, cy - 0.4, cx + 0.4, cy + 0.4);
       g.fill();
+      line(g, [pet[0], pet[1], pet[2], pet[3]], 'rgba(255,237,213,.8)', lw * 0.9);
     }
     circle(g, cx, cy, 0.17);
     g.fillStyle = '#020409';
     g.fill();
-    scorch(g, cx, cy, 0.55, 0.55);
-    cracks(g, rnd, cx, cy, 0.9, 3, 'rgba(15,23,42,.6)', lw, (c) => poly(c, pts));
-    poly(g, pts);
-    stroke(g, 'rgba(226,232,240,.75)', lw);
+    circle(g, cx, cy, 0.17);
+    g.strokeStyle = 'rgba(251,146,60,.5)';
+    g.lineWidth = lw * 1.4;
+    g.stroke();
+    cracks(g, rnd, cx, cy, 0.9, 4, 'rgba(15,23,42,.65)', lw, P);
+    ao(g, P, 0.2, 0.3);
+    bevel(g, P, 0.07);
+    scratches(g, rnd, 8, P, lw, 0.28);
+    grime(g, rnd, 3, 0.3, 0.16);
+    freshEdge(g, pts, 3, 9, lw, 'rgba(255,240,220,.8)');
+    P(g);
+    stroke(g, 'rgba(226,232,240,.8)', lw);
   },
 };

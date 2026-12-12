@@ -385,6 +385,19 @@
 
 body.lowfx .ms__rays { display: none; }
 
+/* Rendimiento de las celebraciones (combo e hitos), según la calidad elegida.
+   Cada cartel va en su propia capa de la GPU, preparada de antemano: el navegador lo pinta una vez y luego solo
+   lo mueve, escala y desvanece (antes lo volvía a pintar entero en cada fotograma: era lo
+   que más bajaba los FPS en móvil y tablet durante las rachas de combo). Se ve igual.
+   Ultra y Alta: el diseño completo. Ligera: además de quitar los rayos (ya existía), el
+   resplandor del texto queda fijo en vez de parpadear en bucle; colores y entradas iguales. */
+.ms, .ms__rays, .ms__ring { will-change: transform, opacity; }
+.hud-combo { will-change: opacity; }
+.hud-combo b { will-change: transform; }
+body.lowfx .ms.is-on .ms__word { animation: none; }
+body.lowfx .ms[data-tier='2'] .ms__word { text-shadow: 0 0 22px #f97316, 0 -8px 26px #ea580c, 0 0 2px #fde68a; }
+body.lowfx .ms[data-tier='3'] .ms__word { text-shadow: -2px 0 #22d3ee, 2px 0 #f43f5e, 0 0 20px #f43f5e; }
+
 /* Aviso de logro: esquina inferior derecha sobre los botones, con su medalla */
 .hud-achs { position: absolute; right: calc(14px + var(--sar)); top: 50%; display: grid; gap: 8px; justify-items: end; pointer-events: none; }
 .ach-toast {
