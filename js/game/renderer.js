@@ -310,8 +310,8 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
         // ULTRA: cada pieza emite un resplandor suave de su color (bloom)
         world();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.16 * a;
-        const R = d.r * 2.6;
+        ctx.globalAlpha = 0.3 * a;
+        const R = d.r * 2.8;
         ctx.drawImage(glowDot(d.type.color), px - R, py - R, R * 2, R * 2);
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -400,10 +400,15 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
 
   // ULTRA: atmósfera luminosa alrededor del planeta (halo azul que respira despacio)
   function planetBloom(ctx, rt) {
-    const R = (G.planetR ?? GEO.planetR) * (2.1 + 0.06 * Math.sin(rt * 0.7));
+    const pr = G.planetR ?? GEO.planetR;
+    const R = pr * (2.1 + 0.06 * Math.sin(rt * 0.7));
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.34;
     ctx.drawImage(glowDot('#38bdf8'), -R, -R, R * 2, R * 2);
+    // segunda capa: atmósfera ancha y muy suave que respira a otro ritmo
+    const R2 = pr * (3.4 + 0.12 * Math.sin(rt * 0.43 + 1));
+    ctx.globalAlpha = 0.12;
+    ctx.drawImage(glowDot('#818cf8'), -R2, -R2, R2 * 2, R2 * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

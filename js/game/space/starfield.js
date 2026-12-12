@@ -205,7 +205,8 @@ function buildNebula(G, play = false) {
   sg.putImageData(img, 0, 0);
 
   // 2) Escalado suave a la resolución final + estrellas tenues horneadas
-  const scale = low ? 0.45 : 0.6;
+  // ULTRA: nebulosa horneada casi a resolución completa (gas y estrellas tenues nítidos)
+  const scale = low ? 0.45 : G.ultra ? 0.85 : 0.6;
   const nw = Math.ceil(G.W * G.dpr * scale * 1.06);
   const nh = Math.ceil(G.H * G.dpr * scale * 1.06);
   const c = canvas(nw, nh);
@@ -216,7 +217,7 @@ function buildNebula(G, play = false) {
   // Fondo de campo profundo: pocas y muy tenues (las estrellas visibles son las vivas)
   // Por área CSS (no por píxeles físicos: antes un móvil de alta densidad horneaba 7 veces
   // más puntitos, tan diminutos que apenas se veían) y del mismo tamaño visual en todos
-  const count = Math.round((G.W * G.H * 1.1236) / (low ? 4450 : 1720));
+  const count = Math.round((G.W * G.H * 1.1236) / (low ? 4450 : G.ultra ? 1150 : 1720));
   const sx = nw / gw;
   const sy = nh / gh;
   const dotPx = Math.max(1, 1.4 * G.dpr * scale); // ≈1,4 px CSS en cualquier pantalla
@@ -262,23 +263,25 @@ let flareIdx = null;
 // la misma densidad el cielo se ve igual de poblado en un monitor grande, un portátil,
 // un móvil o una tablet. Antes un tope fijo dejaba los monitores grandes con la mitad de
 // estrellas que un portátil, y los destellos grandes eran fijos: en móvil había 5 veces más.
-const DENSITY = { high: 44, low: 26 }; // estrellas vivas por cada 100 000 px CSS²
-const FLARES = { high: 0.75, low: 0.4 }; // destellos de difracción por cada 100 000 px CSS²
+const DENSITY = { ultra: 64, high: 44, low: 26 }; // estrellas vivas por cada 100 000 px CSS²
+const FLARES = { ultra: 1.1, high: 0.75, low: 0.4 }; // destellos de difracción por cada 100 000 px CSS²
 // Tope de dibujo según la gama del dispositivo (solo afecta a pantallas enormes)
 const CAP = { high: 1000, mid: 920, low: 520 };
 
 function buildStars(G) {
   const low = G.quality === 'low';
+  const lv = low ? 'low' : G.ultra ? 'ultra' : 'high';
   const area = (G.W * G.H) / 1e5;
-  const cap = Math.min(CAP[G.tier] ?? CAP.mid, low ? 420 : Infinity);
-  const count = Math.round(Math.max(60, Math.min(cap, area * DENSITY[low ? 'low' : 'high'])));
+  const cap = Math.min((CAP[G.tier] ?? CAP.mid) * (G.ultra ? 1.4 : 1), low ? 420 : Infinity);
+  const count = Math.round(Math.max(60, Math.min(cap, area * DENSITY[lv])));
   // si el tope recorta la cantidad, los destellos se recortan en la misma proporción
-  const kept = count / Math.max(1, area * DENSITY[low ? 'low' : 'high']);
+  const kept = count / Math.max(1, area * DENSITY[lv]);
   stars = new Float32Array(count * F);
   const dots = [];
   const glows = [];
   const fl = [];
-  const maxFlares = Math.max(2, Math.round(area * FLARES[low ? 'low' : 'high'] * Math.min(1, kept)));
+  const maxFlares = Math.max(2, Math.round(area * FLARES[lv] * Math.min(1, kept)));
+  buildDust(G, area);
   for (let i = 0; i < count; i++) {
     const o = i * F;
     const layer = i % 3;
@@ -317,6 +320,7 @@ export const nebulaVersion = () => nebVer;
 // Solo estrellas vivas y fugaces (el fondo horneado de la partida ya lleva la nebulosa)
 export function drawLiveStars(ctx, G, rt, dt) {
   drawStars(ctx, G, rt, 0);
+  drawDust(ctx, G, rt, 0);
   drawMeteors(ctx, G, dt, 0);
 }
 
@@ -329,7 +333,7 @@ export function warmStarfield(G) {
 // resolución interna (gobernador de rendimiento) se reutiliza y no hay tirón.
 let nebKey = '';
 export function buildStarfield(G) {
-  const key = `${G.W}x${G.H}:${G.quality}:${G.tier}`;
+  const key = `${G.W}x${G.H}:${G.quality}:${G.tier}:${G.ultra ? 'u' : ''}`;
   if (key !== nebKey || !nebula) {
     nebKey = key;
     nebula = buildNebula(G);
@@ -539,6 +543,48 @@ function drawMeteors(ctx, G, dt, menuMix) {
 //  Dibujo (píxeles de dispositivo, transformación identidad)
 //  menuMix: 1 = menú (deriva + parallax del puntero) · 0 = partida (parallax del satélite)
 // ---------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------
+//  ULTRA: polvo cósmico desenfocado en primer plano del cielo (bokeh). Motas grandes y
+//  tenues que derivan y se mueven con más parallax que las estrellas: da profundidad.
+//  Misma cantidad por área en PC, móvil y tablet. Solo en Ultra.
+// ---------------------------------------------------------------------------------
+let dust = [];
+const DUST_COLS = ['#a5b4fc', '#c4b5fd', '#7dd3fc', '#f0abfc', '#e0e7ff'];
+function buildDust(G, area) {
+  dust = [];
+  if (!G.ultra) return;
+  const n = Math.round(Math.min(46, Math.max(8, area * 2.2)));
+  for (let i = 0; i < n; i++) {
+    dust.push({
+      x: Math.random(), y: Math.random(), r: 10 + Math.random() ** 2 * 34, a: 0.05 + Math.random() * 0.09,
+      ph: Math.random() * TAU, sp: 0.15 + Math.random() * 0.35, dx: (Math.random() - 0.5) * 0.006, dy: 0.002 + Math.random() * 0.004,
+      c: (Math.random() * DUST_COLS.length) | 0, depth: 0.6 + Math.random() * 0.8,
+    });
+  }
+}
+function drawDust(ctx, G, rt, menuMix) {
+  if (!dust.length) return;
+  const { W, H, dpr } = G;
+  const m = Math.min(W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of dust) {
+    const par = p.depth * (pointer.x * 40 * menuMix);
+    const pary = p.depth * (pointer.y * 26 * menuMix);
+    const sx = -G.sat.x * m * 0.06 * p.depth * (1 - menuMix);
+    const sy = -G.sat.y * m * 0.06 * p.depth * (1 - menuMix);
+    let x = ((p.x + rt * p.dx) % 1 + 1) % 1;
+    let y = ((p.y + rt * p.dy) % 1 + 1) % 1;
+    x = (((x * (W + 80) + par + sx) % (W + 80)) + W + 80) % (W + 80) - 40;
+    y = (((y * (H + 80) + pary + sy) % (H + 80)) + H + 80) % (H + 80) - 40;
+    const k = 0.7 + 0.3 * Math.sin(rt * p.sp + p.ph);
+    const r = p.r * dpr;
+    ctx.globalAlpha = p.a * k;
+    ctx.drawImage(glowSprite(DUST_COLS[p.c]), x * dpr - r, y * dpr - r, r * 2, r * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
 export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
   const { W, H, dpr } = G;
   const m = Math.min(W, H);
@@ -564,5 +610,6 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
   }
 
   drawStars(ctx, G, rt, menuMix);
+  drawDust(ctx, G, rt, menuMix);
   drawMeteors(ctx, G, dt, menuMix);
 }
