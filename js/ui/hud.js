@@ -12,6 +12,12 @@ const BREAK = [
   { transform: 'scale(.86) rotate(-8deg)', offset: 0.45 },
   { transform: 'scale(1)' },
 ];
+// vida recuperada (reparación tras un jefe)
+const HEAL = [
+  { transform: 'scale(.4)', filter: 'brightness(3)', opacity: 0.2 },
+  { transform: 'scale(1.4)', filter: 'brightness(2)', opacity: 1, offset: 0.55 },
+  { transform: 'scale(1)', filter: 'none' },
+];
 const POP = [{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }];
 const TOAST = [
   { opacity: 0, transform: 'translateY(12px) scale(.96)' },
@@ -26,6 +32,7 @@ export function createHud(root, G) {
     score: $('score'), best: $('best'), wave: $('wave'), phase: $('phase'), pill: $('wavePill'),
     meter: $('meter'), sat: $('sat'), satFill: $('satFill'), lives: $('lives'), time: $('time'),
     combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
+    wb: $('wb'), wbEye: $('wbEye'), wbTitle: $('wbTitle'), wbSub: $('wbSub'), wbCount: $('wbCount'),
     toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'),
   };
   let prev = {};
@@ -58,6 +65,7 @@ export function createHud(root, G) {
       s.classList.toggle('is-lost', lost);
       // animación de rotura solo cuando se pierde durante la partida
       if (lost && !wasLost && livesShown > n) s.animate(BREAK, { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (!lost && wasLost && livesShown >= 0 && livesShown < n) s.animate(HEAL, { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
     });
     livesShown = n;
   }
@@ -67,10 +75,14 @@ export function createHud(root, G) {
     put('wave', G.wave.n, (v) => { el.wave.textContent = `${t('hud.wave')} ${v}`; });
     // fase + lo que queda por limpiar en la oleada (por aparecer + en el anillo)
     const left = waveLeft(G);
-    put('phase', `${G.wave.phase}:${left}`, () => {
-      el.phase.textContent = left ? `${t(`phase.${G.wave.phase}`)} · ${t('hud.left', { n: left })}` : t(`phase.${G.wave.phase}`);
-      el.pill.dataset.phase = G.wave.phase;
+    // (en la oleada de jefe la fase se lee «Jefe»; tras él, «Recuperación»)
+    const ph = G.wave.boss && G.wave.phase !== 'rest' && G.wave.phase !== 'calm' ? 'boss' : G.wave.phase;
+    put('phase', `${ph}:${left}`, () => {
+      el.phase.textContent = left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}` : t(`phase.${ph}`);
+      el.pill.dataset.phase = ph;
     });
+    // cuenta atrás de la recuperación, en tiempo real
+    if (G.wave.phase === 'rest') put('rest', Math.max(0, Math.ceil(G.wave.t)), (v) => { el.wbCount.textContent = t('wb.rest.next', { n: v }); });
     put('sat', Math.round(G.saturation * 100), (v) => {
       el.sat.textContent = `${v}%`;
       el.satFill.style.transform = `scaleX(${Math.min(1, v / 100)})`;
@@ -115,10 +127,36 @@ export function createHud(root, G) {
   });
   on('comboMult', (m) => { el.comboMult.textContent = m > 1 ? `×${m}` : ''; });
   on('comboEnd', () => el.combo.classList.remove('is-on'));
+  // Aviso grande de oleada de JEFE y de FASE DE RECUPERACIÓN (con cuenta atrás)
+  let wbKind = '';
+  function banner(kind, eye, title, sub) {
+    wbKind = kind;
+    el.wb.dataset.kind = kind;
+    el.wbEye.textContent = eye;
+    el.wbTitle.textContent = title;
+    el.wbSub.textContent = sub;
+    el.wbCount.textContent = '';
+    delete prev.rest;
+    el.wb.classList.add('is-on');
+  }
+  function hideBanner(kind) {
+    if (!kind || wbKind === kind) el.wb.classList.remove('is-on');
+  }
   on('wave', (e) => {
-    if (e.phase === 'surge') toast(t('toast.surge'), 'warn');
-    else if (e.phase === 'calm' && e.n > 1) toast(t('toast.wave', { n: e.n }));
+    if (e.phase === 'surge') {
+      hideBanner('boss');
+      toast(t(e.boss ? 'toast.boss' : 'toast.surge'), e.boss ? 'danger' : 'warn');
+    } else if (e.phase === 'calm') {
+      hideBanner('rest');
+      if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t('wb.boss.title'), t('wb.boss.sub'));
+      else if (e.n > 1) toast(t('toast.wave', { n: e.n }));
+    } else if (e.phase === 'rest') {
+      banner('rest', t('wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
+    }
   });
+  on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
+  on('repaired', () => toast(t('toast.repaired'), 'ok'));
+  on('gameover', () => hideBanner());
   on('clean', (e) => toast(`${t('toast.clean')}  +${e.pts.toLocaleString()}`, 'ok'));
   on('overload', () => toast(t('toast.overload'), 'danger'));
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
@@ -152,6 +190,8 @@ export function createHud(root, G) {
       el.combo.classList.remove('is-on');
       el.comboMult.textContent = '';
       el.toasts.replaceChildren();
+      el.wb.classList.remove('is-on');
+      wbKind = '';
       el.time.hidden = !G.modeCfg.time;
       el.lives.hidden = !!G.modeCfg.time;
     },

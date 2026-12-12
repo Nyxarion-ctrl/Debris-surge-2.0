@@ -16,6 +16,7 @@ import { setLang, detectLang } from './core/i18n.js';
 import { updatePlayer, stopAbility } from './game/player.js';
 import { updateOrbits } from './game/orbital.js';
 import { updateWaves } from './game/waves.js';
+import { initRepair, tickRepair } from './game/repair.js';
 import { tickScoring } from './game/scoring.js';
 import { tickMods } from './game/modifiers.js';
 import { sweep, clearAll, resetRarity } from './game/entities.js';
@@ -256,6 +257,7 @@ function update(rawDt) {
     updateHazardFx(dt);
     if (G.modeCfg.tutorial) updateTutorial(G, dt);
     else updateWaves(G, dt);
+    tickRepair(G, dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
   } else if (G.phase === 'over') {
@@ -313,6 +315,7 @@ async function start() {
   initParticles();
   initFx();
   initShipFx(G);
+  initRepair(G);
   initCargo(G);
   initHazardFx(G);
   initPowerFx(G);

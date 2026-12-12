@@ -1,14 +1,22 @@
-// Oleadas: ESTABLE (goteo) → SURGE (el plan de la oleada) → BARRIDO (limpia para el bonus).
+// Oleadas. Ciclo de 10 (config/balance.js → waves.boss.every):
 //
-// Cada oleada tiene un PLAN: una lista con cuántas piezas trae y de qué tipo, que crece
-// oleada a oleada (más debris que limpiar y más peligros que sobrevivir). El orden es
-// aleatorio pero ordenado:
-//   · nunca más de 2 peligros seguidos
-//   · los pesados (casco y núcleo) separados entre sí al menos 4 piezas
-//   · las mejoras, repartidas por el medio de la oleada
-// Cada modo ajusta el plan (config/balance.js → modes.*.plan):
-//   normal  equilibrado · caos  más piezas y muchos más peligros, pesados desde el inicio
-//   blitz   contrarreloj: muchas piezas y pocos peligros, barridos cortos y +s por limpiar
+//   oleadas 1–9 NORMALES · 10 JEFE · RECUPERACIÓN · 11–19 normales · 20 jefe · …
+//
+// Estados (G.wave.phase, uno solo a la vez; G.wave.boss dice si la oleada es de jefe):
+//   calm   PREPARACIÓN: aviso y goteo suave (en la de jefe, solo el aviso, sin piezas)
+//   surge  OLEADA: se lanza el PLAN de la oleada, pieza a pieza
+//   clear  BARRIDO: ya no sale nada; se espera a que se limpie el anillo
+//   rest   RECUPERACIÓN (solo tras un jefe): cuenta atrás sin NINGUNA aparición nueva
+//
+// Las transiciones solo ocurren aquí (setPhase / nextWave / startRest): el plan se crea
+// una vez al entrar en `surge`, el número de oleada solo sube en nextWave y nada de una
+// oleada terminada puede seguir saliendo (el plan se vacía al cambiar de fase).
+//
+// PLAN de una oleada normal: piezas recogibles, mejoras y SOLO meteoros y tóxicos, en
+// cantidades fijas que crecen con la oleada (con tope). Orden aleatorio pero ordenado:
+//   · los peligros, intercalados de forma pareja entre las piezas · las mejoras, por el medio
+// PLAN de un jefe: además, cascos pesados y núcleos inestables (los ÚNICOS momentos en que
+// salen), lanzados por tramos: piezas y peligros, un pesado, más piezas, otro pesado…
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { spawn, pickType, pickOf, directShare } from './entities.js';
@@ -16,22 +24,32 @@ import { onClean } from './scoring.js';
 
 const W = B.waves;
 const P = W.plan;
-const HAZ = new Set(['meteor', 'toxic', 'hulk', 'unstable']);
+const BOSS = W.boss;
 const HEAVY = new Set(['hulk', 'unstable']);
-const famOf = (tok) => tok.split(':')[0];
 const TJ = W.traj;
 
 const mp = (G) => G.modeCfg.plan ?? {};
+const every = () => BOSS.every;
+export const isBossWave = (n) => every() > 0 && n > 0 && n % every() === 0;
+// Ajustes de jefe/recuperación del modo (Caos repara menos, Blitz descansa menos)
+export const bossOpt = (G, k) => mp(G)[k] ?? BOSS[k];
 
 export function updateWaves(G, dt) {
   const w = G.wave;
   w.t -= dt;
   w.spawnT -= dt;
-  const ramp = 1 + (w.n - 1) * W.ramp;
 
+  if (w.phase === 'rest') {
+    // RECUPERACIÓN: reposo total. Ni goteo, ni plan, ni temporizadores de aparición
+    if (w.t <= 0) nextWave(G);
+    return;
+  }
+  const ramp = spawnRamp(G, w.n);
   if (w.phase === 'calm') {
-    if (w.spawnT <= 0) {
-      spawn(G, pickType(G));
+    // el aviso de un jefe es limpio: no gotea ninguna pieza antes de que empiece
+    if (!w.boss && w.spawnT <= 0) {
+      // goteo de la calma: nunca cascos ni núcleos (solo existen en los jefes)
+      spawn(G, pickType(G, false, false));
       w.spawnT = interval(G, W.calmInterval, ramp);
     }
     if (w.t <= 0) setPhase(G, 'surge');
@@ -48,6 +66,10 @@ export function updateWaves(G, dt) {
     }
     w.budget = w.plan.length - w.planI;
     if (w.budget <= 0) setPhase(G, 'clear');
+  } else if (w.boss) {
+    // JEFE: termina cuando no queda ninguna amenaza (las piezas recogibles no cuentan)
+    if (!threatsLeft(G)) bossDown(G, !orbitBusy(G));
+    else if (w.t <= 0) bossDown(G, false);
   } else if (!orbitBusy(G)) {
     onClean(G);
     const bonus = mp(G).cleanTime ?? 0;
@@ -58,56 +80,101 @@ export function updateWaves(G, dt) {
   }
 }
 
+// Ritmo de aparición: sube poco a poco con la oleada y con tope (config: waves.pace)
+function spawnRamp(G, n) {
+  const p = G.touch ? W.pace.touch : W.pace.desk;
+  return 1 + Math.min(p.spawnMax, Math.max(0, n - 1) * p.spawn);
+}
+
 function interval(G, base, ramp) {
   const v = Math.max(W.intervalFloor, base / ramp / G.modeCfg.spawnMul);
   return v * (0.7 + Math.random() * 0.6);
 }
 
-// Plan de la oleada n según el modo
+// Trayectorias de los meteoros de un plan: los directos crecen con la oleada
+function meteors(n, k) {
+  const nDirect = Math.round(k * directShare(n));
+  const nGraze = Math.round((k - nDirect) * TJ.grazeShare);
+  return [...rep('meteor:direct', nDirect), ...rep('meteor:graze', nGraze), ...rep('meteor:cross', k - nDirect - nGraze)];
+}
+const rep = (tok, k) => Array.from({ length: Math.max(0, k) }, () => tok);
+
+// Cantidad de peligros (meteoros + tóxicos) de una oleada normal
+export function normalHazards(n, mode = {}) {
+  const raw = (P.haz0 + Math.max(0, n - 1) * P.hazGrow) * (mode.haz ?? 1);
+  return Math.max(1, Math.min(mode.hazMax ?? P.hazMax, Math.round(raw)));
+}
+
+// Plan de la oleada normal n según el modo
 export function buildPlan(n, mode = {}) {
   const total = Math.min(P.max, Math.round((P.base + n * P.grow) * (mode.count ?? 1)));
-  const hz = Math.max(0.06, Math.min(mode.hzMax ?? P.hzMax, P.hz0 + n * P.hzGrow + (mode.hz ?? 0)));
-  let nHaz = Math.round(total * hz);
-  // pesados garantizados según la oleada (y el modo)
-  const hulkFrom = mode.hulkFrom ?? 2;
-  const coreFrom = mode.coreFrom ?? 5;
-  const nHulk = n >= hulkFrom ? 1 + Math.floor((n - hulkFrom) / (mode.heavyEvery ?? 4)) : 0;
-  const nCore = n >= coreFrom ? 1 + Math.floor((n - coreFrom) / (mode.heavyEvery ?? 4)) : 0;
-  nHaz = Math.max(nHaz, nHulk + nCore + 1);
-  const rest = nHaz - nHulk - nCore;
-  const nMet = Math.round(rest * 0.56);
-  const nTox = rest - nMet;
+  const nHaz = Math.min(normalHazards(n, mode), total);
+  const nMet = Math.round(nHaz * P.meteorShare);
+  const nTox = nHaz - nMet;
   const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) : 0;
   const nCol = Math.max(0, total - nHaz - nPu);
-
-  const list = [];
-  const add = (f, k) => {
-    for (let i = 0; i < k; i++) list.push(f);
-  };
-  // meteoros: los directos crecen con la oleada; el resto, rasantes y cruzados
-  const nDirect = Math.round(nMet * directShare(n));
-  const nGraze = Math.round((nMet - nDirect) * TJ.grazeShare);
-  // cascos directos al planeta: de vez en cuando, más con las oleadas (máx. la mitad)
-  const hFrom = mode.hulkDirectFrom ?? TJ.hulkFrom;
-  // cada casco tiene una probabilidad de venir directo que crece con la oleada (25 % en la
-  // oleada `hulkFrom`, +3 % por oleada, tope 50 %): de vez en cuando al principio, más tarde
-  // uno de cada dos
-  const pH = n >= hFrom ? Math.min(TJ.hulkMax, TJ.hulk0 + (n - hFrom) * TJ.hulkGrow) : 0;
-  let nHulkDirect = 0;
-  for (let i = 0; i < nHulk; i++) if (Math.random() < pH) nHulkDirect++;
-  add('collect', nCol);
-  add('meteor:direct', nDirect);
-  add('meteor:graze', nGraze);
-  add('meteor:cross', nMet - nDirect - nGraze);
-  add('toxic', nTox);
-  add('hulk', nHulk - nHulkDirect);
-  add('hulk:direct', nHulkDirect);
-  add('unstable', nCore);
-  shuffle(list);
-  space(list);
+  const list = weave([...meteors(n, nMet), ...rep('toxic', nTox)], rep('collect', nCol));
   // mejoras repartidas por el medio de la oleada
   for (let i = 0; i < nPu; i++) list.splice(Math.floor(list.length * (0.3 + (0.4 * (i + 1)) / (nPu + 1))), 0, 'pu');
   return list;
+}
+
+// Composición del jefe k (1.º, 2.º…): cantidades fijas que crecen por jefe, con tope
+export function bossComp(k, mode = {}) {
+  const m = mode.bossCount ?? 1;
+  const q = (key, mul = 1) => {
+    const [b, g, mx] = BOSS.comp[key];
+    return Math.round(Math.min(mx, b + g * (k - 1)) * mul);
+  };
+  return { meteor: q('meteor', m), toxic: q('toxic', m), hulk: q('hulk'), unstable: q('unstable'), collect: q('collect'), pu: q('pu') };
+}
+
+// Plan del jefe de la oleada n: tramo · pesado · tramo · pesado · … · tramo final
+export function buildBossPlan(n, mode = {}) {
+  const k = Math.max(1, Math.round(n / every()));
+  const c = bossComp(k, mode);
+  // pesados alternos (casco, núcleo, casco…); algunos cascos vienen directos al planeta
+  const heavies = [];
+  const hFrom = mode.hulkDirectFrom ?? TJ.hulkFrom;
+  const pH = n >= hFrom ? Math.min(TJ.hulkMax, TJ.hulk0 + (n - hFrom) * TJ.hulkGrow) : 0;
+  for (let h = 0, u = 0; h < c.hulk || u < c.unstable;) {
+    if (h < c.hulk && (h <= u || u >= c.unstable)) {
+      heavies.push(Math.random() < pH ? 'hulk:direct' : 'hulk');
+      h++;
+    } else {
+      heavies.push('unstable');
+      u++;
+    }
+  }
+  const haz = [...meteors(n, c.meteor), ...rep('toxic', c.toxic)];
+  const col = rep('collect', c.collect);
+  shuffle(haz);
+  const segs = heavies.length + 1;
+  const part = (a, s) => a.slice(Math.round((s * a.length) / segs), Math.round(((s + 1) * a.length) / segs));
+  const out = [];
+  for (let s = 0; s < segs; s++) {
+    const chunk = weave(part(haz, s), part(col, s));
+    // la mejora llega en el primer tramo, antes del primer pesado
+    if (s === 0) for (let i = 0; i < c.pu; i++) chunk.splice(Math.floor(chunk.length * 0.6), 0, 'pu');
+    out.push(...chunk);
+    if (s < heavies.length) out.push(heavies[s]);
+  }
+  return out;
+}
+
+// Intercala peligros y piezas de forma PAREJA (orden aleatorio dentro de cada grupo): las
+// piezas recogibles quedan repartidas entre los peligros, sin rachas largas de peligros
+function weave(haz, col) {
+  shuffle(haz);
+  shuffle(col);
+  const out = [];
+  let h = 0;
+  let c = 0;
+  while (h < haz.length || c < col.length) {
+    const takeHaz = c >= col.length || (h < haz.length && (h + 0.5) / haz.length <= (c + 0.5) / col.length);
+    out.push(takeHaz ? haz[h++] : col[c++]);
+  }
+  return out;
 }
 
 function shuffle(a) {
@@ -117,48 +184,50 @@ function shuffle(a) {
   }
 }
 
-// Ordena sin perder lo aleatorio: como mucho 2 peligros seguidos y pesados separados ≥4
-function space(a) {
-  for (let pass = 0; pass < 3; pass++) {
-    let run = 0;
-    let lastHeavy = -9;
-    for (let i = 0; i < a.length; i++) {
-      const haz = HAZ.has(famOf(a[i]));
-      const bad = (haz && run >= 2) || (HEAVY.has(famOf(a[i])) && i - lastHeavy < 4);
-      if (bad) {
-        // intercambia con el siguiente recolectable
-        const j = a.indexOf('collect', i + 1);
-        if (j > 0) [a[i], a[j]] = [a[j], a[i]];
-      }
-      run = HAZ.has(famOf(a[i])) ? run + 1 : 0;
-      if (HEAVY.has(famOf(a[i]))) lastHeavy = i;
-    }
-  }
-}
-
 function setPhase(G, phase) {
   const w = G.wave;
   w.phase = phase;
   if (phase === 'surge') {
-    w.plan = buildPlan(w.n, mp(G));
+    w.plan = w.boss ? buildBossPlan(w.n, mp(G)) : buildPlan(w.n, mp(G));
     w.planI = 0;
     w.budget = w.plan.length;
     w.spawnT = 0;
   } else if (phase === 'clear') {
-    w.t = (mp(G).clear ?? W.clearTimeout) + (mp(G).clear ? 0 : Math.min(8, w.n * 0.6));
+    w.plan = [];
+    w.planI = 0;
+    w.t = w.boss ? BOSS.clear : (mp(G).clear ?? W.clearTimeout) + (mp(G).clear ? 0 : Math.min(8, w.n * 0.6));
   }
-  emit('wave', { n: w.n, phase });
+  emit('wave', { n: w.n, phase, boss: w.boss });
+}
+
+// Jefe superado: bonus de órbita limpia (si lo está) y empieza la RECUPERACIÓN
+function bossDown(G, clean) {
+  const w = G.wave;
+  if (w.phase !== 'clear') return; // nunca dos veces
+  if (clean) onClean(G);
+  w.bosses = (w.bosses ?? 0) + 1;
+  w.phase = 'rest';
+  w.t = bossOpt(G, 'rest');
+  w.restDur = w.t;
+  w.plan = [];
+  w.planI = 0;
+  w.budget = 0;
+  w.spawnT = Infinity;
+  G.spawnTraj = null;
+  emit('bossDown', { n: w.n, k: w.bosses });
+  emit('wave', { n: w.n, phase: 'rest', boss: true });
 }
 
 function nextWave(G) {
   const w = G.wave;
   w.n++;
+  w.boss = isBossWave(w.n);
   w.phase = 'calm';
-  w.t = W.calmDur;
+  w.t = w.boss ? BOSS.warn : W.calmDur;
   w.spawnT = 1;
   w.plan = [];
   w.planI = 0;
-  emit('wave', { n: w.n, phase: 'calm' });
+  emit('wave', { n: w.n, phase: 'calm', boss: w.boss });
 }
 
 function orbitBusy(G) {
@@ -168,10 +237,20 @@ function orbitBusy(G) {
   return false;
 }
 
+// ¿Queda alguna amenaza viva (meteoro, tóxico, casco o núcleo) entrando o en el anillo?
+function threatsLeft(G) {
+  for (const d of G.debris) {
+    if (d.dead || (d.state !== 'orbit' && d.state !== 'incoming')) continue;
+    const t = d.type;
+    if (t.group === 'meteor' || t.group === 'toxic' || t.heavy) return true;
+  }
+  return false;
+}
+
 // Lo que queda por limpiar en la oleada (por aparecer + en el anillo), para el HUD
 export function waveLeft(G) {
   const w = G.wave;
-  if (w.phase === 'calm') return 0;
+  if (w.phase === 'calm' || w.phase === 'rest') return 0;
   let n = Math.max(0, (w.plan?.length ?? 0) - (w.planI ?? 0));
   for (const d of G.debris) if (!d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming')) n++;
   return n;

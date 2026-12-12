@@ -37,10 +37,39 @@ export const BALANCE = Object.freeze({
   waves: {
     calmDur: 4, calmInterval: 1.8, surgeInterval: 0.65,
     surgeBase: 8, surgeGrow: 3, clearTimeout: 10,
-    intervalFloor: 0.22, ramp: 0.07,
-    // plan de cada oleada (waves.js): piezas = base + grow·n (tope max); fracción de peligros
-    // = hz0 + hzGrow·n (tope hzMax). Oleada 1: 16 piezas · 5: 32 · 10: 52
-    plan: { base: 12, grow: 4, max: 60, hz0: 0.16, hzGrow: 0.022, hzMax: 0.42 },
+    intervalFloor: 0.22,
+    // OLEADAS NORMALES (waves.js · buildPlan). Sus ÚNICOS peligros son meteoros y tóxicos:
+    // cascos pesados y núcleos inestables solo salen en las oleadas de jefe.
+    //  piezas = base + grow·n (tope max) · peligros = haz0 + hazGrow·(n−1) (tope hazMax)
+    //  Oleada 1: 16 piezas, 3 peligros · 5: 32 / 9 · 9: 48 / 14 · desde la 14: 60 / 20
+    plan: { base: 12, grow: 4, max: 60, haz0: 3, hazGrow: 1.4, hazMax: 20, meteorShare: 0.56 },
+    // OLEADA DE JEFE cada `every` oleadas (10, 20, 30…). Composición controlada por jefe k
+    // (1.º, 2.º…): [base, +por jefe, tope]. Se lanza por tramos: entre cada pesado van
+    // meteoros, tóxicos y piezas; termina cuando no queda ninguna amenaza (o a los `clear` s).
+    //  Jefe 1: 9 meteoros · 6 tóxicos · 1 casco · 1 núcleo · 10 piezas · 1 mejora
+    //  Jefe 2: 12 · 8 · 2 · 2 · 12 · 1   Jefe 3: 15 · 10 · 3 · 2 · 14 · 1   Jefe 4: 18 · 12 · 4 · 3
+    //  (siempre más peligros que la oleada normal de tope, 20, y además los pesados)
+    boss: {
+      every: 10,
+      comp: { meteor: [9, 3, 18], toxic: [6, 2, 12], hulk: [1, 1, 4], unstable: [1, 0.5, 3], collect: [10, 2, 18], pu: [1, 0, 1] },
+      warn: 3, // s de aviso antes del jefe (sin goteo de piezas)
+      clear: 30, // s máximos esperando a que se resuelvan las amenazas tras lanzarlo todo
+      // FASE DE RECUPERACIÓN tras cada jefe: `rest` s sin ninguna aparición nueva
+      rest: 10,
+      // reparación de la nave al empezar la recuperación: +1 vida (nunca más del máximo) y
+      // se cierra la última herida. Con las vidas completas: bonus·k puntos.
+      repairEvery: 1, // cada cuántos jefes hay reparación (1 = siempre)
+      repairDur: 3.2,
+      bonus: 2500,
+    },
+    // RITMO por plataforma. move: aumento de velocidad de desplazamiento por oleada (tope
+    // moveMax) · spawn: aumento del ritmo de aparición por oleada (tope spawnMax).
+    // PC: sube muy poco a poco (+0,8 %/oleada, tope +16 % en la oleada 21). Táctil (celular
+    // y tablet): la velocidad de desplazamiento NO sube; la dificultad viene de la cantidad.
+    pace: {
+      desk: { move: 0.008, moveMax: 0.16, spawn: 0.04, spawnMax: 0.6 },
+      touch: { move: 0, moveMax: 0, spawn: 0.04, spawnMax: 0.6 },
+    },
     // TRAYECTORIAS DE ENTRADA (entities.spawn · waves.buildPlan)
     //  meteoro: directo al planeta · rasante (cruza el anillo cerca del planeta y sigue de
     //  largo) · cruzado (atraviesa el anillo por fuera). La parte de directos crece con la
@@ -94,11 +123,12 @@ export const BALANCE = Object.freeze({
     normal: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {} },
     // TUTORIAL: sin oleadas (tutorial.js prepara cada escena), sin perder vidas, no puntúa en récords
     tutorial: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {}, tutorial: true },
-    // CAOS: supervivencia extrema. Más piezas, casi la mitad o más son peligros, cascos desde
-    // la 1.ª oleada y núcleos desde la 2.ª, y pesados más seguidos.
-    caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, hz: 0.16, hzMax: 0.62, hulkFrom: 1, coreFrom: 2, heavyEvery: 3, hulkDirectFrom: 3 } },
+    // CAOS: supervivencia extrema. Más piezas y muchos más meteoros y tóxicos (×1,6, tope 30
+    // por oleada); jefes más cargados (×1,3) y reparación solo en uno de cada dos jefes.
+    caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, haz: 1.6, hazMax: 30, bossCount: 1.3, hulkDirectFrom: 3, repairEvery: 2 } },
     // BLITZ: contrarreloj de puntos. Muchas piezas que recoger y pocos peligros, barridos
-    // cortos (4 s) y +4 s de tiempo por cada oleada limpia. Un golpe resta 6 s.
-    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, hz: -0.08, hzMax: 0.26, hulkFrom: 3, coreFrom: 6, clear: 4, cleanTime: 4 } },
+    // cortos (4 s) y +4 s de tiempo por cada oleada limpia. Un golpe resta 6 s. Sin vidas:
+    // vencer a un jefe da puntos; su recuperación dura 5 s con el reloj detenido.
+    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, haz: 0.6, hazMax: 12, clear: 4, cleanTime: 4, rest: 5 } },
   },
 });

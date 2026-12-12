@@ -527,6 +527,41 @@ const DEATH = {
   },
 };
 
+// ═══ JEFES Y REPARACIÓN (sincronizado con ship.js · REPAIRS: mismos tiempos k·dur) ═══
+const REPAIR = {
+  // Cápsula de suministro: llega con sus propulsores, se acopla (golpe metálico), el brazo
+  // se despliega con servos, suelda el parche (chisporroteo), lo presiona, se repliega y
+  // la cápsula se va
+  recon(t, d) {
+    noise(WET, t, 'bandpass', 600, 2400, d * 0.24, 0.12, 1.5, d * 0.18);
+    clank(t + d * 0.24, 420, 0.12, 0, 0.5);
+    noise(DRY, t + d * 0.24, 'lowpass', 1200, 0, 0.08, 0.15);
+    voice(DRY, t + d * 0.25, { wave: 'sawtooth', f: 180, f2: 420, pt: d * 0.12, d: d * 0.13, vol: 0.03, vib: [30, 15], flt: ['lowpass', 1400, 0, 0, 2] });
+    for (let i = 0; i < 18; i++) noise(DRY, t + d * (0.38 + i * 0.019), 'bandpass', R(3500, 7000), 0, 0.025, 0.09, 5, 0.001);
+    voice(WET, t + d * 0.38, { wave: 'sine', f: 2600, d: d * 0.34, vol: 0.012, vib: [60, 30] });
+    clank(t + d * 0.7, 300, 0.08, 0, 0.3);
+    voice(DRY, t + d * 0.74, { wave: 'sawtooth', f: 420, f2: 160, pt: d * 0.1, d: d * 0.1, vol: 0.03, vib: [30, 15], flt: ['lowpass', 1400, 0, 0, 2] });
+    noise(WET, t + d * 0.84, 'bandpass', 2400, 500, d * 0.16, 0.12, 1.5);
+  },
+  // Drones: dos despegues zumbantes, soldadura con chasquidos eléctricos, la plancha encaja
+  // (golpe hueco) y los remaches suenan uno a uno; los drones vuelven a sus bahías
+  warden(t, d) {
+    for (const [k, pan] of [[0, -0.5], [0.04, 0.5]]) voice(DRY, t + k, { wave: 'sawtooth', f: 200, f2: 560, pt: d * 0.2, d: d * 0.24, vol: 0.03, pan, vib: [28, 40], flt: ['bandpass', 1200, 0, 0, 2] });
+    for (let i = 0; i < 14; i++) noise(DRY, t + d * (0.3 + i * 0.033), 'bandpass', R(2000, 5000), 0, 0.03, 0.08, 4, 0.001);
+    voice(WET, t + d * 0.3, { wave: 'square', f: 110, d: d * 0.48, vol: 0.02, flt: ['lowpass', 500, 0, 0, 1], vib: [20, 30] });
+    boom(t + d * 0.5, 150, 0.3, 0.12, DRY);
+    clank(t + d * 0.5, 260, 0.08, 0, 0.5);
+    for (let i = 0; i < 8; i++) clank(t + d * (0.52 + i * 0.03), R(900, 1300), 0.03, (i % 4) / 2 - 0.75, 0.12);
+    for (const [k, pan] of [[0.8, -0.5], [0.84, 0.5]]) voice(DRY, t + d * k, { wave: 'sawtooth', f: 560, f2: 220, pt: d * 0.18, d: d * 0.2, vol: 0.028, pan, vib: [28, 40], flt: ['bandpass', 1200, 0, 0, 2] });
+  },
+  // Provisional (resto de naves): enjambre de luz que sube y sella
+  generic(t, d) {
+    voice(HALL, t, { wave: 'sine', f: 400, f2: 1600, pt: d * 0.8, d: d * 0.85, vol: 0.04, vib: [6, 20], a: d * 0.3 });
+    noise(HALL, t, 'bandpass', 1200, 4000, d * 0.8, 0.05, 6, d * 0.4);
+    for (let i = 0; i < 10; i++) bell(t + d * (0.2 + i * 0.06), 84 + (i % 5) * 2, 0.4, 0.02);
+  },
+};
+
 // Prioridad de mezcla por acción (ver js/audio/mix.js)
 const PRIO = { titanShot: 1, hit: 2, launch: 3, mflight: 3, blast: 4 };
 
@@ -551,5 +586,32 @@ export const SHIP_SFX = {
   death(type) {
     if (!ok()) return;
     DEATH[type]?.(now());
+  },
+  // Aviso de jefe: sirena grave que sube y un golpe de tambor
+  bossWarn() {
+    if (!ok()) return;
+    const t = now();
+    for (let i = 0; i < 2; i++) voice(WET, t + i * 0.8, { wave: 'sawtooth', f: 110, f2: 220, pt: 0.6, d: 0.7, vol: 0.05, uni: [2, 12], flt: ['lowpass', 600, 1600, 0.6, 2] });
+    boom(t + 1.6, 60, 1, 0.4);
+  },
+  // Jefe vencido: fanfarria corta y brillante
+  bossDown() {
+    if (!ok()) return;
+    const t = now();
+    [64, 69, 73, 76].forEach((n, i) => voice(HALL, t + i * 0.09, { wave: 'triangle', n, d: 0.7, vol: 0.07 }));
+    pad(t + 0.36, [64, 69, 73, 76], 1, 0.025, 'triangle');
+  },
+  // Reparación propia de cada nave (dur s) y, al final, el acorde de «+1 vida»
+  repair(skin, dur) {
+    if (!ok()) return;
+    const t = now();
+    (REPAIR[skin.voice] ?? REPAIR.generic)(t, dur);
+    [72, 76, 79, 84].forEach((n, i) => bell(t + dur + i * 0.07, n, 1, 0.05));
+  },
+  // Sin reparación (vidas completas, Blitz o Caos): monedas de bonus
+  repairBonus() {
+    if (!ok()) return;
+    const t = now() + 0.4;
+    [84, 88, 91, 96].forEach((n, i) => voice(DRY, t + i * 0.06, { wave: 'square', n, d: 0.12, vol: 0.035, flt: ['lowpass', 5000, 0, 0, 1] }));
   },
 };

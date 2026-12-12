@@ -27,7 +27,7 @@ export const G = {
   fieldR: B.field.r,
   danger: false,
   combo: { n: 0, t: 0, mult: 1, max: 0 },
-  wave: { n: 1, phase: 'calm', t: 0, budget: 0, spawnT: 0, plan: [], planI: 0 },
+  wave: { n: 1, phase: 'calm', t: 0, budget: 0, spawnT: 0, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0 },
   debris: [],
   mods: [],
   chains: new Map(),
@@ -116,11 +116,11 @@ export function resetRun(mode) {
     lives: cfg.lives, timeLeft: cfg.time, saturation: 0, overload: 0, chainSeq: 0, danger: false,
   });
   const y = Math.min(0.38, G.halfH - 0.1);
-  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0, aimHead: null, kx: 0, ky: 0 });
+  Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0, repair: null, aimHead: null, kx: 0, ky: 0 });
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });
-  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0 });
+  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0 });
   Object.assign(G.stats, { absorbed: 0, expelled: 0, caroms: 0, dist: 0 });
   G.mods.length = 0;
   G.chains.clear();

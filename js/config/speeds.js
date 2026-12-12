@@ -35,13 +35,14 @@ function pickTier(w) {
   return 'normal';
 }
 
-// Velocidad objetivo (u/s) para una pieza nueva. wave: dificultad progresiva suave (+1,2 %
-// por oleada, tope +12 %). Guarda el nivel en d.spd para pruebas y depuración.
-export function entrySpeed(d, type, wave = 1) {
+// Velocidad objetivo (u/s) para una pieza nueva. wave + pace: aumento progresivo por
+// oleada según la plataforma (balance.js → waves.pace: PC +0,8 %/oleada con tope +16 %;
+// táctil sin aumento). Guarda el nivel en d.spd para pruebas y depuración.
+export function entrySpeed(d, type, wave = 1, pace = { move: 0.008, moveMax: 0.16 }) {
   const F = FAMILY[familyOf(type)];
   const tier = pickTier(F.w);
   d.spd = tier;
-  const prog = 1 + Math.min(0.12, Math.max(0, wave - 1) * 0.012);
+  const prog = 1 + Math.min(pace.moveMax, Math.max(0, wave - 1) * pace.move);
   // personalidad de cada diseño (p. ej. el guijarro algo más vivo que el bólido), atenuada
   const ds = 1 + ((type.speed ?? 1) - 1) * 0.4;
   // un poco de variación dentro del nivel, para que no se muevan todos igual

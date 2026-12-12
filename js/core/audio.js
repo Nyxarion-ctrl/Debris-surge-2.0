@@ -82,11 +82,17 @@ export function initAudio(sound, music) {
     refresh();
   });
   on('wave', (e) => {
-    I.wave = e.phase === 'surge' ? 1 : 0;
+    // el jefe sube la intensidad de la música al máximo de oleada; la recuperación, a reposo
+    I.wave = e.phase === 'surge' ? (e.boss ? 2 : 1) : 0;
     if (e.phase === 'surge') SFX.waveSurge();
+    else if (e.phase === 'calm' && e.boss) SHIP_SFX.bossWarn();
     else if (e.phase === 'calm' && e.n > 1) SFX.waveCalm();
     refresh();
   });
+  // Jefe vencido → recuperación: fanfarria, y reparación propia de cada nave (o bonus)
+  on('bossDown', () => SHIP_SFX.bossDown());
+  on('repairStart', (e) => SHIP_SFX.repair(e.skin, e.dur));
+  on('repairBonus', () => SHIP_SFX.repairBonus());
   on('gameover', () => {
     stopMusic(1.4);
     // Si la nave se destruye, el estribillo final llega después de su explosión

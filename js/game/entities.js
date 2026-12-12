@@ -202,7 +202,8 @@ export function spawn(G, type, inRing = false, force = false) {
   }
   // velocidad de entrada controlada por familia y nivel (config/speeds.js); la dirección
   // (hacia el planeta con algo de giro) se conserva
-  if (!inRing) setSpeed(d, entrySpeed(d, type, G.wave?.n ?? 1));
+  // (PC: sube muy poco a poco con la oleada; táctil: no sube · balance.js → waves.pace)
+  if (!inRing) setSpeed(d, entrySpeed(d, type, G.wave?.n ?? 1, G.touch ? B.waves.pace.touch : B.waves.pace.desk));
   initHazard(G, d, inRing);
   if (!inRing) fitSpeed(G, d, type);
   G.debris.push(d);
@@ -238,10 +239,11 @@ function pickVaried(key, list) {
   return t;
 }
 
-export function pickType(G, surge = false) {
+// heavy = false: sin cascos ni núcleos (solo salen en las oleadas de jefe, waves.js)
+export function pickType(G, surge = false, heavy = true) {
   const n = G.wave.n;
   const hz = G.modeCfg.hazardMul * (surge ? 1.3 : 1);
-  const first = pickWeighted(FIRST, (t) => ((t.minWave ?? 1) > n ? 0 : t.weight * (t.hazard || t.heavy ? hz : 1)));
+  const first = pickWeighted(FIRST, (t) => ((t.minWave ?? 1) > n || (t.heavy && !heavy) ? 0 : t.weight * (t.hazard || t.heavy ? hz : 1)));
   if (first.collect) return pickCollectible(G);
   if (first.group) return pickVaried(first.group, BY_GROUP[first.group]);
   return first;

@@ -705,7 +705,11 @@ const LIVE = {
     g.globalCompositeOperation = 'source-over';
     if (o.deployed) return;
     // Drones acoplados en sus raíles (desaparecen mientras están desplegados)
-    for (const [i, [x, y]] of WARDEN_BAYS.entries()) hiveDrone(g, c, t + i, x, y + Math.sin(t * 3 + i) * 0.012, -Math.PI / 2, 0.2, 0);
+    const out = o.repair && o.repair.k > 0.01 && o.repair.k < 0.99 ? wardenRepairBays(o.repair.i) : null;
+    for (const [i, [x, y]] of WARDEN_BAYS.entries()) {
+      if (out && out.includes(i)) continue; // ese dron está reparando la nave
+      hiveDrone(g, c, t + i, x, y + Math.sin(t * 3 + i) * 0.012, -Math.PI / 2, 0.2, 0);
+    }
   },
   // Manecillas del reloj y pulsos de energía que viajan por las líneas radiales
   chrono(g, c, t) {
@@ -2204,7 +2208,11 @@ function wound(g, x, y, i, skin, t, style) {
 // Las heridas se pintan en una capa aparte y se RECORTAN con la silueta del modelo:
 // nunca sobresalen del casco aunque caigan cerca de un borde.
 const layers = new Map();
-function damageLayer(skin, M, spr, t, level) {
+// Herida que se está reparando: se desvanece en la segunda mitad de la reparación
+const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const healA = (k) => 1 - smooth((k - 0.4) / 0.45);
+let fadeL = null;
+function damageLayer(skin, M, spr, t, level, rep = null) {
   const key = `${spr.width}x${spr.height}`;
   let L = layers.get(key);
   if (!L) {
@@ -2221,11 +2229,31 @@ function damageLayer(skin, M, spr, t, level) {
   // Las heridas se dibujan a escala de la nave (antes quedaban diminutas y se parecían)
   const S = M.dmgScale ?? 1.7;
   for (let i = 0; i < Math.min(level, M.dmg.length); i++) {
+    if (rep && i === rep.i) continue;
     g.save();
     g.translate(M.dmg[i][0], M.dmg[i][1]);
     g.scale(S, S);
     wound(g, 0, 0, i, skin, t, M.dmgStyle);
     g.restore();
+  }
+  // la herida en reparación va en su propia capa y se funde poco a poco (sus funciones
+  // usan globalAlpha internamente: así el desvanecido no interfiere con ellas)
+  if (rep && rep.i < Math.min(level, M.dmg.length)) {
+    const a = healA(rep.k);
+    if (a > 0.01) {
+      if (!fadeL || fadeL.width !== L.width || fadeL.height !== L.height) fadeL = canvas(L.width, L.height);
+      const f = fadeL.getContext('2d');
+      f.setTransform(1, 0, 0, 1, 0, 0);
+      f.clearRect(0, 0, fadeL.width, fadeL.height);
+      f.setTransform(k, 0, 0, k, L.width / 2, L.height / 2);
+      f.translate(M.dmg[rep.i][0], M.dmg[rep.i][1]);
+      f.scale(S, S);
+      wound(f, 0, 0, rep.i, skin, t, M.dmgStyle);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = a;
+      g.drawImage(fadeL, 0, 0);
+      g.globalAlpha = 1;
+    }
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'destination-in';
@@ -2287,11 +2315,12 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   M.under?.(g, c, t, boost);
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   if (dmg) {
-    g.drawImage(damageLayer(skin, M, spr, t, dmg), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+    g.drawImage(damageLayer(skin, M, spr, t, dmg, o.repair), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
     const fx = WOUND_FX[M.dmgStyle];
     if (fx) {
       const S = M.dmgScale ?? 1.7;
       for (let i = 0; i < Math.min(dmg, M.dmg.length); i++) {
+        if (o.repair && i === o.repair.i && healA(o.repair.k) < 0.5) continue;
         g.save();
         g.translate(M.dmg[i][0], M.dmg[i][1]);
         g.scale(S, S);
@@ -2301,7 +2330,15 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
     }
   }
   g.restore();
-  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy });
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy, repair: o.repair });
+  // Reparación tras vencer a un jefe (repair.js): cada nave a su manera
+  if (o.repair && M.dmg[o.repair.i]) {
+    g.save();
+    if (spin) g.rotate(t * 0.25);
+    const [wx, wy] = M.dmg[o.repair.i];
+    (REPAIRS[skin.model] ?? REPAIRS.generic)(g, c, t, o.repair.k, wx, wy, o.repair.i);
+    g.restore();
+  }
   g.save();
   if (spin) g.rotate(t * 0.25);
   if (!M.noGlint) glint(g, M, skin, t + skin.id.length, spr);
@@ -2309,6 +2346,343 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   lights(g, M, c, t, dmg >= 2);
   g.restore();
 }
+
+// ═══ REPARACIÓN tras vencer a un jefe (repair.js) ═══════════════════════════════════
+// k: progreso 0..1 · (wx, wy): la herida que se cierra (coordenadas del modelo)
+const lerp = (a, b, u) => a + (b - a) * u;
+const outward = (wx, wy) => {
+  const L = Math.hypot(wx, wy);
+  return L < 0.25 ? [0, -1] : [wx / L, wy / L];
+};
+// chispas de soldadura deterministas que parpadean
+function weldSparks(g, x, y, t, col, n = 7, r = 0.16) {
+  g.globalCompositeOperation = 'lighter';
+  g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const ph = (t * 9 + i * 0.37) % 1;
+    const a = i * 2.4 + Math.floor(t * 9 + i * 0.37) * 1.7;
+    const r0 = r * 0.2 + ph * r;
+    g.globalAlpha = 1 - ph;
+    g.strokeStyle = i % 3 ? '#fef3c7' : col;
+    g.lineWidth = 0.014;
+    g.beginPath();
+    g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+    g.lineTo(x + Math.cos(a) * (r0 + 0.05), y + Math.sin(a) * (r0 + 0.05) + ph * 0.02);
+    g.stroke();
+  }
+  g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 47);
+  g.drawImage(glowDot('#e0f2fe'), x - 0.08, y - 0.08, 0.16, 0.16);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+}
+// anillo de «sellado» al final de la reparación
+function sealRing(g, x, y, k, col) {
+  const u = (k - 0.78) / 0.2;
+  if (u <= 0 || u >= 1) return;
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 1 - u;
+  g.strokeStyle = col;
+  g.lineWidth = 0.03 * (1 - u) + 0.006;
+  g.beginPath();
+  g.arc(x, y, 0.1 + u * 0.55, 0, TAU);
+  g.stroke();
+  g.drawImage(glowDot('#ffffff'), x - 0.14 * (1 - u), y - 0.14 * (1 - u), 0.28 * (1 - u), 0.28 * (1 - u));
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+}
+
+// Swarm Matriarch: los dos drones de las bahías más cercanas a la herida
+const wbCache = new Map();
+function wardenRepairBays(i) {
+  if (wbCache.has(i)) return wbCache.get(i);
+  const [wx, wy] = MODELS.warden.dmg[i];
+  const r = WARDEN_BAYS.map(([x, y], j) => [Math.hypot(x - wx, y - wy), j]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((e) => e[1]);
+  wbCache.set(i, r);
+  return r;
+}
+
+const REPAIRS = {
+  // ORBITAL RECON: llega una CÁPSULA DE SUMINISTRO con sus propulsores, se acopla junto a
+  // la herida, despliega un BRAZO ROBÓTICO de dos tramos que suelda un PARCHE de lámina
+  // dorada (MLI) sobre el boquete, repliega el brazo y se marcha
+  recon(g, c, t, k, wx, wy) {
+    const [dx, dy] = outward(wx, wy);
+    const px = -dy;
+    const py = dx;
+    const dock = [wx + dx * 0.62 + px * 0.08, wy + dy * 0.62 - 0.12];
+    const from = [wx + dx * 3.4 + px * 1.2, wy + dy * 3.4 - 1.6];
+    const to = [wx + dx * 3.6 - px * 1.4, wy + dy * 3.0 - 2.2];
+    const arrive = smooth(k / 0.24);
+    const leave = smooth((k - 0.84) / 0.16);
+    const cx = leave > 0 ? lerp(dock[0], to[0], leave * leave) : lerp(from[0], dock[0], arrive);
+    const cy = leave > 0 ? lerp(dock[1], to[1], leave * leave) : lerp(from[1], dock[1], arrive);
+    const moving = arrive < 1 || leave > 0;
+    // la cápsula apunta a la herida (al llegar/acoplada) y hacia fuera al irse
+    const face = leave > 0 ? Math.atan2(to[1] - dock[1], to[0] - dock[0]) : Math.atan2(wy - cy, wx - cx);
+    const nose = [cx + Math.cos(face) * 0.19, cy + Math.sin(face) * 0.19];
+    // parche dorado (debajo del brazo)
+    const pk = smooth((k - 0.4) / 0.28) * (1 - smooth((k - 0.88) / 0.12));
+    if (pk > 0) {
+      g.save();
+      g.translate(wx, wy);
+      g.rotate(0.3);
+      g.scale(pk, pk);
+      g.beginPath();
+      for (let q = 0; q < 6; q++) g.lineTo(Math.cos((q / 6) * TAU) * 0.3, Math.sin((q / 6) * TAU) * 0.26);
+      g.closePath();
+      const gg = g.createLinearGradient(-0.3, -0.26, 0.3, 0.26);
+      gg.addColorStop(0, '#fef3c7');
+      gg.addColorStop(0.45, '#fbbf24');
+      gg.addColorStop(1, '#92400e');
+      g.fillStyle = gg;
+      g.fill();
+      g.strokeStyle = 'rgba(120,53,15,.9)';
+      g.lineWidth = 0.016;
+      g.stroke();
+      // arrugas de la lámina
+      g.strokeStyle = 'rgba(255,251,235,.55)';
+      g.lineWidth = 0.008;
+      g.beginPath();
+      g.moveTo(-0.2, -0.05);
+      g.lineTo(0.05, 0.08);
+      g.lineTo(0.2, -0.02);
+      g.moveTo(-0.12, 0.14);
+      g.lineTo(0.12, 0.16);
+      g.stroke();
+      // remaches de fijación
+      g.fillStyle = '#78350f';
+      for (let q = 0; q < 6; q++) {
+        g.beginPath();
+        g.arc(Math.cos((q / 6) * TAU) * 0.24, Math.sin((q / 6) * TAU) * 0.2, 0.014, 0, TAU);
+        g.fill();
+      }
+      g.restore();
+    }
+    // brazo robótico: se despliega, trabaja y se repliega
+    const ext = smooth((k - 0.25) / 0.12) * (1 - smooth((k - 0.74) / 0.1));
+    if (ext > 0) {
+      const ex = lerp(nose[0], wx, ext);
+      const ey = lerp(nose[1], wy, ext);
+      const mx = (nose[0] + ex) / 2 + px * 0.14 * ext;
+      const my = (nose[1] + ey) / 2 + py * 0.14 * ext - 0.06 * ext;
+      g.lineCap = 'round';
+      for (const [w, col] of [[0.06, '#334155'], [0.036, '#e2e8f0']]) {
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(nose[0], nose[1]);
+        g.lineTo(mx, my);
+        g.lineTo(ex, ey);
+        g.stroke();
+      }
+      // franja dorada de los segmentos
+      g.strokeStyle = '#fbbf24';
+      g.lineWidth = 0.012;
+      g.beginPath();
+      g.moveTo(lerp(nose[0], mx, 0.3), lerp(nose[1], my, 0.3));
+      g.lineTo(lerp(nose[0], mx, 0.7), lerp(nose[1], my, 0.7));
+      g.moveTo(lerp(mx, ex, 0.3), lerp(my, ey, 0.3));
+      g.lineTo(lerp(mx, ex, 0.7), lerp(my, ey, 0.7));
+      g.stroke();
+      for (const [jx, jy, r] of [[nose[0], nose[1], 0.035], [mx, my, 0.04]]) {
+        g.fillStyle = '#475569';
+        g.beginPath();
+        g.arc(jx, jy, r, 0, TAU);
+        g.fill();
+        g.fillStyle = c.a;
+        g.beginPath();
+        g.arc(jx, jy, r * 0.4, 0, TAU);
+        g.fill();
+      }
+      // pinza
+      const ga = Math.atan2(ey - my, ex - mx);
+      const open = 0.35 + 0.2 * Math.sin(t * 6);
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 0.02;
+      for (const sgn of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(ex, ey);
+        g.lineTo(ex + Math.cos(ga + sgn * open) * 0.07, ey + Math.sin(ga + sgn * open) * 0.07);
+        g.stroke();
+      }
+      // soldadura mientras pega el parche
+      if (ext > 0.95 && k > 0.38 && k < 0.72) weldSparks(g, wx, wy, t, '#7dd3fc');
+    }
+    // CÁPSULA
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(face);
+    // propulsor (fuerte al moverse; impulsos de control acoplada)
+    g.globalCompositeOperation = 'lighter';
+    const thr = moving ? 1 : 0.25 + 0.25 * Math.max(0, Math.sin(t * 13));
+    const fl = g.createLinearGradient(-0.2, 0, -0.2 - 0.32 * thr, 0);
+    fl.addColorStop(0, 'rgba(255,255,255,.95)');
+    fl.addColorStop(0.35, rgba(c.a, 0.8));
+    fl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fl;
+    g.beginPath();
+    g.moveTo(-0.19, -0.04);
+    g.quadraticCurveTo(-0.2 - 0.4 * thr, 0, -0.19, 0.04);
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+    // paneles solares plegables
+    for (const sgn of [-1, 1]) {
+      g.fillStyle = '#1e3a8a';
+      g.fillRect(-0.1, sgn * 0.08, 0.14, sgn * 0.13);
+      g.strokeStyle = '#93c5fd';
+      g.lineWidth = 0.006;
+      g.strokeRect(-0.1, sgn * 0.08, 0.14, sgn * 0.13);
+      g.beginPath();
+      g.moveTo(-0.03, sgn * 0.08);
+      g.lineTo(-0.03, sgn * 0.21);
+      g.stroke();
+    }
+    // cuerpo
+    const bg = g.createLinearGradient(0, -0.08, 0, 0.08);
+    bg.addColorStop(0, '#f8fafc');
+    bg.addColorStop(0.5, '#cbd5e1');
+    bg.addColorStop(1, '#475569');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.moveTo(-0.19, -0.075);
+    g.lineTo(0.1, -0.075);
+    g.quadraticCurveTo(0.2, -0.06, 0.2, 0);
+    g.quadraticCurveTo(0.2, 0.06, 0.1, 0.075);
+    g.lineTo(-0.19, 0.075);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,.7)';
+    g.lineWidth = 0.01;
+    g.stroke();
+    // banda de lámina dorada y anillo de acople
+    g.fillStyle = '#f59e0b';
+    g.fillRect(-0.1, -0.075, 0.07, 0.15);
+    g.fillStyle = '#0f172a';
+    g.fillRect(0.17, -0.035, 0.03, 0.07);
+    // baliza (parpadea verde acoplada, ámbar en vuelo)
+    if (Math.sin(t * 8) > 0) {
+      g.globalCompositeOperation = 'lighter';
+      g.drawImage(glowDot(moving ? '#fbbf24' : '#4ade80'), -0.04 - 0.05, -0.1, 0.1, 0.1);
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.restore();
+    sealRing(g, wx, wy, k, c.a);
+  },
+
+  // SWARM MATRIARCH: dos drones salen de sus bahías, rodean la herida, la sueldan con haces
+  // lima mientras una PLANCHA nueva se encaja y se remacha, y vuelven a acoplarse
+  warden(g, c, t, k, wx, wy, i) {
+    const [dx, dy] = outward(wx, wy);
+    const px = -dy;
+    const py = dx;
+    const go = smooth(k / 0.22);
+    const back = smooth((k - 0.8) / 0.2);
+    const bays = wardenRepairBays(i);
+    // plancha nueva (debajo de los drones)
+    const pk = smooth((k - 0.36) / 0.26) * (1 - smooth((k - 0.88) / 0.12));
+    if (pk > 0) {
+      g.save();
+      g.translate(wx + dx * 0.25 * (1 - pk), wy + dy * 0.25 * (1 - pk));
+      g.globalAlpha = Math.min(1, pk * 1.4);
+      const W = 0.48;
+      const H = 0.36;
+      const pg = g.createLinearGradient(-W / 2, -H / 2, W / 2, H / 2);
+      pg.addColorStop(0, '#d4d4d8');
+      pg.addColorStop(0.5, '#71717a');
+      pg.addColorStop(1, '#27272a');
+      g.fillStyle = pg;
+      g.fillRect(-W / 2, -H / 2, W, H);
+      g.strokeStyle = c.a;
+      g.lineWidth = 0.016;
+      g.strokeRect(-W / 2, -H / 2, W, H);
+      g.strokeStyle = 'rgba(39,39,42,.6)';
+      g.lineWidth = 0.008;
+      g.beginPath();
+      g.moveTo(-W / 2, 0);
+      g.lineTo(W / 2, 0);
+      g.stroke();
+      // remaches que se van poniendo uno a uno
+      const nr = Math.floor(smooth((k - 0.5) / 0.25) * 8);
+      g.fillStyle = '#52525b';
+      for (let q = 0; q < nr; q++) {
+        const rx = (q % 4) / 3 - 0.5;
+        const ry = q < 4 ? -0.5 : 0.5;
+        g.beginPath();
+        g.arc(rx * (W - 0.08), ry * (H - 0.08), 0.014, 0, TAU);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      g.restore();
+    }
+    bays.forEach((b, j) => {
+      const [bx, by] = WARDEN_BAYS[b];
+      const sgn = j ? 1 : -1;
+      const hx = wx + px * sgn * 0.32 + dx * 0.2 + Math.sin(t * 2.3 + j) * 0.02;
+      const hy = wy + py * sgn * 0.32 + dy * 0.2 + Math.cos(t * 2.1 + j) * 0.02;
+      const u = back > 0 ? 1 - back : go;
+      // vuelo curvo: sale hacia fuera de la bahía y entra a la herida
+      const ox = (bx + hx) / 2 + Math.sign(bx || 1) * 0.5;
+      const oy = (by + hy) / 2 - 0.3;
+      const x = (1 - u) * (1 - u) * bx + 2 * (1 - u) * u * ox + u * u * hx;
+      const y = (1 - u) * (1 - u) * by + 2 * (1 - u) * u * oy + u * u * hy;
+      const hovering = go >= 1 && back <= 0;
+      // rumbo: la tangente del vuelo (al volver, al revés); en estacionario, hacia la herida
+      const vx = 2 * (1 - u) * (ox - bx) + 2 * u * (hx - ox);
+      const vy = 2 * (1 - u) * (oy - by) + 2 * u * (hy - oy);
+      const ang = hovering ? Math.atan2(wy - y, wx - x) : Math.atan2(vy, vx) + (back > 0 ? Math.PI : 0);
+      // haz de soldadura
+      if (hovering && k > 0.3 && k < 0.78) {
+        const fl = 0.6 + 0.4 * Math.sin(t * 50 + j * 2);
+        g.globalCompositeOperation = 'lighter';
+        g.lineCap = 'round';
+        g.strokeStyle = rgba(c.a, 0.45 * fl);
+        g.lineWidth = 0.05;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(wx + sgn * 0.06, wy);
+        g.stroke();
+        g.strokeStyle = rgba('#ecfccb', 0.9 * fl);
+        g.lineWidth = 0.014;
+        g.stroke();
+        g.globalCompositeOperation = 'source-over';
+        weldSparks(g, wx + sgn * 0.06, wy, t + j * 0.5, c.a, 5, 0.12);
+      }
+      hiveDrone(g, c, t + b, x, y, ang, 0.2, hovering ? 0.25 : 1);
+    });
+    // escaneo de panal sobre la zona reparada
+    if (k > 0.55 && k < 0.85) {
+      const u = (k - 0.55) / 0.3;
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = rgba(c.a, 0.6 * (1 - Math.abs(u * 2 - 1)));
+      g.lineWidth = 0.012;
+      g.beginPath();
+      g.moveTo(wx - 0.3, wy - 0.22 + u * 0.44);
+      g.lineTo(wx + 0.3, wy - 0.22 + u * 0.44);
+      g.stroke();
+      g.globalCompositeOperation = 'source-over';
+    }
+    sealRing(g, wx, wy, k, c.a);
+  },
+
+  // (provisional hasta su diseño propio) nanobots de luz del color de la nave que cierran
+  // la herida en espiral
+  generic(g, c, t, k, wx, wy) {
+    const a = smooth(k / 0.25) * (1 - smooth((k - 0.85) / 0.15));
+    g.globalCompositeOperation = 'lighter';
+    for (let m = 0; m < 10; m++) {
+      const u = (t * 0.9 + m / 10) % 1;
+      const ang = m * 0.63 + u * 4;
+      const R = 0.7 * (1 - u);
+      g.globalAlpha = a * u;
+      g.drawImage(glowDot(m % 2 ? c.a : '#ffffff'), wx + Math.cos(ang) * R - 0.04, wy + Math.sin(ang) * R - 0.04, 0.08, 0.08);
+    }
+    g.globalAlpha = a * (0.4 + 0.3 * Math.sin(t * 8));
+    g.drawImage(glowDot(c.a), wx - 0.3, wy - 0.3, 0.6, 0.6);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    sealRing(g, wx, wy, k, c.a);
+  },
+};
 
 // Sprite completo del modelo (con alas en reposo) para los restos de la destrucción
 export const wreckSprite = (skin, ppu = 64) => staticSprite(skin, ppu, true);

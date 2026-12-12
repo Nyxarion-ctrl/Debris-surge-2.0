@@ -553,3 +553,52 @@ body.no-flash .hud__flash { display: none; }
   @keyframes tut-chip-in { from { opacity: 0; transform: translate(-50%, -6px) scale(.9); } }
 }
 @media (max-width: 640px) { .tut-chip { top: calc(66px + var(--sat, 0px)); } }
+
+/* =========================================================================
+   AVISOS DE OLEADA — JEFE (rojo, cada 10 oleadas) · RECUPERACIÓN (verde, cuenta atrás)
+   Panel compacto arriba-centro (no tapa el anillo). Solo transform/opacity.
+   ========================================================================= */
+.wb {
+  --c: var(--danger);
+  position: absolute;
+  top: max(68px, 10%);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: min(320px, 82vw);
+  padding: 12px 22px 13px;
+  border: 1px solid rgba(148, 163, 184, .35);
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(10, 6, 14, .88), rgba(4, 8, 16, .9));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .55);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--c) 30%, transparent), 0 14px 40px rgba(0, 0, 0, .55);
+  text-align: center;
+  transform: translate(-50%, -12px) scale(.96);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s var(--ease), transform .45s var(--ease);
+}
+.wb.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.wb[data-kind='rest'] { --c: var(--ok); }
+.wb__eye { font-size: 11px; letter-spacing: .28em; text-transform: uppercase; color: var(--c); }
+.wb__title {
+  font: 700 clamp(20px, 3.4vw, 30px)/1.05 var(--font-ui);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 0 16px var(--c);
+}
+.wb__sub { font-size: 13px; color: rgba(226, 232, 240, .85); }
+.wb__count:empty { display: none; }
+.wb__count { margin-top: 3px; font-size: 15px; font-weight: 700; color: var(--c); letter-spacing: .06em; }
+.wb[data-kind='boss'].is-on .wb__title { animation: wb-alarm .9s steps(2) 3; }
+@keyframes wb-alarm { 50% { color: var(--c); } }
+body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
+@media (max-width: 560px) { .wb { top: max(64px, 9%); padding: 10px 16px 11px; } .wb__sub { font-size: 12px; } }
+
+.hud-wave[data-phase='boss'] i { background: var(--danger); box-shadow: 0 0 10px var(--danger); animation: blink .6s steps(2) infinite; }
+.hud-wave[data-phase='boss'] em { color: var(--danger); }
+.hud-wave[data-phase='rest'] i { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.hud-wave[data-phase='rest'] em { color: var(--ok); }

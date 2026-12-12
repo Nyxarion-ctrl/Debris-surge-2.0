@@ -168,7 +168,8 @@ export function tickScoring(G, dt) {
   for (const [id, ch] of G.chains) if ((ch.t -= dt) <= 0) G.chains.delete(id);
   // Sin combo activo el medidor se descarga despacio (nunca si ya está lleno)
   if (c.n === 0 && G.sat.surge > 0 && G.sat.surge < 1) G.sat.surge = Math.max(0, G.sat.surge - SG.decay * dt);
-  if (G.modeCfg.time && (G.timeLeft -= dt) <= 0) {
+  // (Blitz: el reloj se detiene durante la recuperación tras un jefe)
+  if (G.modeCfg.time && G.wave.phase !== 'rest' && (G.timeLeft -= dt) <= 0) {
     G.timeLeft = 0;
     endRun(G);
   }
