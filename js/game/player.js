@@ -43,14 +43,14 @@ function move(G, inp, dt) {
   // La carga pesa: la nave responde más lento cuanto más lleva. La niebla criogénica de un
   // tóxico (hazardfx.js · s.frz) la congela un momento: responde a menos de la mitad
   const heavy = (1 - cargoWeight()) * (s.frz > 0 ? 0.45 : 1);
-  if (inp.axisX || inp.axisY) {
-    s.x += inp.axisX * S.keySpeed * mo.speed * heavy * dt;
-    s.y += inp.axisY * S.keySpeed * mo.speed * heavy * dt;
-  } else if (inp.dragX || inp.dragY) {
+  if (inp.dragX || inp.dragY) {
     const g = S.touchGain * (SENS[G.opt?.sens] ?? 1);
     s.x += (inp.dragX / G.S) * g * (s.frz > 0 ? 0.45 : 1);
     s.y += (inp.dragY / G.S) * g * (s.frz > 0 ? 0.45 : 1);
-  } else if (inp.mode === 'mouse' && inp.hasPointer) {
+  } else if (inp.mode === 'mouse' && inp.hasPointer && inp.held) {
+    // ACELERADOR DEL RATÓN: la nave va hacia el puntero solo mientras el clic izquierdo
+    // está sostenido. Al soltar se queda donde esté, así puedes apartar la mano sin que
+    // la nave se vaya detrás del cursor.
     const k = 1 - Math.exp(-S.follow * mo.follow * heavy * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;
     s.y += ((inp.y - G.oy) / G.S - s.y) * k;

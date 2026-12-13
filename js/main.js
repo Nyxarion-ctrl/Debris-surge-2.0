@@ -8,7 +8,7 @@ import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js'
 import { initTutorial, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
 import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
 import { detectTier } from './core/device.js';
-import { initInput, poll, press, flush, setInputOpts } from './core/input.js';
+import { initInput, poll, press, flush, releaseHold, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
 import { on } from './core/events.js';
 import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine } from './core/audio.js';
@@ -154,6 +154,7 @@ function startRun(mode) {
   beginRun(mode, G.skin);
   beginRunMissions();
   flush();
+  releaseHold();
   hud.reset();
   hud.setBest(save.best[mode] ?? 0);
   hud.show(true);
@@ -179,6 +180,7 @@ function resume() {
   if (G.phase !== 'paused') return;
   G.phase = 'playing';
   flush();
+  releaseHold();
   loop.setPaused(false);
   ui.show(null);
   muffleMusic(false);
