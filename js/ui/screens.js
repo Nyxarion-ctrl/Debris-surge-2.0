@@ -12,6 +12,7 @@ import { createProfile, menuPilot, touchStreak } from './profile.js';
 import { createRanking } from './ranking.js';
 import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
+import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -38,6 +39,45 @@ export function createScreens(cb, G) {
   // Con una sola variable, Ajustes → Manual → volver → volver se quedaba atrapado en Ajustes.
   const stack = [];
   let navBack = false;
+
+  // ─── Compartir récord · invitar · retos ───
+  if (!canShareLinks()) document.body.classList.add('no-share');
+  let lastRun = null;
+  let challenge = readChallenge();
+  let shareCtx = null;
+  const sh = (k) => screens.share.querySelector(`[data-share="${k}"]`);
+  function challengeBanner() {
+    const el = $('[data-challenge]');
+    el.hidden = !challenge;
+    if (challenge) {
+      el.querySelector('[data-ch="text"]').textContent = t('ch.text', { name: challenge.name, score: challenge.score.toLocaleString(), mode: t(`mode.${challenge.mode}`), wave: challenge.wave });
+    }
+  }
+  async function openShare(kind) {
+    const save = cb.getSave();
+    const run = kind === 'run' && lastRun ? lastRun : null;
+    const url = run ? challengeUrl(run, save.pilot?.name ?? 'PILOT') : gameUrl();
+    if (!url) return;
+    const text = run ? runText(run) : inviteText();
+    const ctx = { kind, url, text, blob: null, file: run ? `debris-surge-${run.score}.png` : 'debris-surge-2.png' };
+    shareCtx = ctx;
+    sh('title').textContent = t(run ? 'share.title.run' : 'share.title.invite');
+    sh('text').textContent = text;
+    sh('linkLbl').textContent = t(run ? 'share.link.run' : 'share.link.invite');
+    sh('url').value = url;
+    sh('hint').textContent = '';
+    sh('img').removeAttribute('src');
+    sh('load').textContent = t('share.loading');
+    sh('social').innerHTML = socialLinks(text, url).map(([n, h]) => `<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('');
+    if (current && current !== 'share') stack.push(current);
+    show('share');
+    const cv = run ? await runCard(run, save) : await inviteCard(save, G.skin.id);
+    if (shareCtx !== ctx) return;
+    sh('img').src = cv.toDataURL('image/png');
+    sh('load').textContent = '';
+    ctx.blob = await toBlob(cv);
+  }
+  const hint = (k) => { sh('hint').textContent = t(k); };
   let mode = 'normal';
 
   function show(name) {
@@ -59,12 +99,39 @@ export function createScreens(cb, G) {
     if (name === 'menu') {
       badge();
       pilotChip();
+      challengeBanner();
     }
     if (name === 'archive') arcTab('units');
   }
 
   const actions = {
     arcTab: (b) => arcTab(b.dataset.tab),
+    shareRun: () => openShare('run'),
+    invite: () => openShare('invite'),
+    shareNative: async () => {
+      const c = shareCtx;
+      if (!c) return;
+      const r = await nativeShare({ text: c.text, url: c.url, blob: c.blob, file: c.file });
+      if (r === 'shared') hint('share.done');
+      else if (r === 'unsupported') hint((await copy(`${c.text} ${c.url}`)) ? 'share.copiedAll' : 'share.fail');
+    },
+    shareDownload: () => {
+      if (!shareCtx?.blob) return;
+      download(shareCtx.blob, shareCtx.file);
+      hint('share.saved');
+    },
+    shareCopyText: async () => shareCtx && hint((await copy(`${shareCtx.text} ${shareCtx.url}`)) ? 'share.copiedAll' : 'share.fail'),
+    shareCopyLink: async () => shareCtx && hint((await copy(shareCtx.url)) ? 'share.copied' : 'share.fail'),
+    chAccept: () => {
+      if (!challenge) return;
+      setMode(challenge.mode);
+      $('[data-challenge]').hidden = true;
+      cb.play(challenge.mode);
+    },
+    chDismiss: () => {
+      challenge = null;
+      challengeBanner();
+    },
     play: () => cb.play(mode),
     mode: (b) => setMode(b.dataset.mode),
     open: (b) => {
@@ -207,6 +274,16 @@ export function createScreens(cb, G) {
     if (r.ach?.length) {
       const L = getLang();
       ac.innerHTML = `<span class="mono">${t('ach.runNew', { n: r.ach.length })}</span><ul>${r.ach.slice(0, 6).map((a) => `<li>${medal(a, 1, true)}<b>${a.name[L] ?? a.name.en}</b></li>`).join('')}</ul>${r.ach.length > 6 ? `<small class="mono">+${r.ach.length - 6}</small>` : ''}`;
+    }
+    // compartir: «récord» si lo es · reto recibido: ¿superado?
+    lastRun = r;
+    f('shareLbl', t(r.record ? 'share.btnRecord' : 'share.btn'));
+    const ch = o.querySelector('[data-over="challenge"]');
+    const cr = challengeResult(challenge, r);
+    ch.hidden = !cr;
+    if (cr) {
+      ch.textContent = t(cr.won ? 'ch.won' : 'ch.lost', { name: cr.name, diff: cr.diff.toLocaleString() });
+      ch.classList.toggle('is-lost', !cr.won);
     }
     const xp = o.querySelector('[data-over="xp"]');
     xp.hidden = !r.xp;

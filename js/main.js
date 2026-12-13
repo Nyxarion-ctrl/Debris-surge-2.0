@@ -214,6 +214,8 @@ function finalize() {
     score: G.score, best: save.best[G.mode], record, wave: G.wave.n, combo: G.combo.max,
     expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
     unlocked: fresh,
+    // para compartir la partida (tarjeta y enlace de reto)
+    mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,
   };
 }
 

@@ -1379,3 +1379,56 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
   .crew__card { grid-template-columns: 96px 1fr; gap: 12px; }
   .crew__face { width: 96px; }
 }
+
+/* ---------- Compartir récord · invitar · retos ---------- */
+.no-share [data-share-ui] { display: none !important; }
+.icon-btn--label { display: inline-flex; gap: 8px; width: auto; padding: 0 14px; font: 600 11px/1 var(--font-mono); letter-spacing: var(--track); text-transform: uppercase; color: #c4b5fd; border-color: color-mix(in srgb, #a78bfa 45%, transparent); }
+.icon-btn--label:hover { color: #fff; border-color: #a78bfa; }
+@media (max-width: 560px) { .icon-btn--label span { display: none; } .icon-btn--label { width: 42px; padding: 0; justify-content: center; } }
+
+.over__row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; width: 100%; }
+.no-share .over__row { grid-template-columns: 1fr; }
+.over__row .btn { white-space: nowrap; padding: 0 10px; gap: 8px; }
+@media (max-width: 480px) { .over__row .btn { font-size: 11px; letter-spacing: .06em; } }
+.btn--share { color: #e9d5ff; border-color: color-mix(in srgb, #a78bfa 55%, transparent); background: linear-gradient(180deg, rgba(167, 139, 250, .18), rgba(167, 139, 250, .05)); }
+.btn--share:hover { border-color: #c4b5fd; color: #fff; }
+.btn--ghost { background: transparent; }
+.over__ch { padding: 8px 14px; border-radius: 10px; font-size: 13px; line-height: 1.4; color: #fde68a; border: 1px solid rgba(253, 230, 138, .35); background: rgba(253, 230, 138, .06); }
+.over__ch.is-lost { color: var(--ink-2); border-color: var(--line); background: transparent; }
+
+.challenge {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 12px;
+  padding: 12px; border-radius: 12px;
+  border: 1px solid rgba(253, 230, 138, .45); background: linear-gradient(100deg, rgba(120, 53, 15, .45), rgba(10, 14, 34, .6) 70%);
+  box-shadow: 0 0 24px rgba(251, 191, 36, .14);
+  animation: ch-in .5s var(--ease) both;
+}
+.challenge[hidden] { display: none; }
+@keyframes ch-in { from { opacity: 0; transform: translateY(-6px); } }
+.challenge__ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: #fde68a; background: rgba(251, 191, 36, .14); }
+.challenge__body b { font-size: 10px; color: #fde68a; }
+.challenge__body p { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--ink); }
+.challenge__acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.challenge__acts .btn { --h: 36px; padding: 0 12px; font-size: 11px; }
+
+.share { display: grid; gap: 14px; width: min(720px, 100%); }
+.share__card { position: relative; aspect-ratio: 1200 / 630; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); background: #050816; }
+.share__card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.share__card img:not([src]) { visibility: hidden; }
+.share__load { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--ink-3); }
+.share__load:empty { display: none; }
+.share__text { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.share__link { display: grid; gap: 6px; }
+.share__link > .mono { font-size: 9px; color: var(--ink-3); }
+.share__field { display: flex; gap: 8px; align-items: center; }
+.share__field input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(2, 6, 23, .6); color: var(--ink); font: 500 12px var(--font-mono); }
+.share__field .chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; cursor: pointer; }
+.share__acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.share__acts .btn { padding: 0 10px; }
+.share__social { display: flex; flex-wrap: wrap; gap: 8px; }
+.share__social a { padding: 7px 12px; border-radius: 99px; font: 600 11px/1 var(--font-mono); letter-spacing: .06em; color: var(--ink-2); text-decoration: none; border: 1px solid var(--line); background: var(--surface-3); }
+.share__social a:hover { color: #fff; border-color: #a78bfa; }
+.share__hint { min-height: 14px; font-size: 11px; color: var(--ok); text-align: center; }
+@media (max-width: 560px) {
+  .share__acts { grid-template-columns: 1fr; }
+}
