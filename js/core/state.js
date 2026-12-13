@@ -55,8 +55,13 @@ export function planetRadius(w, h, U, ES) {
   // pequeño frente al anillo). En táctil no cambia: allí ya crece con las piezas (ES).
   // (ajuste del 11/12/2026 · casco y planeta en PC)
   const desk = G.touch ? 1 : 1.14;
-  return Math.min(G.touch ? 0.092 : 0.1, Math.max(0.075, base * byEntities * big * shortLand * desk));
+  const r = Math.min(G.touch ? 0.092 : 0.1, Math.max(0.075, base * byEntities * big * shortLand * desk));
+  // +10 px de diámetro en pantalla en TODOS los dispositivos (+5 px de radio, en px CSS),
+  // igual para dibujo y choque (ajuste del 13/12/2026). Con el anillo interior en 0.15
+  // siempre queda paso para la nave entre el planeta y el debris.
+  return r + PLANET_EXTRA_PX / 2 / U;
 }
+const PLANET_EXTRA_PX = 10; // diámetro extra del planeta hogar en px CSS
 
 export function setViewport(w, h, dpr) {
   G.W = w;
