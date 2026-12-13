@@ -97,12 +97,12 @@ G.tier = DEV.tier;
 G.gpu = DEV.gpu;
 G.hz = 60;
 const gov = createGovernor({
-  level: save.perfLv2 >= 0 ? save.perfLv2 : startLevel(DEV),
+  level: save.perfLv3 >= 0 ? save.perfLv3 : startLevel(DEV),
   // ULTRA automático solo en PC de gama alta: en celulares la nitidez extra cuesta casi el
   // triple de píxeles y la batería; quien lo quiera lo elige a mano en Ajustes
   allowUltra: DEV.tier === 'high' && !DEV.touch,
   onChange: (lv) => {
-    store.set('perfLv2', lv);
+    store.set('perfLv3', lv);
     if (save.quality === 'auto') applyQuality();
   },
   onHz: (hz) => { G.hz = hz; },
@@ -248,6 +248,7 @@ document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('poi
 addEventListener('resize', () => renderer.resize());
 
 function update(rawDt) {
+  if (save.fps) f0 = performance.now();
   tickJuice(rawDt);
   const dt = rawDt * timeScale(); // hit-stop: la simulación casi se congela un instante
   const inp = poll();
@@ -275,7 +276,14 @@ function update(rawDt) {
 
 let fpsT = 0;
 let fpsN = 0;
+// Medidor (Ajustes → Mostrar FPS): FPS · ms de trabajo del procesador por fotograma (lógica +
+// dibujo en el hilo principal) · resolución interna · camino de dibujo. Para comprobar en el
+// propio celular qué limita: si los ms son bajos y los FPS también, el límite es la GPU.
+let f0 = 0;
+let cpuMs = 0;
 function render(dt) {
+  const r0 = f0 || performance.now();
+  f0 = 0;
   rt += dt;
   // Se mide donde se dibuja el cielo completo (partida y portada del menú); las secciones
   // del menú lo tapan y siempre van sobradas, así que no cuentan
@@ -286,13 +294,15 @@ function render(dt) {
   if (save.fps) {
     fpsN++;
     if ((fpsT += dt) >= 0.5) {
-      fpsEl.textContent = `${Math.round(fpsN / fpsT)} FPS`;
-      fpsT = fpsN = 0;
+      const res = Math.round(G.dpr * 100) / 100;
+      fpsEl.textContent = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}`;
+      fpsT = fpsN = cpuMs = 0;
     }
   }
   renderer.draw(rt, dt);
   if (G.phase === 'playing') hud.update();
   ui.tick(rt);
+  if (save.fps) cpuMs += performance.now() - r0;
 }
 
 const loop = createLoop({ update, render, dtMax: B.view.dtMax });

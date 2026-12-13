@@ -254,6 +254,7 @@ function chip(g, kind, x, y, t, col, alpha, lw) {
 const FOCUS = 3;
 const CHIP_NEW = 2.5; // s que el símbolo se muestra al aparecer un peligro
 const list = [];
+const RINGS = { meteor: 0, toxic: 0, unstable: 0 }; // anillos finos por color (un trazo por color)
 
 // Tiempo hasta el impacto en el planeta (s) o Infinity si no va a chocar
 function impactTime(d) {
@@ -309,17 +310,28 @@ export function drawHazardMarks(g, view, rt, lw) {
     if (d.ballistic && (d.state === 'orbit' || d.state === 'incoming')) meteorPath(g, d, { c: FALL_COL[d.type.id] ?? FALL_COL.hulk }, rt, lw, 0.6);
     else if (d.state === 'orbit') fallPath(g, d, rt, lw);
   }
-  // 2) los no prioritarios primero (debajo): anillo fino del color del peligro
+  // 2) los no prioritarios primero (debajo): anillo fino del color del peligro.
+  //    Todos los anillos de un mismo color van en UN solo trazo (contorno + color): con
+  //    decenas de peligros eran dos trazos por pieza, ahora dos por color. Mismo dibujo.
+  for (const k in RINGS) RINGS[k] = 0;
   for (let i = list.length - 1; i >= FOCUS; i--) {
     const { d, kind } = list[i];
     const T = THREAT[kind];
     const R = Math.min(d.r * 1.25 + 0.004, 0.026);
     if (kind === 'unstable' && d.state === 'orbit') fuse(g, d, T, rt, lw, sx, sy, R, false);
-    else {
-      g.beginPath();
+    else RINGS[kind]++;
+  }
+  for (const kind in RINGS) {
+    if (!RINGS[kind]) continue;
+    g.beginPath();
+    for (let i = list.length - 1; i >= FOCUS; i--) {
+      const { d } = list[i];
+      if (list[i].kind !== kind || (kind === 'unstable' && d.state === 'orbit')) continue;
+      const R = Math.min(d.r * 1.25 + 0.004, 0.026);
+      g.moveTo(d.x + R, d.y);
       g.arc(d.x, d.y, R, 0, TAU);
-      inked(g, T.c, lw * 0.9, 0.5 * dim);
     }
+    inked(g, THREAT[kind].c, lw * 0.9, 0.5 * dim);
   }
   // 3) los prioritarios: aviso completo con la visión de la nave
   for (let i = Math.min(FOCUS, list.length) - 1; i >= 0; i--) {

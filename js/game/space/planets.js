@@ -1498,6 +1498,10 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
     compRt = rt;
     compFrame++;
   }
+  if (RW) {
+    drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen);
+    return;
+  }
   // El compuesto se pinta en píxeles reales: la escala sale de la transformación actual
   // (el planeta hogar se dibuja en unidades de mundo; los del fondo, en píxeles)
   const m = ctx.getTransform();
@@ -1573,6 +1577,7 @@ function makeBody(id, S, quality) {
   const def = DEFS[id];
   const body = bodies.get(id) ?? { id, ...def, cfg: TYPES[def.type] };
   body.tex = buildTexture(def.type, def.seed, quality);
+  body.quality = quality;
   buildSphere(body, S);
   bodies.set(id, body);
 }
@@ -1595,8 +1600,10 @@ export function buildPlanets(G) {
     // Si el planeta ya existe (cambio de resolución), se sigue dibujando el actual y el nuevo
     // tamaño se monta en la cola, uno por fotograma: antes el hogar se rehacía en el acto
     // (tabla de proyección + halo de cientos de miles de píxeles) y daba un tirón
-    if (!G.lazyPlanets && !bodies.has(id)) makeBody(id, S, G.quality);
-    else if (bodies.get(id)?.S !== S) queue.push({ id, S });
+    if (!G.lazyPlanets && !bodies.has(id)) {
+      if (renderWorker()) queue.push({ id, S });
+      else makeBody(id, S, G.quality);
+    } else if (bodies.get(id)?.S !== S) queue.push({ id, S });
   }
   wanted.clear();
 }
@@ -1610,6 +1617,18 @@ export async function drainPlanets(G, onProgress) {
   // solo monta cada esfera cuando su textura llega
   const jobs = queue.map(({ id }, i) => requestTexture(DEFS[id].type, DEFS[id].seed, G.quality, i));
   let k = 0;
+  if (renderWorker()) {
+    // Hilo de planetas: recibe cada textura y monta la esfera allí (el principal no espera)
+    const all = queue.splice(0).map(async ({ id, S }, i) => {
+      const tex = await jobs[i];
+      await remoteBuild(id, S, G.quality, tex);
+      onProgress?.(++done / total);
+    });
+    await Promise.all(all);
+    textures.clear(); // las texturas viven en el hilo de planetas
+    closeWorkers();
+    return;
+  }
   while (queue.length) {
     const { id, S } = queue.shift();
     const def = DEFS[id];
@@ -1628,13 +1647,178 @@ export async function drainPlanets(G, onProgress) {
 export function tickPlanets(G) {
   if (!queue.length) return;
   const { id, S } = queue.shift();
-  makeBody(id, S, G.quality);
+  // con hilo de planetas, se reconstruye allí sin pausar el juego (sigue el dibujo anterior)
+  if (RW) remoteBuild(id, S, G.quality, null);
+  else makeBody(id, S, G.quality);
+}
+
+// =====================================================================================
+//  HILO DE PLANETAS (planetWorker.js)
+//  Componer cada planeta (giro de la esfera texel a texel, nubes, sombra, luces, halo,
+//  anillos, lunas y sus animaciones) es lo que más ocupaba al hilo principal en celulares.
+//  Ahora se hace en otro núcleo del procesador con OffscreenCanvas y llega como una imagen
+//  lista (ImageBitmap): el hilo principal solo la pega. Mismo código de dibujo, mismo
+//  aspecto, mismo ritmo de ~20 Hz por planeta; si el navegador no lo admite, todo sigue
+//  como antes en el hilo principal.
+// =====================================================================================
+let RW = null;
+let rwTried = false;
+const builds = new Map(); // id → resolver de la construcción pedida
+function renderWorker() {
+  if (rwTried) return RW;
+  rwTried = true;
+  try {
+    if (typeof document === 'undefined' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return null;
+    const oc = new OffscreenCanvas(1, 1);
+    if (!oc.getContext('2d') || typeof oc.transferToImageBitmap !== 'function') return null;
+    if (/[?&]pw=0\b/.test(location.search)) return null;
+    RW = new Worker(new URL('./planetWorker.js', import.meta.url), { type: 'module' });
+    RW.onmessage = onRemote;
+    RW.onerror = () => fallback();
+  } catch {
+    RW = null;
+  }
+  return RW;
+}
+function onRemote(e) {
+  const m = e.data;
+  if (m.t === 'built') {
+    const body = bodies.get(m.id) ?? { id: m.id, ...DEFS[m.id], cfg: TYPES[DEFS[m.id].type] };
+    body.remote = true;
+    body.S = m.S;
+    body.quality = builds.get(m.id)?.quality ?? body.quality;
+    bodies.set(m.id, body);
+    builds.get(m.id)?.res();
+    builds.delete(m.id);
+  } else if (m.t === 'frames') {
+    for (const f of m.list) gotFrame(f);
+  } else if (m.t === 'error') fallback();
+}
+function gotFrame(m) {
+  const body = bodies.get(m.id);
+  if (!body?.rs) {
+    m.bmp?.close();
+    return;
+  }
+  const s = body.rs;
+  s.busy = false;
+  if (!m.bmp || m.gen !== s.gen) {
+    m.bmp?.close(); // pedido viejo (cambió el tamaño mientras se pintaba) o planeta sin montar
+    return;
+  }
+  s.bmp?.close();
+  s.bmp = m.bmp;
+  s.size = m.size;
+  s.rp = m.rp;
+}
+// Los pedidos de un fotograma viajan juntos en UN mensaje (y vuelven juntos)
+const outbox = [];
+function request(job) {
+  if (!outbox.length) queueMicrotask(flushOutbox);
+  outbox.push(job);
+}
+function flushOutbox() {
+  if (!RW || !outbox.length) {
+    outbox.length = 0;
+    return;
+  }
+  RW.postMessage({ t: 'draw', list: outbox.splice(0) });
+}
+function remoteBuild(id, S, quality, tex) {
+  return new Promise((res) => {
+    if (!RW) {
+      // el hilo falló: se monta aquí, como antes
+      makeBody(id, S, quality);
+      res();
+      return;
+    }
+    builds.set(id, { res, S, quality });
+    const bufs = tex ? Object.values(tex).filter((v) => v?.buffer).map((v) => v.buffer) : [];
+    // la textura se TRANSFIERE (sin copia): aquí deja de ser válida, se olvida
+    if (tex) textures.delete(`${DEFS[id].type}:${DEFS[id].seed}`);
+    RW.postMessage({ t: 'build', id, S, quality, tex }, bufs);
+  });
+}
+// Si el hilo falla, se vuelve al dibujo en el hilo principal (como antes)
+function fallback() {
+  if (!RW) return;
+  try {
+    RW.terminate();
+  } catch {
+    // ya cerrado
+  }
+  RW = null;
+  for (const body of bodies.values()) {
+    if (!body.remote) continue;
+    body.remote = false;
+    body.rs?.bmp?.close();
+    body.rs = null;
+    if (!builds.has(body.id)) makeBody(body.id, body.S, body.quality ?? 'high');
+  }
+  for (const [id, b] of builds) {
+    makeBody(id, b.S, b.quality);
+    b.res();
+  }
+  builds.clear();
+}
+// Dibujo con el hilo: pide un compuesto nuevo al ritmo de siempre y pega el último recibido
+// (escalado si el tamaño cambió). Cada planeta tiene a lo sumo un pedido en curso.
+function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
+  const m = ctx.getTransform();
+  const px = Math.hypot(m.a, m.b) || 1;
+  const rp = r * px;
+  const ext = rp * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
+  const size = Math.ceil(ext * 2) + 4;
+  const key = `${size}:${Math.round(rp * 4)}:${frozen ? 1 : 0}`;
+  body.phase ??= [...body.id].reduce((h, c) => h + c.charCodeAt(0), 0) % 3;
+  const s = (body.rs ??= { bmp: null, busy: false, key: '', gen: 0, size: 0, rp: 1 });
+  const fresh = s.key !== key;
+  if (fresh) {
+    s.key = key;
+    s.gen++;
+    s.busy = false; // lo que llegue del tamaño anterior se descarta
+  }
+  // todos los planetas se piden en el mismo fotograma (uno de cada 3): un solo mensaje
+  if (!s.busy && (fresh || (!frozen && compFrame % 3 === 0))) {
+    s.busy = true;
+    request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
+  }
+  if (!s.bmp) return;
+  const k = rp / s.rp; // el último compuesto puede ser de otro tamaño: se ajusta
+  const S = (s.size * k) / px;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(s.bmp, x - S / 2, y - S / 2, S, S);
+  ctx.globalAlpha = 1;
+}
+
+// ─── Lado del hilo (lo usa planetWorker.js) ───────────────────────────────────────
+export function workerBuild(id, S, quality, tex) {
+  const def = DEFS[id];
+  const key = `${def.type}:${def.seed}`;
+  if (tex) textures.set(key, tex);
+  makeBody(id, S, quality);
+  bodies.get(id).quality = quality;
+}
+export function workerDraw({ id, size, rp, rt, frozen }) {
+  const body = bodies.get(id);
+  if (!body?.lut) return null;
+  let C = body.comp;
+  if (!C) C = body.comp = canvas(size);
+  if (C.width !== size || C.height !== size) {
+    C.width = size;
+    C.height = size;
+  }
+  const g = C.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, size, size);
+  drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, frozen);
+  return C.transferToImageBitmap();
 }
 
 // Dibuja un planeta en (x, y) con radio r en las unidades de la transformación actual.
 export function drawPlanetBody(ctx, id, x, y, r, alpha, rt, frozen = false) {
   const body = bodies.get(id);
-  if (body?.lut && r > 0 && alpha > 0.01) drawBody(ctx, body, x, y, r, alpha, rt, frozen);
+  if ((body?.lut || body?.remote) && r > 0 && alpha > 0.01) drawBody(ctx, body, x, y, r, alpha, rt, frozen);
 }
 
 // Planeta hogar en coordenadas de mundo (la transformación de cámara ya está aplicada).

@@ -335,8 +335,11 @@ export function buildPlayScene(G) {
 function buildBase(G) {
   const lay = LAYOUT[orient];
   const neb = playNebula(G);
-  const w = belt.width;
-  const h = belt.height;
+  // El fondo horneado se guarda a la resolución EXACTA de la pantalla: cada fotograma se
+  // pega 1:1 en píxeles enteros (una copia directa) en vez de re-escalar una imagen de
+  // pantalla completa con filtrado, que era el paso más caro del fondo en celulares.
+  const w = Math.ceil(G.W * 1.08 * G.dpr);
+  const h = Math.ceil(G.H * 1.08 * G.dpr);
   const sx = w / (G.W * 1.08); // px del fondo por px CSS (cubre -4 %..104 % de la pantalla)
   const c = base ?? canvas(w, h);
   if (c.width !== w || c.height !== h) {
@@ -350,7 +353,7 @@ function buildBase(G) {
   g.fillStyle = 'rgba(3,5,14,.25)'; // en partida el cielo se atenúa: la acción manda
   g.fillRect(0, 0, w, h);
   g.globalAlpha = 0.9;
-  g.drawImage(belt, 0, 0);
+  g.drawImage(belt, 0, 0, w, h);
   g.globalAlpha = 0.64;
   g.globalCompositeOperation = 'lighter';
   const S = (rays.width / G.dpr) * sx;
@@ -359,17 +362,22 @@ function buildBase(G) {
   g.globalAlpha = 1;
   base = c;
   baseVer = nebulaVersion();
+  baseW = w;
+  baseH = h;
 }
+let baseW = 0;
+let baseH = 0;
 
 // Partida a pleno (sin fundido con el menú): fondo horneado + estrellas vivas + planetas
 export function drawPlayFast(ctx, G, rt, dt) {
   if (!belt) return false;
-  if (!base || baseVer !== nebulaVersion()) buildBase(G);
+  if (!base || baseVer !== nebulaVersion() || baseW !== Math.ceil(G.W * 1.08 * G.dpr) || baseH !== Math.ceil(G.H * 1.08 * G.dpr)) buildBase(G);
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const px = -G.sat.x * m * 0.2 * 0.035;
   const py = -G.sat.y * m * 0.2 * 0.035;
-  ctx.drawImage(base, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
+  // copia 1:1 en píxeles enteros (el desplazamiento de paralaje es de pocos píxeles)
+  ctx.drawImage(base, Math.round((-G.W * 0.04 + px) * d), Math.round((-G.H * 0.04 + py) * d));
   drawLiveStars(ctx, G, rt, dt);
   drawRocks(ctx, G, rt, dt, 1);
   drawPlayBodies(ctx, G, rt, 1);

@@ -8,7 +8,9 @@ const DEFAULTS = {
   music: true,
   quality: 'auto',
   perfLevel: -1, // (escala antigua de 4 niveles; ya no se usa)
-  perfLv2: -1, // nivel elegido por el gobernador de rendimiento (-1 = aún sin medir; perf.js)
+  perfLv2: -1, // (nivel medido con el motor anterior; ya no se usa)
+  perfLv3: -1, // nivel elegido por el gobernador de rendimiento (-1 = aún sin medir; perf.js).
+  //           Nueva clave: con el motor aligerado cada equipo se vuelve a medir desde cero
   tutorial: false,
   tutorialDone: false, // completó el tutorial interactivo
   best: { normal: 0, caos: 0, blitz: 0 },

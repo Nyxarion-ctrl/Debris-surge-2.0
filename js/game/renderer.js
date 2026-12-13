@@ -65,7 +65,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
   // Elección automática: cada GPU/navegador es distinto, así que en la primera partida de
   // este dispositivo se miden ambos caminos alternándolos (se ven idénticos, el jugador no
   // nota el cambio) y se queda el más rápido. La elección se guarda; ?gl=1 la repite.
-  const PICK = 'ds2:render:v1';
+  const PICK = 'ds2:render:v2'; // v2: se repite la prueba con el motor aligerado (planetas en otro hilo)
   let pick = null;
   try {
     pick = /[?&]gl=1\b/.test(location.search) ? null : localStorage.getItem(PICK);
