@@ -9,6 +9,7 @@ import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
 import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 import { absorbStart, absorbStep, absorbReach } from './absorb.js';
+import { fieldShape, fieldMaxK, noseOf } from './field.js';
 import { ramHeavy, hitHulk } from './heavyhit.js';
 
 const S = B.sat;
@@ -137,6 +138,11 @@ function steer(s, mo, dt) {
 function interact(G, dt) {
   const s = G.sat;
   const fieldR = (G.fieldR = F.r * G.skin.stats.field * mod(G, 'field'));
+  // El campo ya no es un círculo: tiene la forma de la toma de esta unidad (field.js).
+  // `nose` es hacia dónde mira la proa; en las que no giran la forma es pareja y da igual.
+  const nose = noseOf(s);
+  const id = G.skin.id;
+  const fieldMax = (G.fieldMax = fieldR * fieldMaxK(id));
   let danger = false;
 
   for (const d of G.debris) {
@@ -155,10 +161,15 @@ function interact(G, dt) {
     if (d.type.absorb) {
       // fragmentos recién partidos: se ven separarse antes de que el campo los recoja
       if (d.bornT && G.t - d.bornT < 0.45) continue;
-      if (dist < fieldR) {
-        attract(d, s.x, s.y, F.pull * (1.2 - dist / fieldR), dt);
-        damp(d, 3, dt);
-        d.held = true;
+      // Alcance en ESTA dirección. El área total es la misma que la del círculo de antes
+      // (field.js lo normaliza), así que se recoge lo mismo, pero por donde corresponde.
+      if (dist < fieldMax) {
+        const fr = fieldR * fieldShape(id, Math.atan2(d.y - s.y, d.x - s.x) - nose, G.t);
+        if (dist < fr) {
+          attract(d, s.x, s.y, F.pull * (1.2 - dist / fr), dt);
+          damp(d, 3, dt);
+          d.held = true;
+        }
       }
       if (dist < Math.max(S.r * G.ES, absorbReach()) * (G.touch ? TOUCH_REACH : 1) + d.r) {
         d.state = 'absorbing';
@@ -171,7 +182,7 @@ function interact(G, dt) {
       continue;
     }
 
-    if (d.type.hazard && dist < fieldR * 1.4) danger = true;
+    if (d.type.hazard && dist < fieldMax * 1.4) danger = true;
     if (dist < S.r * G.ES * 1.1 + d.r) {
       // peligros: el daño solo si el contacto es real (en táctil, con margen de tolerancia)
       if (d.type.hazard && (!G.touch || dist < (S.r * G.ES * 1.1 + d.r) * TOUCH_HAZARD)) damage(G, s.x, s.y);

@@ -8,6 +8,7 @@ import { drawParticles } from './particles.js';
 import { createGLBatch } from './gl/batch.js';
 import { BENCH_COPIES } from '../core/bench.js';
 import { pushTrail, drawTrail } from './trail.js';
+import { drawField } from './field.js';
 import { repairLook } from './repair.js';
 import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
@@ -16,7 +17,6 @@ import { drawAbility } from './abilities.js';
 import { drawCargo, phantomGun, titanGuns, cargoInfo } from './cargo.js';
 import { drawAbsorb } from './absorb.js';
 import { deathLook, drawDeathOverlay } from './shipfx.js';
-import { rgba } from './color.js';
 import { drawHazardFx } from './hazardfx.js';
 import { drawPowerFx } from './pufx.js';
 import { drawHazardMarks } from './hazardmarks.js';
@@ -593,38 +593,17 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     return [s.x - Math.sin(s.rot) * ey, s.y + Math.cos(s.rot) * ey, twin];
   }
 
-  let fieldKey = '';
-  let fieldGrad = null;
   function drawPlayer(ctx, rt) {
     const s = G.sat;
     const sk = G.skin;
     const col = G.danger ? '#f43f5e' : sk.colors.a;
     const lw = 1 / G.S;
 
-    // Campo de absorción (degradado en coordenadas locales y guardado: antes se creaba un
-    // degradado nuevo en cada fotograma, basura para el recolector de memoria)
-    const fr = G.fieldR;
+    // Campo de absorción con la forma de la toma de esta unidad y su propia animación
+    // (field.js). El degradado se guarda allí: no se crea uno nuevo por fotograma.
     ctx.save();
     ctx.translate(s.x, s.y);
-    const gk = `${col}:${G.danger}:${fr}`;
-    if (gk !== fieldKey) {
-      fieldKey = gk;
-      fieldGrad = ctx.createRadialGradient(0, 0, fr * 0.2, 0, 0, fr);
-      fieldGrad.addColorStop(0, rgba(col, 0));
-      fieldGrad.addColorStop(1, rgba(col, G.danger ? 0.16 : 0.1));
-    }
-    ctx.fillStyle = fieldGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, fr, 0, TAU);
-    ctx.fill();
-    ctx.rotate(rt * 0.8);
-    ctx.setLineDash([0.01, 0.014]);
-    ctx.strokeStyle = rgba(col, 0.45);
-    ctx.lineWidth = lw * 1.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, fr, 0, TAU);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    drawField(ctx, G, rt, col, lw * 1.2);
     ctx.restore();
 
     // Energía del pulso como arco alrededor de la nave

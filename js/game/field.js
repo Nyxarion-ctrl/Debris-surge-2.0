@@ -1,0 +1,308 @@
+// CAMPO DE ABSORCIÓN CON LA FORMA DE LA TOMA DE CADA NAVE
+//
+// Antes el campo era el mismo círculo para las diez unidades y la identidad de cada una
+// vivía solo en la animación de los últimos 0,3 s (absorb.js). Ahora la zona por la que
+// recoge tiene la forma de su toma real, así que orientar la nave importa y cada unidad se
+// JUEGA distinto, no solo se ve distinta.
+//
+// La división sale del propio juego: solo las unidades con propulsores (motion.steer)
+// giran la proa. Un campo direccional en un satélite o una entidad que nunca rota sería
+// injugable —tendrías una zona muerta fija— así que:
+//   · NAVES QUE GIRAN  → campo direccional: apuntas la toma.
+//   · SATÉLITES Y ENTIDADES → campo parejo alrededor, con carácter propio en el dibujo
+//     y, en el Quantum, latiendo (su alcance respira).
+//
+// MISMO RENDIMIENTO DE RECOGIDA. Cada forma se normaliza para que el ÁREA del campo sea
+// la misma que la del círculo de antes (media de m² = 1). Un cono llega mucho más lejos
+// al frente justo porque renuncia a los lados: no recoge ni más ni menos en total, recoge
+// en otro sitio. Así el cambio es de carácter, no de potencia, y el balance se mantiene.
+import { TAU } from './physics.js';
+import { rgba } from './color.js';
+
+// lobes: [ángulo° desde la proa, alcance, cierre] — cuanto mayor el cierre, más estrecho
+// base: alcance mínimo en cualquier dirección (nunca hay un punto ciego total)
+// petals / breathe: modulaciones propias de las unidades que no giran
+// motif: cómo se dibuja (cada una con su animación)
+export const FIELD = {
+  // ── Naves con propulsores: la toma apunta a donde mira la proa ──────────────
+  // Plato de antena en la proa: cono largo, el mayor alcance del juego al frente
+  recon: { lobes: [[0, 1.95, 2.2]], base: 0.44, motif: 'scan' },
+  // Dos raíles dorados a la bahía de proa: cono aún más cerrado y largo
+  titan: { lobes: [[0, 2.1, 3]], base: 0.4, motif: 'rails' },
+  // Se lo traga por debajo del casco: falda corta, pero en todas direcciones
+  phantom: { lobes: [[0, 1.18, 1.2]], base: 0.86, motif: 'veil' },
+  // Dos arcos desde las puntas de las alas
+  volt: { lobes: [[-58, 1.55, 2.4], [58, 1.55, 2.4]], base: 0.5, motif: 'arcs' },
+  // Dos puertas de cubierta, a 51° de la proa (absorb.js · pts ±1,32/−1,08)
+  warden: { lobes: [[-51, 1.62, 2.6], [51, 1.62, 2.6]], base: 0.48, motif: 'hive' },
+
+  // ── Satélites y entidades: no giran, el campo es parejo ─────────────────────
+  // Horno solar en el núcleo: anillo ancho y regular
+  nova: { lobes: [], base: 1, motif: 'forge' },
+  // Cristalización: seis caras prismáticas, apenas marcadas (sigue siendo parejo)
+  aurora: { lobes: [], base: 1, petals: [6, 0.1], motif: 'prism' },
+  // Retroceso temporal: parejo, con la manecilla barriendo el borde
+  chrono: { lobes: [], base: 1, motif: 'clock' },
+  // Singularidad: el horizonte RESPIRA. Alcanza más y menos cada 2,4 s, así que hay
+  // momento bueno y momento malo para meterse: es la única con ritmo propio.
+  quantum: { lobes: [], base: 1, breathe: [0.42, 0.34], motif: 'void' },
+  // Ascensión: halo suave y parejo
+  seraph: { lobes: [], base: 1, motif: 'halo' },
+};
+
+const RAD = Math.PI / 180;
+
+// Forma cruda antes de normalizar
+function raw(f, a, t) {
+  let m = f.base;
+  if (f.lobes) {
+    for (const [deg, reach, pow] of f.lobes) {
+      const c = (1 + Math.cos(a - deg * RAD)) / 2;
+      const v = f.base + (reach - f.base) * c ** pow;
+      if (v > m) m = v;
+    }
+  }
+  if (f.petals) m *= 1 + f.petals[1] * Math.cos(f.petals[0] * a);
+  if (f.breathe) m *= 1 + f.breathe[1] * Math.sin(t * TAU * f.breathe[0]);
+  return m;
+}
+
+// Normalización: media de m² = 1 → misma área que el círculo original.
+// El latido del Quantum se normaliza sobre su ciclo completo, no sobre un instante.
+const N = 192;
+for (const f of Object.values(FIELD)) {
+  let s = 0;
+  let n = 0;
+  const steps = f.breathe ? 16 : 1;
+  for (let j = 0; j < steps; j++) {
+    const t = f.breathe ? (j / steps) / f.breathe[0] : 0;
+    for (let i = 0; i < N; i++) {
+      const v = raw(f, (i / N) * TAU, t);
+      s += v * v;
+      n++;
+    }
+  }
+  f.k = 1 / Math.sqrt(s / n);
+  // alcance máximo (para marcas y avisos de peligro)
+  let mx = 0;
+  for (let j = 0; j < steps; j++) {
+    const t = f.breathe ? (j / steps) / f.breathe[0] : 0;
+    for (let i = 0; i < N; i++) mx = Math.max(mx, raw(f, (i / N) * TAU, t) * f.k);
+  }
+  f.max = mx;
+}
+
+// Multiplicador del radio en una dirección. `a` = ángulo respecto a la PROA de la nave.
+export function fieldShape(id, a, t) {
+  const f = FIELD[id];
+  if (!f) return 1;
+  return raw(f, a, t) * f.k;
+}
+export const fieldMaxK = (id) => FIELD[id]?.max ?? 1;
+export const fieldMotif = (id) => FIELD[id]?.motif ?? 'forge';
+
+// Dirección de la proa en el mundo (el modelo apunta a −y)
+export const noseOf = (s) => s.rot - Math.PI / 2;
+
+// ─── DIBUJO ───────────────────────────────────────────────────────────────────
+// Presupuesto: el campo se dibuja entero con 2 o 3 órdenes (un relleno con degradado, un
+// trazo de borde y el motivo). Nada de un trazado por pétalo: el coste por fotograma en
+// celular está medido y no se puede regalar.
+const STEPS = 48;
+const DASH = [0.01, 0.014];
+const EMPTY = [];
+let grad = null;
+let gradKey = '';
+
+function shapePath(ctx, id, nose, r, t, k = 1) {
+  ctx.beginPath();
+  for (let i = 0; i <= STEPS; i++) {
+    const a = (i / STEPS) * TAU;
+    const m = fieldShape(id, a, t) * r * k;
+    const w = a + nose;
+    const x = Math.cos(w) * m;
+    const y = Math.sin(w) * m;
+    if (i) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+}
+
+// ctx ya está trasladado al centro de la nave y en coordenadas de mundo.
+export function drawField(ctx, G, rt, col, lw) {
+  const id = G.skin.id;
+  const r = G.fieldR;
+  const mx = fieldMaxK(id) * r;
+  const key = `${col}:${G.danger}:${mx.toFixed(4)}`;
+  if (key !== gradKey) {
+    gradKey = key;
+    grad = ctx.createRadialGradient(0, 0, mx * 0.18, 0, 0, mx);
+    grad.addColorStop(0, rgba(col, 0));
+    grad.addColorStop(0.72, rgba(col, (G.danger ? 0.16 : 0.1) * 0.55));
+    grad.addColorStop(1, rgba(col, G.danger ? 0.18 : 0.115));
+  }
+  shapePath(ctx, id, noseOf(G.sat), r, rt);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // Borde a trazos como el de siempre: es lo que lee como "campo activo" y no como
+  // una forma dibujada encima. Mismo gasto de dibujo que una línea continua.
+  ctx.setLineDash(DASH);
+  ctx.lineDashOffset = -rt * 0.012;
+  ctx.strokeStyle = rgba(col, G.danger ? 0.58 : 0.42);
+  ctx.lineWidth = lw;
+  ctx.stroke();
+  ctx.setLineDash(EMPTY);
+  motif(ctx, G, rt, col, lw, r, id);
+}
+
+// Una animación propia por unidad, siempre en una sola orden de dibujo.
+function motif(ctx, G, rt, col, lw, r, id) {
+  const nose = noseOf(G.sat);
+  const m = fieldMotif(id);
+  ctx.strokeStyle = rgba(col, 0.42);
+  ctx.lineWidth = lw;
+
+  if (m === 'scan') {
+    // Recon: el plato barre el cono de lado a lado, como un radar
+    const a = Math.sin(rt * 1.15) * 0.62;
+    const far = fieldShape(id, a, rt) * r;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a + nose) * far, Math.sin(a + nose) * far);
+    const a2 = a + 0.09;
+    ctx.lineTo(Math.cos(a2 + nose) * far * 0.97, Math.sin(a2 + nose) * far * 0.97);
+    ctx.stroke();
+    return;
+  }
+  if (m === 'rails') {
+    // Titan: dos raíles con un galón que corre hacia la bahía de proa
+    const p = (rt * 0.5) % 1;
+    ctx.beginPath();
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 0.34;
+      const far = fieldShape(id, a, rt) * r;
+      ctx.moveTo(Math.cos(a + nose) * far * 0.25, Math.sin(a + nose) * far * 0.25);
+      ctx.lineTo(Math.cos(a + nose) * far, Math.sin(a + nose) * far);
+      const q = (1 - p) * far;
+      ctx.moveTo(Math.cos(a + nose) * q, Math.sin(a + nose) * q);
+      ctx.lineTo(Math.cos(nose) * q * 0.8, Math.sin(nose) * q * 0.8);
+    }
+    ctx.stroke();
+    return;
+  }
+  if (m === 'veil') {
+    // Phantom: el velo gira despacio bajo el casco, en el sentido de su remolino
+    shapePath(ctx, id, nose + rt * 0.55, r, rt, 0.72);
+    ctx.stroke();
+    return;
+  }
+  if (m === 'arcs') {
+    // Volt: chispazos que saltan entre las dos puntas de ala
+    ctx.beginPath();
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 58 * RAD;
+      const far = fieldShape(id, a, rt) * r;
+      let px = Math.cos(a + nose) * far * 0.3;
+      let py = Math.sin(a + nose) * far * 0.3;
+      ctx.moveTo(px, py);
+      for (let i = 1; i <= 4; i++) {
+        const u = i / 4;
+        const j = (Math.sin(rt * 21 + i * 2.3 + sgn) * 0.13) * (1 - u);
+        const aa = a + j + nose;
+        px = Math.cos(aa) * far * (0.3 + u * 0.7);
+        py = Math.sin(aa) * far * (0.3 + u * 0.7);
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.stroke();
+    return;
+  }
+  if (m === 'hive') {
+    // Warden: un hexágono en cada puerta de cubierta, latiendo
+    const pulse = 0.82 + 0.1 * Math.sin(rt * 2.4);
+    ctx.beginPath();
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 51 * RAD + nose;
+      const far = fieldShape(id, sgn * 51 * RAD, rt) * r * pulse;
+      const cx = Math.cos(a) * far * 0.62;
+      const cy = Math.sin(a) * far * 0.62;
+      const hr = far * 0.3;
+      for (let i = 0; i <= 6; i++) {
+        const h = a + (i / 6) * TAU;
+        const x = cx + Math.cos(h) * hr;
+        const y = cy + Math.sin(h) * hr;
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+    }
+    ctx.stroke();
+    return;
+  }
+  if (m === 'forge') {
+    // Nova: radios de calor que entran al horno
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + rt * 0.22;
+      const far = r * (0.55 + 0.1 * Math.sin(rt * 3 + i));
+      ctx.moveTo(Math.cos(a) * far, Math.sin(a) * far);
+      ctx.lineTo(Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97);
+    }
+    ctx.stroke();
+    return;
+  }
+  if (m === 'prism') {
+    // Aurora: el prisma gira muy despacio y marca sus seis caras
+    shapePath(ctx, id, nose + rt * 0.18, r, rt, 0.8);
+    ctx.stroke();
+    return;
+  }
+  if (m === 'clock') {
+    // Chrono: manecilla que da la vuelta al borde y marcas de hora
+    const a = -Math.PI / 2 + (rt % 6) / 6 * TAU;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r * 0.94, Math.sin(a) * r * 0.94);
+    for (let i = 0; i < 12; i++) {
+      const h = (i / 12) * TAU;
+      ctx.moveTo(Math.cos(h) * r * 0.88, Math.sin(h) * r * 0.88);
+      ctx.lineTo(Math.cos(h) * r * 0.97, Math.sin(h) * r * 0.97);
+    }
+    ctx.stroke();
+    return;
+  }
+  if (m === 'void') {
+    // Quantum: el horizonte late y la materia cae en espiral hacia dentro
+    const br = fieldShape(id, 0, rt) * r;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a0 = (i / 5) * TAU - rt * 0.5;
+      for (let j = 0; j <= 6; j++) {
+        const u = j / 6;
+        const a = a0 + u * 1.5;
+        const rr = br * (1 - u * 0.78);
+        const x = Math.cos(a) * rr;
+        const y = Math.sin(a) * rr;
+        if (j) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+    }
+    ctx.stroke();
+    return;
+  }
+  // Seraph: plumas suaves que suben hacia el corazón
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i / 6) * TAU + rt * 0.12;
+    const sw = 0.42 + 0.1 * Math.sin(rt * 1.6 + i);
+    for (let j = 0; j <= 5; j++) {
+      const u = j / 5;
+      const a = a0 + Math.sin(u * Math.PI) * sw * 0.5;
+      const rr = r * (0.45 + u * 0.52);
+      const x = Math.cos(a) * rr;
+      const y = Math.sin(a) * rr;
+      if (j) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+  }
+  ctx.stroke();
+}
