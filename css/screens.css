@@ -549,6 +549,61 @@ body[data-mode='caos'] .record b { color: var(--danger); }
    filtros y tarjetas con medalla hexagonal (bronce · plata · oro · órbita).
    ========================================================================= */
 .screen--section { align-items: flex-start; }
+/* CABECERA QUE TE SIGUE: en las pantallas largas (ajustes, logros, misiones, perfil,
+   ranking, manual) la cabecera queda fija arriba al bajar, así el botón de volver está
+   siempre a mano y no hay que subir hasta el principio para salir. */
+.screen--section .panel > .panel__head {
+  position: sticky;
+  top: calc(-1 * var(--sat));
+  z-index: 4;
+  margin: -26px -26px 14px;
+  padding: 22px 26px 16px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: linear-gradient(180deg, #0d1532 66%, rgba(13, 21, 50, .86) 88%, rgba(13, 21, 50, 0));
+}
+/* Tapa la franja que queda por encima de la cabecera pegada (el relleno de la pantalla).
+   Solo existe mientras hay desplazamiento: arriba del todo el panel se ve igual que antes. */
+.screen--section .panel > .panel__head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: calc(30px + var(--sat));
+  background: #0d1532;
+  opacity: 0;
+  transition: opacity .18s var(--ease);
+  pointer-events: none;
+}
+.screen--section.is-stuck .panel > .panel__head::after { opacity: 1; }
+/* Con la cabecera pegada el degradado inferior estorba: pasa a corte limpio con filo */
+.screen--section.is-stuck .panel > .panel__head {
+  background: #0d1532;
+  box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .9), 0 1px 0 var(--line);
+}
+/* BOTÓN DE VOLVER ILUMINADO: destaca sobre el resto de la cabecera en PC y en táctiles */
+.panel__head .icon-btn[data-action='back'],
+.panel__head .icon-btn[data-action='howtoDone'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+  background: linear-gradient(180deg, rgba(34, 211, 238, .18), rgba(34, 211, 238, .05));
+  box-shadow: 0 0 17px -3px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .09);
+  transition: color .2s, border-color .2s, box-shadow .2s, background .2s;
+}
+.panel__head .icon-btn[data-action='back']:hover,
+.panel__head .icon-btn[data-action='howtoDone']:hover {
+  color: #fff;
+  border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(34, 211, 238, .3), rgba(34, 211, 238, .1));
+  box-shadow: 0 0 22px -2px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.panel__head .icon-btn[data-action='back']:active,
+.panel__head .icon-btn[data-action='howtoDone']:active { transform: scale(.94); }
+/* En Perfil el atajo "Ranking" no cabe junto al título en pantallas estrechas: baja a su
+   propia línea en vez de salirse del panel. */
+@media (max-width: 560px) {
+  [data-screen='profile'] .panel__head > .panel__count { grid-row: 2; grid-column: 1 / -1; justify-self: center; margin: 4px 0 0; }
+}
 .panel__titles { display: grid; gap: 4px; }
 .panel__titles .label { letter-spacing: var(--track); text-transform: uppercase; font-size: 10px; color: var(--accent); }
 .ach-panel { width: min(1080px, 100%); margin: auto; }

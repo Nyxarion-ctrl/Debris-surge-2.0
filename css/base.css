@@ -225,7 +225,19 @@ kbd {
   box-shadow: 0 0 18px 1px var(--glow);
   pointer-events: none;
 }
-.panel__head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+/* Cabecera de panel en 3 columnas con los lados iguales: el título queda centrado de
+   verdad, no pegado al botón de volver, lleve o no una pastilla a la derecha. */
+.panel__head {
+  display: grid;
+  grid-template-columns: minmax(42px, 1fr) minmax(0, auto) minmax(42px, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.panel__head > * { grid-column: 3; justify-self: end; }
+.panel__head > .icon-btn:first-child { grid-column: 1; justify-self: start; }
+.panel__head > .panel__title,
+.panel__head > .panel__titles { grid-column: 2; justify-self: center; min-width: 0; text-align: center; }
 .panel__title { font: 700 22px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .panel__title--center { text-align: center; margin-bottom: 6px; }
 .panel__count { margin-left: auto; }

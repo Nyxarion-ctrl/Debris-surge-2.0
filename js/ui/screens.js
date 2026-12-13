@@ -80,12 +80,26 @@ export function createScreens(cb, G) {
   const hint = (k) => { sh('hint').textContent = t(k); };
   let mode = 'normal';
 
+  // CABECERA FIJA: al bajar por una pantalla larga la cabecera se queda arriba con el
+  // botón de volver. Esta marca le dice al CSS que ya está pegada, para que tape lo que
+  // pasa por detrás; arriba del todo no se nota nada y el panel se ve como siempre.
+  function stuck(el) {
+    if (!el?.classList.contains('screen--section')) return;
+    el.classList.toggle('is-stuck', el.scrollTop > 2);
+  }
+  for (const k in screens) {
+    if (screens[k].classList.contains('screen--section')) {
+      screens[k].addEventListener('scroll', () => stuck(screens[k]), { passive: true });
+    }
+  }
+
   function show(name) {
     // Las pantallas raíz (menú, pausa, fin de partida, juego) vacían la pila salvo al volver
     if (!navBack && (!name || ['menu', 'pause', 'over'].includes(name))) stack.length = 0;
     navBack = false;
     for (const k in screens) screens[k].classList.toggle('is-active', k === name);
     current = name;
+    stuck(screens[name]);
     document.body.dataset.screen = name ?? 'game';
     if (name === 'hangar') hangar.open();
     else hangar.close();
