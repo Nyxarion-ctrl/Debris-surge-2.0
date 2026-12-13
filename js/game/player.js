@@ -84,35 +84,53 @@ function move(G, inp, dt) {
   const km = 1 - Math.exp(-dt / 0.12);
   s.mvx = (s.mvx ?? 0) + (s.vx - (s.mvx ?? 0)) * km;
   s.mvy = (s.mvy ?? 0) + (s.vy - (s.mvy ?? 0)) * km;
+  // Velocidad de referencia para TODO lo visual (proa, alabeo, propulsores, estela, motor):
+  // un filtro corto de 0,07 s. La velocidad cruda de un fotograma depende de cuántos eventos
+  // del dedo cayeron dentro, y con ella la proa temblaba y los propulsores parpadeaban. A
+  // 0,07 s el retraso es imperceptible y el movimiento sale limpio.
+  const kh = 1 - Math.exp(-dt / 0.07);
+  s.hvx = (s.hvx ?? 0) + (s.vx - (s.hvx ?? 0)) * kh;
+  s.hvy = (s.hvy ?? 0) + (s.vy - (s.hvy ?? 0)) * kh;
   G.stats.dist += Math.hypot(s.x - s.px, s.y - s.py);
   // Alabeo propio: las naves se inclinan mucho, los drones y entidades casi nada
   const bk = 0.4 * mo.bank;
-  s.bank += (clamp(s.vx * 0.6 * mo.bank, -bk, bk) - s.bank) * Math.min(1, dt * 10);
+  s.bank += (clamp(s.hvx * 0.6 * mo.bank, -bk, bk) - s.bank) * (1 - Math.exp(-10 * dt));
   steer(s, mo, dt);
 }
 
 // Orientación visual. Las naves con propulsores (steer) giran la proa hacia donde se mueven,
 // con su propia rapidez de giro, y se inclinan en la curva. Las demás (drones, satélites,
 // entidades) no rotan: solo se ladean con el desplazamiento lateral.
+// Todos los acercamientos usan 1-e^(-k·dt) en vez de k·dt. Con k·dt el giro dependía de
+// los FPS: a 60 la proa seguía al movimiento con pasos de 12°, a 20 con pasos de 55°, y de
+// ahí la sensación de giro a tirones en celular. Con la exponencial el recorrido por
+// segundo es el mismo vaya el juego a 20 o a 60.
 function steer(s, mo, dt) {
   if (!mo.steer) {
     s.turn = 0;
     s.rot = s.bank;
     return;
   }
-  const sp = Math.hypot(s.vx, s.vy);
+  const sp = Math.hypot(s.hvx, s.hvy);
   let d = 0;
   if (s.aimHead != null) {
     // un arma apuntando fija la proa hacia su objetivo (cargo.js · Phantom)
     d = Math.atan2(Math.sin(s.aimHead - s.heading), Math.cos(s.aimHead - s.heading));
-    s.heading += d * Math.min(1, 28 * dt);
-  } else if (sp > 0.06) {
-    const target = Math.atan2(s.vy, s.vx) + Math.PI / 2; // la proa del modelo apunta a -y
-    d = Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
-    s.heading += d * Math.min(1, mo.turn * dt);
+    s.heading += d * (1 - Math.exp(-28 * dt));
+  } else {
+    // Peso suave por velocidad en vez de un umbral seco. Antes, por debajo de 0,06 la proa
+    // se congelaba de golpe: con el dedo eso pasaba en uno de cada cinco fotogramas y la
+    // nave se quedaba tiesa y luego pegaba un tirón. Ahora entra y sale de forma gradual.
+    const u = Math.min(1, Math.max(0, (sp - 0.018) / 0.062));
+    const w = u * u * (3 - 2 * u);
+    if (w > 0.001) {
+      const target = Math.atan2(s.hvy, s.hvx) + Math.PI / 2; // la proa del modelo apunta a -y
+      d = Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
+      s.heading += d * (1 - Math.exp(-mo.turn * w * dt));
+    }
   }
   // Giro actual (para la inclinación en la curva y los propulsores laterales)
-  s.turn += (clamp(d * 2, -1, 1) - s.turn) * Math.min(1, dt * 8);
+  s.turn += (clamp(d * 2, -1, 1) - s.turn) * (1 - Math.exp(-8 * dt));
   s.rot = s.heading + s.turn * 0.12 * mo.bank;
 }
 

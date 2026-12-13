@@ -107,6 +107,6 @@ export function initAudio(sound, music) {
   // Motor de la nave: propulsión según la velocidad y averías según el daño
   setInterval(() => {
     if (G.phase !== 'playing') return;
-    tickEngine(Math.min(1, Math.hypot(G.sat.vx, G.sat.vy) / 0.8), G.sat.dmg, 0.08);
+    tickEngine(Math.min(1, Math.hypot(G.sat.hvx ?? G.sat.vx, G.sat.hvy ?? G.sat.vy) / 0.8), G.sat.dmg, 0.08);
   }, 80);
 }

@@ -232,7 +232,7 @@ export function tickShipFx(G, dt) {
 }
 
 // Lo que suelta cada unidad dañada (acorde a su diseño y material)
-const drift = (s) => [-s.vx * 0.2, -s.vy * 0.2];
+const drift = (s) => [-(s.hvx ?? s.vx) * 0.2, -(s.hvy ?? s.vy) * 0.2];
 const LEAKS = {
   // Satélite: chispas, jirones de lámina dorada y vaho de refrigerante cian
   recon: {

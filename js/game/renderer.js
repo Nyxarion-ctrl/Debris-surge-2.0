@@ -259,7 +259,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     if (G.phase === 'playing' || G.phase === 'paused') {
       if (G.phase === 'playing') {
         const [tx, ty] = nozzle();
-        pushTrail(tx, ty, Math.hypot(G.sat.vx, G.sat.vy), dt, modelOf(G.skin).engines.length ? G.sat.rot : null);
+        pushTrail(tx, ty, Math.hypot(G.sat.hvx ?? G.sat.vx, G.sat.hvy ?? G.sat.vy), dt, modelOf(G.skin).engines.length ? G.sat.rot : null);
       }
       world();
       drawPlayer(ctx, rt);
@@ -654,13 +654,13 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     const ab = G.ability?.id;
     if (ab === 'phase') ctx.globalAlpha = 0.45 + 0.2 * Math.sin(rt * 14); // fase espectral
     const boost = ab ? 1 : 0;
-    const speed = Math.hypot(s.vx, s.vy);
+    const speed = Math.hypot(s.hvx ?? s.vx, s.hvy ?? s.vy);
     // Retroceso del cañón de riel del Phantom: la nave cede un instante hacia atrás
     const gun = sk.model === 'phantom' ? phantomGun() : null;
     const kick = gun ? gun.recoil * gun.recoil * B.sat.r * G.ES * 0.35 : 0;
     place(s.x - Math.sin(s.rot) * kick, s.y + Math.cos(s.rot) * kick, s.rot, B.sat.r * G.ES * 0.9);
     // Propulsores laterales: en las naves que giran, según el giro; en el resto, según el desplazamiento
-    const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, s.vx / 0.6));
+    const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, (s.hvx ?? s.vx) / 0.6));
     drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, repair: repairLook(G), deployed: ab === 'drones', gun, guns: sk.model === 'titan' && G.phase === 'playing' ? titanGuns() : null, net: sk.model === 'recon' ? cargoInfo() : null, energy: s.energy });
     ctx.globalAlpha = 1;
     // ...y lo que entra en su núcleo de energía (por encima)
