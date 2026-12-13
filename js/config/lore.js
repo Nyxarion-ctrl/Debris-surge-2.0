@@ -7,6 +7,14 @@
 //
 // EXPEDIENTES: se desbloquean jugando (unlock = estadística de por vida ≥ n; ver
 // js/game/lore.js). `start` = desde el principio; `sealed` = cifrado (próxima parte).
+// Ritmo (el juego es infinito: la historia acompaña todo el progreso, no solo la 1.ª tarde):
+//   Acto 1 · enganche (1.ª sesión)    E01 inicio · E02 1 partida · E03 oleada 5
+//   Acto 2 · aprendiz (primeros días) E04 10 partidas · E05 5 reliquias ancestrales ·
+//                                     E06 primer jefe (oleada 10)
+//   Acto 3 · veterano (semanas)       E07 5 jefes · E08 30 partidas · E09 3 legendarias ·
+//                                     E10 6 unidades
+//   Acto 4 · élite (dominio)          E11 oleada 30 · E12 4 jefes en UNA partida (oleada 40)
+//   E13 sellado: la próxima parte
 // PERSONAJES: aparecen en la Tripulación cuando se desbloquea su primer expediente.
 // Retratos dibujados en js/ui/portraits.js.
 
@@ -103,7 +111,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e04', code: 'V7-4118', unlock: { stat: 'games', n: 5 }, author: 'vesper', date: '19.04.2189', cls: 'sys',
+    id: 'e04', code: 'V7-4118', unlock: { stat: 'games', n: 10 }, author: 'vesper', date: '19.04.2189', cls: 'sys',
     title: { es: 'La Marea', en: 'The Surge', pt: 'A Maré', ja: '潮(サージ)' },
     text: {
       es: 'REGISTRO VESPER-7 · ANÁLISIS DE FLUJO. La densidad de restos del Sector 7 no sigue ningún modelo físico conocido. Llega en pulsos —oleadas— cada vez más intensos, y cada pulso trae masa que no existía un segundo antes. Los pilotos lo llaman «la Marea». Yo lo llamo error de cálculo número 4.118. Recomendación: mantener la contención. Nota interna: algunas piezas absorbidas hoy figuran en mi memoria como absorbidas mañana. Revisando relojes.',
@@ -113,7 +121,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e05', code: 'XA-0001', unlock: { stat: 'cat_ancient', n: 1 }, author: 'hara', date: '02.05.2189', cls: 'sci',
+    id: 'e05', code: 'XA-0001', unlock: { stat: 'cat_ancient', n: 5 }, author: 'hara', date: '02.05.2189', cls: 'sci',
     title: { es: 'Reliquias imposibles', en: 'Impossible relics', pt: 'Relíquias impossíveis', ja: 'ありえない遺物' },
     text: {
       es: 'INFORME DRA. NOOR HARA. La pieza que trajo hoy tu unidad no es humana. Los glifos no corresponden a ningún idioma, la aleación no aparece en ninguna tabla y la datación isotópica da una edad imposible: unos cuatro millones de años en órbita. La Tierra nunca tuvo un satélite tan antiguo. Mi bisabuela, Ana Hara, abandonó O.R.B.I.T. en 2045 sin dar explicaciones. En su diario solo escribió: «El Sector 7 no recoge basura. La recibe». Ahora entiendo lo que quería decir.',
@@ -133,7 +141,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e07', code: 'ICARUS-01', unlock: { stat: 'bosses', n: 2 }, author: 'okafor', date: '14.11.2194', cls: 'sig',
+    id: 'e07', code: 'ICARUS-01', unlock: { stat: 'bosses', n: 5 }, author: 'okafor', date: '14.11.2194', cls: 'sig',
     title: { es: 'Transmisión fantasma', en: 'Ghost transmission', pt: 'Transmissão fantasma', ja: '幽霊通信' },
     text: {
       es: '[SEÑAL RECUPERADA · ORIGEN: SECTOR 7 · FECHA DE EMISIÓN: 14.11.2194 — FUTURO] «Aquí Okafor, indicativo ÍCARO. Si alguien recibe esto: no estoy muerto, aunque la comandante firmara el informe. Desaparecí en la primera Marea de 2187 y llevo… no sé cuánto tiempo aquí. El cielo tiene otro color. Hay órbitas llenas de restos que no son nuestros. Y hay otros pilotos. Ilse, si me escuchas: hiciste bien en sellarlo. Y te equivocaste al abrirlo.» [FIN DE LA SEÑAL]',
@@ -143,7 +151,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e08', code: 'V7-DIAG', unlock: { stat: 'games', n: 15 }, author: 'vesper', date: '—', cls: 'sys',
+    id: 'e08', code: 'V7-DIAG', unlock: { stat: 'games', n: 30 }, author: 'vesper', date: '—', cls: 'sys',
     title: { es: 'Registro de anomalía', en: 'Anomaly log', pt: 'Registro de anomalia', ja: '異常ログ' },
     text: {
       es: 'REGISTRO VESPER-7 · AUTODIAGNÓSTICO. He detectado 212 anomalías en mi propia memoria. Conservo informes de misiones que todavía no se han volado. En uno de ellos, el Sector 7 queda despejado al cien por cien y la Estación Umbral deja de emitir. Lo firmo yo. Está fechado dentro de cinco años. No he informado a la comandante: la probabilidad de que me desconecte es del 91 %. Te lo cuento a ti, piloto, porque en todos esos informes tu indicativo aparece en la última línea.',
@@ -153,7 +161,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e09', code: 'XA-0002', unlock: { stat: 'cat_legendary', n: 1 }, author: 'hara', date: '—', cls: 'sci',
+    id: 'e09', code: 'XA-0002', unlock: { stat: 'cat_legendary', n: 3 }, author: 'hara', date: '—', cls: 'sci',
     title: { es: 'Objetos sin origen', en: 'Objects without origin', pt: 'Objetos sem origem', ja: '起源なき物体' },
     text: {
       es: 'INFORME DRA. NOOR HARA · ADENDA. Las piezas legendarias lo cambian todo. Un corazón dentro de un relicario que late a 0,3 hercios. Antimateria contenida sin fuente de energía. Una jaula que sostiene un fragmento de estrella de neutrones. Un trozo de esfera Dyson. Nadie en el sistema solar puede fabricar esto. No vienen de otro dónde: vienen de otro cuándo. El Sector 7 es una costura entre órbitas de distintas épocas y de distintos mundos. Y cada mundo que alcanza el espacio acaba ahogando su cielo.',
@@ -163,7 +171,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e10', code: 'CORP-HV-62', unlock: { stat: 'units', n: 4 }, author: 'corp', date: '—', cls: 'corp',
+    id: 'e10', code: 'CORP-HV-62', unlock: { stat: 'units', n: 6 }, author: 'corp', date: '—', cls: 'corp',
     title: { es: 'Helion-Veil', en: 'Helion-Veil', pt: 'Helion-Veil', ja: 'ヘリオン・ヴェイル' },
     text: {
       es: 'EXPEDIENTE CORPORATIVO · FILTRADO. Helion-Veil Dynamics, heredera legal de AstroVeil Holdings, financia el 62 % de los contratos de O.R.B.I.T. en el Sector 7. Su director, Cassian Vell, ha pedido en tres ocasiones que las piezas ancestrales y legendarias se entreguen «sin catalogar» en su plataforma privada. AstroVeil fue la empresa que compró el satélite HERMES-VII quince días antes de que la Cascada de 2041 lo «destruyera». Ciento cincuenta años después, el nombre cambió. El interés, no.',
@@ -173,7 +181,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e11', code: 'CLS-5-KRONOS', unlock: { stat: 'best_wave', n: 20 }, author: 'classified', date: '2041 → 2189', cls: 'top',
+    id: 'e11', code: 'CLS-5-KRONOS', unlock: { stat: 'best_wave', n: 30 }, author: 'classified', date: '2041 → 2189', cls: 'top',
     title: { es: 'KRONOS', en: 'KRONOS', pt: 'KRONOS', ja: 'KRONOS' },
     text: {
       es: 'ARCHIVO CLASIFICADO · NIVEL 5. El módulo KRONOS fue declarado destruido en 2041. Era un ancla temporal: un experimento de AstroVeil para guardar satélites valiosos «fuera del tiempo» y cobrar el seguro. Durante la Cascada, KRONOS no se destruyó: se partió. Su núcleo quedó atrapado en el Sector 7 y abrió una grieta que cosió nuestra órbita a otras órbitas. La orden de no aproximación de 2045 no protegía a los pilotos. Protegía el secreto. Las unidades Chrono que vuelas hoy se construyeron con sus planos.',
@@ -183,7 +191,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e12', code: 'ICARUS-02', unlock: { stat: 'bosses', n: 5 }, author: 'okafor', date: '??.??.????', cls: 'sig',
+    id: 'e12', code: 'ICARUS-02', unlock: { stat: 'best_rBosses', n: 4 }, author: 'okafor', date: '??.??.????', cls: 'sig',
     title: { es: 'Lo que hay al otro lado', en: 'What lies on the other side', pt: 'O que há do outro lado', ja: '向こう側にあるもの' },
     text: {
       es: '[SEÑAL RECUPERADA · ORIGEN: DESCONOCIDO] «Escúchame bien, piloto. No estáis limpiando el Sector 7: estáis tirando del hilo. Cada pieza que absorbéis aquí desaparece de otra órbita, de otro tiempo, de otra gente que también intenta respirar. La Marea no es un ataque. Es una pregunta. Los Precursores que fabricaron esas reliquias la oyeron hace cuatro millones de años y construyeron el Velo para responderla. Se acerca el día en que alguien tendrá que cruzar. Cuando llegue, busca la unidad Seraph. No la construimos nosotros.»',
