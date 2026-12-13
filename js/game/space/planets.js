@@ -21,6 +21,19 @@ const L = norm3(-0.55, -0.5, 0.67);
 const HV = norm3(L[0], L[1], L[2] + 1); // vector medio para el especular
 const GLOW_PAD = 1.34; // tamaño del halo respecto al radio
 
+// ─── Giro de TODOS los planetas (menú, secciones y partida) ─────────────────────────
+// Misma velocidad para todos: lenta, apenas perceptible, como un planeta de verdad visto
+// desde lejos. Una vuelta completa cada 5 min; las nubes algo más rápidas (vientos).
+// El movimiento sale del reloj (no se acumula por fotograma): es idéntico con cualquier
+// calidad gráfica o tasa de refresco y nunca da saltos.
+const SPIN = 1 / 300; // vueltas por segundo de la superficie (y de las luces nocturnas)
+const CLOUD_SPIN = 1 / 240; // vueltas por segundo de la capa de nubes
+// Anillos: sus partículas orbitan al ritmo del planeta (~3,5 min por vuelta a media
+// anchura) y, como en un anillo real, el borde interior va algo más rápido que el exterior
+// (3.ª ley de Kepler: ω ∝ r^-1,5).
+const RING_W = TAU / 210; // rad/s a media anchura del anillo
+const ringW = (rr, inner, outer) => RING_W * (((inner + outer) / 2) / rr) ** 1.5;
+
 function norm3(x, y, z) {
   const l = Math.hypot(x, y, z);
   return [x / l, y / l, z / l];
@@ -247,7 +260,7 @@ const TYPES = {
   // y nubes son idénticos en la carga, el menú y la partida. Estilo limpio: sin auroras ni
   // ciclón dibujado; solo superficie, nubes, luces de ciudades, brillo del sol y atmósfera.
   terra: {
-    atm: '#46aaff', shadow: 0.93, spec: 0.5, spin: 0.0055, cloudSpin: 0.0075, tilt: 0.4,
+    atm: '#46aaff', shadow: 0.93, spec: 0.5, tilt: 0.4,
     lights: { color: '#ffd27a', pulse: 0 },
     gen(N, w, h) {
       const E = emblemNoise();
@@ -317,7 +330,7 @@ const TYPES = {
   // Nyx: gigante gaseoso con bandas finas y turbulentas, festones, una gran tormenta,
   // óvalos blancos y una capa de bruma alta que gira más rápido que las bandas
   gas: {
-    atm: '#d8b4fe', shadow: 0.8, nightRim: 0.5, spec: 0.05, spin: 0.011, cloudSpin: 0.016, tilt: 0.2,
+    atm: '#d8b4fe', shadow: 0.8, nightRim: 0.5, spec: 0.05, tilt: 0.2,
     ring: { inner: 1.38, outer: 2.35, tilt: 0.3, angle: -0.38, pal: 'ringGas' },
     // relámpagos dentro de las bandas
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -332,7 +345,7 @@ const TYPES = {
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 7; i++) {
         const rr = r * (inner + (outer - inner) * hash(i + 3));
-        const a = rt * (0.12 + hash(i) * 0.08) + hash(i * 5) * TAU;
+        const a = rt * ringW(rr / r, inner, outer) + hash(i * 5) * TAU;
         const sy = Math.sin(a);
         if (sy < 0 && Math.abs(Math.cos(a) * rr) < r) continue; // detrás del planeta
         const tw = 0.5 + 0.5 * Math.sin(rt * 3 + i * 2.3);
@@ -372,7 +385,7 @@ const TYPES = {
   // Ignis: corteza negra agrietada por ríos de lava, calderas incandescentes y columnas
   // de ceniza que giran sobre la superficie
   lava: {
-    atm: '#fb923c', shadow: 0.86, spec: 0.05, spin: 0.0045, cloudSpin: 0.007, tilt: 0.15,
+    atm: '#fb923c', shadow: 0.86, spec: 0.05, tilt: 0.15,
     lights: { color: '#fb923c', pulse: 1 },
     // erupciones: chorros de magma que saltan desde el borde y vuelven a caer
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -448,7 +461,7 @@ const TYPES = {
   // del borde y un anillo de hielo que gira (barrido de luz, grumos brillantes y una lunita
   // pastora que pasa por delante y por detrás).
   ice: {
-    atm: '#9fdcff', shadow: 0.9, nightRim: 0.35, spec: 0.45, spin: 0.006, cloudSpin: 0.009, tilt: 0.45,
+    atm: '#9fdcff', shadow: 0.9, nightRim: 0.35, spec: 0.45, tilt: 0.45,
     lights: { color: '#7dd3fc', pulse: 0.5 },
     ring: { inner: 1.42, outer: 2.28, tilt: 0.3, angle: 0.34, pal: 'ringGlacia', shadow: 0.55 },
     moons: [{ orbit: 2.55, tilt: 0.3, angle: 0.34, period: 26, size: 0.09, col: ['#f1f5f9', '#64748b'], ph: 1.2 }],
@@ -504,7 +517,7 @@ const TYPES = {
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       for (let k = 0; k < 2; k++) {
-        const a0 = rt * 0.3 + k * Math.PI;
+        const a0 = rt * RING_W + k * Math.PI;
         const front = Math.sin(a0 + 0.2) > 0;
         ctx.save();
         if (!front) {
@@ -524,7 +537,7 @@ const TYPES = {
       }
       for (let i = 0; i < 18; i++) {
         const rr = r * (inner + 0.06 + (outer - inner - 0.12) * hash(i * 2.3 + 9));
-        const a = rt * (0.5 - (rr / r - inner) * 0.14) + hash(i * 4.1) * TAU;
+        const a = rt * ringW(rr / r, inner, outer) + hash(i * 4.1) * TAU;
         const sx = Math.cos(a) * rr;
         const sy = Math.sin(a) * rr * tilt;
         if (Math.sin(a) < 0 && Math.abs(sx) < r) continue;
@@ -592,7 +605,7 @@ const TYPES = {
   // Vex: pantanos ácidos con venas brillantes, lagos de cráter que resplandecen y nubes
   // tóxicas amarillentas que se arremolinan
   toxic: {
-    atm: '#a3e635', shadow: 0.9, spec: 0.25, spin: 0.0055, cloudSpin: 0.0095, tilt: 0.25,
+    atm: '#a3e635', shadow: 0.9, spec: 0.25, tilt: 0.25,
     lights: { color: '#bef264', pulse: 0.6 },
     // rayos verdosos dentro de las nubes tóxicas
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -641,7 +654,7 @@ const TYPES = {
 
   // Selene: luna gris con mares oscuros, cráteres grandes con rayos y muchos pequeños
   moon: {
-    atm: null, shadow: 0.96, spec: 0.04, spin: 0.0035, tilt: 0.1,
+    atm: null, shadow: 0.96, spec: 0.04, tilt: 0.1,
     // impactos de micrometeoritos: destello con onda en el lado oscuro
     fx(ctx, x, y, r, rt, seed, alpha) {
       const t = rt / 3.6;
@@ -680,7 +693,7 @@ const TYPES = {
     // caldera, campos de cráteres con eyecta, dunas, un casquete polar con surcos en
     // espiral y bruma de polvo. Animación: tormentas de polvo que avanzan por el lado
     // iluminado, rayos secos dentro de ellas y Fobia, una lunita que lo orbita.
-    atm: '#f5a66a', shadow: 0.9, nightRim: 0.3, spec: 0.06, spin: 0.005, cloudSpin: 0.0085, tilt: 0.3,
+    atm: '#f5a66a', shadow: 0.9, nightRim: 0.3, spec: 0.06, tilt: 0.3,
     moons: [{ orbit: 1.75, tilt: 0.28, angle: -0.3, period: 30, size: 0.13, col: ['#d6c3b0', '#5b4636'], ph: 0.8 }],
     ext: 1.9,
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -811,7 +824,7 @@ const TYPES = {
   // Aurelia (solo en partida): gigante de hielo turquesa con bandas suaves, una mancha
   // oscura y un anillo fino de hielo
   icegiant: {
-    atm: '#67e8f9', shadow: 0.82, nightRim: 0.4, spec: 0.035, spin: 0.009, cloudSpin: 0.013, tilt: 0.45,
+    atm: '#67e8f9', shadow: 0.82, nightRim: 0.4, spec: 0.035, tilt: 0.45,
     // aurora polar turquesa
     fx(ctx, x, y, r, rt, seed, alpha) {
       clipDisc(ctx, x, y, r);
@@ -826,7 +839,7 @@ const TYPES = {
       ctx.rotate(angle);
       ctx.globalCompositeOperation = 'lighter';
       // barrido de luz que da la vuelta al anillo
-      const sw = rt * 0.35;
+      const sw = rt * RING_W;
       ctx.lineCap = 'round';
       for (let k = 0; k < 2; k++) {
         const a0 = sw + k * Math.PI;
@@ -850,7 +863,7 @@ const TYPES = {
       }
       for (let i = 0; i < 16; i++) {
         const rr = r * (inner + 0.05 + (outer - inner - 0.1) * hash(i * 1.7 + 4));
-        const a = rt * (0.55 - (rr / r - inner) * 0.12) + hash(i * 5.3) * TAU; // interior más rápido
+        const a = rt * ringW(rr / r, inner, outer) + hash(i * 5.3) * TAU; // interior más rápido (Kepler)
         const sx = Math.cos(a) * rr;
         const sy = Math.sin(a) * rr * tilt;
         if (Math.sin(a) < 0 && Math.abs(sx) < r) continue; // detrás del planeta
@@ -919,7 +932,7 @@ const TYPES = {
   // anchas, un huracán enorme que gira con el planeta, relámpagos dentro de las nubes y
   // dos lunas pastoreras que lo orbitan (pasan por delante y se esconden detrás).
   tempest: {
-    atm: '#fdba74', shadow: 0.84, nightRim: 0.45, spec: 0.1, spin: 0.012, cloudSpin: 0.019, tilt: -0.28, ext: 2.1,
+    atm: '#fdba74', shadow: 0.84, nightRim: 0.45, spec: 0.1, tilt: -0.28, ext: 2.1,
     moons: [
       { orbit: 1.62, tilt: 0.3, angle: -0.28, period: 34, size: 0.12, col: ['#f5f5f4', '#78716c'], ph: 0.4 },
       { orbit: 1.95, tilt: 0.24, angle: -0.22, period: 52, size: 0.08, col: ['#fde68a', '#92400e'], ph: 2.6 },
@@ -1414,9 +1427,9 @@ function refresh(body, rt, frozen) {
   }
   const W = body.tex.w;
   const t = frozen ? 0 : rt;
-  advance(body, 'surface', (t * body.cfg.spin * W) % W);
-  if (body.clouds) advance(body, 'clouds', (t * body.cfg.cloudSpin * W + W * 0.3) % W);
-  if (body.lights) advance(body, 'lights', (t * body.cfg.spin * W) % W);
+  advance(body, 'surface', (t * SPIN * W) % W);
+  if (body.clouds) advance(body, 'clouds', (t * CLOUD_SPIN * W + W * 0.3) % W);
+  if (body.lights) advance(body, 'lights', (t * SPIN * W) % W);
 }
 
 // Dibuja una capa interpolando sus dos fotogramas.
@@ -1663,6 +1676,7 @@ export function tickPlanets(G) {
 // =====================================================================================
 let RW = null;
 let rwTried = false;
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const builds = new Map(); // id → resolver de la construcción pedida
 function renderWorker() {
   if (rwTried) return RW;
@@ -1778,8 +1792,13 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
     s.gen++;
     s.busy = false; // lo que llegue del tamaño anterior se descarta
   }
-  // todos los planetas se piden en el mismo fotograma (uno de cada 3): un solo mensaje
-  if (!s.busy && (fresh || (!frozen && compFrame % 3 === 0))) {
+  // Ritmo del compuesto: el hilo lo pinta aparte, así que en PC (Alta/Ultra) se pide en cada
+  // fotograma en que el hilo esté libre: giro y animaciones a la tasa de la pantalla. En
+  // celular/tablet, uno de cada 2 (~30 por segundo: con un giro tan lento se ve igual de
+  // continuo y no se sube a la GPU una imagen nueva por planeta en cada fotograma); en
+  // Ligera, uno de cada 3. Todos los planetas del fotograma viajan en un solo mensaje.
+  const every = body.quality === 'low' ? 3 : TOUCH ? 2 : 1;
+  if (!s.busy && (fresh || (!frozen && compFrame % every === 0))) {
     s.busy = true;
     request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
   }
@@ -1792,12 +1811,19 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
 }
 
 // ─── Lado del hilo (lo usa planetWorker.js) ───────────────────────────────────────
+// ¿Los planetas se componen en otro hilo? (entonces pueden girar también en calidad Ligera)
+export const planetsOffThread = () => !!RW;
+
 export function workerBuild(id, S, quality, tex) {
   const def = DEFS[id];
   const key = `${def.type}:${def.seed}`;
   if (tex) textures.set(key, tex);
   makeBody(id, S, quality);
-  bodies.get(id).quality = quality;
+  const body = bodies.get(id);
+  body.quality = quality;
+  // en el hilo siempre se interpolan dos fotogramas de la textura (giro continuo, sin el
+  // pequeño salto de 1 px al cruzar cada texel que se notaba en los planetas chicos)
+  body.interp = true;
 }
 export function workerDraw({ id, size, rp, rt, frozen }) {
   const body = bodies.get(id);
@@ -1811,6 +1837,10 @@ export function workerDraw({ id, size, rp, rt, frozen }) {
   const g = C.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, size, size);
+  // En el hilo cada planeta tiene su propio presupuesto de repintado: aquí no frena a nadie.
+  // (Compartido entre todos los planetas del lote, algunos se quedaban quietos un instante
+  // y el giro se veía a tirones)
+  budgetRt = -1;
   drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, frozen);
   return C.transferToImageBitmap();
 }

@@ -9,7 +9,7 @@
 //    y una lanzadera que sale y vuelve; deriva despacio en una órbita pequeña.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
-import { wantPlanet, drawPlanetBody } from './planets.js';
+import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
 import { playNebula, nebulaVersion, drawLiveStars } from './starfield.js';
 
@@ -607,7 +607,9 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const a = alpha * ALPHA;
-  const frozen = G.quality === 'low' || G.opt?.bgAnim === false; // en móvil los planetas de fondo no giran: ahorra batería
+  // Quietos solo si el jugador apagó las animaciones de fondo, o en calidad Ligera cuando no
+  // hay hilo de planetas (navegadores viejos). Con hilo giran siempre: no cuesta al juego.
+  const frozen = G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
   for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];
