@@ -100,7 +100,7 @@
     </div>
     <div class="boot__in">
       <canvas class="boot__emblem" id="boot-emblem" aria-hidden="true"></canvas>
-      <span class="boot__kicker"><i></i><span data-boot="kicker">O.R.B.I.T. · Sector 7</span></span>
+      <span class="boot__kicker"><i></i><span data-boot="kicker">O.R.B.I.T. · Sector 7 · 2189</span></span>
       <h1 class="boot__title">DEBRIS<br>SURGE<small>2.0</small></h1>
       <div class="boot__bar">
         <div class="boot__track"><i class="boot__ticks"></i><i class="boot__fill" id="boot-fill"></i><i class="boot__run" id="boot-run"><i class="boot__head"></i></i></div>
@@ -116,10 +116,10 @@
     // Progreso: avanza solo mientras llegan los archivos; main.js marca cada etapa real
     // con window.__boot.step(valor, clave). La barra se mueve suave (interpolada por frame).
     (function () {
-      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable' },
-        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable' },
-        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável' },
-        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定' } };
+      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable' },
+        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable' },
+        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7 · 2189', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável' },
+        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7 · 2189', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定' } };
       var lang = 'es';
       try { lang = (JSON.parse(localStorage.getItem('ds2:save') || '{}').lang) || (navigator.language || 'es').slice(0, 2); } catch (e) {}
       var T = L[lang] || L.en;
@@ -780,7 +780,7 @@
           <button class="dock__btn" data-action="open" data-target="hangar" style="--c:var(--accent)"><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><b data-i18n="menu.hangar"></b></button>
           <button class="dock__btn" data-action="open" data-target="achievements" style="--c:var(--warn)"><span class="tile-ico"><svg class="i"><use href="#i-trophy"/></svg></span><b data-i18n="ach.title"></b></button>
           <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b data-i18n="mis.title"></b><i class="dock__badge mono" data-mis-badge hidden></i></button>
-          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b></button>
+          <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b><i class="dock__badge mono" data-lore-badge hidden></i></button>
           <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b data-i18n="rk.title"></b></button>
           <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b></button>
         </nav>
@@ -905,7 +905,14 @@
         <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
         <h2 class="panel__title" data-i18n="archive.title"></h2><span class="chip mono panel__count" data-count="archive">0 / 10</span>
       </header>
-      <ul class="catalog" data-list="archive"></ul>
+      <nav class="ach-tabs arc-tabs" role="tablist">
+        <button class="ach-tab is-on" data-action="arcTab" data-tab="units" role="tab"><span data-i18n="archive.tab.units"></span></button>
+        <button class="ach-tab" data-action="arcTab" data-tab="files" role="tab"><span data-i18n="archive.tab.files"></span><i class="arc-dot" data-lore-dot hidden></i></button>
+        <button class="ach-tab" data-action="arcTab" data-tab="crew" role="tab"><span data-i18n="archive.tab.crew"></span></button>
+      </nav>
+      <ul class="catalog" data-list="archive" data-arc="units"></ul>
+      <div class="lore" data-arc="files" hidden></div>
+      <div data-arc="crew" hidden></div>
     </div>
   </section>
   <section class="screen screen--section" data-screen="ranking">

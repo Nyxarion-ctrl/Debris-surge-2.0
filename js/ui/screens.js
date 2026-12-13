@@ -3,6 +3,7 @@ import { t, getLang } from '../core/i18n.js';
 import { emit } from '../core/events.js';
 import { createHangar } from './hangar.js';
 import { buildCatalog } from './catalog.js';
+import { buildFiles, buildCrew, unseenFiles } from './lore.js';
 import { createAchievementsScreen } from './achievements.js';
 import { medal } from './achIcons.js';
 import { createHowto } from './howto.js';
@@ -59,10 +60,11 @@ export function createScreens(cb, G) {
       badge();
       pilotChip();
     }
-    if (name === 'archive') buildCatalog($('[data-list="archive"]'), $('[data-count="archive"]'), cb.getSave());
+    if (name === 'archive') arcTab('units');
   }
 
   const actions = {
+    arcTab: (b) => arcTab(b.dataset.tab),
     play: () => cb.play(mode),
     mode: (b) => setMode(b.dataset.mode),
     open: (b) => {
@@ -150,9 +152,31 @@ export function createScreens(cb, G) {
   function badge() {
     const n = pendingClaims();
     const el = $('[data-mis-badge]');
-    if (!el) return;
-    el.hidden = !n;
-    el.textContent = n;
+    if (el) {
+      el.hidden = !n;
+      el.textContent = n;
+    }
+    // expedientes del lore desbloqueados y aún sin leer
+    const u = unseenFiles(cb.getSave());
+    const lb = $('[data-lore-badge]');
+    if (lb) {
+      lb.hidden = !u;
+      lb.textContent = u;
+    }
+    const dot = $('[data-lore-dot]');
+    if (dot) dot.hidden = !u;
+  }
+
+  // Archivo: Unidades · Expedientes · Tripulación
+  function arcTab(tab) {
+    for (const b of document.querySelectorAll('[data-action="arcTab"]')) b.classList.toggle('is-on', b.dataset.tab === tab);
+    for (const el of document.querySelectorAll('[data-arc]')) el.hidden = el.dataset.arc !== tab;
+    const count = $('[data-count="archive"]');
+    const save = cb.getSave();
+    if (tab === 'units') buildCatalog($('[data-list="archive"]'), count, save);
+    else if (tab === 'files') buildFiles($('[data-arc="files"]'), save, count, badge);
+    else buildCrew($('[data-arc="crew"]'), save, count);
+    badge();
   }
 
   document.addEventListener('input', (e) => {
