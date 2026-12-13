@@ -602,9 +602,7 @@ function edgeChevrons(g, view, list, rt) {
   g.globalAlpha = 0.85;
   g.lineWidth = 4 * G.dpr;
   g.strokeStyle = INK;
-  g.fillStyle = INK;
   g.stroke();
-  g.fill();
   g.globalAlpha = 0.7 + 0.3 * Math.sin(rt * 12);
   for (const [col, polys] of byCol) {
     g.beginPath();
