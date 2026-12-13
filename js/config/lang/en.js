@@ -593,4 +593,5 @@ export default {
   "ch.dismiss": "Close",
   "ch.won": "🏆 Challenge beaten! You topped {name} by {diff} pts.",
   "ch.lost": "{diff} pts short of beating {name}. Again!",
+  "ach.moreT": "Unlocked · see Achievements and Missions",
 };

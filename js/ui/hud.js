@@ -164,22 +164,57 @@ export function createHud(root, G) {
   on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
   on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
   on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));
-  // Logro desbloqueado: aviso con su medalla, en la esquina (no tapa la acción)
-  function achToast(html, cls = '') {
+  // Logro desbloqueado / misión cumplida: aviso con su medalla en la esquina.
+  // Como mucho 2 a la vez (en las primeras partidas se ganan varios juntos y una columna de
+  // 6 avisos tapaba el anillo en el celular y los botones en horizontal). Los demás esperan
+  // su turno; si se juntan 2 o más en espera, salen en UN aviso resumen («+N más»).
+  const ACH_MAX = 2;
+  const achQueue = [];
+  let achOn = 0;
+  function achToast(html, cls = '', name = '') {
+    achQueue.push({ html, cls, name });
+    achNext();
+  }
+  function achNext() {
+    while (achOn < ACH_MAX && achQueue.length) {
+      // si quedarían 2 o más esperando con el hueco que se abre, se resumen todos en uno
+      const item = achOn === ACH_MAX - 1 && achQueue.length >= 2 ? achSummary(achQueue.splice(0)) : achQueue.shift();
+      achShow(item);
+    }
+  }
+  function achSummary(list) {
+    const n = list.length;
+    const names = list.map((x) => x.name).filter(Boolean).join(' · ');
+    return { html: `<span class="ach-more mono">+${n}</span><div><span class="mono">${t('ach.moreT')}</span><b></b></div>`, cls: 'is-more', text: names };
+  }
+  function achShow({ html, cls, text }) {
+    achOn++;
     const n = document.createElement('div');
     n.className = `ach-toast ${cls}`;
     n.innerHTML = html;
+    if (text !== undefined) n.querySelector('b').textContent = text; // nombres (texto plano)
     el.achs.append(n);
+    const done = () => {
+      n.remove();
+      achOn = Math.max(0, achOn - 1);
+      achNext();
+    };
     n.animate([
       { opacity: 0, transform: 'translateX(24px)' },
       { opacity: 1, transform: 'none', offset: 0.1 },
       { opacity: 1, transform: 'none', offset: 0.88 },
       { opacity: 0, transform: 'translateX(24px)' },
-    ], { duration: 3600, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => n.remove();
+    ], { duration: 3600, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = done;
   }
-  on('achievement', (a) => achToast(`${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${a.name[getLang()] ?? a.name.en}</b></div>`));
+  on('achievement', (a) => {
+    const nm = a.name[getLang()] ?? a.name.en;
+    achToast(`${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${nm}</b></div>`, '', nm);
+  });
   // Misión cumplida (la recompensa se reclama en el centro de misiones)
-  on('missionDone', (m) => achToast(`<span class="mis-toast__ico"><svg viewBox="0 0 24 24">${achIcon(m.t.icon)}</svg></span><div><span class="mono">${t('mis.toast')} · +${m.xp} XP</span><b>${(m.t.d[getLang()] ?? m.t.d.en).replace('{n}', m.goal.toLocaleString())}</b></div>`, 'is-mission'));
+  on('missionDone', (m) => {
+    const d = (m.t.d[getLang()] ?? m.t.d.en).replace('{n}', m.goal.toLocaleString());
+    achToast(`<span class="mis-toast__ico"><svg viewBox="0 0 24 24">${achIcon(m.t.icon)}</svg></span><div><span class="mono">${t('mis.toast')} · +${m.xp} XP</span><b>${d}</b></div>`, 'is-mission', d);
+  });
   on('hit', () => G.opt?.flashes !== false && el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
   on('lang', () => { prev = {}; });
 
@@ -190,6 +225,7 @@ export function createHud(root, G) {
       el.combo.classList.remove('is-on');
       el.comboMult.textContent = '';
       el.toasts.replaceChildren();
+      achQueue.length = 0;
       el.wb.classList.remove('is-on');
       wbKind = '';
       el.time.hidden = !G.modeCfg.time;

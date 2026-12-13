@@ -515,8 +515,10 @@ body[data-mode='caos'] .record b { color: var(--danger); }
 .howto__ctrl { font-size: 10px; line-height: 1.7; letter-spacing: .1em; color: var(--ink-3); }
 
 /* ---------- Game over ---------- */
-.over { justify-items: center; text-align: center; }
-.over > .btn { width: 100%; }
+.over { justify-items: center; text-align: center; margin: auto 0; }
+.over > .btn, .over__side > .btn { width: 100%; }
+/* contenedores de las dos columnas en horizontal; en vertical no existen (display: contents) */
+.over__info, .over__side { display: contents; }
 .over__title {
   font-size: clamp(30px, 6vw, 42px);
   letter-spacing: .08em;
@@ -1431,4 +1433,52 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .share__hint { min-height: 14px; font-size: 11px; color: var(--ok); text-align: center; }
 @media (max-width: 560px) {
   .share__acts { grid-template-columns: 1fr; }
+}
+
+/* ---------- Celular / tablet en HORIZONTAL (pantalla baja) ----------
+   Pausa y fin de partida en dos columnas: los botones (Continuar, Reintentar, Compartir,
+   Menú) siempre a la vista sin desplazar; los datos se compactan y, si no caben, se
+   desplazan dentro de su columna. Nada se quita. */
+.screen > .panel { margin-block: auto; } /* centrado seguro: si no cabe, no se corta arriba */
+@media (max-height: 560px) and (orientation: landscape) {
+  .screen { padding-top: calc(8px + var(--sat)); padding-bottom: calc(8px + var(--sab)); }
+  .pz {
+    width: min(900px, 100%);
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 270px);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px 16px;
+    max-height: calc(100dvh - 16px - var(--sat) - var(--sab));
+    padding: 14px 16px;
+  }
+  .pz-head { grid-column: 1 / -1; }
+  .pz-head .panel__title { font-size: 18px; }
+  .pz-body { min-height: 0; overflow-y: auto; gap: 8px; padding-right: 2px; overscroll-behavior: contain; }
+  .pz-actions { align-content: start; gap: 8px; }
+  .pz-actions .btn--xl { --h: 52px; }
+  .pz-row { grid-template-columns: 1fr; gap: 6px; }
+  .pz-row .btn { --h: 40px; }
+  .pz-score { padding: 8px 12px; gap: 14px; }
+  .pz-score > div:first-child b { font-size: 26px; }
+  .pz-stats li { padding: 6px 10px; }
+  .pz-stats b { font-size: 15px; }
+  .pz-ship { padding: 6px 10px; }
+  .pz-surge { width: 44px; height: 44px; }
+
+  .over.panel--narrow { width: min(860px, 100%); }
+  .over { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 10px 20px; padding: 16px 18px; }
+  .over__info, .over__side { display: grid; gap: 8px; justify-items: center; align-content: center; width: 100%; }
+  .over__title { font-size: 26px; }
+  .over__score { margin: 0; }
+  .over__score strong { font-size: 40px; }
+  .over__grid { margin: 0; gap: 6px; }
+  .over__grid div { padding: 6px 4px; }
+  .over__grid dd { margin-top: 4px; font-size: 16px; }
+  .over__side .btn--xl { --h: 52px; }
+}
+/* Menú en horizontal con poca altura: el panel de modos sube hasta arriba y chocaba con los
+   botones Invitar / Ajustes. Pasan arriba a la izquierda, junto al piloto (solo iconos). */
+@media (max-height: 560px) and (orientation: landscape) {
+  .topbar { right: auto; left: calc(184px + var(--sal)); }
+  .icon-btn--label { width: 42px; padding: 0; justify-content: center; }
+  .icon-btn--label span { display: none; }
 }

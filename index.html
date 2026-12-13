@@ -1211,6 +1211,7 @@
   <!-- ============ GAME OVER ============ -->
   <section class="screen screen--modal" data-screen="over">
     <div class="panel panel--narrow panel--glow stack over">
+      <div class="over__info">
       <p class="pill mono"><i></i>O.R.B.I.T. · Report</p>
       <h2 class="over__title" data-over="title"></h2>
       <p class="over__record mono" data-over="record" data-i18n="over.record" hidden></p>
@@ -1225,6 +1226,8 @@
         <div><dt data-i18n="over.expelled"></dt><dd data-over="expelled"></dd></div>
         <div><dt data-i18n="over.absorbed"></dt><dd data-over="absorbed"></dd></div>
       </dl>
+      </div>
+      <div class="over__side">
       <p class="over__unlock" data-over="unlocked" hidden></p>
       <p class="over__xp mono" data-over="xp" hidden></p>
       <div class="over__ach" data-over="ach" hidden></div>
@@ -1233,6 +1236,7 @@
       <div class="over__row">
         <button class="btn btn--share" data-action="shareRun" data-share-ui><svg class="i"><use href="#i-share"/></svg><span data-over="shareLbl"></span></button>
         <button class="btn" data-action="quit"><span data-i18n="over.menu"></span></button>
+      </div>
       </div>
     </div>
   </section>

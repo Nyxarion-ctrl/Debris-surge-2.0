@@ -593,4 +593,5 @@ export default {
   "ch.dismiss": "Cerrar",
   "ch.won": "🏆 ¡Reto superado! Venciste a {name} por {diff} pts.",
   "ch.lost": "Te faltaron {diff} pts para superar a {name}. ¡Otra vez!",
+  "ach.moreT": "Desbloqueados · en Logros y Misiones",
 };

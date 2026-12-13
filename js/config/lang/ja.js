@@ -593,4 +593,5 @@ export default {
   "ch.dismiss": "閉じる",
   "ch.won": "🏆 挑戦クリア！{name}を{diff}点上回りました。",
   "ch.lost": "{name}まであと{diff}点。もう一度！",
+  "ach.moreT": "解除・実績とミッションで確認",
 };

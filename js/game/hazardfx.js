@@ -26,6 +26,8 @@ import { spawn, TYPES } from './entities.js';
 import { setSpeed, clampSpeed, METEOR_CLASS } from '../config/speeds.js';
 
 let G = null;
+// Proyectiles dañinos al romperse un meteoro, según la plataforma (balance.js → shrapnel)
+const SH = () => (G.touch ? B.shrapnel.touch : B.shrapnel.desk);
 const SHARDS = []; // esquirlas peligrosas de los meteoros 'shrapnel'
 const ARCS = []; // arcos de descarga de los meteoros 'energy'
 const ZONES = []; // peligros de área de los tóxicos (esporas, frío, radiación, ondas)
@@ -39,6 +41,29 @@ const CLASSES = {
   large: { r: 1.42, mass: 2.4, speed: 0.74, spin: 0.55, wob: [0.002, 0.9] },
 };
 const SPECIALS = [['volatile', 1], ['shrapnel', 0.8], ['splitter', 1], ['energy', 0.9]];
+// Qué especiales encajan con cada meteoro (por su materia): antes se elegían al azar entre
+// los cuatro y salían combinaciones sin sentido, como una roca de magma con púas de metal
+// (que además perdía su lava al romperse). Ahora cada roca solo recibe los que le pegan:
+//   metralla (púas de metal) → meteoros metálicos o pétreos duros
+//   volátil (núcleo que late) → los que arden: magma, bólido y el carbonáceo
+//   divisor (grietas al rojo) → rocas que se parten · energía (vetas cian) → metal y hielo
+const SPECIAL_FIT = {
+  h_pebble: ['shrapnel', 'splitter'],
+  h_iron: ['shrapnel', 'energy'],
+  h_pallasite: ['shrapnel', 'splitter', 'energy'],
+  h_carbon: ['volatile', 'splitter'],
+  h_comet: ['energy'],
+  h_magma: ['volatile'],
+  h_binary: ['shrapnel', 'splitter'],
+  h_bolide: ['volatile'],
+};
+// Tono del metal de las púas según la roca (no un gris plano igual para todas)
+const SPIKE_TONE = {
+  h_pebble: ['#e7e5e4', '#a8a29e', '#57534e'],
+  h_iron: ['#f5f5f4', '#a8a29e', '#44403c'],
+  h_pallasite: ['#ecfccb', '#a3a86b', '#4d4d24'],
+  h_binary: ['#e2e8f0', '#94a3b8', '#334155'],
+};
 
 export function initHazardFx(game) {
   G = game;
@@ -94,8 +119,9 @@ export function initHazard(game, d, inRing) {
   }
   // especiales desde la oleada 4 (cuando empiezan los meteoros) y algo más frecuentes
   if (G.wave?.n >= 4 && Math.random() < 0.3) {
-    const list = d.cls === 'small' ? SPECIALS.filter(([k]) => k !== 'splitter') : SPECIALS;
-    d.special = pick(list);
+    const fit = SPECIAL_FIT[d.type.id];
+    const list = SPECIALS.filter(([k]) => (!fit || fit.includes(k)) && !(d.cls === 'small' && k === 'splitter'));
+    d.special = list.length ? pick(list) : null;
   }
 }
 
@@ -279,16 +305,20 @@ function volatileFx(s) {
   emit('hz', { k: 'volatile', x: s.x });
   emit('hzShake', 0.35);
   const sat = G.sat;
-  if (G.phase === 'playing' && Math.hypot(sat.x - s.x, sat.y - s.y) < R * 0.45) damage(G, sat.x, sat.y);
+  if (G.phase === 'playing' && Math.hypot(sat.x - s.x, sat.y - s.y) < R * SH().blastHit) damage(G, sat.x, sat.y);
 }
 
-// METRALLA: estallido metálico seco y abanico de 5 esquirlas incandescentes (peligrosas).
+// METRALLA: estallido metálico seco y abanico de esquirlas incandescentes (peligrosas;
+// cantidad, velocidad y alcance según la plataforma: balance.js → shrapnel).
 // Expulsada, el abanico apunta hacia dentro; contra el planeta, hacia fuera.
 function shrapnelFx(s) {
   const base = s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x);
-  for (let i = 0; i < 5; i++) {
-    const a = base + (i - 2) * 0.32 + rand(-0.08, 0.08);
-    SHARDS.push({ x: s.x, y: s.y, vx: Math.cos(a) * 0.32, vy: Math.sin(a) * 0.32, a, life: 1.5 });
+  const S = SH();
+  const n = S.n.shrapnel;
+  for (let i = 0; i < n; i++) {
+    const a = base + (i - (n - 1) / 2) * 0.32 + rand(-0.08, 0.08);
+    const v = 0.32 * S.speed;
+    SHARDS.push({ x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, life: 1.5 * S.life });
   }
   burst(s.x, s.y, '#ffffff', 1, 0.001, s.r * 2.2, 0.1);
   burst(s.x, s.y, '#e2e8f0', 10, 0.35, 0.005, 0.4);
@@ -474,7 +504,7 @@ function split(d) {
 // salen despedidas cuentan como carambola de la misma cadena), y sobre la nave si está cerca:
 // los perdigones de la condrita, los cristales de la palasita y la lava del magma DAÑAN al
 // tocarla; las ondas del hierro, el cometa y el bólido y los lóbulos del binario la EMPUJAN.
-//   pebble    lluvia de cóndrulos: 6 perdigones hacia dentro que empujan lo que tocan
+//   pebble    lluvia de cóndrulos: perdigones hacia dentro que empujan lo que tocan
 //   iron      onda magnética: empuja hacia fuera las piezas cercanas
 //   pallasite cristales de olivino que atraviesan hasta 3 piezas cada uno
 //   carbon    nube de hollín que frena y retiene las piezas (más fáciles de recoger)
@@ -506,10 +536,19 @@ function meteorEffect(d) {
   const y = d.y;
   const base = Math.atan2(-y, -x); // hacia dentro del anillo
   const pel = (n, spread, v, r, k, extra = {}) => {
+    // los que DAÑAN a la nave (perdigón, cristal, lava): alcance, velocidad y cantidad
+    // controlados por plataforma (balance.js → shrapnel). Los lóbulos del binario no
+    const S = SH();
+    const harm = k in S.n;
+    if (harm) {
+      n = S.n[k];
+      v *= S.speed;
+    }
+    const life = (extra.life ?? 1.6) * (harm ? S.life : 1);
     for (let i = 0; i < n; i++) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread : 0) + rand(-0.05, 0.05);
       const sp = v * rand(0.85, 1.15);
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * Math.max(1, G.ES), t: 0, life: 1.6, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * Math.max(1, G.ES), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra, life });
     }
   };
   switch (id) {
@@ -1246,19 +1285,61 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       break;
     }
     case 'shrapnel': {
-      // púas metálicas que giran con la roca
+      // púas de metal CLAVADAS en la roca que giran con ella: cada una con dos caras (la que
+      // mira a la luz clara, la otra en sombra), arista central, contorno oscuro y un cráter
+      // en la base donde se hunde. Tono del metal según el meteoro.
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = a;
-      ctx.fillStyle = '#cbd5e1';
+      const [hi, mid, lo] = SPIKE_TONE[d.type.id] ?? SPIKE_TONE.h_iron;
+      const tip = 1.34 + wake * 0.18;
+      ctx.lineJoin = 'round';
       for (let i = 0; i < 5; i++) {
-        const q = rot + (i / 5) * TAU;
+        const q = rot + (i / 5) * TAU + (i % 2) * 0.12;
         const c = Math.cos(q);
         const s = Math.sin(q);
+        const L = tip - (i % 2) * 0.1; // largos algo distintos: no parece una estrella
+        const w = r * 0.15;
+        const bx = d.x + c * r * 0.7;
+        const by = d.y + s * r * 0.7;
+        const tx = d.x + c * r * L;
+        const ty = d.y + s * r * L;
+        const lx = bx - s * w;
+        const ly = by + c * w;
+        const rx = bx + s * w;
+        const ry = by - c * w;
+        // cráter de la base
+        ctx.fillStyle = lo;
         ctx.beginPath();
-        ctx.moveTo(d.x + c * r * 0.75 - s * r * 0.12, d.y + s * r * 0.75 + c * r * 0.12);
-        ctx.lineTo(d.x + c * r * (1.35 + wake * 0.2), d.y + s * r * (1.35 + wake * 0.2));
-        ctx.lineTo(d.x + c * r * 0.75 + s * r * 0.12, d.y + s * r * 0.75 - c * r * 0.12);
+        ctx.arc(bx, by, w * 1.25, 0, TAU);
         ctx.fill();
+        // caras: la que mira arriba-izquierda (luz de la escena) es la clara
+        const litLeft = -s * -0.6 + c * -0.8 > 0;
+        ctx.fillStyle = litLeft ? hi : mid;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(bx, by);
+        ctx.fill();
+        ctx.fillStyle = litLeft ? mid : hi;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(bx, by);
+        ctx.fill();
+        // contorno y arista
+        ctx.strokeStyle = 'rgba(15,23,42,.85)';
+        ctx.lineWidth = lw * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+        ctx.strokeStyle = lo;
+        ctx.lineWidth = lw * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
       }
       ctx.globalCompositeOperation = 'lighter';
       if (wake) {
