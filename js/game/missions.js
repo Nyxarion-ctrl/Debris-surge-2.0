@@ -130,11 +130,12 @@ export function initMissions(game, saveData, saveFn) {
     save.mis.v2 = 1;
     persist();
   }
-  // Misiones v3 (grupos, nuevas plantillas y puntaje nuevo): el progreso del día y de la
-  // semana en curso pertenecía a otras misiones → se empieza de cero (la XP no se toca)
-  if (!save.mis.v3) {
+  // Lista de misiones cambiada (v4: grupos, plantillas nuevas y puntaje nuevo): el progreso
+  // del día y de la semana en curso pertenecía a otras misiones → se empieza de cero una sola
+  // vez (la XP no se toca)
+  if (!save.mis.v4) {
     for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db|w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
-    save.mis.v3 = 1;
+    save.mis.v4 = 1;
     persist();
   }
   roll();
@@ -150,6 +151,8 @@ export function initMissions(game, saveData, saveFn) {
   });
   on('expel', (e) => {
     if (!playing()) return;
+    // piezas destruidas por la habilidad en curso (mejor marca de una sola activación)
+    if (G.ability) best('abilityKills', ++abKills);
     add('expel');
     if (HAZ.has(e.kind)) add('hazard');
     if (e.kind === 'meteor' || e.kind === 'toxic' || e.kind === 'unstable' || e.kind === 'hulk') add(e.kind);
@@ -167,7 +170,12 @@ export function initMissions(game, saveData, saveFn) {
   });
   on('pulse', (e) => playing() && e.hits >= 3 && add('bigPulse'));
   on('combo', (n) => playing() && best('combo', n));
-  on('ability', () => playing() && add('ability'));
+  on('ability', () => {
+    if (!playing()) return;
+    add('ability');
+    abKills = 0;
+  });
+  on('shieldBreak', () => playing() && add('shields'));
   on('powerup', () => playing() && add('power'));
   on('clean', () => playing() && add('clean'));
   on('wave', (e) => {
@@ -175,15 +183,21 @@ export function initMissions(game, saveData, saveFn) {
     best('wave', e.n);
     if (G.mode === 'caos') best('caosWave', e.n);
     if (!hitRun && !G.modeCfg.time) best('hitless', e.n);
+    // fin de oleada (empieza la calma de la siguiente) con la órbita casi vacía
+    if (e.phase === 'calm' && e.n > 1 && G.saturation < 0.1) add('zeroSat');
   });
 }
 
 let lastScore = 0;
 let hitRun = false;
+let abKills = 0;
+let runMin = 0;
 export function beginRunMissions() {
   lastScore = 0;
   runXp = 0;
   hitRun = false;
+  abKills = 0;
+  runMin = 0;
 }
 
 export function tickMissions(dt) {
@@ -193,6 +207,9 @@ export function tickMissions(dt) {
       lastScore = G.score;
       best('score', G.score);
     }
+    // minutos aguantados en esta partida (solo al cambiar de minuto: no cada fotograma)
+    const rm = Math.floor(G.t / 60);
+    if (rm > runMin) best('runMin', (runMin = rm));
     S.sec = (S.sec ?? 0) + dt;
     if (S.sec >= 60) {
       S.sec -= 60;
