@@ -8,8 +8,9 @@
 //   large  grande y pesado · lento, borde fundido que gotea brasas, humo, casi sin desvío
 // ESPECIALES (~22% desde la oleada 5, con aviso sutil antes de romperse):
 //   volatile  núcleo que late rojo · al golpearlo se arma y estalla en una onda expansiva
-//   shrapnel  púas de metal · al romperse dispara esquirlas peligrosas hacia dentro
-//   splitter  grietas que brillan · se parte en fragmentos (un misil o explosión lo pulveriza)
+//   shrapnel  púas de metal clavadas en su silueta · al romperse dispara esquirlas peligrosas
+//   splitter  tres grietas al rojo · se parte en sus 3 trozos, que caen sobre el planeta y
+//             dañan a la nave si la tocan (un misil o explosión lo pulveriza)
 //   energy    vetas cian · con el pulso recarga energía; con proyectiles descarga un arco
 // TÓXICOS: todos sueltan al destruirse su peligro propio (tras 0,38 s de aviso):
 //   biobag nube de esporas · canister reventón a presión · drum salpicadura de ácido
@@ -96,7 +97,7 @@ function pick(list) {
 export function initHazard(game, d, inRing) {
   G = game;
   d.cls = d.special = null;
-  d.wo = d.flash = d.armT = d.leakT = d.awake = 0;
+  d.wo = d.flash = d.armT = d.leakT = d.awake = d.fragT = 0;
   d.hitNew = d.detonated = d.spent = d.fragment = false;
   d.hitBy = '';
   if (d.type.group === 'toxic') {
@@ -461,34 +462,42 @@ function zig(x0, y0, x1, y1) {
   return pts;
 }
 
-// Fragmentos: 2-3 pedruscos pequeños que vuelven hacia el planeta despacio (hay que
-// desviarlos otra vez; cada uno puntúa)
+// Fragmentos: se parte en sus TRES trozos (las tres grietas que se le veían). Salen desde
+// donde se rompió, en abanico cerrado hacia el planeta (o hacia fuera si se rompió contra él): son
+// meteoros pequeños de verdad, dañan al planeta si llegan y a la nave si la tocan; hay
+// que desviarlos otra vez (cada uno puntúa). Se crean aunque el campo esté lleno.
 function split(d) {
-  const n = d.cls === 'large' ? 3 : 2;
-  const r0 = Math.hypot(d.x, d.y);
+  const n = 3;
+  const r0 = Math.hypot(d.x, d.y) || 1;
   const ux = d.x / r0;
   const uy = d.y / r0;
-  // contra el planeta los pedruscos rebotan hacia fuera
+  // contra el planeta los trozos rebotan hacia fuera
   const dir = d.out ? -1 : 1;
+  const base = Math.atan2(-uy * dir, -ux * dir);
+  const R = Math.min(Math.max(r0, B.geo.ringIn * 1.1), B.geo.escape * 0.96);
+  const v = B.spawn.meteorSpeed * 0.55;
   for (let i = 0; i < n; i++) {
-    const f = spawn(G, TYPES.h_pebble, true);
+    const f = spawn(G, TYPES.h_pebble, true, true);
     if (!f) break;
     f.fragment = true;
     f.cls = 'small';
     f.special = null;
-    f.r = TYPES.h_pebble.r * G.ES * 0.65;
+    f.r = TYPES.h_pebble.r * G.ES * 0.7;
     f.mass *= 0.4;
-    const a = Math.atan2(-uy * dir, -ux * dir) + (i - (n - 1) / 2) * 0.35;
-    const R = d.out ? r0 + 0.02 : B.geo.escape * 0.96;
-    f.x = ux * R - uy * (i - 1) * 0.02;
-    f.y = uy * R + ux * (i - 1) * 0.02;
-    const v = B.spawn.meteorSpeed * 0.55;
+    // contra el planeta: abanico de ±24° hacia fuera. Si no, cada trozo apunta a un punto
+    // distinto del disco del planeta (centro y dos flancos): si nadie los desvía, llegan
+    const pr = G.planetR ?? B.geo.planetR;
+    const a = d.out ? base + (i - 1) * 0.42 : base + Math.atan2((i - 1) * pr * 0.62, R);
+    // nacen separados alrededor del punto de rotura, cada uno en su dirección
+    f.x = ux * R + Math.cos(a + Math.PI / 2) * (i - 1) * d.r * 0.9;
+    f.y = uy * R + Math.sin(a + Math.PI / 2) * (i - 1) * d.r * 0.9;
     f.vx = Math.cos(a) * v;
     f.vy = Math.sin(a) * v;
     f.ballistic = true;
     f.state = 'orbit';
     f.wob = [0.006, 2.2, rand(0, TAU)];
     f.wo = 0;
+    f.fragT = G.t; // borde al rojo que se enfría
   }
   burst(d.x, d.y, '#fb923c', 10, 0.25, 0.007, 0.5);
   cloud(d.x, d.y, 0, 0, 0.01, d.r * 2.4, '#78716c', 1, 0.3);
@@ -1253,6 +1262,85 @@ export function drawHazardFx(ctx, rt, lw) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+// ─── CONTORNO REAL DE CADA ROCA ────────────────────────────────────────────────────
+// Las púas y las grietas se colocan sobre la silueta verdadera del dibujo (no sobre un
+// círculo): se mide UNA vez por diseño leyendo su imagen en 64 direcciones y se guarda.
+// Distancias en «radios de dibujo»: el sprite se pinta a d.r · DV (renderer.js).
+const DV = 1.15;
+const PROFILE = new Map();
+const NA = 64;
+function profileOf(d) {
+  const key = `${d.type.id}:${d.variant}`;
+  let P = PROFILE.get(key);
+  if (P) return P;
+  const edge = new Float32Array(NA).fill(0.85);
+  let ok = false;
+  try {
+    const img = debrisSprite(d.type, d.variant, 40);
+    const n = img.width;
+    const px = n / (SPRITE_PAD * 2); // px del sprite por unidad de dibujo
+    const data = img.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, n, n).data;
+    const h = n / 2;
+    for (let k = 0; k < NA; k++) {
+      const q = (k / NA) * TAU;
+      const c = Math.cos(q);
+      const sn = Math.sin(q);
+      let last = 0;
+      for (let u = 0.1; u < SPRITE_PAD; u += 0.02) {
+        const x = Math.round(h + c * u * px);
+        const y = Math.round(h + sn * u * px);
+        if (x < 0 || y < 0 || x >= n || y >= n) break;
+        if (data[(y * n + x) * 4 + 3] > 140) last = u; // roca sólida (no el halo suave)
+      }
+      if (last > 0.2) edge[k] = last;
+    }
+    ok = true;
+  } catch {
+    // sin lectura de píxeles: círculo aproximado
+  }
+  const at = (q) => {
+    const f = ((((q / TAU) * NA) % NA) + NA) % NA;
+    const k0 = Math.floor(f);
+    const k1 = (k0 + 1) % NA;
+    return edge[k0] + (edge[k1] - edge[k0]) * (f - k0);
+  };
+  // 5 púas: en cada quinto del contorno, la parte más saliente (nunca en un hueco, como el
+  // entrante entre los dos lóbulos del binario), con un giro propio por diseño
+  const off = ((d.variant * 0.37) % 1) * (TAU / 5);
+  const spikes = [];
+  for (let i = 0; i < 5; i++) {
+    let best = 0;
+    let bq = 0;
+    for (let k = -4; k <= 4; k++) {
+      // ±15° alrededor de su sitio: busca el saliente sin amontonarse con la vecina
+      const q = off + (i / 5) * TAU + (k / 4) * (TAU / 24);
+      const e = at(q) - Math.abs(k) * 0.012; // a igualdad, cerca del centro del tramo
+      if (e > best) {
+        best = e;
+        bq = q;
+      }
+    }
+    spikes.push([bq, at(bq), i % 2 ? 0.88 : 1]);
+  }
+  // 3 grietas: de un punto algo descentrado hasta el borde, en zigzag que se abre
+  const cracks = [];
+  for (let i = 0; i < 3; i++) {
+    const q0 = off + 0.4 + i * (TAU / 3) + (i === 1 ? 0.25 : 0);
+    const pts = [];
+    for (let k = 1; k <= 4; k++) {
+      const t = k / 4;
+      const j = (Math.sin((d.variant + 1) * 12.9898 * (i + 1) + k * 78.233) * 0.5) * 0.36 * (1 - t * 0.5);
+      const q = q0 + j;
+      pts.push(q, at(q) * (0.18 + 0.82 * t) * (k === 4 ? 1.02 : 1));
+    }
+    cracks.push(pts);
+  }
+  P = { edge, at, spikes, cracks, c0: [Math.cos(off) * 0.12, Math.sin(off) * 0.12] };
+  if (PROFILE.size > 400) PROFILE.clear();
+  if (ok) PROFILE.set(key, P); // si no se pudo medir, se reintenta en otro fotograma
+  return P;
+}
+
 function drawMeteorFx(ctx, d, rt, lw, a) {
   const r = d.r;
   const sd = d.seed * 10;
@@ -1271,6 +1359,15 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
     ctx.arc(d.x, d.y, r * 0.92, d.rot, d.rot + 2.4);
     ctx.stroke();
   }
+  // trozo recién partido de un meteoro divisor: borde al rojo que se enfría en ~2,5 s
+  if (d.fragT) {
+    const h = 1 - (G.t - d.fragT) / 2.5;
+    if (h > 0) {
+      ctx.globalAlpha = a * h * 0.8;
+      const g = r * (1.5 + 0.2 * Math.sin(rt * 9 + sd));
+      ctx.drawImage(glowDot('#f97316'), d.x - g, d.y - g, g * 2, g * 2);
+    } else d.fragT = 0;
+  }
   if (!d.special) return;
   const wake = d.awake ? Math.min(1, d.awake * 3) : 0;
   const rot = d.rot;
@@ -1285,35 +1382,38 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       break;
     }
     case 'shrapnel': {
-      // púas de metal CLAVADAS en la roca que giran con ella: cada una con dos caras (la que
-      // mira a la luz clara, la otra en sombra), arista central, contorno oscuro y un cráter
-      // en la base donde se hunde. Tono del metal según el meteoro.
+      // púas de metal CLAVADAS en la roca, sobre su silueta real (profileOf): cada una con
+      // dos caras (luz arriba-izquierda, como el resto de la escena), arista central,
+      // contorno oscuro y un cráter donde se hunde. Tono del metal según el meteoro.
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = a;
+      const P = profileOf(d);
+      const R = r * DV;
       const [hi, mid, lo] = SPIKE_TONE[d.type.id] ?? SPIKE_TONE.h_iron;
-      const tip = 1.34 + wake * 0.18;
       ctx.lineJoin = 'round';
-      for (let i = 0; i < 5; i++) {
-        const q = rot + (i / 5) * TAU + (i % 2) * 0.12;
+      const tips = [];
+      for (const [q0, e, lk] of P.spikes) {
+        const q = rot + q0;
         const c = Math.cos(q);
         const s = Math.sin(q);
-        const L = tip - (i % 2) * 0.1; // largos algo distintos: no parece una estrella
-        const w = r * 0.15;
-        const bx = d.x + c * r * 0.7;
-        const by = d.y + s * r * 0.7;
-        const tx = d.x + c * r * L;
-        const ty = d.y + s * r * L;
+        const w = r * 0.14;
+        const b0 = e * R * 0.84; // base hundida en la roca
+        const L = e * R + r * (0.5 * lk + wake * 0.14); // punta fuera del borde
+        const bx = d.x + c * b0;
+        const by = d.y + s * b0;
+        const tx = d.x + c * L;
+        const ty = d.y + s * L;
         const lx = bx - s * w;
         const ly = by + c * w;
         const rx = bx + s * w;
         const ry = by - c * w;
-        // cráter de la base
-        ctx.fillStyle = lo;
+        tips.push(tx, ty);
+        // cráter de la base (sombra donde entra en la roca)
+        ctx.fillStyle = 'rgba(12,10,8,.55)';
         ctx.beginPath();
-        ctx.arc(bx, by, w * 1.25, 0, TAU);
+        ctx.ellipse(bx, by, w * 1.35, w * 0.9, q + Math.PI / 2, 0, TAU);
         ctx.fill();
-        // caras: la que mira arriba-izquierda (luz de la escena) es la clara
-        const litLeft = -s * -0.6 + c * -0.8 > 0;
+        const litLeft = s * 0.6 - c * 0.8 > 0;
         ctx.fillStyle = litLeft ? hi : mid;
         ctx.beginPath();
         ctx.moveTo(lx, ly);
@@ -1326,41 +1426,78 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
         ctx.lineTo(tx, ty);
         ctx.lineTo(bx, by);
         ctx.fill();
-        // contorno y arista
         ctx.strokeStyle = 'rgba(15,23,42,.85)';
-        ctx.lineWidth = lw * 0.8;
+        ctx.lineWidth = r * 0.045;
         ctx.beginPath();
         ctx.moveTo(lx, ly);
         ctx.lineTo(tx, ty);
         ctx.lineTo(rx, ry);
         ctx.stroke();
         ctx.strokeStyle = lo;
-        ctx.lineWidth = lw * 0.45;
+        ctx.lineWidth = r * 0.025;
         ctx.beginPath();
         ctx.moveTo(bx, by);
         ctx.lineTo(tx, ty);
         ctx.stroke();
       }
       ctx.globalCompositeOperation = 'lighter';
-      if (wake) {
-        ctx.globalAlpha = a * wake * (0.5 + 0.5 * Math.sin(rt * 20));
-        ctx.drawImage(glowDot('#fde68a'), d.x - r, d.y - r, r * 2, r * 2);
+      // reflejo del sol en la punta (siempre) y, al activarse, las puntas se ponen al rojo
+      // blanco y laten: avisa sin tapar el dibujo de la roca
+      const flare = wake * (0.6 + 0.4 * Math.sin(rt * 20));
+      for (let k = 0; k < tips.length; k += 2) {
+        const g = r * (0.13 + flare * 0.22);
+        ctx.globalAlpha = a * (0.35 + flare * 0.65);
+        ctx.drawImage(glowDot(flare > 0.05 ? '#fde68a' : '#ffffff'), tips[k] - g, tips[k + 1] - g, g * 2, g * 2);
       }
       break;
     }
     case 'splitter': {
-      // grietas que brillan y se abren al golpearlo
-      ctx.globalAlpha = a * (0.55 + 0.25 * Math.sin(rt * 3 + sd) + wake * 0.3);
-      ctx.strokeStyle = '#fb923c';
-      ctx.lineWidth = lw * (1.1 + wake);
-      ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const q = rot + i * 2.1 + d.seed;
-        ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x + Math.cos(q) * r * 0.5, d.y + Math.sin(q) * r * 0.5);
-        ctx.lineTo(d.x + Math.cos(q + 0.4) * r * 0.9, d.y + Math.sin(q + 0.4) * r * 0.9);
-      }
+      // TRES grietas al rojo que recorren la roca hasta su borde real: los tres trozos en los
+      // que se va a partir. Surco oscuro, lava en el fondo y núcleo blanco que late; al
+      // golpearla se abren y brillan más. Grosor según el tamaño de la roca (igual en PC y
+      // en celular).
+      const P = profileOf(d);
+      const R = r * DV;
+      const c = Math.cos(rot);
+      const s = Math.sin(rot);
+      const X = (u, v) => d.x + (u * c - v * s) * R;
+      const Y = (u, v) => d.y + (u * s + v * c) * R;
+      const pulse = 0.6 + 0.4 * Math.sin(rt * 2.6 + sd);
+      const open = 1 + wake * 1.2;
+      const path = () => {
+        ctx.beginPath();
+        for (const pts of P.cracks) {
+          ctx.moveTo(X(P.c0[0], P.c0[1]), Y(P.c0[0], P.c0[1]));
+          for (let k = 0; k < pts.length; k += 2) {
+            const u = Math.cos(pts[k]) * pts[k + 1];
+            const v = Math.sin(pts[k]) * pts[k + 1];
+            ctx.lineTo(X(u, v), Y(u, v));
+          }
+        }
+      };
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = a * 0.85;
+      ctx.strokeStyle = 'rgba(28,14,6,.9)';
+      ctx.lineWidth = r * 0.13 * open;
+      path();
       ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * (0.55 + 0.35 * pulse + wake * 0.3);
+      ctx.strokeStyle = '#ea580c';
+      ctx.lineWidth = r * 0.075 * open;
+      path();
+      ctx.stroke();
+      ctx.globalAlpha = a * (0.35 + 0.4 * pulse + wake * 0.5);
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = r * 0.03 * open;
+      path();
+      ctx.stroke();
+      // donde se juntan las tres grietas: el punto por donde se parte
+      const g = r * (0.32 + 0.12 * pulse + wake * 0.4);
+      ctx.globalAlpha = a * (0.45 + 0.3 * pulse + wake * 0.4);
+      ctx.drawImage(glowDot('#fb923c'), X(P.c0[0], P.c0[1]) - g, Y(P.c0[0], P.c0[1]) - g, g * 2, g * 2);
       break;
     }
     case 'energy': {
