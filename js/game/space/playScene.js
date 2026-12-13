@@ -369,7 +369,7 @@ let baseW = 0;
 let baseH = 0;
 
 // Partida a pleno (sin fundido con el menú): fondo horneado + estrellas vivas + planetas
-export function drawPlayFast(ctx, G, rt, dt) {
+export function drawPlayFast(ctx, G, rt, dt, gl = null) {
   if (!belt) return false;
   if (!base || baseVer !== nebulaVersion() || baseW !== Math.ceil(G.W * 1.08 * G.dpr) || baseH !== Math.ceil(G.H * 1.08 * G.dpr)) buildBase(G);
   const m = Math.min(G.W, G.H);
@@ -378,7 +378,10 @@ export function drawPlayFast(ctx, G, rt, dt) {
   const py = -G.sat.y * m * 0.2 * 0.035;
   // copia 1:1 en píxeles enteros (el desplazamiento de paralaje es de pocos píxeles)
   ctx.drawImage(base, Math.round((-G.W * 0.04 + px) * d), Math.round((-G.H * 0.04 + py) * d));
-  drawLiveStars(ctx, G, rt, dt);
+  drawLiveStars(ctx, G, rt, dt, gl?.ctx || null);
+  // El lote se pega aquí: las estrellas quedan sobre la nebulosa y DEBAJO de los
+  // asteroides y la estación, igual que cuando se dibujaban una a una.
+  if (gl) gl.flush();
   drawRocks(ctx, G, rt, dt, 1);
   drawPlayBodies(ctx, G, rt, 1);
   return true;

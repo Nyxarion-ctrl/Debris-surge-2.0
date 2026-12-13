@@ -32,7 +32,8 @@ export function buildBackdrop(G) {
 
 
 // Píxeles de dispositivo, transformación identidad.
-export function drawSky(ctx, G, rt, dt) {
+// gl: { ctx, flush } del lote WebGL para el fondo de la partida (estrellas y polvo)
+export function drawSky(ctx, G, rt, dt, gl = null) {
   tickPointer(rt, dt);
   tickPlanets(G);
   const target = G.phase === 'menu' ? 1 : 0;
@@ -48,7 +49,7 @@ export function drawSky(ctx, G, rt, dt) {
     cover = Math.max(cover, secMix[id]);
   }
   // Con una sección del todo visible no se pinta el cielo del menú (ahorra trabajo)
-  if (cover < 1 && menuMix === 0 && drawPlayFast(ctx, G, rt, dt)) {
+  if (cover < 1 && menuMix === 0 && drawPlayFast(ctx, G, rt, dt, gl)) {
     // partida a pleno: fondo horneado en una sola capa (ver playScene.drawPlayFast)
   } else if (cover < 1) {
     drawStarfield(ctx, G, rt, dt, menuMix);

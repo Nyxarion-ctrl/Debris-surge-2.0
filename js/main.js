@@ -323,7 +323,7 @@ function render(dt) {
     fpsN++;
     if ((fpsT += dt) >= 0.5) {
       const res = Math.round(G.dpr * 100) / 100;
-      const head = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}${BENCH_COPIES ? ` · +${BENCH_COPIES} copias` : ''}${frozen ? ' · en pausa' : ''}`;
+      const head = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}${/[?&]bgl=0\b/.test(location.search) ? ' · fondo 2D' : ' · fondo GL'}${BENCH_COPIES ? ` · +${BENCH_COPIES} copias` : ''}${frozen ? ' · en pausa' : ''}`;
       fpsEl.textContent = BENCH ? `${head}\n${benchText()}` : head;
       fpsT = fpsN = cpuMs = 0;
     }

@@ -318,10 +318,13 @@ export function playNebula(G) {
 export const nebulaVersion = () => nebVer;
 
 // Solo estrellas vivas y fugaces (el fondo horneado de la partida ya lleva la nebulosa)
-export function drawLiveStars(ctx, G, rt, dt) {
-  drawStars(ctx, G, rt, 0);
-  drawDust(ctx, G, rt, 0);
-  drawMeteors(ctx, G, dt, 0);
+// gctx: lienzo WebGL por lotes. Las estrellas, el polvo y las chispas son solo imágenes
+// del atlas: van al lote y salen en 2 o 3 envíos en vez de 200 órdenes de dibujo. La cola
+// de los meteoros fugaces lleva degradado y se queda en 2D, encima, como siempre.
+export function drawLiveStars(ctx, G, rt, dt, gctx = null) {
+  drawStars(gctx || ctx, G, rt, 0);
+  drawDust(gctx || ctx, G, rt, 0);
+  drawMeteors(ctx, G, dt, 0, gctx);
 }
 
 // Genera ya el cielo de la partida (se llama durante la pantalla de carga)
@@ -473,14 +476,16 @@ function launch(G, from) {
   return m;
 }
 
-function drawMeteors(ctx, G, dt, menuMix) {
+function drawMeteors(ctx, G, dt, menuMix, gctx = null) {
   if ((nextMeteor -= dt) <= 0) {
     const m = launch(G);
     if (m && !m.fire && Math.random() < 0.22) launch(G, m); // pareja
     nextMeteor = menuMix > 0.5 ? 2.5 + Math.random() * 4 : 7 + Math.random() * 7;
   }
   const d = G.dpr;
+  const gc = gctx || ctx; // chispas: al lote si lo hay
   ctx.globalCompositeOperation = 'lighter';
+  if (gctx) gctx.globalCompositeOperation = 'lighter';
   for (const s of meteors) {
     // Chispas (siguen visibles aunque el meteoro ya se haya ido)
     for (let i = 0; i < SPARKS; i++) {
@@ -488,8 +493,8 @@ function drawMeteors(ctx, G, dt, menuMix) {
       s.sl[i] -= dt;
       const a = Math.max(0, s.sl[i] / 0.55);
       const ss = (s.fire ? 3.2 : 2) * d * a;
-      ctx.globalAlpha = a * 0.8;
-      ctx.drawImage(glowSprite(s.color), s.sx[i] * d - ss, s.sy[i] * d - ss, ss * 2, ss * 2);
+      gc.globalAlpha = a * 0.8;
+      gc.drawImage(glowSprite(s.color), s.sx[i] * d - ss, s.sy[i] * d - ss, ss * 2, ss * 2);
     }
     if (s.life <= 0) continue;
     s.life -= dt;
@@ -537,6 +542,7 @@ function drawMeteors(ctx, G, dt, menuMix) {
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
+  if (gctx) { gctx.globalAlpha = 1; gctx.globalCompositeOperation = 'source-over'; }
 }
 
 // ---------------------------------------------------------------------------------

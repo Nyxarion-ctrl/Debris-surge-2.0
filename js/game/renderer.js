@@ -74,6 +74,9 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     pick = null;
   }
   let useGL = !!gb;
+  // Fondo por lotes WebGL. ?bgl=0 lo apaga (para comparar contra el dibujo de antes).
+  const BG_GL = !/[?&]bgl=0\b/.test(location.search);
+  let bgDraws = 0;
   if (gb && pick === '2d') dropGL();
   G.renderer = gb ? 'webgl' : '2d';
   function dropGL() {
@@ -182,7 +185,35 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     const ctx = base;
     cx = base;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawSky(ctx, G, rt, dt);
+    // FONDO POR LOTES: estrellas, polvo y chispas son solo imágenes del atlas. En vez de
+    // ~205 órdenes de dibujo sueltas van al lote WebGL y se pegan aquí de una vez, en su
+    // sitio exacto (encima de la nebulosa horneada, debajo de los asteroides y la estación).
+    const bgGL = BG_GL && useGL && G.phase !== 'menu';
+    bgDraws = 0;
+    let bgDone = false;
+    let bgLayer = null;
+    if (bgGL) {
+      gb.begin();
+      gb.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      bgLayer = {
+        ctx: gb.ctx,
+        flush() {
+          if (bgDone) return;
+          bgDone = true;
+          gb.end();
+          bgDraws = gb.stats.draws;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+          if (bgDraws) ctx.drawImage(glCanvas, 0, 0);
+        },
+      };
+    }
+    drawSky(ctx, G, rt, dt, bgLayer);
+    // Si el cielo de la partida no se dibujó (menú, transición, sección abierta) el lote
+    // queda sin usar: se cierra sin copiar nada.
+    if (bgGL && !bgDone) gb.end();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawModeAtmosphere(ctx, G, rt, canvas.width, canvas.height);
     // El mundo de juego solo existe fuera del menú (el menú tiene su propia escena)
     if (G.phase !== 'menu') {
@@ -641,6 +672,10 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     resize,
     draw,
     // para el banco de pruebas (?bench=1): envíos reales del lote de WebGL
-    get glStats() { return useGL && gb ? gb.stats : null; },
+    get glStats() {
+      if (!useGL || !gb) return null;
+      const st = gb.stats;
+      return { draws: st.draws + bgDraws, uploads: st.uploads, pages: st.pages, bg: bgDraws };
+    },
   };
 }

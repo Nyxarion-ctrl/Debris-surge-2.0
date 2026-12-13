@@ -20,12 +20,16 @@
 const PAGE = 2048;
 const GAP = 2; // px libres alrededor de cada sprite en el atlas (sin sangrado de bordes)
 const MAX_QUADS = 4096;
-const FLOATS = 5; // x, y, u, v, alfa
+const FLOATS = 8; // x, y, u, v, r, g, b, a  (color PREMULTIPLICADO por su alfa)
 
-const VS = `attribute vec2 p;attribute vec2 t;attribute float a;uniform vec2 r;varying vec2 vt;varying float va;
-void main(){vt=t;va=a;gl_Position=vec4(p.x/r.x*2.0-1.0,1.0-p.y/r.y*2.0,0.0,1.0);}`;
-const FS = `precision mediump float;uniform sampler2D s;varying vec2 vt;varying float va;
-void main(){gl_FragColor=texture2D(s,vt)*va;}`;
+// El color por vértice permite dos cosas nuevas sin cambiar nada de lo anterior:
+//  · teñir un sprite (blanco = tal cual, como hasta ahora)
+//  · dibujar formas macizas y degradados, usando un texel blanco del atlas: así los trazos,
+//    rellenos y cintas de estela pasan a ser geometría y caben en el MISMO lote.
+const VS = `attribute vec2 p;attribute vec2 t;attribute vec4 c;uniform vec2 r;varying vec2 vt;varying vec4 vc;
+void main(){vt=t;vc=c;gl_Position=vec4(p.x/r.x*2.0-1.0,1.0-p.y/r.y*2.0,0.0,1.0);}`;
+const FS = `precision mediump float;uniform sampler2D s;varying vec2 vt;varying vec4 vc;
+void main(){gl_FragColor=texture2D(s,vt)*vc;}`;
 
 export function createGLBatch(canvas, { maxPages = 4 } = {}) {
   let gl = null;
@@ -53,7 +57,7 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
   gl.useProgram(prog);
   const aP = gl.getAttribLocation(prog, 'p');
   const aT = gl.getAttribLocation(prog, 't');
-  const aA = gl.getAttribLocation(prog, 'a');
+  const aC = gl.getAttribLocation(prog, 'c');
   const uR = gl.getUniformLocation(prog, 'r');
 
   const verts = new Float32Array(MAX_QUADS * 4 * FLOATS);
@@ -77,8 +81,8 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
   gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, stride, 0);
   gl.enableVertexAttribArray(aT);
   gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, stride, 8);
-  gl.enableVertexAttribArray(aA);
-  gl.vertexAttribPointer(aA, 1, gl.FLOAT, false, stride, 16);
+  gl.enableVertexAttribArray(aC);
+  gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, stride, 16);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
@@ -162,8 +166,30 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
     uploads++;
     return r;
   }
+  // Texel blanco: 8x8 opacos en el atlas. Las formas macizas muestrean su centro, así que
+  // el color sale solo del color por vértice y nunca se filtra del vecino.
+  let whiteImg = null;
+  let whiteReg = null;
+  function white() {
+    if (whiteReg && regions.get(whiteImg) === whiteReg) return whiteReg;
+    if (!whiteImg) {
+      whiteImg = document.createElement('canvas');
+      whiteImg.width = whiteImg.height = 8;
+      const g = whiteImg.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, 8, 8);
+    }
+    const r = region(whiteImg);
+    if (!r) return null;
+    whiteReg = r;
+    r.u = (r.x + 4) / PAGE;
+    r.v = (r.y + 4) / PAGE;
+    return r;
+  }
+
   function reset() {
     regions = new WeakMap();
+    whiteReg = null;
     for (const p of pages) {
       p.x = GAP;
       p.y = GAP;
@@ -260,13 +286,56 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
       const xa = dx + dw;
       const ya = dy + dh;
       let o = n * 4 * FLOATS;
-      verts[o++] = a * x0 + c * y0 + e; verts[o++] = b * x0 + d * y0 + f; verts[o++] = u0; verts[o++] = v0; verts[o++] = al;
-      verts[o++] = a * xa + c * y0 + e; verts[o++] = b * xa + d * y0 + f; verts[o++] = u1; verts[o++] = v0; verts[o++] = al;
-      verts[o++] = a * xa + c * ya + e; verts[o++] = b * xa + d * ya + f; verts[o++] = u1; verts[o++] = v1; verts[o++] = al;
-      verts[o++] = a * x0 + c * ya + e; verts[o++] = b * x0 + d * ya + f; verts[o++] = u0; verts[o++] = v1; verts[o++] = al;
+      const W4 = [a * x0 + c * y0 + e, b * x0 + d * y0 + f, u0, v0,
+        a * xa + c * y0 + e, b * xa + d * y0 + f, u1, v0,
+        a * xa + c * ya + e, b * xa + d * ya + f, u1, v1,
+        a * x0 + c * ya + e, b * x0 + d * ya + f, u0, v1];
+      for (let k = 0; k < 16; k += 4) {
+        verts[o++] = W4[k]; verts[o++] = W4[k + 1]; verts[o++] = W4[k + 2]; verts[o++] = W4[k + 3];
+        verts[o++] = al; verts[o++] = al; verts[o++] = al; verts[o++] = al; // blanco premultiplicado
+      }
       n++;
     },
-    // Lo vectorial no se dibuja en esta capa (lo hace la capa 2D superior): no-ops seguros
+
+    // ── Formas macizas (mismo lote que los sprites) ──────────────────────────────────
+    // `quad` recibe las cuatro esquinas ya en coordenadas del mundo actual y un color por
+    // esquina (o uno solo). Con esto una cinta de estela entera es un solo envío y el
+    // degradado sale más suave que con un relleno por tramo.
+    quad(x0, y0, x1, y1, x2, y2, x3, y3, c0, c1 = c0, c2 = c1, c3 = c2) {
+      const w = white();
+      if (!w) return;
+      if (n && (w.page !== page || this._add !== add)) flush();
+      if (n >= MAX_QUADS) flush();
+      page = w.page;
+      add = this._add;
+      const { a, b, c, d, e, f } = this;
+      const al = this.globalAlpha;
+      let o = n * 4 * FLOATS;
+      const P = [x0, y0, c0, x1, y1, c1, x2, y2, c2, x3, y3, c3];
+      for (let k = 0; k < 12; k += 3) {
+        const px = P[k];
+        const py = P[k + 1];
+        const col = P[k + 2];
+        verts[o++] = a * px + c * py + e;
+        verts[o++] = b * px + d * py + f;
+        verts[o++] = w.u;
+        verts[o++] = w.v;
+        const aa = col[3] * al;
+        verts[o++] = col[0] * aa; verts[o++] = col[1] * aa; verts[o++] = col[2] * aa; verts[o++] = aa;
+      }
+      n++;
+    },
+    // Triángulo: se manda como un cuadrilátero con dos esquinas iguales (sin coste extra)
+    tri(x0, y0, x1, y1, x2, y2, c0, c1 = c0, c2 = c1) {
+      this.quad(x0, y0, x1, y1, x2, y2, x2, y2, c0, c1, c2, c2);
+    },
+    // Rectángulo macizo en coordenadas del mundo actual
+    solidRect(x, y, w, h, col) {
+      this.quad(x, y, x + w, y, x + w, y + h, x, y + h, col);
+    },
+
+    // Lo vectorial que aún no se ha convertido no se dibuja en esta capa (lo hace la capa 2D
+    // superior): no-ops seguros
     beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, closePath() {},
     stroke() {}, fill() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, fillText() {}, clip() {},
   };
