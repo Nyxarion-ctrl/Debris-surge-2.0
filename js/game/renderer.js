@@ -630,5 +630,10 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     drawAbsorb(ctx, 'over', rt, lw, M.k);
   }
 
-  return { resize, draw };
+  return {
+    resize,
+    draw,
+    // para el banco de pruebas (?bench=1): envíos reales del lote de WebGL
+    get glStats() { return useGL && gb ? gb.stats : null; },
+  };
 }

@@ -38,6 +38,9 @@ import { initPowerFx } from './game/pufx.js';
 import { drainPlanets } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
+import { BENCH, initBench, benchFrame, benchText } from './core/bench.js';
+
+initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/bench.js)
 
 const save = store.load();
 migrateUnlocks(save);
@@ -74,7 +77,7 @@ function applyOpts() {
   setJuiceOpts({ shake: save.shake, flashes: save.flashes });
   G.opt = { popups: save.popups, bgAnim: save.bgAnim, engine: save.engine, flashes: save.flashes, sens: save.sens, aim: save.aim, view: save.view };
   setInputOpts({ relPulse: save.relPulse });
-  fpsEl.hidden = !save.fps;
+  fpsEl.hidden = !save.fps && !BENCH;
   document.body.dataset.hand = save.hand;
   document.body.classList.toggle('no-flash', !save.flashes);
   if (G.phase === 'playing') (save.engine ? startEngine(G.skin) : stopEngine());
@@ -119,6 +122,7 @@ function applyQuality() {
   setParticleDensity(G.ultra ? 1.4 : q === 'low' ? 0.6 : 1);
   document.body.classList.toggle('lowfx', q === 'low');
   renderer.resize();
+  redraw = true; // cambiar la calidad vacía el lienzo: repintar aunque haya una pantalla encima
 }
 
 function equip(id) {
@@ -245,7 +249,10 @@ document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('poi
   e.preventDefault();
   press(b.dataset.press);
 }));
-addEventListener('resize', () => renderer.resize());
+addEventListener('resize', () => {
+  renderer.resize();
+  redraw = true; // el lienzo se vacía al cambiar de tamaño: hay que repintarlo aunque esté cubierto
+});
 
 function update(rawDt) {
   if (save.fps) f0 = performance.now();
@@ -281,28 +288,44 @@ let fpsN = 0;
 // propio celular qué limita: si los ms son bajos y los FPS también, el límite es la GPU.
 let f0 = 0;
 let cpuMs = 0;
+// Con una pantalla encima (pausa, informe final, ajustes…) el mundo se congela: su último
+// fotograma sigue en el lienzo y no se vuelve a pintar. Detrás de un panel no se nota, y
+// repintar la escena entera 60 veces por segundo calienta el teléfono y gasta batería (en
+// pausa el medidor marcaba el mismo trabajo que jugando). El reloj de dibujo también se
+// detiene, así que al reanudar todo sigue donde estaba, sin saltos.
+let redraw = false;
+const covered = () => G.phase !== 'menu' && (document.body.dataset.screen ?? 'game') !== 'game';
 function render(dt) {
   const r0 = f0 || performance.now();
   f0 = 0;
-  rt += dt;
+  const frozen = covered() && !redraw; // mundo congelado bajo una pantalla
+  if (!frozen) {
+    redraw = false;
+    rt += dt;
+  }
   // Se mide donde se dibuja el cielo completo (partida y portada del menú); las secciones
   // del menú lo tapan y siempre van sobradas, así que no cuentan
   const heavy = G.phase === 'playing' || (G.phase === 'menu' && document.body.dataset.screen === 'menu');
   // la tasa de la pantalla se estima siempre; la calidad solo se ajusta en «Automática»
-  if (heavy && save.quality === 'auto' && !loop.paused) gov.tick(performance.now());
+  if (heavy && !frozen && save.quality === 'auto' && !loop.paused) gov.tick(performance.now());
   else gov.tick(performance.now(), false);
-  if (save.fps) {
+  if (!frozen) {
+    renderer.draw(rt, dt);
+    if (G.phase === 'playing') hud.update();
+    ui.tick(rt);
+  }
+  // El medidor sigue vivo con el mundo congelado: así se ve que no se está dibujando
+  if (save.fps || BENCH) {
+    benchFrame(frozen ? null : renderer.glStats);
+    cpuMs += performance.now() - r0;
     fpsN++;
     if ((fpsT += dt) >= 0.5) {
       const res = Math.round(G.dpr * 100) / 100;
-      fpsEl.textContent = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}`;
+      const head = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}${frozen ? ' · en pausa' : ''}`;
+      fpsEl.textContent = BENCH ? `${head}\n${benchText()}` : head;
       fpsT = fpsN = cpuMs = 0;
     }
   }
-  renderer.draw(rt, dt);
-  if (G.phase === 'playing') hud.update();
-  ui.tick(rt);
-  if (save.fps) cpuMs += performance.now() - r0;
 }
 
 const loop = createLoop({ update, render, dtMax: B.view.dtMax });
