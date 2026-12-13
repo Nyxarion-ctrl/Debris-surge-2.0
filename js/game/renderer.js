@@ -9,6 +9,7 @@ import { createGLBatch } from './gl/batch.js';
 import { BENCH_COPIES } from '../core/bench.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { drawField } from './field.js';
+import { drawPulseRing } from './pulsering.js';
 import { repairLook } from './repair.js';
 import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
@@ -606,19 +607,10 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     drawField(ctx, G, rt, col, lw * 1.2);
     ctx.restore();
 
-    // Energía del pulso como arco alrededor de la nave
-    const er = B.sat.r * G.ES * 3.4;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = lw * 3;
-    ctx.strokeStyle = 'rgba(148,163,184,.18)';
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, er, 0, TAU);
-    ctx.stroke();
-    ctx.strokeStyle = s.energy >= B.pulse.cost ? sk.colors.b : '#64748b';
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, er, -Math.PI / 2, -Math.PI / 2 + s.energy * TAU);
-    ctx.stroke();
-    ctx.lineCap = 'butt';
+    // Carga del pulso: indicador propio de cada nave, y SOLO mientras recarga
+    // (pulsering.js). Al llenarse se apaga solo: con el pulso listo no hay nada alrededor
+    // de la nave y el campo de absorción se lee sin estorbos.
+    drawPulseRing(ctx, G, rt, s.x, s.y, B.sat.r * G.ES * 3.4, lw);
 
     // Estela de iones (debajo de la nave)
     const [ax, ay, spread] = nozzle();
