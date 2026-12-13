@@ -12,7 +12,9 @@ export const A = {
   revMusic: null,
   revSfx: null,
   delay: null,
+  delayR: null,
   delayIn: null,
+  wideIn: null,
   noise: null,
   // Celulares y tablets: el hilo de audio comparte una CPU modesta con el juego. Si el audio
   // no llega a llenar su búfer a tiempo se oye estática o microcortes (eso pasaba al caer los
@@ -96,17 +98,49 @@ export function prepareAudio() {
   A.revMusic = reverb(ctx, A.low ? 1.8 : 3.2, A.low ? 2.2 : 2.6, A.music, 0.9);
   A.revSfx = reverb(ctx, A.low ? 0.8 : 1.4, 3, A.sfx, 0.7);
 
-  // Eco de la música (tiempo ajustable por pista) con realimentación filtrada
+  // ECO DE PING-PONG: la repetición salta de un altavoz al otro. Antes era un eco mono y
+  // toda la música salía del centro; esto es lo que da la sensación de espacio amplio.
   A.delayIn = ctx.createGain();
   A.delay = ctx.createDelay(2);
-  const fb = ctx.createGain();
-  fb.gain.value = 0.38;
+  A.delayR = ctx.createDelay(2);
+  const panL = ctx.createStereoPanner();
+  const panR = ctx.createStereoPanner();
+  panL.pan.value = -0.85;
+  panR.pan.value = 0.85;
   const tone = ctx.createBiquadFilter();
   tone.type = 'lowpass';
-  tone.frequency.value = 2600;
+  tone.frequency.value = 3400;
+  const tone2 = ctx.createBiquadFilter();
+  tone2.type = 'highpass';
+  tone2.frequency.value = 320; // el eco no enturbia los graves
+  const fb = ctx.createGain();
+  fb.gain.value = 0.42;
   A.delayIn.connect(A.delay);
-  A.delay.connect(tone).connect(fb).connect(A.delay);
-  tone.connect(A.music);
+  A.delay.connect(panL).connect(A.music);
+  A.delay.connect(A.delayR);
+  A.delayR.connect(panR).connect(A.music);
+  A.delayR.connect(tone).connect(tone2).connect(fb).connect(A.delay);
+
+  // ENSANCHADO ESTÉREO: dos retardos cortos modulados, uno a cada lado. Un coro clásico:
+  // convierte una voz plana de centro en una pared ancha, y cuesta 6 nodos para TODA la
+  // música (no uno por nota), así que no pesa en el hilo de audio del celular.
+  A.wideIn = ctx.createGain();
+  const widen = (ms, pan, rate, depth) => {
+    const d = ctx.createDelay(0.1);
+    d.delayTime.value = ms / 1000;
+    const lfo = ctx.createOscillator();
+    const lg = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.value = rate;
+    lg.gain.value = depth / 1000;
+    lfo.connect(lg).connect(d.delayTime);
+    lfo.start();
+    const pn = ctx.createStereoPanner();
+    pn.pan.value = pan;
+    A.wideIn.connect(d).connect(pn).connect(A.music);
+  };
+  widen(12, -1, 0.21, 3.4);
+  widen(23, 1, 0.17, 4.2);
 
   A.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const ch = A.noise.getChannelData(0);
@@ -120,25 +154,29 @@ export function prepareAudio() {
   for (const fn of readyFns.splice(0)) fn();
 }
 
-// Canal de música: entrada con volumen y envíos a reverb/eco (se crea una vez por capa)
-export function channel(vol = 1, rev = 0, dly = 0, out = A.music) {
+// Canal de música: entrada con volumen y envíos a reverb, eco y ensanchado (uno por capa)
+export function channel(vol = 1, rev = 0, dly = 0, out = A.music, wide = 0) {
   const { ctx } = A;
   const inp = ctx.createGain();
   inp.gain.value = vol;
   inp.connect(out);
   const send = (dest, amt) => {
-    if (!amt) return;
+    if (!amt || !dest) return;
     const g = ctx.createGain();
     g.gain.value = amt;
     inp.connect(g).connect(dest);
   };
   send(A.revMusic, rev);
   send(A.delayIn, dly);
+  send(A.wideIn, wide);
   return inp;
 }
 
 export function setDelayTime(s) {
-  if (A.delay) A.delay.delayTime.setTargetAtTime(s, A.ctx.currentTime, 0.05);
+  if (!A.delay) return;
+  const t = A.ctx.currentTime;
+  A.delay.delayTime.setTargetAtTime(s, t, 0.05);
+  A.delayR.delayTime.setTargetAtTime(s, t, 0.05);
 }
 
 export function setSfxOn(v) {

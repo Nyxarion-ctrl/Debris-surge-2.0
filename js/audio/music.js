@@ -26,6 +26,7 @@ const S = {
   target: 0,
   timer: 0,
   gain: null,
+  duck: null,
 };
 
 // Patrón: 'x' normal, 'X' acento, 'o' suave, '.' silencio. Se repite según su largo.
@@ -53,11 +54,26 @@ function build(track) {
   g.gain.value = 0.0001;
   g.connect(A.music);
   S.gain = g;
+  // Bus de "bombeo": las capas marcadas con duck pasan por aquí y bajan un instante en
+  // cada golpe de bombo. Es el latido del género: hace que la música respire con el ritmo.
+  const dk = A.ctx.createGain();
+  dk.gain.value = 1;
+  dk.connect(g);
+  S.duck = dk;
   S.layers = track.layers.map((L) => {
-    // El canal va al bus de la pista (para el fundido) y a sus envíos de reverb/eco
-    const ch = channel(L.vol ?? 1, L.rev ?? 0, L.dly ?? 0, g);
+    // El canal va al bus de la pista (o al de bombeo) y a sus envíos de reverb, eco y ancho
+    const ch = channel(L.vol ?? 1, L.rev ?? 0, L.dly ?? 0, L.duck ? dk : g, L.wide ?? 0);
     return { ...L, ch, mel: L.mel ? parseMel(L.mel) : null };
   });
+}
+
+function duckHit(t, depth, rel) {
+  const g = S.duck?.gain;
+  if (!g) return;
+  if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t);
+  else g.cancelScheduledValues(t);
+  g.linearRampToValueAtTime(1 - depth, t + 0.012);
+  g.linearRampToValueAtTime(1, t + rel);
 }
 
 function chordAt(track, bar) {
@@ -73,6 +89,10 @@ function playStep(t) {
   if (st === 0) S.level = S.target;
   const chord = chordAt(tr, bar);
   const stepDur = 60 / tr.bpm / 4;
+
+  if (tr.pump && tr.pump.pat[S.step % tr.pump.pat.length] !== '.') {
+    duckHit(t, tr.pump.depth ?? 0.5, (tr.pump.rel ?? 3) * stepDur);
+  }
 
   for (const L of S.layers) {
     if (S.level < (L.min ?? 0) || S.level > (L.max ?? 9)) continue;

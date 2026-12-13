@@ -4,7 +4,12 @@
 // voice(dest, t, p) — parámetros (todos opcionales salvo f/n):
 //   n  nota MIDI  · f  frecuencia Hz · f2 frecuencia final (barrido) · pt duración del barrido
 //   wave 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise'
-//   uni [voces, cents] unísono desafinado · vib [hz, cents] vibrato
+//   uni [voces, cents] unísono desafinado · spread 0..1 abre esas voces en estéreo
+//   air [vol, hz] soplo de ruido agudo mezclado con el tono (brillo, "aire")
+//   fltLfo [hz, cents] vaivén del filtro (movimiento: lo contrario de un timbre plano)
+//   gl semitonos de deslizamiento hacia la nota (portamento) · glt su duración
+//   crush pasos de cuantificación (sonido digital, "de máquina"); 0 = desactivado
+//   vib [hz, cents] vibrato
 //   fm [ratio, índice, caída s] modulación FM (campanas, metales)
 //   flt [tipo, f, f2, t, Q] filtro con barrido · drive saturación (0..10)
 //   a ataque · d caída · s nivel sostenido (0 = percusivo) · dur duración · r liberación
@@ -14,6 +19,18 @@ import { A } from './engine.js';
 export const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
 const curves = new Map();
+const crushes = new Map();
+function crushCurve(steps) {
+  let c = crushes.get(steps);
+  if (c) return c;
+  c = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    const x = (i / 1023) * 2 - 1;
+    c[i] = Math.round(x * steps) / steps;
+  }
+  crushes.set(steps, c);
+  return c;
+}
 function driveCurve(k) {
   let c = curves.get(k);
   if (c) return c;
@@ -66,6 +83,18 @@ export function voice(dest, t, p) {
     bq.frequency.setValueAtTime(f0, t);
     if (f1) bq.frequency.exponentialRampToValueAtTime(f1, t + (ft ?? d));
     bq.Q.value = q ?? 1;
+    // Vaivén del corte: el timbre deja de ser una pared fija. Con Q alto y al ritmo de la
+    // canción esto es el "wobble" del bajo; lento y suave, un pad que respira.
+    if (p.fltLfo) {
+      const [lr, amt] = p.fltLfo;
+      const l = ctx.createOscillator();
+      const lg = ctx.createGain();
+      l.frequency.value = lr;
+      lg.gain.value = amt;
+      l.connect(lg).connect(bq.detune);
+      l.start(t);
+      l.stop(end + 0.05);
+    }
     bq.connect(head);
     head = bq;
   }
@@ -75,8 +104,35 @@ export function voice(dest, t, p) {
     ws.connect(head);
     head = ws;
   }
+  // Cuantificación: la onda se redondea a unos pocos escalones. Es el filo "de máquina"
+  // que distingue un sintetizador digital de un tono analógico limpio.
+  if (p.crush) {
+    const ws = ctx.createWaveShaper();
+    ws.curve = crushCurve(p.crush);
+    ws.connect(head);
+    head = ws;
+  }
 
   const stop = end + 0.05;
+  // Soplo de aire: una pizca de ruido agudo con la misma envolvente. Es lo que separa un
+  // sintetizador moderno de un tono pelado de consola antigua.
+  // En táctil el soplo de aire se omite: son 3 nodos por nota y el hilo de audio del
+  // celular ya va justo. El brillo lo sostienen los charles, los metales y el ensanchador,
+  // que son compartidos y no cuestan por nota.
+  if (p.air && p.wave !== 'noise' && !A.low) {
+    const [av, ahz] = p.air;
+    const ns = ctx.createBufferSource();
+    ns.buffer = A.noise;
+    ns.loop = true;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = ahz ?? 5200;
+    const ag = ctx.createGain();
+    ag.gain.value = av;
+    ns.connect(hp).connect(ag).connect(head);
+    ns.start(t, Math.random() * 1.5);
+    ns.stop(stop);
+  }
   if (p.wave === 'noise') {
     const src = ctx.createBufferSource();
     src.buffer = A.noise;
@@ -88,18 +144,28 @@ export function voice(dest, t, p) {
     return;
   }
 
-  // táctil: unísono de 2 voces como máximo y sin vibrato (menos nodos por nota → el hilo de
-  // audio no se satura; el timbre se mantiene)
+  // táctil: menos osciladores por nota para no saturar el hilo de audio. El unísono solo
+  // se nota en notas que suenan un rato (pads, bajos, melodías); en un arpegio de 90 ms no
+  // se oye la diferencia y se paga en cada nota, así que ahí se usa una sola voz.
   let [nv, cents] = p.uni ?? [1, 0];
-  if (A.low && nv > 2) {
-    cents *= 0.8;
-    nv = 2;
+  if (A.low && nv > 1) {
+    if (!s && d < 0.16) nv = 1;
+    else {
+      cents *= 0.8;
+      nv = Math.min(2, nv);
+    }
   }
   for (let i = 0; i < nv; i++) {
     const o = ctx.createOscillator();
     o.type = p.wave ?? 'sine';
     o.frequency.setValueAtTime(f, t);
     if (p.f2) o.frequency.exponentialRampToValueAtTime(p.f2, t + (p.pt ?? d));
+    // Deslizamiento hacia la nota: entra desde abajo y se acomoda. Nada suena más
+    // sintético que un tono que "busca" su afinación.
+    else if (p.gl) {
+      o.frequency.setValueAtTime(f * 2 ** (-p.gl / 12), t);
+      o.frequency.exponentialRampToValueAtTime(f, t + (p.glt ?? 0.07));
+    }
     if (nv > 1) o.detune.value = (i / (nv - 1) - 0.5) * 2 * cents;
     if (p.vib && !A.low) {
       const l = ctx.createOscillator();
@@ -121,10 +187,18 @@ export function voice(dest, t, p) {
       m.start(t);
       m.stop(stop);
     }
+    // Apertura estéreo: las voces del unísono se reparten entre los dos altavoces en vez
+    // de salir todas del centro. Es el cambio que más ensancha el sonido.
+    // Igual con la apertura por voz: en táctil basta el ensanchador compartido
+    const sp = A.low ? 0 : (p.spread ?? 0);
     const g = nv > 1 ? ctx.createGain() : null;
     if (g) {
       g.gain.value = 1 / Math.sqrt(nv);
-      o.connect(g).connect(head);
+      if (sp && nv > 1) {
+        const pn = ctx.createStereoPanner();
+        pn.pan.value = (i / (nv - 1) - 0.5) * 2 * sp;
+        o.connect(g).connect(pn).connect(head);
+      } else o.connect(g).connect(head);
     } else o.connect(head);
     o.start(t);
     o.stop(stop);
