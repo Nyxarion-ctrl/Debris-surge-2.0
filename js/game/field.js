@@ -29,10 +29,14 @@ export const FIELD = {
   recon: { lobes: [[0, 1.95, 2.2]], base: 0.44, motif: 'scan' },
   // Dos raíles dorados a la bahía de proa: cono aún más cerrado y largo
   titan: { lobes: [[0, 2.1, 3]], base: 0.4, motif: 'rails' },
-  // Se lo traga por debajo del casco: falda corta, pero en todas direcciones
-  phantom: { lobes: [[0, 1.18, 1.2]], base: 0.86, motif: 'veil' },
-  // Dos arcos desde las puntas de las alas
-  volt: { lobes: [[-58, 1.55, 2.4], [58, 1.55, 2.4]], base: 0.5, motif: 'arcs' },
+  // Se lo traga por debajo del casco, por una toma algo por detrás del centro
+  // (absorb.js · pts [0, +0,15]): falda pareja en todas direcciones, con un punto más de
+  // alcance hacia atrás. Lo corto viene de su stats.field 0,9, no de la forma.
+  phantom: { lobes: [[180, 1.14, 1.1]], base: 0.92, motif: 'veil' },
+  // Dos arcos desde las PUNTAS DE ALA, que en el Volt van en flecha hacia atrás: las luces
+  // de punta están en [±1,68, +0,69], o sea a 112° de la proa. El campo recoge por los
+  // costados y algo por detrás, no por delante. Es la única que caza hacia atrás.
+  volt: { lobes: [[-112, 1.62, 2.4], [112, 1.62, 2.4]], base: 0.5, motif: 'arcs' },
   // Dos puertas de cubierta, a 51° de la proa (absorb.js · pts ±1,32/−1,08)
   warden: { lobes: [[-51, 1.62, 2.6], [51, 1.62, 2.6]], base: 0.48, motif: 'hive' },
 
@@ -200,7 +204,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
     // Volt: chispazos que saltan entre las dos puntas de ala
     ctx.beginPath();
     for (const sgn of [-1, 1]) {
-      const a = sgn * 58 * RAD;
+      const a = sgn * 112 * RAD;
       const far = fieldShape(id, a, rt) * r;
       let px = Math.cos(a + nose) * far * 0.3;
       let py = Math.sin(a + nose) * far * 0.3;
