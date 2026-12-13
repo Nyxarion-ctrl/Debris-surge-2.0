@@ -142,7 +142,12 @@ function interact(G, dt) {
   // `nose` es hacia dónde mira la proa; en las que no giran la forma es pareja y da igual.
   const nose = noseOf(s);
   const id = G.skin.id;
-  const fieldMax = (G.fieldMax = fieldR * fieldMaxK(id));
+  // CAMPO AMPLIO: el power-up (×1,8) además ABRE la forma hasta volverla redonda, así que
+  // una nave de cono pierde su punto ciego mientras dura. La apertura entra y sale suave
+  // (0,12 s) para que no dé un salto al recogerlo ni al caducar.
+  const wTarget = Math.min(1, Math.max(0, (mod(G, 'field') - 1) / 0.8));
+  const wide = (G.fieldWide = (G.fieldWide ?? 0) + (wTarget - (G.fieldWide ?? 0)) * (1 - Math.exp(-dt / 0.12)));
+  const fieldMax = (G.fieldMax = fieldR * fieldMaxK(id, wide));
   let danger = false;
 
   for (const d of G.debris) {
@@ -164,7 +169,7 @@ function interact(G, dt) {
       // Alcance en ESTA dirección. El área total es la misma que la del círculo de antes
       // (field.js lo normaliza), así que se recoge lo mismo, pero por donde corresponde.
       if (dist < fieldMax) {
-        const fr = fieldR * fieldShape(id, Math.atan2(d.y - s.y, d.x - s.x) - nose, G.t);
+        const fr = fieldR * fieldShape(id, Math.atan2(d.y - s.y, d.x - s.x) - nose, G.t, wide);
         if (dist < fr) {
           attract(d, s.x, s.y, F.pull * (1.2 - dist / fr), dt);
           damp(d, 3, dt);

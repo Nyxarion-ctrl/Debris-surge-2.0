@@ -87,6 +87,17 @@ for (const f of Object.values(FIELD)) {
     }
   }
   f.k = 1 / Math.sqrt(s / n);
+  // media de m (ya normalizado): hace falta para reabrir la forma sin cambiar el área
+  let sm = 0;
+  let nm = 0;
+  for (let j = 0; j < steps; j++) {
+    const t = f.breathe ? (j / steps) / f.breathe[0] : 0;
+    for (let i = 0; i < N; i++) {
+      sm += raw(f, (i / N) * TAU, t) * f.k;
+      nm++;
+    }
+  }
+  f.mean = sm / nm;
   // alcance máximo (para marcas y avisos de peligro)
   let mx = 0;
   for (let j = 0; j < steps; j++) {
@@ -96,13 +107,29 @@ for (const f of Object.values(FIELD)) {
   f.max = mx;
 }
 
+// CAMPO AMPLIO (power-up): `w` de 0 a 1 ABRE la forma hasta volverla redonda. Para una
+// nave de cono eso significa perder su punto ciego durante los 12 s del power-up, que es
+// lo que de verdad quiere decir "amplio" — antes solo alargaba el cono y el hueco de
+// detrás seguía igual de ciego. En las unidades que ya recogen de forma pareja no hay nada
+// que abrir y se comporta como siempre.
+// El área se recalcula al abrir, así que la ganancia del power-up sigue siendo
+// exactamente la de antes (radio ×1,8): abre la forma, no regala alcance extra.
+const norm = (f, w) => 1 / Math.sqrt((1 - w) ** 2 + 2 * w * (1 - w) * f.mean + w * w);
+
 // Multiplicador del radio en una dirección. `a` = ángulo respecto a la PROA de la nave.
-export function fieldShape(id, a, t) {
+export function fieldShape(id, a, t, w = 0) {
   const f = FIELD[id];
   if (!f) return 1;
-  return raw(f, a, t) * f.k;
+  const m = raw(f, a, t) * f.k;
+  if (w <= 0.001) return m;
+  return ((1 - w) * m + w) * norm(f, w);
 }
-export const fieldMaxK = (id) => FIELD[id]?.max ?? 1;
+export function fieldMaxK(id, w = 0) {
+  const f = FIELD[id];
+  if (!f) return 1;
+  if (w <= 0.001) return f.max;
+  return ((1 - w) * f.max + w) * norm(f, w);
+}
 export const fieldMotif = (id) => FIELD[id]?.motif ?? 'forge';
 
 // Dirección de la proa en el mundo (el modelo apunta a −y)
@@ -118,14 +145,14 @@ const EMPTY = [];
 let grad = null;
 let gradKey = '';
 
-function shapePath(ctx, id, nose, r, t, k = 1) {
+function shapePath(ctx, id, nose, r, t, k = 1, w = 0) {
   ctx.beginPath();
   for (let i = 0; i <= STEPS; i++) {
     const a = (i / STEPS) * TAU;
-    const m = fieldShape(id, a, t) * r * k;
-    const w = a + nose;
-    const x = Math.cos(w) * m;
-    const y = Math.sin(w) * m;
+    const m = fieldShape(id, a, t, w) * r * k;
+    const ang = a + nose;
+    const x = Math.cos(ang) * m;
+    const y = Math.sin(ang) * m;
     if (i) ctx.lineTo(x, y);
     else ctx.moveTo(x, y);
   }
@@ -136,7 +163,8 @@ function shapePath(ctx, id, nose, r, t, k = 1) {
 export function drawField(ctx, G, rt, col, lw) {
   const id = G.skin.id;
   const r = G.fieldR;
-  const mx = fieldMaxK(id) * r;
+  const w = G.fieldWide ?? 0;
+  const mx = fieldMaxK(id, w) * r;
   const key = `${col}:${G.danger}:${mx.toFixed(4)}`;
   if (key !== gradKey) {
     gradKey = key;
@@ -146,7 +174,7 @@ export function drawField(ctx, G, rt, col, lw) {
     grad.addColorStop(0.86, rgba(col, (G.danger ? 0.22 : 0.15) * 0.8));
     grad.addColorStop(1, rgba(col, G.danger ? 0.26 : 0.175));
   }
-  shapePath(ctx, id, noseOf(G.sat), r, rt);
+  shapePath(ctx, id, noseOf(G.sat), r, rt, 1, w);
   ctx.fillStyle = grad;
   ctx.fill();
   // Borde a trazos como el de siempre: es lo que lee como "campo activo" y no como
@@ -197,7 +225,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
   }
   if (m === 'veil') {
     // Phantom: el velo gira despacio bajo el casco, en el sentido de su remolino
-    shapePath(ctx, id, nose + rt * 0.55, r, rt, 0.72);
+    shapePath(ctx, id, nose + rt * 0.55, r, rt, 0.72, G.fieldWide ?? 0);
     ctx.stroke();
     return;
   }
@@ -257,7 +285,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
   }
   if (m === 'prism') {
     // Aurora: el prisma gira muy despacio y marca sus seis caras
-    shapePath(ctx, id, nose + rt * 0.18, r, rt, 0.8);
+    shapePath(ctx, id, nose + rt * 0.18, r, rt, 0.8, G.fieldWide ?? 0);
     ctx.stroke();
     return;
   }
