@@ -142,8 +142,9 @@ export function drawField(ctx, G, rt, col, lw) {
     gradKey = key;
     grad = ctx.createRadialGradient(0, 0, mx * 0.18, 0, 0, mx);
     grad.addColorStop(0, rgba(col, 0));
-    grad.addColorStop(0.72, rgba(col, (G.danger ? 0.16 : 0.1) * 0.55));
-    grad.addColorStop(1, rgba(col, G.danger ? 0.18 : 0.115));
+    grad.addColorStop(0.55, rgba(col, (G.danger ? 0.2 : 0.13) * 0.42));
+    grad.addColorStop(0.86, rgba(col, (G.danger ? 0.22 : 0.15) * 0.8));
+    grad.addColorStop(1, rgba(col, G.danger ? 0.26 : 0.175));
   }
   shapePath(ctx, id, noseOf(G.sat), r, rt);
   ctx.fillStyle = grad;
@@ -152,8 +153,8 @@ export function drawField(ctx, G, rt, col, lw) {
   // una forma dibujada encima. Mismo gasto de dibujo que una línea continua.
   ctx.setLineDash(DASH);
   ctx.lineDashOffset = -rt * 0.012;
-  ctx.strokeStyle = rgba(col, G.danger ? 0.58 : 0.42);
-  ctx.lineWidth = lw;
+  ctx.strokeStyle = rgba(col, G.danger ? 0.72 : 0.56);
+  ctx.lineWidth = lw * 1.15;
   ctx.stroke();
   ctx.setLineDash(EMPTY);
   motif(ctx, G, rt, col, lw, r, id);
@@ -163,7 +164,7 @@ export function drawField(ctx, G, rt, col, lw) {
 function motif(ctx, G, rt, col, lw, r, id) {
   const nose = noseOf(G.sat);
   const m = fieldMotif(id);
-  ctx.strokeStyle = rgba(col, 0.42);
+  ctx.strokeStyle = rgba(col, 0.52);
   ctx.lineWidth = lw;
 
   if (m === 'scan') {
