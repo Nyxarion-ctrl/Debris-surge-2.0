@@ -17,7 +17,13 @@
 //
 // Sin ?bench=1 no se engancha nada: coste cero en una partida normal.
 
-export const BENCH = /[?&]bench=1\b/.test(location.search);
+export const BENCH = /[?&]bench=(1|copy)\b/.test(location.search);
+// ?bench=copy: además dibuja COPIAS EXTRA de la capa WebGL sobre el lienzo 2D, para medir
+// en el propio teléfono lo que cuesta esa copia. Hoy el juego hace una por fotograma, y de
+// su coste depende cómo se reparte el dibujo en la última etapa: si cuatro copias de más
+// apenas bajan los FPS, la copia es barata y el fondo puede ir en su propia pasada; si los
+// hunden, hay que llevarlo todo a un solo lienzo WebGL.
+export const BENCH_COPIES = /[?&]bench=copy\b/.test(location.search) ? 4 : 0;
 
 const KEYS = ['img', 'fill', 'stroke', 'grad', 'text', 'read'];
 const cur = {}; // órdenes del fotograma en curso

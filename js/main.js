@@ -38,7 +38,7 @@ import { initPowerFx } from './game/pufx.js';
 import { drainPlanets } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
-import { BENCH, initBench, benchFrame, benchText } from './core/bench.js';
+import { BENCH, BENCH_COPIES, initBench, benchFrame, benchText } from './core/bench.js';
 
 initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/bench.js)
 // Con ?bench=1 también quedan a mano el estado y el renderizador, para medir un mismo
@@ -323,7 +323,7 @@ function render(dt) {
     fpsN++;
     if ((fpsT += dt) >= 0.5) {
       const res = Math.round(G.dpr * 100) / 100;
-      const head = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}${frozen ? ' · en pausa' : ''}`;
+      const head = `${Math.round(fpsN / fpsT)} FPS · ${(cpuMs / fpsN).toFixed(1)} ms · ${res}x · ${G.renderer === 'webgl' ? 'GL' : '2D'}${BENCH_COPIES ? ` · +${BENCH_COPIES} copias` : ''}${frozen ? ' · en pausa' : ''}`;
       fpsEl.textContent = BENCH ? `${head}\n${benchText()}` : head;
       fpsT = fpsN = cpuMs = 0;
     }

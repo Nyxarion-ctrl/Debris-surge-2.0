@@ -6,6 +6,7 @@ import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.j
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
 import { createGLBatch } from './gl/batch.js';
+import { BENCH_COPIES } from '../core/bench.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { repairLook } from './repair.js';
 import { drawWreck, drawWreckWorld } from './wreck.js';
@@ -207,6 +208,12 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawFlash(ctx, canvas.width, canvas.height);
+    // sonda de ?bench=copy: copias extra, casi invisibles, para medir su coste real
+    if (BENCH_COPIES && glCanvas) {
+      ctx.globalAlpha = 0.002;
+      for (let i = 0; i < BENCH_COPIES; i++) ctx.drawImage(glCanvas, 0, 0);
+      ctx.globalAlpha = 1;
+    }
   }
 
   // Lo que va encima del planeta: piezas (o solo su parte vectorial en modo WebGL),
