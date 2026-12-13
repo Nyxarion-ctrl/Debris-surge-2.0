@@ -167,7 +167,7 @@ export function spawn(G, type, inRing = false, force = false) {
   const sa = Math.sin(a);
 
   if (inRing) {
-    const r = rand(B.geo.ringIn * 1.15, B.geo.ringOut * 0.95);
+    const r = rand((G.ringIn ?? B.geo.ringIn) * 1.15, B.geo.ringOut * 0.95);
     const v = B.orbit.speed * Math.sqrt(B.geo.ringIn / r);
     d.x = ca * r;
     d.y = sa * r;

@@ -14,6 +14,7 @@ export const G = {
   touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, // pantalla táctil
   W: 0, H: 0, U: 1, ES: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
   planetR: B.geo.planetR, // radio del planeta hogar en u (se adapta al dispositivo)
+  ringIn: B.geo.ringIn, // borde interior del anillo en u (se aparta del planeta: setViewport)
   // Cámara: origen del mundo en pantalla (ox, oy en px CSS) y escala S (px por u)
   cam: { x: 0, y: 0, z: 1 }, ox: 0, oy: 0, S: 1,
 
@@ -61,7 +62,15 @@ export function planetRadius(w, h, U, ES) {
   // siempre queda paso para la nave entre el planeta y el debris.
   return r + PLANET_EXTRA_PX / 2 / U;
 }
-const PLANET_EXTRA_PX = 10; // diámetro extra del planeta hogar en px CSS
+// Planeta hogar más grande (planeta de verdad que defender; la nave no lo eclipsa): +30 px
+// de diámetro en pantalla en todos los dispositivos (13/12/2026; antes +10).
+const PLANET_EXTRA_PX = 30;
+// Para que no se coma el hueco oscuro entre el planeta y el anillo de debris, el borde
+// INTERIOR del anillo se corre hacia fuera lo mismo que creció el radio por encima de los
+// +10 px de antes: el hueco queda igual que estaba (22 px en un celular de 412 px, 42 en PC).
+// Solo se mueve ese borde (dibujo, dónde nacen las piezas y dónde caen los trozos); la
+// física de la órbita (velocidades) usa la referencia de siempre, B.geo.ringIn.
+const RING_PUSH_PX = (PLANET_EXTRA_PX - 10) / 2;
 
 export function setViewport(w, h, dpr) {
   G.W = w;
@@ -82,6 +91,7 @@ export function setViewport(w, h, dpr) {
   // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de ×1,12
   if (G.touch) G.ES = Math.max(G.ES, B.touch.esMin);
   G.planetR = planetRadius(w, h, G.U, G.ES);
+  G.ringIn = B.geo.ringIn + RING_PUSH_PX / G.U; // borde interior del anillo (ver arriba)
   G.cx = w / 2;
   G.cy = h / 2;
   G.halfW = w / 2 / G.U;

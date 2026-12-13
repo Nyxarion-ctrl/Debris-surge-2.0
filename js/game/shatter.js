@@ -55,7 +55,7 @@ export function shatterHulk(G, d, mode = 'break', dirx = 0, diry = 0, speed = 0)
     let y = d.y + oy * 1.15;
     // dentro del anillo: entre el borde interior (lejos del planeta) y el 94 % del escape
     const rr = Math.hypot(x, y) || 1;
-    const lim = Math.max(GEO.ringIn * 1.08, Math.min(GEO.escape * 0.94, rr));
+    const lim = Math.max((G.ringIn ?? GEO.ringIn) * 1.08, Math.min(GEO.escape * 0.94, rr));
     x *= lim / rr;
     y *= lim / rr;
     f.x = x;

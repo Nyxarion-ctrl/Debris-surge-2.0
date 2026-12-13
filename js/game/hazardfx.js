@@ -474,7 +474,7 @@ function split(d) {
   // contra el planeta los trozos rebotan hacia fuera
   const dir = d.out ? -1 : 1;
   const base = Math.atan2(-uy * dir, -ux * dir);
-  const R = Math.min(Math.max(r0, B.geo.ringIn * 1.1), B.geo.escape * 0.96);
+  const R = Math.min(Math.max(r0, (G.ringIn ?? B.geo.ringIn) * 1.1), B.geo.escape * 0.96);
   const v = B.spawn.meteorSpeed * 0.55;
   for (let i = 0; i < n; i++) {
     const f = spawn(G, TYPES.h_pebble, true, true);

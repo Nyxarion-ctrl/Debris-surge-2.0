@@ -41,6 +41,7 @@ function ringAt(d, a, r) {
 }
 const tag = () => T.run * 100 + T.A + 1; // etiqueta de la etapa activa en esta partida
 const shipAngle = () => Math.atan2(T.G.sat.y, T.G.sat.x);
+const RIN = () => T.G.ringIn ?? GEO.ringIn; // borde interior del anillo (se aparta del planeta)
 const rand = (a, b) => a + Math.random() * (b - a);
 function put(type, a, r) {
   const d = spawn(T.G, type, true, true);
@@ -53,7 +54,7 @@ const putCol = (a, r) => put(pickOf(T.G, 'collect'), a, r);
 // ángulo a un lado de la nave (fuera del alcance de su campo: que haya que ir a por ellas)
 const away = (min, max) => shipAngle() + (Math.random() < 0.5 ? -1 : 1) * rand(min, max);
 const collectibles = (n, spread = 0.6, a0 = shipAngle()) => {
-  for (let i = 0; i < n; i++) putCol(a0 + rand(-spread, spread), rand(GEO.ringIn * 1.3, GEO.ringOut * 0.9));
+  for (let i = 0; i < n; i++) putCol(a0 + rand(-spread, spread), rand(RIN() * 1.3, GEO.ringOut * 0.9));
 };
 const mine = (d) => d && d.tutId === tag();
 const alive = (pred) => T.G.debris.filter((d) => !d.dead && d.state !== 'absorbing' && d.state !== 'expelled' && mine(d) && pred(d));
@@ -150,29 +151,29 @@ const STEPS = [
   },
   {
     id: 'hulk',
-    setup() { put(TYPES.hulk, shipAngle() - 0.45, GEO.ringIn * 1.6); },
+    setup() { put(TYPES.hulk, shipAngle() - 0.45, RIN() * 1.6); },
     need: 1,
     cur: () => T.c.hulk,
-    tick() { if (!T.c.hulk && !alive((d) => d.type.id === 'hulk').length) put(TYPES.hulk, shipAngle() + 1.2, GEO.ringIn * 1.6); },
+    tick() { if (!T.c.hulk && !alive((d) => d.type.id === 'hulk').length) put(TYPES.hulk, shipAngle() + 1.2, RIN() * 1.6); },
     target: () => mark(alive((d) => d.type.id === 'hulk' || d.type.id === 'hulk_frag')[0]),
   },
   {
     id: 'core',
     setup() {
-      const d = put(TYPES.unstable, shipAngle() + 0.9, GEO.ringIn * 1.7);
+      const d = put(TYPES.unstable, shipAngle() + 0.9, RIN() * 1.7);
       if (d) d.fuse = 9;
     },
     need: 1,
     cur: () => T.c.boom,
-    tick() { if (!T.c.boom && !alive((d) => d.type.fuse).length) put(TYPES.unstable, shipAngle() + 1.4, GEO.ringIn * 1.7); },
+    tick() { if (!T.c.boom && !alive((d) => d.type.fuse).length) put(TYPES.unstable, shipAngle() + 1.4, RIN() * 1.7); },
     target: () => mark(alive((d) => d.type.fuse)[0]),
   },
   {
     id: 'pu',
-    setup() { put(TYPES.pu_field, shipAngle() + 0.5, GEO.ringIn * 1.9); },
+    setup() { put(TYPES.pu_field, shipAngle() + 0.5, RIN() * 1.9); },
     need: 1,
     cur: () => T.c.pu,
-    tick() { if (!T.c.pu && !alive((d) => d.type.pu).length) put(TYPES.pu_shield, shipAngle() - 0.6, GEO.ringIn * 1.9); },
+    tick() { if (!T.c.pu && !alive((d) => d.type.pu).length) put(TYPES.pu_shield, shipAngle() - 0.6, RIN() * 1.9); },
     target: () => mark(alive((d) => d.type.pu)[0]),
   },
   {
@@ -191,7 +192,7 @@ const STEPS = [
 const gone = (h) => h.d.dead || h.d.seed !== h.seed || h.d.state === 'expelled';
 function cluster() {
   const a = away(0.8, 1.4);
-  const r = rand(GEO.ringIn * 1.3, GEO.ringOut * 0.75);
+  const r = rand(RIN() * 1.3, GEO.ringOut * 0.75);
   for (let i = 0; i < 5; i++) putCol(a + (i - 2) * 0.05, r + (i % 2 ? 0.018 : -0.018));
 }
 

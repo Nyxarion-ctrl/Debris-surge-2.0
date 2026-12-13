@@ -67,7 +67,7 @@ export function drawOrbitZone(ctx, G, rt) {
 
   ctx.beginPath();
   ctx.arc(0, 0, GEO.ringOut, 0, TAU);
-  ctx.arc(0, 0, GEO.ringIn, 0, TAU, true);
+  ctx.arc(0, 0, G.ringIn ?? GEO.ringIn, 0, TAU, true);
   ctx.fillStyle = rgba(col, 0.035 + sat * 0.07 + alarm * 0.08);
   ctx.fill();
 
@@ -78,7 +78,7 @@ export function drawOrbitZone(ctx, G, rt) {
   ctx.stroke();
   ctx.strokeStyle = rgba(col, 0.14);
   ctx.beginPath();
-  ctx.arc(0, 0, GEO.ringIn, 0, TAU);
+  ctx.arc(0, 0, G.ringIn ?? GEO.ringIn, 0, TAU);
   ctx.stroke();
 
   // (el anillo punteado del radio de escape se quitó: no aportaba al diseño)

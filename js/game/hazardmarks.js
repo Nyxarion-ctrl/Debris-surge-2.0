@@ -22,6 +22,7 @@ import { TAU } from './physics.js';
 
 const GEO = B.geo;
 let PR = GEO.planetR; // radio actual del planeta (G.planetR), se fija en cada dibujado
+let RI = GEO.ringIn; // borde interior del anillo (G.ringIn), ídem
 const THREAT = {
   meteor: { c: '#fb923c', hi: '#fed7aa' },
   toxic: { c: '#a3e635', hi: '#ecfccb' },
@@ -271,6 +272,7 @@ function impactTime(d) {
 export function drawHazardMarks(g, view, rt, lw) {
   const { G } = view;
   PR = G.planetR ?? GEO.planetR;
+  RI = G.ringIn ?? GEO.ringIn;
   const sk = G.skin;
   const vis = VISION[sk?.model] ?? VISION.recon;
   const acc = sk?.colors?.a ?? '#22d3ee';
@@ -398,7 +400,7 @@ const FALL_COL = { hulk: '#c084fc', unstable: '#fb7185' };
 function fallPath(g, d, rt, lw) {
   const r = Math.hypot(d.x, d.y) || 1e-6;
   const vr = (d.x * d.vx + d.y * d.vy) / r;
-  if (vr >= -0.002 || r > GEO.ringIn * 1.3) return;
+  if (vr >= -0.002 || r > RI * 1.3) return;
   const rImp = PR + d.r * 0.5;
   const tImp = (r - rImp) / -vr;
   if (tImp > 5 || tImp <= 0) return;

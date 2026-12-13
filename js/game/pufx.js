@@ -258,7 +258,8 @@ function drawSlow(ctx, s, Rs, rt, lw, m) {
     ctx.globalAlpha = Math.sin(k * Math.PI) * 0.22 * d;
     ctx.lineWidth = lw * 3;
     ctx.beginPath();
-    ctx.arc(0, 0, B.geo.ringIn + (B.geo.escape - B.geo.ringIn) * k, 0, TAU);
+    const ri = G.ringIn ?? B.geo.ringIn;
+    ctx.arc(0, 0, ri + (B.geo.escape - ri) * k, 0, TAU);
     ctx.stroke();
   }
 }
