@@ -872,37 +872,51 @@ const LIVE = {
 // manguito de refrigeración, aletas disipadoras, bobina de energía que se calienta,
 // freno de boca ranurado y lente de puntería. aim: giro (0 = proa) · rec: retroceso 0..1
 // del último cañón que disparó (barrel 0/1) · heat: calor 0..1
-export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t, k = 1) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(aim);
-  g.scale(k, k);
-  // cañones (debajo del cofre)
-  for (const [k, bx] of [-0.055, 0.055].entries()) {
-    const kick = k === barrel ? rec * rec * 0.07 : 0;
-    g.save();
-    g.translate(bx, kick);
-    const bg = g.createLinearGradient(-0.03, 0, 0.03, 0);
-    bg.addColorStop(0, '#1c1917');
-    bg.addColorStop(0.45, '#d6d3d1');
-    bg.addColorStop(0.6, '#f5f5f4');
-    bg.addColorStop(1, '#292524');
-    g.fillStyle = bg;
-    g.fillRect(-0.026, -0.46, 0.052, 0.34);
-    // aletas disipadoras
-    g.fillStyle = '#44403c';
-    for (let f = 0; f < 3; f++) g.fillRect(-0.036, -0.2 - f * 0.05, 0.072, 0.018);
-    // bobina de energía en el lateral (se enciende con el calor)
-    g.fillStyle = heat > 0.05 ? `rgba(251,146,60,${0.35 + heat * 0.65})` : 'rgba(120,53,15,.8)';
-    g.fillRect(-0.008, -0.4, 0.016, 0.16);
-    // freno de boca ranurado
-    g.fillStyle = '#a8a29e';
-    g.fillRect(-0.034, -0.5, 0.068, 0.05);
-    g.fillStyle = '#0c0a09';
-    g.fillRect(-0.034, -0.485, 0.068, 0.01);
-    g.fillRect(-0.012, -0.505, 0.024, 0.012);
-    g.restore();
-  }
+// Cañón del Titan. Las piezas que NO cambian (el tubo con su degradado, las aletas, el
+// freno de boca, el cofre octogonal, la placa de acero, los remaches y el pozo de la lente)
+// se pintan UNA vez a la resolución de pantalla y se reutilizan: antes eran ~26 órdenes de
+// dibujo por cañón y cuatro cañones por fotograma, más de 100 órdenes solo en esta nave.
+// En vivo quedan la bobina que se calienta, la lente y el fogonazo, que sí cambian.
+const BARREL_BOX = [-0.04, -0.52, 0.08, 0.42]; // caja del tubo en unidades del cañón
+const CHEST_BOX = [-0.16, -0.17, 0.32, 0.34]; // caja del cofre
+const titanCache = new Map();
+function titanPart(name, ppu, box, paint) {
+  // resolución en escalones de ~19 %, siempre igual o mayor que la de pantalla (nítido)
+  // 1,3x por encima de la resolución de pantalla: los bordes quedan tan nítidos como al
+  // dibujarlos a mano, aunque el tamaño en pantalla no caiga justo en la rejilla del sprite
+  const P = Math.max(8, 2 ** (Math.ceil(Math.log2(Math.max(1, ppu) * 1.3) * 4) / 4));
+  const key = `${name}:${P}`;
+  let spr = titanCache.get(key);
+  if (spr) return spr;
+  const [x0, y0, w, h] = box;
+  spr = canvas(Math.max(2, Math.ceil(w * P)), Math.max(2, Math.ceil(h * P)));
+  const g = spr.getContext('2d');
+  g.scale(spr.width / w, spr.height / h);
+  g.translate(-x0, -y0);
+  paint(g);
+  if (titanCache.size > 16) titanCache.clear();
+  titanCache.set(key, spr);
+  return spr;
+}
+function titanBarrel(g) {
+  const bg = g.createLinearGradient(-0.03, 0, 0.03, 0);
+  bg.addColorStop(0, '#1c1917');
+  bg.addColorStop(0.45, '#d6d3d1');
+  bg.addColorStop(0.6, '#f5f5f4');
+  bg.addColorStop(1, '#292524');
+  g.fillStyle = bg;
+  g.fillRect(-0.026, -0.46, 0.052, 0.34);
+  // aletas disipadoras
+  g.fillStyle = '#44403c';
+  for (let f = 0; f < 3; f++) g.fillRect(-0.036, -0.2 - f * 0.05, 0.072, 0.018);
+  // freno de boca ranurado
+  g.fillStyle = '#a8a29e';
+  g.fillRect(-0.034, -0.5, 0.068, 0.05);
+  g.fillStyle = '#0c0a09';
+  g.fillRect(-0.034, -0.485, 0.068, 0.01);
+  g.fillRect(-0.012, -0.505, 0.024, 0.012);
+}
+function titanChest(g) {
   // cofre octogonal blindado
   const H = [-0.1, -0.15, 0.1, -0.15, 0.14, -0.1, 0.14, 0.1, 0.1, 0.15, -0.1, 0.15, -0.14, 0.1, -0.14, -0.1];
   g.beginPath();
@@ -930,11 +944,31 @@ export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t, k = 1) 
     g.arc(rx, ry, 0.012, 0, TAU);
     g.fill();
   }
-  // lente de puntería (roja al fijar el blanco)
+  // pozo de la lente de puntería
   g.beginPath();
   g.arc(0, 0.085, 0.024, 0, TAU);
   g.fillStyle = '#0c0a09';
   g.fill();
+}
+
+export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t, k = 1) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(aim);
+  g.scale(k, k);
+  const m = g.getTransform();
+  const ppu = Math.hypot(m.a, m.b) || 1;
+  const bs = titanPart('barrel', ppu, BARREL_BOX, titanBarrel);
+  // cañones (debajo del cofre)
+  for (const [i, bx] of [-0.055, 0.055].entries()) {
+    const kick = i === barrel ? rec * rec * 0.07 : 0;
+    g.drawImage(bs, BARREL_BOX[0] + bx, BARREL_BOX[1] + kick, BARREL_BOX[2], BARREL_BOX[3]);
+    // bobina de energía en el lateral (se enciende con el calor): cambia, va en vivo
+    g.fillStyle = heat > 0.05 ? `rgba(251,146,60,${0.35 + heat * 0.65})` : 'rgba(120,53,15,.8)';
+    g.fillRect(bx - 0.008, -0.4 + kick, 0.016, 0.16);
+  }
+  g.drawImage(titanPart('chest', ppu, CHEST_BOX, titanChest), CHEST_BOX[0], CHEST_BOX[1], CHEST_BOX[2], CHEST_BOX[3]);
+  // lente de puntería (roja al fijar el blanco)
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = lock ? 0.9 + 0.1 * Math.sin(t * 20) : 0.35;
   g.drawImage(glowDot(lock ? '#f43f5e' : c.b), -0.05, 0.035, 0.1, 0.1);

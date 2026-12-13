@@ -41,6 +41,8 @@ import { setJuiceOpts } from './game/juice.js';
 import { BENCH, initBench, benchFrame, benchText } from './core/bench.js';
 
 initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/bench.js)
+// Con ?bench=1 también quedan a mano el estado y el renderizador, para medir un mismo
+// fotograma exacto desde fuera (comparaciones antes/después). Sin la marca no se expone nada.
 
 const save = store.load();
 migrateUnlocks(save);
@@ -329,6 +331,22 @@ function render(dt) {
 }
 
 const loop = createLoop({ update, render, dtMax: B.view.dtMax });
+if (BENCH) {
+  // Con el bucle en pausa, `step` avanza un número exacto de fotogramas con el mismo paso de
+  // tiempo: así una misma escena da SIEMPRE la misma imagen y se pueden comparar dos
+  // versiones del juego píxel a píxel.
+  window.__ds2 = {
+    G, renderer, loop, save,
+    draw: (t) => renderer.draw(t, 1 / 60),
+    step(dt = 1 / 60, n = 1) {
+      loop.setPaused(true);
+      for (let i = 0; i < n; i++) {
+        update(dt);
+        render(dt);
+      }
+    },
+  };
+}
 
 // Inicio (cada etapa avisa a la pantalla de carga)
 const boot = window.__boot;

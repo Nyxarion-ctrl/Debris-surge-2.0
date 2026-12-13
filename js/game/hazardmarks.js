@@ -573,6 +573,10 @@ function edgeChevrons(g, view, list, rt) {
   const cx = cw / 2;
   const cy = ch / 2;
   g.setTransform(1, 0, 0, 1, 0, 0);
+  // Todos los contornos van en UN trazado y los rellenos en uno por color: antes eran dos
+  // órdenes de dibujo por flecha, y con varios peligros fuera de pantalla se juntaban veinte.
+  const byCol = new Map();
+  g.beginPath();
   for (const [px, py, col, beat] of list) {
     const dx = px - cx;
     const dy = py - cy;
@@ -581,23 +585,36 @@ function edgeChevrons(g, view, list, rt) {
     const y = cy + dy * k;
     const a = Math.atan2(dy, dx);
     const s = (9 + 2 * beat) * G.dpr;
-    g.save();
-    g.translate(x, y);
-    g.rotate(a);
-    g.beginPath();
-    g.moveTo(s, 0);
-    g.lineTo(-s * 0.6, -s * 0.75);
-    g.lineTo(-s * 0.25, 0);
-    g.lineTo(-s * 0.6, s * 0.75);
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const pts = [];
+    for (const [ux, uy] of [[s, 0], [-s * 0.6, -s * 0.75], [-s * 0.25, 0], [-s * 0.6, s * 0.75]]) {
+      pts.push(x + ux * c - uy * sn, y + ux * sn + uy * c);
+    }
+    g.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < 8; i += 2) g.lineTo(pts[i], pts[i + 1]);
     g.closePath();
-    g.globalAlpha = 0.85;
-    g.fillStyle = INK;
-    g.lineWidth = 4 * G.dpr;
-    g.strokeStyle = INK;
-    g.stroke();
-    g.globalAlpha = 0.7 + 0.3 * Math.sin(rt * 12);
+    let arr = byCol.get(col);
+    if (!arr) byCol.set(col, (arr = []));
+    arr.push(pts);
+  }
+  if (!byCol.size) return;
+  g.globalAlpha = 0.85;
+  g.lineWidth = 4 * G.dpr;
+  g.strokeStyle = INK;
+  g.fillStyle = INK;
+  g.stroke();
+  g.fill();
+  g.globalAlpha = 0.7 + 0.3 * Math.sin(rt * 12);
+  for (const [col, polys] of byCol) {
+    g.beginPath();
+    for (const pts of polys) {
+      g.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < 8; i += 2) g.lineTo(pts[i], pts[i + 1]);
+      g.closePath();
+    }
     g.fillStyle = col;
     g.fill();
-    g.restore();
   }
+  g.globalAlpha = 1;
 }
