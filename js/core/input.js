@@ -85,7 +85,20 @@ function keydown(e) {
 
 export function initInput(canvas) {
   canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // EL PULSO TIENE QUE SALIR SIN SOLTAR EL ACELERADOR. Mientras arrastras con el izquierdo
+  // el puntero acaba a menudo sobre un botón del HUD o fuera del lienzo, y ahí el lienzo ya
+  // no recibe el evento: el clic derecho se perdía y había que soltar, pulsar y volver a
+  // agarrar — justo cuando el pulso vale más, porque su empuje sube con tu velocidad.
+  // Se escucha en la ventana y SOLO el botón derecho, así un clic izquierdo en la interfaz
+  // sigue sin mover la nave.
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 2 || e.target === canvas) return;
+    setMouse(e);
+    state.pulse = true;
+  }, true);
+  // Sin menú contextual en ninguna parte: si se abre a media maniobra, el navegador corta
+  // el arrastre y la nave se queda clavada.
+  addEventListener('contextmenu', (e) => e.preventDefault(), true);
   addEventListener('pointermove', move, { passive: true });
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);
