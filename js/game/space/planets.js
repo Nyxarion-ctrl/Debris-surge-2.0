@@ -1676,7 +1676,6 @@ export function tickPlanets(G) {
 // =====================================================================================
 let RW = null;
 let rwTried = false;
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const builds = new Map(); // id → resolver de la construcción pedida
 function renderWorker() {
   if (rwTried) return RW;
@@ -1792,12 +1791,13 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
     s.gen++;
     s.busy = false; // lo que llegue del tamaño anterior se descarta
   }
-  // Ritmo del compuesto: el hilo lo pinta aparte, así que en PC (Alta/Ultra) se pide en cada
-  // fotograma en que el hilo esté libre: giro y animaciones a la tasa de la pantalla. En
-  // celular/tablet, uno de cada 2 (~30 por segundo: con un giro tan lento se ve igual de
-  // continuo y no se sube a la GPU una imagen nueva por planeta en cada fotograma); en
-  // Ligera, uno de cada 3. Todos los planetas del fotograma viajan en un solo mensaje.
-  const every = body.quality === 'low' ? 3 : TOUCH ? 2 : 1;
+  // Ritmo del compuesto: uno de cada 2 fotogramas (~30 por segundo) en PC, celular y tablet;
+  // en Ligera, uno de cada 3. El planeta gira 1,2° por segundo: a 30 Hz cada paso es 0,04°,
+  // menos de una décima de píxel en un planeta de 250 px, así que se ve igual de continuo.
+  // Pedirlo en cada fotograma subía a la GPU una imagen nueva por planeta y fotograma
+  // (en PC, 12,6 M píxeles/s en Alta y 30 M en Ultra). Todos los planetas del fotograma
+  // viajan en un solo mensaje.
+  const every = body.quality === 'low' ? 3 : 2;
   if (!s.busy && (fresh || (!frozen && compFrame % every === 0))) {
     s.busy = true;
     request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
