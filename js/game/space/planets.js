@@ -69,7 +69,7 @@ const PAL = {
   magma: ramp([[0, '#7c2d12'], [0.4, '#dc2626'], [0.62, '#f97316'], [0.85, '#fdba74'], [1, '#fff7d6']]),
   ash: ramp([[0, '#1c1917'], [0.6, '#44403c'], [1, '#78716c']]),
   ice: ramp([[0, '#0b2f57'], [0.22, '#1d5f96'], [0.45, '#4f9cd0'], [0.68, '#a8d8f0'], [0.86, '#e2f4fc'], [1, '#ffffff']]),
-  ringGlacia: ramp([[0, '#1e3a8a'], [0.22, '#60a5fa'], [0.42, '#e0f2fe'], [0.58, '#a5b4fc'], [0.78, '#f0f9ff'], [1, '#38bdf8']]),
+  ringFrost: ramp([[0, '#a9dcfa'], [0.25, '#e6f6ff'], [0.5, '#d4efff'], [0.8, '#b7e3fb'], [1, '#8ccff2']]),
   mars: ramp([[0, '#2a0f08'], [0.18, '#5a2214'], [0.38, '#8f3a1f'], [0.56, '#b8572c'], [0.74, '#d27d45'], [0.9, '#e9a96f'], [1, '#f6d3a4']]),
   swamp: ramp([[0, '#030b07'], [0.5, '#0d2615'], [1, '#2a4a1c']]),
   acid: ramp([[0, '#365314'], [0.55, '#84cc16'], [1, '#f0fdc4']]),
@@ -574,7 +574,9 @@ const TYPES = {
   ice: {
     atm: '#9fdcff', shadow: 0.9, nightRim: 0.35, spec: 0.45, tilt: 0.45,
     lights: { color: '#7dd3fc', pulse: 0.5 },
-    ring: { inner: 1.42, outer: 2.28, tilt: 0.3, angle: 0.34, pal: 'ringGlacia', shadow: 0.55 },
+    // anillo de escarcha fino y tenue (tipo anillo E de Saturno): lo alimentan los géiseres.
+    // Fino a propósito: el anillo grande y macizo es la seña de Nyx
+    ring: { inner: 1.5, outer: 2.15, tilt: 0.3, angle: 0.34, pal: 'ringFrost', shadow: 0.55, frost: true, alpha: 0.6 },
     moons: [{ orbit: 2.55, tilt: 0.3, angle: 0.34, period: 26, size: 0.09, col: ['#f1f5f9', '#64748b'], ph: 1.2 }],
     ext: 2.65,
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -619,16 +621,20 @@ const TYPES = {
         ctx.fill();
       }
     },
-    // anillo vivo, como el de Nyx: barrido de luz que da la vuelta, grumos de hielo que lo
-    // recorren (el borde interior más rápido) y se esconden tras el planeta
+    // anillo de escarcha vivo: un barrido de luz suave que da la vuelta, cristales que lo
+    // recorren centelleando (el borde interior más rápido, 3.ª ley de Kepler) y partículas de
+    // los géiseres que nacen en el borde interior y derivan hacia fuera mientras orbitan.
+    // Detrás del planeta, el disco las tapa.
     ringFx(ctx, x, y, r, rt, body, alpha) {
       const { inner, outer, tilt, angle } = body.cfg.ring;
       ctx.translate(x, y);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
+      // barrido de luz sobre el anillito brillante
+      const core = inner + (outer - inner) * 0.21;
       for (let k = 0; k < 2; k++) {
-        const a0 = rt * RING_W + k * Math.PI;
+        const a0 = rt * ringW(core, inner, outer) + k * Math.PI;
         const front = Math.sin(a0 + 0.2) > 0;
         ctx.save();
         if (!front) {
@@ -638,24 +644,54 @@ const TYPES = {
           ctx.clip();
         }
         ctx.scale(1, tilt);
-        ctx.globalAlpha = alpha * (front ? 0.45 : 0.22);
-        ctx.strokeStyle = 'rgba(224,242,254,.6)';
-        ctx.lineWidth = r * (outer - inner) * 0.6;
+        ctx.globalAlpha = alpha * (front ? 0.3 : 0.14);
+        ctx.strokeStyle = 'rgba(230,246,255,.7)';
+        ctx.lineWidth = r * (outer - inner) * 0.22;
         ctx.beginPath();
-        ctx.arc(0, 0, (r * (inner + outer)) / 2, a0, a0 + 0.42);
+        ctx.arc(0, 0, r * core, a0, a0 + 0.5);
         ctx.stroke();
         ctx.restore();
       }
-      for (let i = 0; i < 18; i++) {
-        const rr = r * (inner + 0.06 + (outer - inner - 0.12) * hash(i * 2.3 + 9));
+      // cristales que orbitan y centellean (más en el anillito brillante)
+      for (let i = 0; i < 16; i++) {
+        const h = hash(i * 2.3 + 9);
+        const tt = i % 3 ? 0.1 + h * 0.25 : 0.1 + h * 0.85;
+        const rr = r * (inner + (outer - inner) * tt);
         const a = rt * ringW(rr / r, inner, outer) + hash(i * 4.1) * TAU;
         const sx = Math.cos(a) * rr;
-        const sy = Math.sin(a) * rr * tilt;
-        if (Math.sin(a) < 0 && Math.abs(sx) < r) continue;
-        const tw = 0.5 + 0.5 * Math.sin(rt * 2.8 + i * 1.7);
-        const s = r * 0.045 * (0.6 + tw * 0.8);
-        ctx.globalAlpha = alpha * tw * (Math.sin(a) < 0 ? 0.5 : 0.95);
-        ctx.drawImage(glowDisc(i % 4 ? 'rgba(224,242,254,.95)' : 'rgba(196,181,253,.9)'), sx - s, sy - s, s * 2, s * 2);
+        const sa = Math.sin(a);
+        if (sa < 0 && Math.abs(sx) < r) continue;
+        const tw = Math.max(0, Math.sin(rt * (1.6 + hash(i) * 1.4) + i * 1.7));
+        if (tw < 0.05) continue;
+        const s = r * 0.032 * (0.5 + tw * 0.8);
+        ctx.globalAlpha = alpha * tw * (sa < 0 ? 0.45 : 0.9);
+        ctx.drawImage(glowDisc('rgba(230,246,255,.95)'), sx - s, sa * rr * tilt - s, s * 2, s * 2);
+        // los más brillantes dan un destello en cruz
+        if (tw > 0.9 && i % 4 === 0) {
+          const L2 = s * 2.4 * (tw - 0.9) * 10;
+          ctx.globalAlpha = alpha * (tw - 0.9) * 8 * (sa < 0 ? 0.4 : 0.8);
+          ctx.strokeStyle = 'rgba(240,250,255,.9)';
+          ctx.lineWidth = Math.max(0.5, r * 0.006);
+          ctx.beginPath();
+          ctx.moveTo(sx - L2, sa * rr * tilt);
+          ctx.lineTo(sx + L2, sa * rr * tilt);
+          ctx.moveTo(sx, sa * rr * tilt - L2 * 0.6);
+          ctx.lineTo(sx, sa * rr * tilt + L2 * 0.6);
+          ctx.stroke();
+        }
+      }
+      // hielo de los géiseres: nace junto al borde interior y deriva hacia fuera orbitando
+      for (let i = 0; i < 10; i++) {
+        const per = 16 + hash(i * 3.7) * 10;
+        const ph = (rt / per + hash(i * 1.9 + 4)) % 1;
+        const rr = r * (inner + 0.04 + (outer - inner - 0.08) * ph ** 0.8);
+        const a = hash(i * 6.1) * TAU + rt * ringW(rr / r, inner, outer) * 1.1;
+        const sx = Math.cos(a) * rr;
+        const sa = Math.sin(a);
+        if (sa < 0 && Math.abs(sx) < r) continue;
+        const s = r * 0.022 * (1 - ph * 0.5);
+        ctx.globalAlpha = alpha * Math.sin(ph * Math.PI) * (sa < 0 ? 0.35 : 0.7);
+        ctx.drawImage(glowDisc('rgba(186,230,253,.9)'), sx - s, sa * rr * tilt - s, s * 2, s * 2);
       }
     },
     gen(N, w, h) {
@@ -1563,6 +1599,15 @@ function buildRing(cfg, S, seed) {
       const gap = 1 - smooth(0.035, 0, Math.abs(t - 0.62)) * 0.9;
       const lets = cfg.ring.thin ? 0.7 + 0.3 * Math.sin(t * 24) : 1;
       let a = (0.3 + 0.7 * smooth(0.25, 0.6, band)) * smooth(0, 0.06, t) * smooth(1, 0.9, t) * gap * 0.88 * lets;
+      if (cfg.ring.frost) {
+        // escarcha: anillito brillante junto al borde interior (donde llega el hielo de los
+        // géiseres) + banda difusa que se desvanece hacia fuera, con anillitos muy finos
+        const core = smooth(0.06, 0.18, t) * smooth(0.4, 0.24, t);
+        const diff = smooth(0, 0.12, t) * (1 - t) ** 1.3;
+        const fine = 0.6 + 0.4 * N.noise3(t * 120, 7.5, 0.5);
+        a = (core * 0.72 + diff * 0.5) * fine * (0.85 + 0.15 * band);
+      }
+      a *= cfg.ring.alpha ?? 1;
       // punto del anillo en 3D (py > 0 = mitad delantera, más cerca del espectador)
       const X = px;
       const Y = py * tilt;
