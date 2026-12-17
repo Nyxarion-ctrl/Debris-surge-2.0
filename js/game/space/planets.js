@@ -564,10 +564,11 @@ const TYPES = {
     },
   },
 
-  // Glacia: luna helada tipo Europa con anillo propio. Corteza de placas de hielo azul
-  // cruzada por crestas dobles (lineae rojizas con borde claro), cuencas lisas más oscuras,
-  // terreno caótico, casquetes polares de escarcha, depósitos cian de criovulcanismo y una
-  // bruma muy fina. Animación: destellos de cristales al sol, géiseres de hielo que brotan
+  // Glacia: luna helada tipo Europa con anillo propio. Corteza de placas de hielo azul con
+  // relieve sombreado, zonas turquesa y cuencas de hielo viejo más oscuras, crestas dobles
+  // (surco azul profundo con borde blanco), grietas curvas en arcos encadenados, terreno
+  // caótico de bloques, casquetes polares de escarcha, depósitos cian de criovulcanismo
+  // (brillan en la cara nocturna) y una bruma muy fina. Animación: destellos de cristales al sol, géiseres de hielo que brotan
   // del borde y un anillo de hielo que gira (barrido de luz, grumos brillantes y una lunita
   // pastora que pasa por delante y por detrás).
   ice: {
@@ -661,19 +662,28 @@ const TYPES = {
       const plates = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
       const ridges = field(w, h, (u, v) => N.cyl(N.ridged, u, v, 7, 5));
       const chaos = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.37, v, 14, 3));
+      const tint = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.55, v, 4, 4));
+      const shade = relief(plates, w, h, 24);
       const surface = paint(w, h, (i, u, v) => {
         const lat = Math.abs(v - 0.5) * 2;
-        let k = 0.08 + plates[i] * 0.72 + lat * 0.2;
-        // cuencas lisas más oscuras (hielo viejo y denso)
-        k -= smooth(0.45, 0.3, plates[i]) * 0.2;
-        // terreno caótico: bloques claros y oscuros mezclados
-        const ch = smooth(0.62, 0.72, plates[i]);
-        k += (chaos[i] - 0.5) * 0.5 * ch;
+        const p = plates[i];
+        let k = 0.12 + (p - 0.35) * 2.1 + lat * 0.16;
+        // cuencas de hielo viejo, liso y denso: más oscuras
+        k -= smooth(0.42, 0.37, p) * 0.18;
+        // terreno caótico (zonas altas): bloques claros y oscuros mezclados
+        const ch = smooth(0.55, 0.6, p);
+        k += (chaos[i] - 0.5) * 0.55 * ch;
         let c = at(PAL.ice, Math.max(0, Math.min(1, k)));
-        // crestas: banda rojiza con borde claro (doble cresta)
+        // regiones turquesa (hielo con sales) y azul marino en las cuencas
+        c = mix32(c, pack(92, 200, 214), smooth(0.56, 0.68, tint[i]) * 0.3);
+        c = mix32(c, pack(14, 40, 92), smooth(0.4, 0.36, p) * 0.25);
+        // relieve de las placas: luz de arriba-izquierda
+        const sh = shade[i];
+        c = sh > 0 ? mix32(c, pack(245, 252, 255), sh * 0.4) : mix32(c, pack(8, 26, 64), -sh * 0.55);
+        // crestas dobles: borde blanco a los lados y surco azul profundo en el centro
         const rg = ridges[i];
-        c = mix32(c, pack(150, 86, 52), smooth(0.84, 0.95, rg) * 0.65);
-        c = mix32(c, pack(235, 248, 255), smooth(0.76, 0.84, rg) * smooth(0.95, 0.86, rg) * 0.55);
+        c = mix32(c, pack(240, 250, 255), smooth(0.79, 0.825, rg) * smooth(0.87, 0.84, rg) * 0.55);
+        c = mix32(c, pack(26, 84, 150), smooth(0.84, 0.87, rg) * 0.5);
         // casquetes de escarcha
         if (lat > 0.8) c = mix32(c, pack(250, 253, 255), smooth(0.8, 0.93, lat + (chaos[i] - 0.5) * 0.1));
         return c;
@@ -683,18 +693,55 @@ const TYPES = {
         const streak = 0.5 + 0.5 * Math.sin(v * 40 + c * 8);
         return pack(236, 248, 255, (smooth(0.62, 0.86, c) * streak * 110) | 0);
       });
-      // depósitos de criovulcanismo: brillo cian tenue que se ve en la cara nocturna
+      // depósitos de criovulcanismo en las crestas: brillo cian tenue en la cara nocturna
       const lights = paint(w, h, (i) => {
-        const k = smooth(0.9, 0.97, ridges[i]) * smooth(0.55, 0.7, chaos[i]);
+        const k = smooth(0.79, 0.85, ridges[i]) * smooth(0.45, 0.62, chaos[i]);
         return pack(120, 220, 255, (k * 170) | 0);
       });
       return { surface, clouds, lights };
     },
     decorate(g, W, H, rnd) {
-      // lineae largas (rojizas) y fracturas claras más finas
-      lineae(g, W, H, rnd, 18, 'rgba(146,72,34,.45)', 0.004);
-      lineae(g, W, H, rnd, 12, 'rgba(255,255,255,.45)', 0.0025);
-      lineae(g, W, H, rnd, 6, 'rgba(56,189,248,.35)', 0.002);
+      // grietas curvas en arcos encadenados (como las cicloides de Europa): halo azul suave,
+      // borde blanco y surco azul profundo
+      const cracks = [];
+      for (let k = 0; k < 14; k++) {
+        let x = rnd() * W;
+        let y = H * (0.18 + rnd() * 0.64);
+        let a = (rnd() - 0.5) * 2.2 + (rnd() < 0.5 ? 0 : Math.PI);
+        const segs = [];
+        const n = 2 + ((rnd() * 4) | 0);
+        let bend = rnd() < 0.5 ? -1 : 1;
+        for (let i = 0; i < n; i++) {
+          const len = H * (0.11 + rnd() * 0.08);
+          const ex = x + Math.cos(a) * len;
+          const ey = y + Math.sin(a) * len * 0.55;
+          const mx = (x + ex) / 2 - Math.sin(a) * len * 0.22 * bend;
+          const my = (y + ey) / 2 + Math.cos(a) * len * 0.12 * bend;
+          segs.push([x, y, mx, my, ex, ey]);
+          x = ex;
+          y = ey;
+          a += (rnd() - 0.5) * 0.7;
+          bend = -bend; // cúspide: el siguiente arco curva al otro lado
+        }
+        cracks.push([segs, 0.9 + rnd() * 0.8]);
+      }
+      g.lineCap = 'round';
+      for (const [col, wd] of [['rgba(30,90,160,.3)', 0.011], ['rgba(240,250,255,.7)', 0.005], ['rgba(16,62,128,.8)', 0.0021]]) {
+        g.strokeStyle = col;
+        for (const [segs, k] of cracks) {
+          g.lineWidth = Math.max(0.7, H * wd * k);
+          for (const off of [0, W, -W]) {
+            g.beginPath();
+            for (const [x0, y0, mx, my, ex, ey] of segs) {
+              g.moveTo(x0 + off, y0);
+              g.quadraticCurveTo(mx + off, my, ex + off, ey);
+            }
+            g.stroke();
+          }
+        }
+      }
+      // fracturas finas muy tenues
+      lineae(g, W, H, rnd, 8, 'rgba(255,255,255,.22)', 0.0016);
       craters(g, W, H, rnd, 8, 0.018, 1);
       // manchas de depósitos cian alrededor de algunas grietas
       for (let k = 0; k < 7; k++) {
