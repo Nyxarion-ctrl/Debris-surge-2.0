@@ -22,6 +22,8 @@ const PULSE = P.scale;
 const SENS = { low: 0.8, normal: 1, high: 1.25 };
 const TOUCH_REACH = 1.15;
 const TOUCH_HAZARD = 0.82;
+// Ratón: tiempo de subida del pedal del acelerador (s). ~0,1 s: suave pero sin retraso notable
+const THR_RISE = 0.1;
 
 export function updatePlayer(G, inp, dt) {
   const s = G.sat;
@@ -51,10 +53,15 @@ function move(G, inp, dt) {
     // ACELERADOR DEL RATÓN: la nave va hacia el puntero solo mientras el clic izquierdo
     // está sostenido. Al soltar se queda donde esté, así puedes apartar la mano sin que
     // la nave se vaya detrás del cursor.
-    const k = 1 - Math.exp(-S.follow * mo.follow * heavy * dt);
+    // Arranque suave: el "pedal" (s.thr) sube de 0 a 1 en unas décimas al pulsar. Sin él,
+    // con el cursor lejos la nave salía a su velocidad máxima en el primer fotograma (de 0
+    // a tope de golpe). Con el pedal ya a fondo el seguimiento es el mismo de siempre.
+    s.thr = (s.thr ?? 0) + (1 - (s.thr ?? 0)) * (1 - Math.exp(-dt / THR_RISE));
+    const k = 1 - Math.exp(-S.follow * mo.follow * heavy * s.thr * dt);
     s.x += ((inp.x - G.ox) / G.S - s.x) * k;
     s.y += ((inp.y - G.oy) / G.S - s.y) * k;
   }
+  if (!(inp.mode === 'mouse' && inp.held)) s.thr = 0; // al soltar, el próximo arranque vuelve a ser suave
   // rebote de un choque fuerte contra algo pesado (heavyhit.js): la nave sale despedida un
   // instante hacia atrás aunque se siga empujando, así el contacto se corta
   if (s.kx || s.ky) {
