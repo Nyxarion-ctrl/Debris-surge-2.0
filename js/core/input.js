@@ -16,6 +16,7 @@ const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRig
 const keys = new Set();
 const touches = new Map();
 let primary = null;
+let gameCanvas = null;
 
 // held: el clic izquierdo está sostenido (el "acelerador" del ratón)
 const state = { x: 0, y: 0, hasPointer: false, held: false, mode: 'mouse', dragX: 0, dragY: 0, pulse: false, ability: false };
@@ -40,8 +41,24 @@ function down(e) {
   if (primary === null) primary = e.pointerId;
 }
 
+// BOTONES ENCADENADOS. Con un botón del ratón ya abajo, pulsar o soltar OTRO no dispara
+// pointerdown/pointerup: el navegador manda un pointermove con e.button = el botón que
+// cambió y e.buttons = los que quedan abajo (norma de Pointer Events). Por eso, con el
+// izquierdo sostenido, el derecho nunca llegaba como pointerdown y el pulso no salía; y al
+// soltar el izquierdo con el derecho abajo, el acelerador se quedaba pegado.
+function chord(e) {
+  if (e.button === 2 && e.buttons & 2) state.pulse = true; // derecho pulsado con el izquierdo abajo
+  if (e.button === 0) {
+    if (!(e.buttons & 1)) state.held = false; // izquierdo soltado con el derecho abajo
+    else if (e.target === gameCanvas) state.held = true; // izquierdo pulsado (sobre el juego) con el derecho abajo
+  }
+}
+
 function move(e) {
-  if (e.pointerType === 'mouse') return setMouse(e);
+  if (e.pointerType === 'mouse') {
+    if (e.button >= 0) chord(e);
+    return setMouse(e);
+  }
   const t = touches.get(e.pointerId);
   if (!t) return;
   const dx = e.clientX - t.x;
@@ -84,6 +101,7 @@ function keydown(e) {
 }
 
 export function initInput(canvas) {
+  gameCanvas = canvas;
   canvas.addEventListener('pointerdown', down);
   // EL PULSO TIENE QUE SALIR SIN SOLTAR EL ACELERADOR. Mientras arrastras con el izquierdo
   // el puntero acaba a menudo sobre un botón del HUD o fuera del lienzo, y ahí el lienzo ya
