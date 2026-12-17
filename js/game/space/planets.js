@@ -73,6 +73,9 @@ const PAL = {
   mars: ramp([[0, '#2a0f08'], [0.18, '#5a2214'], [0.38, '#8f3a1f'], [0.56, '#b8572c'], [0.74, '#d27d45'], [0.9, '#e9a96f'], [1, '#f6d3a4']]),
   swamp: ramp([[0, '#030b07'], [0.5, '#0d2615'], [1, '#2a4a1c']]),
   acid: ramp([[0, '#365314'], [0.55, '#84cc16'], [1, '#f0fdc4']]),
+  basalt: ramp([[0, '#0a0706'], [0.3, '#1c1310'], [0.55, '#342520'], [0.75, '#53403a'], [0.9, '#6e5a4e'], [1, '#8a7563']]),
+  acidSea: ramp([[0, '#06201a'], [0.45, '#0f3a28'], [0.75, '#235e2a'], [0.92, '#4f8a2c'], [1, '#8fbf3c']]),
+  toxicLand: ramp([[0, '#1d2a19'], [0.3, '#2f3f1e'], [0.55, '#485225'], [0.75, '#636530'], [0.9, '#7e7842'], [1, '#9c9462']]),
   rock: ramp([[0, '#1f1f24'], [0.35, '#45454d'], [0.7, '#8e8e98'], [1, '#e7e7ea']]),
   dune: ramp([[0, '#3b120a'], [0.3, '#7c2d12'], [0.55, '#b45309'], [0.78, '#d97706'], [1, '#fcd9a8']]),
   icegiant: ramp([[0, '#03142b'], [0.16, '#082f57'], [0.32, '#0d4f7e'], [0.48, '#1477a3'], [0.62, '#1f9cbf'], [0.76, '#4cc3d9'], [0.88, '#9fe6ef'], [1, '#effdff']]),
@@ -252,6 +255,46 @@ function aurora(ctx, x, y, r, rt, alpha, a0, a1, cols) {
 //  Tipos de planeta (datos). gen() devuelve las capas en baja resolución;
 //  decorate() añade detalles nítidos sobre la superficie; decorateClouds() sobre las nubes.
 // =====================================================================================
+// Ríos de lava de Ignis: cauces que serpentean entre las mesetas, nítidos a resolución
+// completa. Nacen anchos y se afinan; tres pasadas (costra rojo oscuro, lava naranja e hilo
+// amarillo). Semilla fija: la superficie y la capa de luces dibujan exactamente los mismos.
+function lavaRivers(g, W, H, glow) {
+  const rnd = rng(2323);
+  const rivers = [];
+  for (let k = 0; k < 28; k++) {
+    let x = rnd() * W;
+    let y = H * (0.18 + rnd() * 0.64);
+    let a = rnd() * TAU;
+    const pts = [[x, y]];
+    const n = 14 + ((rnd() * 22) | 0);
+    for (let i = 0; i < n; i++) {
+      a += (rnd() - 0.5) * 0.9;
+      x += Math.cos(a) * H * 0.012;
+      y += Math.sin(a) * H * 0.008;
+      pts.push([x, y]);
+    }
+    rivers.push([pts, 0.8 + rnd() * 1]);
+  }
+  const passes = glow
+    ? [['rgba(234,88,12,.55)', 0.01], ['rgba(253,186,116,.9)', 0.004]]
+    : [['rgba(60,10,6,.7)', 0.011], ['rgba(185,40,16,.9)', 0.0065], ['rgba(249,115,22,.95)', 0.0038], ['rgba(254,215,140,.9)', 0.0014]];
+  g.lineCap = 'round';
+  for (const [col, wd] of passes) {
+    g.strokeStyle = col;
+    for (const [pts, k] of rivers) {
+      for (let i = 1; i < pts.length; i++) {
+        g.lineWidth = Math.max(0.7, H * wd * k * (1 - (i / pts.length) * 0.75));
+        for (const off of [0, W, -W]) {
+          g.beginPath();
+          g.moveTo(pts[i - 1][0] + off, pts[i - 1][1]);
+          g.lineTo(pts[i][0] + off, pts[i][1]);
+          g.stroke();
+        }
+      }
+    }
+  }
+}
+
 const TYPES = {
   // Planeta hogar: océanos, continentes con desiertos y montañas, casquetes, nubes con un
   // ciclón y luces de ciudades en el lado nocturno
@@ -382,10 +425,14 @@ const TYPES = {
     },
   },
 
-  // Ignis: corteza negra agrietada por ríos de lava, calderas incandescentes y columnas
-  // de ceniza que giran sobre la superficie
+  // Ignis: mundo volcánico tipo Ío. Corteza de basalto con relieve real (placas, mesetas y
+  // valles sombreados), depósitos de azufre y ceniza clara, costras enfriadas alrededor de
+  // la lava, una red FINA de fisuras incandescentes y pocos lagos de lava con placas de
+  // costra flotando. La lava ocupa una parte pequeña del disco: de día se lee como un
+  // planeta rocoso; el brillo fuerte queda para la cara nocturna (capa de luces).
+  // Animación: erupciones que saltan desde el borde y columnas de ceniza que giran.
   lava: {
-    atm: '#fb923c', shadow: 0.86, spec: 0.05, tilt: 0.15,
+    atm: '#b4532a', halo: 0.55, shadow: 0.88, nightRim: 0.3, spec: 0.08, tilt: 0.15,
     lights: { color: '#fb923c', pulse: 1 },
     // erupciones: chorros de magma que saltan desde el borde y vuelven a caer
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -411,46 +458,109 @@ const TYPES = {
       }
     },
     gen(N, w, h) {
-      const cracks = field(w, h, (u, v) => N.cyl(N.ridged, u, v, 5, 6));
-      const base = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 4, 5));
-      const surface = paint(w, h, (i) => {
-        const g = smooth(0.5, 0.86, cracks[i]);
-        // mares de lava en las zonas bajas + ríos por las grietas
-        const pool = smooth(0.42, 0.3, base[i]);
-        const k = Math.max(g, pool * 0.85);
-        return mix32(at(PAL.crust, base[i]), at(PAL.magma, k), k * 0.92);
+      const elev = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
+      const crack = field(w, h, (u, v) => N.cyl(N.ridged, u + 0.21, v, 6, 5));
+      const fine = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 20, 3));
+      const sulf = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.47, v, 5, 4));
+      const shade = relief(elev, w, h, 26);
+      // cantidad de lava en cada texel (0..1): lagos en las zonas más bajas + fisuras finas
+      const lava = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const lake = smooth(0.345, 0.322, elev[i]);
+        const fis = smooth(0.8, 0.845, crack[i]) * smooth(0.36, 0.44, elev[i]);
+        lava[i] = Math.max(lake, fis);
+      }
+      const surface = paint(w, h, (i, u, v) => {
+        const lat = Math.abs(v - 0.5) * 2;
+        const e = elev[i];
+        // roca: basalto oscuro en los valles, tonos más claros y pardos en las mesetas
+        let c = at(PAL.basalt, Math.max(0, Math.min(1, 0.02 + (e - 0.34) * 1.9 + (fine[i] - 0.5) * 0.4)));
+        // depósitos de azufre (ocre) y ceniza clara, sobre todo en latitudes medias
+        c = mix32(c, pack(168, 128, 52), smooth(0.66, 0.78, sulf[i]) * 0.4 * (0.5 + lat * 0.5));
+        c = mix32(c, pack(150, 132, 118), smooth(0.66, 0.8, fine[i]) * smooth(0.5, 0.7, e) * 0.35);
+        // relieve: luz de arriba-izquierda sobre las pendientes
+        const s = shade[i];
+        c = s > 0 ? mix32(c, pack(196, 160, 132), s * 0.38) : mix32(c, pack(6, 3, 2), -s * 0.8);
+        // costra enfriada y ennegrecida alrededor de la lava
+        const halo = Math.max(smooth(0.39, 0.345, e), smooth(0.69, 0.765, crack[i]) * smooth(0.36, 0.44, e));
+        c = mix32(c, pack(14, 6, 4), halo * 0.7);
+        // lava: borde rojo oscuro, cuerpo naranja, núcleo amarillo; en los lagos, placas de
+        // costra que flotan (más oscuras) partidas por la red fina
+        const k = lava[i];
+        if (k > 0) {
+          const plate = smooth(0.55, 0.7, fine[i]) * smooth(0.335, 0.315, e) * 0.85;
+          const heat = k * (1 - plate);
+          c = mix32(c, at(PAL.magma, 0.06 + heat * 0.5 + smooth(0.9, 1, k) * heat * 0.14), Math.min(1, k * 1.15) * (1 - plate * 0.75));
+        }
+        return c;
       });
       const lights = paint(w, h, (i) => {
-        const g = Math.max(smooth(0.5, 0.88, cracks[i]), smooth(0.42, 0.3, base[i]) * 0.8);
-        const c = at(PAL.magma, g);
+        const k = lava[i];
+        const g = Math.max(k, Math.max(smooth(0.39, 0.345, elev[i]), smooth(0.69, 0.765, crack[i]) * smooth(0.36, 0.44, elev[i])) * 0.28);
+        const c = at(PAL.magma, 0.2 + k * 0.75);
         return ((((g * 255) | 0) << 24) | (c & 0xffffff)) >>> 0;
       });
       const clouds = paint(w, h, (i, u, v) => {
         const c = N.cyl(N.fbm, u + 0.5, v, 6, 5);
-        const a = smooth(0.6, 0.82, c) * 0.6;
+        const a = smooth(0.56, 0.7, c) * 0.38;
         const col = at(PAL.ash, c);
         return ((((a * 255) | 0) << 24) | (col & 0xffffff)) >>> 0;
       });
       return { surface, lights, clouds };
     },
     decorate(g, W, H, rnd) {
-      // Calderas volcánicas incandescentes
-      for (let k = 0; k < 9; k++) {
-        const r = H * (0.01 + rnd() * 0.018);
+      // Volcanes en escudo: cono con ladera iluminada, sombra al otro lado y caldera
+      // incandescente pequeña en la cima (la luz de la escena viene de arriba-izquierda)
+      for (let k = 0; k < 7; k++) {
+        const r = H * (k < 2 ? 0.05 + rnd() * 0.02 : 0.018 + rnd() * 0.018);
         const x = rnd() * W;
-        const y = H * (0.2 + rnd() * 0.6);
+        const y = H * (0.22 + rnd() * 0.56);
         wrapDraw(W, x, (xx) => {
-          const gr = g.createRadialGradient(xx, y, 0, xx, y, r * 2.2);
-          gr.addColorStop(0, 'rgba(255,247,214,1)');
-          gr.addColorStop(0.3, 'rgba(249,115,22,.95)');
-          gr.addColorStop(0.6, 'rgba(127,29,29,.6)');
-          gr.addColorStop(1, 'rgba(0,0,0,0)');
-          g.fillStyle = gr;
+          const cone = g.createRadialGradient(xx - r * 0.3, y - r * 0.3, 0, xx, y, r);
+          cone.addColorStop(0, 'rgba(150,118,96,.55)');
+          cone.addColorStop(0.55, 'rgba(70,46,34,.45)');
+          cone.addColorStop(1, 'rgba(20,10,6,0)');
+          g.fillStyle = cone;
           g.beginPath();
-          g.arc(xx, y, r * 2.2, 0, TAU);
+          g.arc(xx, y, r, 0, TAU);
           g.fill();
+          // flujos de lava que bajan por la ladera
+          g.lineCap = 'round';
+          for (let f = 0; f < 3; f++) {
+            const a = rnd() * TAU;
+            const len = r * (0.6 + rnd() * 0.5);
+            g.strokeStyle = 'rgba(127,29,29,.75)';
+            g.lineWidth = Math.max(1, r * 0.09);
+            g.beginPath();
+            g.moveTo(xx, y);
+            g.quadraticCurveTo(xx + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a + 0.4) * len * 0.5, xx + Math.cos(a) * len, y + Math.sin(a) * len);
+            g.stroke();
+            g.strokeStyle = 'rgba(251,146,60,.85)';
+            g.lineWidth = Math.max(0.6, r * 0.035);
+            g.stroke();
+          }
+          const cal = g.createRadialGradient(xx, y, 0, xx, y, r * 0.22);
+          cal.addColorStop(0, 'rgba(255,240,200,1)');
+          cal.addColorStop(0.45, 'rgba(249,115,22,.95)');
+          cal.addColorStop(1, 'rgba(60,12,6,.9)');
+          g.fillStyle = cal;
+          g.beginPath();
+          g.arc(xx, y, r * 0.22, 0, TAU);
+          g.fill();
+          g.strokeStyle = 'rgba(214,180,150,.45)';
+          g.lineWidth = Math.max(1, r * 0.04);
+          g.beginPath();
+          g.arc(xx, y, r * 0.25, Math.PI * 0.95, Math.PI * 1.7);
+          g.stroke();
         });
       }
+      lavaRivers(g, W, H, false);
+      // cráteres viejos medio cubiertos de ceniza
+      craters(g, W, H, rnd, 22, 0.022, 0);
+    },
+    // los mismos ríos brillan en la cara nocturna
+    decorateLights(g, W, H) {
+      lavaRivers(g, W, H, true);
     },
   },
 
@@ -602,10 +712,14 @@ const TYPES = {
     },
   },
 
-  // Vex: pantanos ácidos con venas brillantes, lagos de cráter que resplandecen y nubes
-  // tóxicas amarillentas que se arremolinan
+  // Vex: mundo tóxico con relieve. Continentes de lodo oliva y roca mostaza con sierras
+  // sombreadas, manchas oscuras de líquenes, mares ácidos con profundidad (verde botella
+  // en el fondo, lima en las orillas) y costras de azufre en la costa. Nubes amarillentas en
+  // bandas con remolinos y un ciclón. Los mares solo resplandecen en la cara nocturna
+  // (capa de luces): de día se lee como un planeta, no como una bola brillante.
+  // Animación: rayos verdosos dentro de las nubes.
   toxic: {
-    atm: '#a3e635', shadow: 0.9, spec: 0.25, tilt: 0.25,
+    atm: '#8fbf45', halo: 0.55, shadow: 0.9, nightRim: 0.35, spec: 0.3, tilt: 0.25,
     lights: { color: '#bef264', pulse: 0.6 },
     // rayos verdosos dentro de las nubes tóxicas
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -613,42 +727,88 @@ const TYPES = {
       flashes(ctx, x, y, r, rt, seed, alpha, 1.4, 'rgba(217,249,157,.95)', 0.11, 0, 2);
     },
     gen(N, w, h) {
-      const base = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
-      const vein = field(w, h, (u, v) => N.cyl(N.ridged, u, v, 6, 5));
-      const surface = paint(w, h, (i) => {
-        const b = base[i];
-        const acid = 1 - smooth(0.4, 0.5, b);
-        const c = mix32(at(PAL.swamp, b), at(PAL.acid, smooth(0.25, 0.48, b)), acid * 0.9);
-        return mix32(c, pack(190, 242, 100), smooth(0.82, 0.96, vein[i]) * 0.8);
+      const SEA = 0.47;
+      const elev = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
+      const ridge = field(w, h, (u, v) => N.cyl(N.ridged, u + 0.13, v, 5, 5));
+      const moss = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.71, v, 7, 4));
+      const fine = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 18, 3));
+      // relieve: suelo + sierras (las crestas solo levantan tierra firme)
+      const height = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) height[i] = elev[i] + smooth(0.7, 0.86, ridge[i]) * 0.05 * smooth(SEA, SEA + 0.03, elev[i]);
+      const shade = relief(height, w, h, 30);
+      const surface = paint(w, h, (i, u, v) => {
+        const e = elev[i];
+        const lat = Math.abs(v - 0.5) * 2;
+        let c;
+        if (e < SEA) {
+          // mar ácido: más oscuro y verdoso cuanto más hondo, lima cerca de la orilla
+          const depth = smooth(SEA, SEA - 0.075, e);
+          c = at(PAL.acidSea, 1 - depth);
+          c = mix32(c, pack(12, 40, 26), smooth(0.5, 0.68, fine[i]) * depth * 0.3);
+        } else {
+          const k = (e - SEA) / 0.14 + (fine[i] - 0.5) * 0.3;
+          c = at(PAL.toxicLand, Math.max(0, Math.min(1, k)));
+          // líquenes y fango oscuros en las tierras bajas y húmedas
+          c = mix32(c, pack(22, 48, 32), smooth(0.48, 0.62, moss[i]) * smooth(SEA + 0.1, SEA + 0.01, e) * 0.75);
+          // sierras de roca clara
+          c = mix32(c, pack(150, 142, 104), smooth(0.72, 0.84, ridge[i]) * 0.45);
+          // costra de azufre en la costa
+          c = mix32(c, pack(214, 204, 96), smooth(SEA + 0.012, SEA, e) * 0.7);
+          const s = shade[i];
+          c = s > 0 ? mix32(c, pack(232, 230, 180), s * 0.45) : mix32(c, pack(4, 8, 4), -s * 0.7);
+        }
+        // bruma polar pálida
+        c = mix32(c, pack(206, 214, 150), smooth(0.8, 0.95, lat) * 0.55);
+        return c;
       });
       const lights = paint(w, h, (i) => {
-        const acid = 1 - smooth(0.4, 0.5, base[i]);
-        const k = Math.min(1, acid * 0.45 + smooth(0.82, 0.96, vein[i]) * 0.9);
+        const e = elev[i];
+        const sea = smooth(SEA + 0.005, SEA - 0.02, e);
+        const shore = smooth(SEA - 0.02, SEA, e) * smooth(SEA + 0.01, SEA, e);
+        const vents = smooth(0.8, 0.88, ridge[i]) * smooth(SEA, SEA + 0.03, e);
+        const k = Math.min(1, sea * 0.35 + shore * 0.7 + vents * 0.8);
         return pack(190, 242, 100, (k * 255) | 0);
       });
       const clouds = paint(w, h, (i, u, v) => {
         const c = N.cyl(N.fbm, u + 0.2, v, 5, 5);
-        const swirl = 0.5 + 0.5 * Math.sin(v * 24 + c * 10);
-        return pack(217, 249, 157, (smooth(0.58, 0.8, c) * swirl * 170) | 0);
+        const swirl = 0.5 + 0.5 * Math.sin(v * 22 + c * 9);
+        const a = smooth(0.5, 0.63, c) * (0.4 + 0.6 * swirl) * 0.5;
+        return pack(222, 226, 150, (a * 255) | 0);
       });
       return { surface, lights, clouds };
     },
     decorate(g, W, H, rnd) {
+      // lagos ácidos en cráteres: anillo de roca clara, agua verde con brillo en el centro
       for (let k = 0; k < 6; k++) {
-        const r = H * (0.015 + rnd() * 0.02);
+        const r = H * (0.012 + rnd() * 0.016);
         const x = rnd() * W;
-        const y = H * (0.25 + rnd() * 0.5);
+        const y = H * (0.28 + rnd() * 0.44);
         wrapDraw(W, x, (xx) => {
           const gr = g.createRadialGradient(xx, y, 0, xx, y, r);
-          gr.addColorStop(0, 'rgba(236,252,203,.95)');
-          gr.addColorStop(0.5, 'rgba(132,204,22,.8)');
-          gr.addColorStop(1, 'rgba(20,83,45,0)');
+          gr.addColorStop(0, 'rgba(210,245,120,.9)');
+          gr.addColorStop(0.55, 'rgba(70,140,40,.9)');
+          gr.addColorStop(0.85, 'rgba(24,60,30,.9)');
+          gr.addColorStop(1, 'rgba(24,60,30,0)');
           g.fillStyle = gr;
           g.beginPath();
           g.arc(xx, y, r, 0, TAU);
           g.fill();
+          g.lineWidth = Math.max(1, r * 0.18);
+          g.strokeStyle = 'rgba(200,190,130,.45)';
+          g.beginPath();
+          g.arc(xx, y, r * 1.05, Math.PI * 0.9, Math.PI * 1.7);
+          g.stroke();
+          g.strokeStyle = 'rgba(0,0,0,.35)';
+          g.beginPath();
+          g.arc(xx, y, r * 1.05, Math.PI * 1.9, Math.PI * 2.7);
+          g.stroke();
         });
       }
+      craters(g, W, H, rnd, 14, 0.018, 0);
+    },
+    decorateClouds(g, W, H) {
+      // ciclón tóxico: brazos en espiral alrededor de un ojo oscuro
+      storm(g, W, H, W * 0.62, H * 0.4, W * 0.045, H * 0.06, [[0, 'rgba(40,60,20,.55)'], [0.25, 'rgba(236,240,170,.85)'], [0.6, 'rgba(210,220,130,.5)'], [1, 'rgba(210,220,130,0)']], 3);
     },
   },
 
@@ -1076,6 +1236,23 @@ function field(w, h, fn) {
   return out;
 }
 
+// Sombreado de relieve de un campo de altura: + = pendiente que mira a la luz de la escena
+// (arriba-izquierda), − = pendiente en sombra. Sin costura en X; recortado a −1..1.
+function relief(e, w, h, gain) {
+  const out = new Float32Array(w * h);
+  for (let y = 0, i = 0; y < h; y++) {
+    const up = Math.max(0, y - 1) * w;
+    const dn = Math.min(h - 1, y + 1) * w;
+    for (let x = 0; x < w; x++, i++) {
+      const l = x ? x - 1 : w - 1;
+      const r = x < w - 1 ? x + 1 : 0;
+      const s = (e[y * w + r] - e[y * w + l] + e[dn + x] - e[up + x]) * gain;
+      out[i] = s < -1 ? -1 : s > 1 ? 1 : s;
+    }
+  }
+  return out;
+}
+
 function paint(w, h, fn) {
   const c = canvas(w, h);
   const g = c.getContext('2d');
@@ -1130,6 +1307,7 @@ export function genTexture(type, seed, quality) {
     g.drawImage(src, 0, 0, TW, TH);
     if (name === 'surface') cfg.decorate?.(g, TW, TH, rng(seed * 31));
     if (name === 'clouds') cfg.decorateClouds?.(g, TW, TH, rng(seed * 17));
+    if (name === 'lights') cfg.decorateLights?.(g, TW, TH, rng(seed * 13));
     out[name] = new Uint32Array(g.getImageData(0, 0, TW, TH).data.buffer);
   }
   return out;
@@ -1295,7 +1473,7 @@ function buildGlow(cfg, S) {
         }
       } else if (atm && dist < GLOW_PAD) {
         const lam = (nx / dist) * L[0] + (ny / dist) * L[1];
-        a = (1 - (dist - 1) / halo) ** 2.4 * 0.55 * Math.max(smooth(-0.7, 0.5, lam), (cfg.nightRim ?? 0) * 0.5);
+        a = (1 - (dist - 1) / halo) ** 2.4 * 0.55 * (cfg.halo ?? 1) * Math.max(smooth(-0.7, 0.5, lam), (cfg.nightRim ?? 0) * 0.5);
         [r, gg, b] = atm;
       }
       if (a > 0.003) d[y * G + x] = pack(Math.min(255, r) | 0, Math.min(255, gg) | 0, Math.min(255, b) | 0, (a * 255) | 0);
