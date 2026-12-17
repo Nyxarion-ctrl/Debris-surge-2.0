@@ -171,7 +171,7 @@ const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind
 // (aunque en el futuro cambien los requisitos). No hay estados duplicados.
 // MODO PRUEBA: true = todas las unidades disponibles para probarlas (no toca el guardado).
 // Ponerlo en false para publicar el juego con los requisitos de desbloqueo.
-export const TEST_UNLOCK_ALL = true;
+export const TEST_UNLOCK_ALL = false;
 
 export const isUnlocked = (skin, save) => TEST_UNLOCK_ALL || !skin.req || save.unlocked.includes(skin.id);
 

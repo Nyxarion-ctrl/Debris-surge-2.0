@@ -1,4 +1,4 @@
-// CASCO PESADO (violeta) y NÚCLEO INESTABLE (rojo) — 6 diseños cada uno.
+// CASCO PESADO (violeta) — 8 diseños — y NÚCLEO INESTABLE (rojo) — 6 diseños.
 // Misma mecánica para todos los diseños de una familia (tamaño, peso, mecha y puntos en
 // entities.js); solo cambia la pieza. Coordenadas en radios: la pieza cabe en r = 1.
 //
@@ -331,6 +331,137 @@ export const HULKS = [
     frame(g);
     stroke(g, VIO, lw * 1.6);
   },
+
+  // 6 · Antena parabólica gigante doblada: plato abollado y agrietado, costillas, brazo
+  //     de soporte arrancado y el alimentador colgando (inerte: solo un reflejo frío)
+  (g, rnd, lw) => {
+    halo(g, VIO, 0.22, 1.5);
+    g.rotate(0.35);
+    // plato visto de tres cuartos (elipse) con una abolladura en el borde
+    const dish = (c) => {
+      c.beginPath();
+      const n = 40;
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * TAU;
+        const dent = a > 0.5 && a < 1.25 ? 1 - 0.16 * Math.sin(((a - 0.5) / 0.75) * Math.PI) : 1;
+        const x = Math.cos(a) * 0.95 * dent;
+        const y = Math.sin(a) * 0.62 * dent - 0.08;
+        if (i) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      }
+      c.closePath();
+    };
+    dish(g);
+    g.fillStyle = radial(g, -0.25, -0.3, 1.1, [[0, '#ddd6fe'], [0.35, '#8b7fc0'], [0.7, '#3b2a6b'], [1, '#0b0620']]);
+    g.fill();
+    g.save();
+    dish(g);
+    g.clip();
+    // costillas radiales y anillos concéntricos del reflector (paneles)
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU;
+      line(g, [0.04, -0.06, Math.cos(a) * 1.05, Math.sin(a) * 0.7 - 0.08], 'rgba(12,8,28,.45)', lw * 1.1);
+    }
+    for (const k of [0.35, 0.65]) {
+      g.beginPath();
+      g.ellipse(0.02, -0.07, 0.95 * k, 0.62 * k, 0, 0, TAU);
+      stroke(g, 'rgba(221,214,254,.3)', lw * 0.9);
+    }
+    // panel arrancado: hueco oscuro con el bastidor a la vista
+    poly(g, [0.35, 0.05, 0.78, 0.0, 0.7, 0.36, 0.3, 0.4]);
+    g.fillStyle = '#0b0620';
+    g.fill();
+    line(g, [0.35, 0.05, 0.7, 0.36], 'rgba(139,127,192,.6)', lw);
+    cracks(g, rnd, -0.4, -0.25, 0.5, 4, 'rgba(226,232,240,.55)', lw * 0.7);
+    scorch(g, 0.55, 0.3, 0.55, 0.55);
+    gloss(g, -0.9, -0.7, 0.1, 0.1, 0.35);
+    g.restore();
+    dish(g);
+    stroke(g, VIO, lw * 1.7);
+    // trípode del alimentador: dos patas dobladas y una arrancada, con la bocina colgando
+    line(g, [-0.55, 0.2, -0.05, -0.55], '#94a3b8', lw * 2.2);
+    line(g, [0.5, 0.25, 0.12, -0.3, 0.02, -0.52], '#94a3b8', lw * 2.2);
+    line(g, [0.05, 0.4, 0.16, 0.12], '#64748b', lw * 2);
+    rr(g, -0.12, -0.7, 0.2, 0.2, 0.04);
+    g.fillStyle = metal(g, '#57534e', '#e7e5e4', '#1c1917', -0.12, -0.7, 0.08, -0.5);
+    g.fill();
+    // brazo de montaje arrancado por detrás, con la brida y cables sueltos
+    rr(g, -0.14, 0.52, 0.28, 0.42, 0.05);
+    g.fillStyle = metal(g, ...HULL);
+    g.fill();
+    stroke(g, VIO, lw * 1.2);
+    rivets(g, [-0.07, 0.62, 0.07, 0.62, -0.07, 0.84, 0.07, 0.84], 0.03);
+    wires(g, rnd, 0, 0.94, Math.PI / 2, 3, 0.3, 0.04);
+  },
+
+  // 7 · Escudo térmico de una cápsula: placa curva y gruesa de losetas cerámicas, quemada
+  //     por el reingreso, con el anillo de anclaje y los pernos explosivos rotos
+  (g, rnd, lw) => {
+    halo(g, VIO, 0.22, 1.5);
+    g.rotate(-0.25);
+    // casquete visto de lado: arco grueso (cara de reingreso abajo)
+    const shield = (c) => {
+      c.beginPath();
+      c.moveTo(-0.98, -0.2);
+      c.quadraticCurveTo(0, -0.78, 0.98, -0.2);
+      c.lineTo(0.9, 0.24);
+      c.quadraticCurveTo(0, 0.98, -0.9, 0.24);
+      c.closePath();
+    };
+    shield(g);
+    g.fillStyle = metal(g, ...HULL);
+    g.fill();
+    g.save();
+    shield(g);
+    g.clip();
+    // losetas cerámicas en la cara de reingreso (oscuras, en filas curvas)
+    g.beginPath();
+    g.moveTo(-0.98, 0.02);
+    g.quadraticCurveTo(0, 0.5, 0.98, 0.02);
+    g.lineTo(0.98, 0.9);
+    g.lineTo(-0.98, 0.9);
+    g.closePath();
+    g.save();
+    g.clip();
+    for (let row = 0; row < 3; row++) {
+      for (let k = -6; k <= 6; k++) {
+        const x = k * 0.16 + (row % 2) * 0.08;
+        const y = 0.06 + row * 0.13 + 0.42 * (1 - (x / 1) ** 2) * 0.55;
+        rr(g, x - 0.07, y, 0.14, 0.11, 0.02);
+        g.fillStyle = (k + row) % 3 ? '#1c1a26' : '#2a2638';
+        g.fill();
+      }
+    }
+    g.restore();
+    // ablación: el reingreso dejó la cara inferior quemada y con vetas
+    scorch(g, 0.1, 0.6, 0.9, 0.85);
+    scorch(g, -0.6, 0.35, 0.4, 0.6);
+    for (let k = 0; k < 6; k++) {
+      const x = -0.75 + k * 0.3;
+      line(g, [x, 0.2, x + 0.08, 0.7], 'rgba(120,53,15,.45)', lw * 0.8);
+    }
+    // anillo de anclaje en la cara superior, con pernos
+    line(g, [-0.85, -0.16, 0, -0.56, 0.85, -0.16], 'rgba(221,214,254,.35)', lw * 2.4);
+    g.restore();
+    shield(g);
+    stroke(g, VIO, lw * 1.8);
+    // pernos explosivos rotos que sobresalen del anillo
+    for (const [x, y] of [[-0.62, -0.38], [-0.2, -0.52], [0.22, -0.52], [0.64, -0.37]]) {
+      rr(g, x - 0.05, y - 0.13, 0.1, 0.13, 0.02);
+      g.fillStyle = metal(g, '#57534e', '#e7e5e4', '#1c1917', x - 0.05, y - 0.13, x + 0.05, y);
+      g.fill();
+      line(g, [x - 0.05, y - 0.13, x + 0.05, y - 0.16], '#cbd5e1', lw * 0.8);
+    }
+    // franja de identificación medio borrada
+    g.save();
+    shield(g);
+    g.clip();
+    g.globalAlpha = 0.55;
+    g.fillStyle = '#facc15';
+    g.fillRect(-0.3, -0.44, 0.6, 0.07);
+    g.restore();
+    cracks(g, rnd, 0.5, 0.2, 0.4, 3, 'rgba(226,232,240,.5)', lw * 0.7, shield);
+  },
 ];
 
 export const CORES = [
@@ -585,6 +716,8 @@ export const HULK_ANIM = [
   { sweep: ['#a5f3fc', 0.35], lights: [[0.7, -1.0, '#f43f5e', 1.1, 0, 0.12]] },
   { lights: [[-0.55, -0.02, '#fde68a', 0.3, 0, 0.12], [0.05, -0.12, '#fde68a', 0.35, 0.4, 0.12], [0.5, -0.02, '#fde68a', 0.28, 0.7, 0.1]] },
   { sweep: ['#bfdbfe', 0.3], lights: [[0.9, 0, '#a78bfa', 0.8, 0, 0.1]] },
+  { sweep: ['#ddd6fe', 0.22], lights: [[-0.02, -0.6, '#a5b4fc', 0.35, 0, 0.07]] }, // antena: reflejo y piloto débil
+  { sweep: ['#e9d5ff', 0.2] }, // escudo térmico: solo un reflejo frío
 ];
 export const CORE_ANIM = [
   { pulse: ['#f43f5e', 1.2, 0.45, 0.7], flick: [0, 0, '#fecdd3', 0.35] },
