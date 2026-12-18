@@ -58,7 +58,8 @@ export const SKINS = [
     id: 'phantom', name: 'Phantom Wraith', cls: 'ship', rarity: 'rare', model: 'phantom',
     colors: { body: '#0b1220', a: '#e2e8f0', b: '#67e8f9', glow: '#a5f3fc', flame: '#67e8f9', leak: '#67e8f9' },
     style: { aura: 'ghost' },
-    motion: { follow: 1.3, speed: 1.14, bank: 1.4, idle: 'sway', steer: true, turn: 11 },
+    // touchTurn: con el dedo gira algo más suave (11 → 8): la proa temblaba ~8° con el arrastre
+    motion: { follow: 1.3, speed: 1.14, bank: 1.4, idle: 'sway', steer: true, turn: 11, touchTurn: 8 },
     stats: { field: 0.9, pulse: 0.93, energy: 1 },
     charge: 0.95,
     ability: { id: 'phase', dur: 4.5, radius: 0.055 },

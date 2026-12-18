@@ -50,6 +50,7 @@ function move(G, inp, dt) {
     s.x += (inp.dragX / G.S) * g * (s.frz > 0 ? 0.45 : 1);
     s.y += (inp.dragY / G.S) * g * (s.frz > 0 ? 0.45 : 1);
   } else if (inp.mode === 'mouse' && inp.hasPointer && inp.held) {
+    // (la posición del cursor en el mundo la usa la fijación del Phantom: G.aimX/aimY)
     // ACELERADOR DEL RATÓN: la nave va hacia el puntero solo mientras el clic izquierdo
     // está sostenido. Al soltar se queda donde esté, así puedes apartar la mano sin que
     // la nave se vaya detrás del cursor.
@@ -62,6 +63,11 @@ function move(G, inp, dt) {
     s.y += ((inp.y - G.oy) / G.S - s.y) * k;
   }
   if (!(inp.mode === 'mouse' && inp.held)) s.thr = 0; // al soltar, el próximo arranque vuelve a ser suave
+  // Cursor en coordenadas del mundo (PC): hacia dónde apunta el jugador (fijación del Phantom)
+  if (inp.mode === 'mouse' && inp.hasPointer) {
+    G.aimX = (inp.x - G.ox) / G.S;
+    G.aimY = (inp.y - G.oy) / G.S;
+  } else G.aimX = G.aimY = null;
   // rebote de un choque fuerte contra algo pesado (heavyhit.js): la nave sale despedida un
   // instante hacia atrás aunque se siga empujando, así el contacto se corta
   if (s.kx || s.ky) {
@@ -103,7 +109,7 @@ function move(G, inp, dt) {
   // Alabeo propio: las naves se inclinan mucho, los drones y entidades casi nada
   const bk = 0.4 * mo.bank;
   s.bank += (clamp(s.hvx * 0.6 * mo.bank, -bk, bk) - s.bank) * (1 - Math.exp(-10 * dt));
-  steer(s, mo, dt);
+  steer(s, mo, dt, G.touch);
 }
 
 // Orientación visual. Las naves con propulsores (steer) giran la proa hacia donde se mueven,
@@ -113,7 +119,9 @@ function move(G, inp, dt) {
 // los FPS: a 60 la proa seguía al movimiento con pasos de 12°, a 20 con pasos de 55°, y de
 // ahí la sensación de giro a tirones en celular. Con la exponencial el recorrido por
 // segundo es el mismo vaya el juego a 20 o a 60.
-function steer(s, mo, dt) {
+// touch: en pantallas táctiles una nave puede girar algo más suave (mo.touchTurn): con el
+// dedo el rumbo tiembla con cada pequeño movimiento y un giro muy rápido lo amplifica
+function steer(s, mo, dt, touch = false) {
   if (!mo.steer) {
     s.turn = 0;
     s.rot = s.bank;
@@ -134,7 +142,7 @@ function steer(s, mo, dt) {
     if (w > 0.001) {
       const target = Math.atan2(s.hvy, s.hvx) + Math.PI / 2; // la proa del modelo apunta a -y
       d = Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
-      s.heading += d * (1 - Math.exp(-mo.turn * w * dt));
+      s.heading += d * (1 - Math.exp(-((touch && mo.touchTurn) || mo.turn) * w * dt));
     }
   }
   // Giro actual (para la inclinación en la curva y los propulsores laterales)

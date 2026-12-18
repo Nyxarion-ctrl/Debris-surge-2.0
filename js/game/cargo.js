@@ -44,6 +44,29 @@ export const CARGO = {
 
 let G = null;
 const GUN_T = 0.22; // carga del cañón de riel del Phantom
+// FIJACIÓN ESPECTRAL del Phantom. Su arma ya no depende de hacia dónde mira la proa (con el
+// dedo la proa sigue al arrastre y tiembla ~8°: fallaba 7 de cada 10 tiros apuntando):
+//   táctil  fija el mejor objetivo A SU ALREDEDOR (360°), con prioridad a los peligros
+//   PC      fija el mejor objetivo dentro de ~45° de donde apuntas: hacia el cursor si está
+//           lejos de la nave; si estás encima de él, hacia la proa (apuntar sigue siendo
+//           habilidad, pero ya no castiga que la proa aún esté girando)
+// Medido (banco determinista): táctil 29 % → 100 % de aciertos apuntando y 7 % → 93 %
+// esquivando; PC 17 % → 79 % apuntando. Con la ayuda de puntería apagada en Ajustes, el
+// táctil vuelve al tiro por la proa de siempre.
+const LOCK = { range: 0.95, cone: 0.78, near: 0.06 };
+const lockPref = (d) => (d.type.hazard || d.type.heavy ? 0.25 : 0);
+function phantomLock() {
+  const s = G.sat;
+  const p = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
+  const nose = (s.rot ?? 0) - Math.PI / 2;
+  if (G.touch) {
+    const target = assistOn(G) ? pickTarget(G, p.x, p.y, nose, { range: LOCK.range, cone: Math.PI, prefer: lockPref }) : null;
+    return { p, a: nose, target };
+  }
+  const far = G.aimX != null && Math.hypot(G.aimX - p.x, G.aimY - p.y) > LOCK.near;
+  const a = far ? Math.atan2(G.aimY - p.y, G.aimX - p.x) : nose;
+  return { p, a, target: pickTarget(G, p.x, p.y, a, { range: LOCK.range, cone: LOCK.cone, prefer: lockPref }) };
+}
 // Estado del cañón para dibujarlo (bobinas, boca y retroceso)
 export { titanGuns };
 export const phantomGun = () => ({ charge: C.charge ? Math.min(1, C.charge.t / GUN_T) : 0, recoil: C.recoil });
@@ -139,12 +162,10 @@ export function cargoRelease() {
     }
     case 'bay': { // francotirador: carga el cañón de riel y dispara UNA pieza perforante
       if (C.charge || !C.items.length) break;
-      // La proa queda fija mientras carga (ya no se desvía con el movimiento). En táctil,
-      // la ayuda de puntería ajusta el tiro al mejor objetivo dentro de ~22° delante
-      const a0 = (s.rot ?? 0) - Math.PI / 2;
-      const p0 = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
-      const target = assistOn(G) ? pickTarget(G, p0.x, p0.y, a0, { range: 0.95, cone: 0.38, prefer: (d) => (d.type.hazard || d.type.heavy ? 0.25 : 0) }) : null;
-      C.charge = { t: 0, it: C.items.pop(), chain, a: a0, target };
+      // al objetivo de la fijación espectral (ver phantomLock); la proa gira hacia él
+      const L = phantomLock();
+      const a0 = L.target ? Math.atan2(L.target.y - L.p.y, L.target.x - L.p.x) : L.a;
+      C.charge = { t: 0, it: C.items.pop(), chain, a: a0, target: L.target };
       s.aimHead = a0 + Math.PI / 2;
       emit('abilityFx', { kind: 'charge' });
       break;
@@ -266,7 +287,13 @@ export function updateCargo(dt) {
     // apuntando: la proa gira hacia el objetivo fijado (o se queda donde estaba)
     const tg = C.charge.target;
     if (tg && alive(tg)) C.charge.a = Math.atan2(tg.y - s.y, tg.x - s.x);
-    else C.charge.target = null;
+    else {
+      // el objetivo desapareció mientras cargaba (o no había): se vuelve a fijar. En PC el
+      // tiro sigue al cursor hasta el disparo (antes quedaba fijado al pulsar)
+      const L = phantomLock();
+      C.charge.target = L.target;
+      C.charge.a = L.target ? Math.atan2(L.target.y - s.y, L.target.x - s.x) : L.a;
+    }
     s.aimHead = C.charge.a + Math.PI / 2;
   }
   if (C.charge && (C.charge.t += dt) >= GUN_T) {
@@ -452,6 +479,26 @@ function aimLine(ctx, s, c, lw) {
   ctx.lineCap = 'butt';
 }
 
+function lockMark(ctx, c, lw, rt) {
+  const tg = phantomLock().target;
+  if (!tg) return;
+  const R = tg.r * 1.7 + 0.008;
+  const spin = rt * 1.6;
+  ctx.globalAlpha = 0.42 + 0.12 * Math.sin(rt * 5);
+  ctx.strokeStyle = c.b;
+  ctx.lineWidth = lw * 1.3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const b = spin + (i * Math.PI) / 2;
+    ctx.moveTo(tg.x + Math.cos(b - 0.3) * R, tg.y + Math.sin(b - 0.3) * R);
+    ctx.arc(tg.x, tg.y, R, b - 0.3, b + 0.3);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
+}
+
 export function drawCargo(ctx, rt, lw, k) {
   if (!G) return;
   const c = G.skin.colors;
@@ -462,6 +509,9 @@ export function drawCargo(ctx, rt, lw, k) {
 
   // Phantom cargando: línea de mira (y marca en el objetivo fijado por la ayuda)
   if (kind === 'bay' && C.charge) aimLine(ctx, s, c, lw);
+  // Phantom con carga: retícula tenue sobre lo que fijaría el próximo pulso (se ve a qué
+  // va a disparar antes de pulsar)
+  else if (kind === 'bay' && n) lockMark(ctx, c, lw, rt);
 
   // Carga visible alrededor de la nave
   if (kind === 'net' || kind === 'prism') {

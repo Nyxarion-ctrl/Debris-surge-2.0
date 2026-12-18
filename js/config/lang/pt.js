@@ -491,7 +491,7 @@ export default {
   "cargo.recon": "Rede de arrasto",
   "cargo.recon.d": "A sucata orbita o satélite (até 12). O pulso lança tudo em leque.",
   "cargo.phantom": "Compartimento de armas",
-  "cargo.phantom.d": "Guarda 6 peças por dentro. Cada pulso dispara uma só, reta pela proa, que atravessa até 4 alvos.",
+  "cargo.phantom.d": "Guarda 6 peças. Cada pulso dispara uma no alvo travado (retícula): no toque, o melhor ao seu redor; com mouse, o mais próximo de onde você mira. Atravessa até 4 alvos.",
   "cargo.volt": "Carga elétrica",
   "cargo.volt.d": "A sucata magnetiza entre os eletrodos (até 8). O pulso solta um raio por peça que salta de alvo em alvo.",
   "cargo.nova": "Fundição",

@@ -491,7 +491,7 @@ export default {
   "cargo.recon": "Drag net",
   "cargo.recon.d": "Scrap orbits the satellite (up to 12). The pulse flings it all out in a fan.",
   "cargo.phantom": "Weapons bay",
-  "cargo.phantom.d": "Stores 6 pieces inside. Each pulse fires a single one straight from the nose, piercing up to 4 targets.",
+  "cargo.phantom.d": "Stores 6 pieces. Each pulse fires one at the locked target (reticle): on touch, the best one around you; with a mouse, the closest to where you aim. Pierces up to 4 targets.",
   "cargo.volt": "Electric charge",
   "cargo.volt.d": "Scrap magnetizes between the electrodes (up to 8). The pulse unleashes one bolt per piece that jumps from target to target.",
   "cargo.nova": "Smelter",

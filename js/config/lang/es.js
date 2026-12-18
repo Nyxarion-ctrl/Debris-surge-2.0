@@ -491,7 +491,7 @@ export default {
   "cargo.recon": "Red de arrastre",
   "cargo.recon.d": "La chatarra orbita alrededor del satélite (hasta 12). El pulso la lanza toda en abanico.",
   "cargo.phantom": "Bodega de armas",
-  "cargo.phantom.d": "Guarda 6 piezas por dentro. Cada pulso dispara una sola, recta por la proa, que atraviesa hasta 4 objetivos.",
+  "cargo.phantom.d": "Guarda 6 piezas. Cada pulso dispara una al objetivo fijado (retícula): en táctil, el mejor a tu alrededor; con ratón, el más cercano a donde apuntas. Atraviesa hasta 4 objetivos.",
   "cargo.volt": "Carga eléctrica",
   "cargo.volt.d": "La chatarra se magnetiza entre los electrodos (hasta 8). El pulso suelta un rayo por pieza que salta de objetivo en objetivo.",
   "cargo.nova": "Fundición",
