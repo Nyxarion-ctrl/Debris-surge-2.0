@@ -1989,10 +1989,12 @@ function gotFrame(m) {
     m.bmp?.close(); // pedido viejo (cambió el tamaño mientras se pintaba) o planeta sin montar
     return;
   }
-  // el compuesto anterior se guarda para el fundido entre imágenes (pantallas táctiles)
+  // el compuesto anterior se guarda (con su tamaño) para el fundido entre imágenes (táctil)
   s.prev?.close();
-  s.prev = TOUCH && s.bmp && s.size === m.size ? s.bmp : null;
+  s.prev = TOUCH ? s.bmp : null;
   if (!s.prev) s.bmp?.close();
+  s.psize = s.size;
+  s.prp = s.rp;
   s.bmp = m.bmp;
   s.size = m.size;
   s.rp = m.rp;
@@ -2049,7 +2051,8 @@ function fallback() {
   builds.clear();
 }
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const FADE_MS = 250; // = 15 fotogramas a 60 Hz: el fundido dura lo que tarda el siguiente
+const FADE_MS = 220; // fundido entre dos compuestos
+const TOUCH_MS = 250; // un compuesto nuevo cada 0,25 s como mínimo (siempre tras el fundido)
 // Dibujo con el hilo: pide un compuesto nuevo al ritmo de siempre y pega el último recibido
 // (escalado si el tamaño cambió). Cada planeta tiene a lo sumo un pedido en curso.
 function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
@@ -2080,8 +2083,13 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   // al 100 % todo el tiempo en un núcleo) y subía ~20 MB/s de texturas a la GPU: el móvil
   // se calentaba, bajaba su velocidad y el juego iba a tirones aunque hubiera pocas piezas.
   // Con el giro de 1,2°/s, cada paso de 0,25 s es 0,3° y el fundido lo vuelve continuo.
-  const every = TOUCH ? 15 : body.quality === 'low' ? 3 : 2;
-  if (!s.busy && (fresh || (!frozen && compFrame % every === 0))) {
+  // El ritmo táctil va por TIEMPO (no por fotogramas): con 15 fotogramas fijos, en una
+  // pantalla de 90–120 Hz llegaban imágenes cada ~125 ms, a mitad del fundido de 250 ms, y el
+  // cambio se veía como un parpadeo de color. Ahora solo se pide la siguiente cuando el
+  // fundido anterior terminó, así que nunca se cambia a mitad.
+  const t = performance.now();
+  const due = TOUCH ? t - (s.at ?? 0) >= TOUCH_MS : compFrame % (body.quality === 'low' ? 3 : 2) === 0;
+  if (!s.busy && (fresh || (!frozen && due))) {
     s.busy = true;
     request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
   }
@@ -2089,10 +2097,11 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   const k = rp / s.rp; // el último compuesto puede ser de otro tamaño: se ajusta
   const S = (s.size * k) / px;
   const a = Math.min(1, alpha);
-  const f = s.prev && !fresh ? Math.min(1, (performance.now() - s.at) / FADE_MS) : 1;
+  const f = s.prev ? Math.min(1, (t - s.at) / FADE_MS) : 1;
   if (f < 1) {
+    const P = (s.psize * (rp / s.prp)) / px; // la imagen anterior, a su propio tamaño
     ctx.globalAlpha = a;
-    ctx.drawImage(s.prev, x - S / 2, y - S / 2, S, S);
+    ctx.drawImage(s.prev, x - P / 2, y - P / 2, P, P);
   } else if (s.prev) {
     s.prev.close();
     s.prev = null;

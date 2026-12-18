@@ -2342,6 +2342,11 @@ const layers = new Map();
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const healA = (k) => 1 - smooth((k - 0.4) / 0.45);
 let fadeL = null;
+// Celular y tableta: la capa de daños se rehace como mucho 30 veces por segundo y entre
+// medias se reutiliza. Medido (CPU ×4, como un móvil): dibujar Recon sana 0,8 ms; con dos
+// heridas 4,1 ms, porque esta capa se repintaba entera, se recortaba a la silueta y se
+// pegaba en cada fotograma (y en pantallas de 90–120 Hz eso es casi la mitad del fotograma).
+const TOUCH_DMG = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function damageLayer(skin, M, spr, t, level, rep = null) {
   const key = `${spr.width}x${spr.height}`;
   let L = layers.get(key);
@@ -2349,6 +2354,12 @@ function damageLayer(skin, M, spr, t, level, rep = null) {
     L = canvas(spr.width, spr.height);
     if (layers.size > 6) layers.clear();
     layers.set(key, L);
+  }
+  if (TOUCH_DMG) {
+    const sig = `${skin.id}|${level}|${rep ? `${rep.i}:${Math.round(rep.k * 20)}` : ''}`;
+    if (L.sig === sig && Math.abs(t - L.t) < 1 / 30) return L;
+    L.sig = sig;
+    L.t = t;
   }
   const g = L.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
