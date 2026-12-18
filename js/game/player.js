@@ -203,9 +203,13 @@ function interact(G, dt) {
     }
 
     if (d.type.hazard && dist < fieldMax * 1.4) danger = true;
-    if (dist < S.r * G.ES * 1.1 + d.r) {
-      // peligros: el daño solo si el contacto es real (en táctil, con margen de tolerancia)
-      if (d.type.hazard && (!G.touch || dist < (S.r * G.ES * 1.1 + d.r) * TOUCH_HAZARD)) damage(G, s.x, s.y);
+    // Contacto. Con peligros en táctil hay margen de tolerancia (el dedo tapa lo que se
+    // toca): el choque cuenta un poco más cerca. El margen se aplica al CHOQUE entero, no
+    // solo al daño: antes el rebote ocurría al tocar el borde y apartaba el meteoro o el
+    // tóxico antes de llegar a la distancia de daño, así que en celular nunca hacían daño.
+    const reach = (S.r * G.ES * 1.1 + d.r) * (d.type.hazard && G.touch ? TOUCH_HAZARD : 1);
+    if (dist < reach) {
+      if (d.type.hazard) damage(G, s.x, s.y);
       bounce(G, d, dist);
     }
   }

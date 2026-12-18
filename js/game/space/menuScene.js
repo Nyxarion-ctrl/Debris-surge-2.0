@@ -189,7 +189,9 @@ function updateDebris(G, dt) {
 
 // Píxeles de dispositivo. alpha: visibilidad de la escena (fundido con la partida).
 export function drawMenuScene(ctx, G, rt, dt, alpha) {
-  const fz = G.opt?.bgAnim === false; // ajuste: fondo quieto
+  // fondo quieto: por ajuste, y siempre en celular y tableta (cada planeta en su mejor vista,
+  // ver planets.js · DEFS.view; flotan igual, pero no se repintan girando)
+  const fz = G.opt?.bgAnim === false || G.touch;
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
   const d = G.dpr;

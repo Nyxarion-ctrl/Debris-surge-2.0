@@ -1252,17 +1252,21 @@ function drawMoons(ctx, moons, x, y, r, rt, alpha) {
 //  Catálogo de planetas. Las ESCENAS (menú y partida) deciden dónde y a qué tamaño
 //  se dibujan; este módulo solo genera, guarda y pinta cuerpos celestes.
 // =====================================================================================
+// view: el giro (s) en que se muestra quieto (celular y tableta), elegido a mano entre 8
+// vistas para enseñar lo mejor de cada diseño: continentes y océano, la tormenta naranja,
+// los cráteres a la luz, los ríos de lava, las grietas del hielo, las orillas tóxicas, la
+// tormenta oscura, el gran cañón y la mancha de la tempestad.
 const DEFS = {
-  home: { type: 'terra', seed: 7 },
-  nyx: { type: 'gas', seed: 11 },
-  selene: { type: 'moon', seed: 5 },
-  ignis: { type: 'lava', seed: 23 },
-  glacia: { type: 'ice', seed: 41 },
-  vex: { type: 'toxic', seed: 77 },
+  home: { type: 'terra', seed: 7, view: 37 },
+  nyx: { type: 'gas', seed: 11, view: 262 },
+  selene: { type: 'moon', seed: 5, view: 225 },
+  ignis: { type: 'lava', seed: 23, view: 187 },
+  glacia: { type: 'ice', seed: 41, view: 75 },
+  vex: { type: 'toxic', seed: 77, view: 112 },
   // Exclusivos de la partida (no aparecen en el menú)
-  aurelia: { type: 'icegiant', seed: 13 },
-  kora: { type: 'desert', seed: 31 },
-  zefira: { type: 'tempest', seed: 57 },
+  aurelia: { type: 'icegiant', seed: 13, view: 37 },
+  kora: { type: 'desert', seed: 31, view: 225 },
+  zefira: { type: 'tempest', seed: 57, view: 0 },
 };
 
 const textures = new Map(); // tipo+semilla+calidad → capas (se conservan al redimensionar)
@@ -1696,7 +1700,7 @@ function refresh(body, rt, frozen) {
     budget = BUDGET;
   }
   const W = body.tex.w;
-  const t = frozen ? 0 : rt;
+  const t = frozen ? (DEFS[body.id]?.view ?? 0) : rt;
   advance(body, 'surface', (t * SPIN * W) % W);
   if (body.clouds) advance(body, 'clouds', (t * CLOUD_SPIN * W + W * 0.3) % W);
   if (body.lights) advance(body, 'lights', (t * SPIN * W) % W);
@@ -1839,15 +1843,18 @@ function drawBodyRaw(ctx, body, x, y, r, alpha, rt, frozen = false) {
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = 'source-over';
   }
+  // Quieto: lunas y motas del anillo se congelan en la misma vista (son parte del diseño);
+  // los efectos que solo tienen sentido en movimiento (rayos, erupciones) no se dibujan
+  const vt = frozen ? (DEFS[body.id]?.view ?? 20) : rt;
   if (body.cfg.moons) {
     ctx.save();
-    drawMoons(ctx, body.cfg.moons, x, y, r, frozen ? 20 : rt, alpha);
+    drawMoons(ctx, body.cfg.moons, x, y, r, vt, alpha);
     ctx.restore();
   }
   if (body.ringC) drawRing(ctx, body, x, y, r, true);
-  if (!frozen && body.cfg.ringFx) {
+  if (body.cfg.ringFx) {
     ctx.save();
-    body.cfg.ringFx(ctx, x, y, r, rt, body, alpha);
+    body.cfg.ringFx(ctx, x, y, r, vt, body, alpha);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -1989,16 +1996,10 @@ function gotFrame(m) {
     m.bmp?.close(); // pedido viejo (cambió el tamaño mientras se pintaba) o planeta sin montar
     return;
   }
-  // el compuesto anterior se guarda (con su tamaño) para el fundido entre imágenes (táctil)
-  s.prev?.close();
-  s.prev = TOUCH ? s.bmp : null;
-  if (!s.prev) s.bmp?.close();
-  s.psize = s.size;
-  s.prp = s.rp;
+  s.bmp?.close();
   s.bmp = m.bmp;
   s.size = m.size;
   s.rp = m.rp;
-  s.at = performance.now();
 }
 // Los pedidos de un fotograma viajan juntos en UN mensaje (y vuelven juntos)
 const outbox = [];
@@ -2050,9 +2051,6 @@ function fallback() {
   }
   builds.clear();
 }
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const FADE_MS = 220; // fundido entre dos compuestos
-const TOUCH_MS = 250; // un compuesto nuevo cada 0,25 s como mínimo (siempre tras el fundido)
 // Dibujo con el hilo: pide un compuesto nuevo al ritmo de siempre y pega el último recibido
 // (escalado si el tamaño cambió). Cada planeta tiene a lo sumo un pedido en curso.
 function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
@@ -2076,37 +2074,15 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   // Pedirlo en cada fotograma subía a la GPU una imagen nueva por planeta y fotograma
   // (en PC, 12,6 M píxeles/s en Alta y 30 M en Ultra). Todos los planetas del fotograma
   // viajan en un solo mensaje.
-  //
-  // CELULAR Y TABLETA: 4 compuestos por segundo con FUNDIDO entre el anterior y el nuevo.
-  // Medido: cada compuesto cuesta ~25 ms de CPU en un PC (3–5× más en un móvil) y con 4
-  // planetas a ~30 Hz el hilo de planetas no daba abasto (61 % ocupado en PC; en un móvil,
-  // al 100 % todo el tiempo en un núcleo) y subía ~20 MB/s de texturas a la GPU: el móvil
-  // se calentaba, bajaba su velocidad y el juego iba a tirones aunque hubiera pocas piezas.
-  // Con el giro de 1,2°/s, cada paso de 0,25 s es 0,3° y el fundido lo vuelve continuo.
-  // El ritmo táctil va por TIEMPO (no por fotogramas): con 15 fotogramas fijos, en una
-  // pantalla de 90–120 Hz llegaban imágenes cada ~125 ms, a mitad del fundido de 250 ms, y el
-  // cambio se veía como un parpadeo de color. Ahora solo se pide la siguiente cuando el
-  // fundido anterior terminó, así que nunca se cambia a mitad.
-  const t = performance.now();
-  const due = TOUCH ? t - (s.at ?? 0) >= TOUCH_MS : compFrame % (body.quality === 'low' ? 3 : 2) === 0;
-  if (!s.busy && (fresh || (!frozen && due))) {
+  const every = body.quality === 'low' ? 3 : 2;
+  if (!s.busy && (fresh || (!frozen && compFrame % every === 0))) {
     s.busy = true;
     request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
   }
   if (!s.bmp) return;
   const k = rp / s.rp; // el último compuesto puede ser de otro tamaño: se ajusta
   const S = (s.size * k) / px;
-  const a = Math.min(1, alpha);
-  const f = s.prev ? Math.min(1, (t - s.at) / FADE_MS) : 1;
-  if (f < 1) {
-    const P = (s.psize * (rp / s.prp)) / px; // la imagen anterior, a su propio tamaño
-    ctx.globalAlpha = a;
-    ctx.drawImage(s.prev, x - P / 2, y - P / 2, P, P);
-  } else if (s.prev) {
-    s.prev.close();
-    s.prev = null;
-  }
-  ctx.globalAlpha = a * f;
+  ctx.globalAlpha = Math.min(1, alpha);
   ctx.drawImage(s.bmp, x - S / 2, y - S / 2, S, S);
   ctx.globalAlpha = 1;
 }
@@ -2153,6 +2129,10 @@ export function drawPlanetBody(ctx, id, x, y, r, alpha, rt, frozen = false) {
 }
 
 // Planeta hogar en coordenadas de mundo (la transformación de cámara ya está aplicada).
+// En celular y tableta, quieto durante la partida (como todos los planetas en táctil),
+// mostrando su mejor vista (DEFS.view): repintarlo en movimiento ocupaba el hilo de
+// planetas y la GPU del móvil todo el tiempo. Quieto no cuesta nada ni parpadea. En PC gira.
+const TOUCH_HOME = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export function drawHomePlanet(ctx, G, rt) {
-  drawPlanetBody(ctx, 'home', 0, 0, G.planetR ?? B.geo.planetR, 1, rt, false);
+  drawPlanetBody(ctx, 'home', 0, 0, G.planetR ?? B.geo.planetR, 1, rt, TOUCH_HOME);
 }
