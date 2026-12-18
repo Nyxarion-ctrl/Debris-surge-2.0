@@ -403,20 +403,100 @@ export function drawPlayFast(ctx, G, rt, dt, gl = null) {
 // con dos alas de paneles solares que siguen a la estrella balanceándose despacio,
 // radiadores, antena parabólica y luces de navegación (roja, verde y estroboscópica).
 // Toda la estación deriva despacio en una órbita pequeña y una lanzadera sale y vuelve.
-function drawStation(ctx, x, y, s, rt, a) {
-  // deriva: pequeña órbita elíptica y un leve cabeceo
-  x += Math.cos(rt * 0.05) * s * 1.6;
-  y += Math.sin(rt * 0.05) * s * 0.7;
-  const tilt = -0.32 + Math.sin(rt * 0.07) * 0.06;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(tilt);
-  ctx.globalAlpha = a;
-  ctx.lineCap = 'round';
-  const spin = rt * 0.35;
+// COSTE: antes se dibujaba pieza a pieza en cada fotograma (~190 órdenes de lienzo). Ahora
+// el MISMO dibujo se hornea en imágenes y por fotograma solo se colocan:
+//   · cuerpo (anillo con módulos y radios, núcleo, radiadores): el anillo gira, pero cada
+//     cuarto de vuelta el dibujo se repite (8 módulos iguales, radios cada 2), así que basta
+//     con ST_N fotogramas de ese cuarto de vuelta en un atlas → 1 drawImage
+//   · ala solar: una imagen que se balancea (misma escala vertical que antes) → 1 por ala
+//   · luces y estela de la lanzadera: un destello horneado por color → 1 drawImage cada una
+// Total ≈ 25 órdenes. Los fotogramas se hornean al irse necesitando (≤2 por fotograma, sin
+// tirón al empezar) y se rehacen solo si cambia el tamaño de la pantalla.
+const ST_N = 64; // fotogramas del cuarto de vuelta: el paso es de medio píxel, no se nota
+const ST_PERIOD = TAU / 4;
+const ST_X = 1.22; // medio ancho del cuerpo (en radios de anillo)
+const ST_Y0 = -0.7; // borde superior e inferior del cuerpo
+const ST_Y1 = 1.0;
+const ST_COLS = 8;
+let ST = null;
+function stationKit(s) {
+  if (ST && Math.abs(ST.s - s) < 0.5) return ST;
+  const k = Math.max(1, Math.min(1.5, 40 / s)); // horneado algo mayor: nítido al rotarlo
+  const S = s * k;
+  const fw = Math.ceil(S * ST_X * 2) + 2;
+  const fh = Math.ceil(S * (ST_Y1 - ST_Y0)) + 2;
+  const atlas = canvas(fw * ST_COLS, fh * Math.ceil(ST_N / ST_COLS));
+  const ww = Math.ceil(S * 0.92) + 2;
+  const wh = Math.ceil(S * 1.56) + 2;
+  const wing = canvas(ww, wh);
+  const wg = wing.getContext('2d');
+  wg.translate(ww / 2, wh / 2);
+  paintWing(wg, S);
+  ST = { s, k, S, fw, fh, atlas, ag: atlas.getContext('2d'), done: new Uint8Array(ST_N), wing, ww, wh };
+  return ST;
+}
+function stationFrame(K, i) {
+  if (!K.done[i]) {
+    const g = K.ag;
+    g.save();
+    g.translate((i % ST_COLS) * K.fw + K.fw / 2, Math.floor(i / ST_COLS) * K.fh - ST_Y0 * K.S + 1);
+    g.lineCap = 'round';
+    paintBody(g, K.S, (i / ST_N) * ST_PERIOD);
+    g.restore();
+    K.done[i] = 1;
+  }
+  return i;
+}
+const LIGHTS = new Map(); // destello horneado por color (mismo degradado que antes)
+function lightDot(col, mid) {
+  const key = col + mid;
+  let c = LIGHTS.get(key);
+  if (!c) {
+    c = canvas(64, 64);
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(mid, col);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    LIGHTS.set(key, c);
+  }
+  return c;
+}
+
+// Ala solar (dos paneles con rejilla de células y marco dorado), centrada en su anclaje
+function paintWing(ctx, s) {
+  for (const k of [-1, 1]) {
+    const y0 = k * s * 0.12;
+    const h = k * s * 0.62;
+    const gr = ctx.createLinearGradient(0, y0, 0, y0 + h);
+    gr.addColorStop(0, '#1e3a8a');
+    gr.addColorStop(0.5, '#2563eb');
+    gr.addColorStop(1, '#172554');
+    ctx.fillStyle = gr;
+    ctx.fillRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
+    ctx.strokeStyle = 'rgba(147,197,253,.45)';
+    ctx.lineWidth = s * 0.015;
+    ctx.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      ctx.moveTo(i * s * 0.17, y0);
+      ctx.lineTo(i * s * 0.17, y0 + h);
+    }
+    ctx.moveTo(-s * 0.42, y0 + h * 0.5);
+    ctx.lineTo(s * 0.42, y0 + h * 0.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#c9a227';
+    ctx.lineWidth = s * 0.025;
+    ctx.strokeRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
+  }
+}
+
+// Cuerpo: radiadores, anillo habitable (mitad trasera, núcleo, mitad delantera) con sus
+// 8 módulos y radios, en el giro `spin`
+function paintBody(ctx, s, spin) {
   const R = s; // radio del anillo habitable
   const ry = 0.36; // perspectiva del anillo
-  // módulos del anillo (8): los de detrás primero, luego el núcleo y los de delante
   const mods = [];
   for (let i = 0; i < 8; i++) {
     const q = spin + (i / 8) * TAU;
@@ -450,61 +530,14 @@ function drawStation(ctx, x, y, s, rt, a) {
     ctx.strokeStyle = front ? '#94a3b8' : '#475569';
     ctx.lineWidth = s * 0.045;
     ctx.beginPath();
-    for (const m of mods) {
-      if (m.front !== front || mods.indexOf(m) % 2) continue;
+    for (let i = 0; i < 8; i += 2) {
+      const m = mods[i];
+      if (m.front !== front) continue;
       ctx.moveTo(0, 0);
       ctx.lineTo(m.x * 0.92, m.y * 0.92);
     }
     ctx.stroke();
   };
-  // armazón y alas solares (detrás de todo): siguen a la estrella balanceándose
-  const sway = Math.sin(rt * 0.22) * 0.12;
-  ctx.strokeStyle = '#7c8796';
-  ctx.lineWidth = s * 0.06;
-  ctx.beginPath();
-  ctx.moveTo(-s * 2.05, 0);
-  ctx.lineTo(s * 2.05, 0);
-  ctx.stroke();
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.translate(side * s * 1.55, 0);
-    ctx.scale(1, Math.cos(sway + side * 0.05) * 0.95);
-    for (const k of [-1, 1]) {
-      const y0 = k * s * 0.12;
-      const h = k * s * 0.62;
-      const gr = ctx.createLinearGradient(0, y0, 0, y0 + h);
-      gr.addColorStop(0, '#1e3a8a');
-      gr.addColorStop(0.5, '#2563eb');
-      gr.addColorStop(1, '#172554');
-      ctx.fillStyle = gr;
-      ctx.fillRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
-      // rejilla de células y marco dorado
-      ctx.strokeStyle = 'rgba(147,197,253,.45)';
-      ctx.lineWidth = s * 0.015;
-      ctx.beginPath();
-      for (let i = -2; i <= 2; i++) {
-        ctx.moveTo(i * s * 0.17, y0);
-        ctx.lineTo(i * s * 0.17, y0 + h);
-      }
-      ctx.moveTo(-s * 0.42, y0 + h * 0.5);
-      ctx.lineTo(s * 0.42, y0 + h * 0.5);
-      ctx.stroke();
-      ctx.strokeStyle = '#c9a227';
-      ctx.lineWidth = s * 0.025;
-      ctx.strokeRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
-    }
-    ctx.restore();
-    // reflejo del sol que barre el panel
-    const g = 0.5 + 0.5 * Math.sin(rt * 0.22 + side);
-    if (g > 0.85) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = a * (g - 0.85) * 4;
-      ctx.fillStyle = 'rgba(191,219,254,.8)';
-      ctx.fillRect(side * s * 1.55 - s * 0.42, -s * 0.7, s * 0.84, s * 1.4);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = a;
-    }
-  }
   // radiadores blancos
   ctx.fillStyle = '#e5e7eb';
   ctx.fillRect(-s * 0.95, -s * 0.5, s * 0.16, s * 0.28);
@@ -542,18 +575,60 @@ function drawStation(ctx, x, y, s, rt, a) {
   spokes(true);
   ringHalf(true);
   for (const m of mods) if (m.front) module(m);
+}
+
+function drawStation(ctx, x, y, s, rt, a) {
+  if (!(s > 1)) return;
+  const K = stationKit(s);
+  // deriva: pequeña órbita elíptica y un leve cabeceo
+  x += Math.cos(rt * 0.05) * s * 1.6;
+  y += Math.sin(rt * 0.05) * s * 0.7;
+  const tilt = -0.32 + Math.sin(rt * 0.07) * 0.06;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  ctx.globalAlpha = a;
+  // armazón (detrás de las alas)
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#7c8796';
+  ctx.lineWidth = s * 0.06;
+  ctx.beginPath();
+  ctx.moveTo(-s * 2.05, 0);
+  ctx.lineTo(s * 2.05, 0);
+  ctx.stroke();
+  // alas solares: siguen a la estrella balanceándose (la misma escala vertical de antes)
+  const sway = Math.sin(rt * 0.22) * 0.12;
+  const iw = K.ww / K.k;
+  const ih = K.wh / K.k;
+  for (const side of [-1, 1]) {
+    const sy = Math.cos(sway + side * 0.05) * 0.95;
+    ctx.save();
+    ctx.translate(side * s * 1.55, 0);
+    ctx.scale(1, sy);
+    ctx.drawImage(K.wing, -iw / 2, -ih / 2, iw, ih);
+    ctx.restore();
+    // reflejo del sol que barre el panel
+    const g = 0.5 + 0.5 * Math.sin(rt * 0.22 + side);
+    if (g > 0.85) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * (g - 0.85) * 4;
+      ctx.fillStyle = 'rgba(191,219,254,.8)';
+      ctx.fillRect(side * s * 1.55 - s * 0.42, -s * 0.7, s * 0.84, s * 1.4);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = a;
+    }
+  }
+  // cuerpo con el anillo en su giro (fotograma horneado)
+  const f = (((rt * 0.35) % ST_PERIOD) + ST_PERIOD) % ST_PERIOD;
+  const i = stationFrame(K, Math.floor((f / ST_PERIOD) * ST_N) % ST_N);
+  ctx.drawImage(K.atlas, (i % ST_COLS) * K.fw, Math.floor(i / ST_COLS) * K.fh, K.fw, K.fh, -K.fw / 2 / K.k, (ST_Y0 * K.S - 1) / K.k, K.fw / K.k, K.fh / K.k);
   // luces de navegación
   ctx.globalCompositeOperation = 'lighter';
   const blink = (t, on) => ((rt + t) % 2 < on ? 1 : 0);
   const light = (lx, ly, col, k, size) => {
     if (!k) return;
     ctx.globalAlpha = a * k;
-    const gr = ctx.createRadialGradient(lx, ly, 0, lx, ly, size);
-    gr.addColorStop(0, '#ffffff');
-    gr.addColorStop(0.3, col);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(lx - size, ly - size, size * 2, size * 2);
+    ctx.drawImage(lightDot(col, 0.3), lx - size, ly - size, size * 2, size * 2);
   };
   light(-s * 2.05, 0, '#f43f5e', blink(0, 0.5), s * 0.22);
   light(s * 2.05, 0, '#22c55e', blink(1, 0.5), s * 0.22);
@@ -578,12 +653,7 @@ function drawStation(ctx, x, y, s, rt, a) {
     const out = T < 0.4 ? 1 : -1; // el motor apunta según vaya o vuelva
     const ex = px - dx * s * 0.12 * out;
     const ey = py - dy * s * 0.12 * out;
-    const gr = ctx.createRadialGradient(ex, ey, 0, ex, ey, s * 0.18);
-    gr.addColorStop(0, '#ffffff');
-    gr.addColorStop(0.35, '#7dd3fc');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(ex - s * 0.18, ey - s * 0.18, s * 0.36, s * 0.36);
+    ctx.drawImage(lightDot('#7dd3fc', 0.35), ex - s * 0.18, ey - s * 0.18, s * 0.36, s * 0.36);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
