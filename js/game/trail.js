@@ -127,13 +127,34 @@ function build() {
     }
   }
 }
+// CAMINO WEBGL: la estela era lo más caro de cada nave (una orden por tramo de cinta: 28
+// tramos × 1–5 cintas ≈ 30–110 órdenes por fotograma solo por volar). Con el lote WebGL
+// (gl/batch.js · quad con color por esquina) cada cinta entera va en el mismo envío y el
+// degradado entre tramos sale continuo. Los trazos (arcos de Volt, bordes del panal de
+// Warden) siguen en 2D: L2 es el lienzo 2D cuando la estela va por lotes.
+let L2 = null;
+const ARR = new Map(); // 'rgba(r,g,b,a)' → [r, g, b, a] 0..1 (las cadenas ya están cuantizadas)
+function arr(col) {
+  let v = ARR.get(col);
+  if (v) return v;
+  const m = col.slice(col.indexOf('(') + 1, -1).split(',');
+  v = [+m[0] / 255, +m[1] / 255, +m[2] / 255, m[3] === undefined ? 1 : +m[3]];
+  ARR.set(col, v);
+  return v;
+}
 // Tramo de cinta entre el punto i-1 e i, desplazado `off` sobre la normal, con anchos w0 → w1
-function band(ctx, i, off, w0, w1, col) {
+function band(ctx, i, off, w0, w1, col, col0 = col) {
   const j = i - 1;
   const ax = PX[j] + LX[j] * off;
   const ay = PY[j] + LY[j] * off;
   const bx = PX[i] + LX[i] * off;
   const by = PY[i] + LY[i] * off;
+  if (ctx.quad) {
+    const c1 = arr(col);
+    const c0 = arr(col0);
+    ctx.quad(ax + NX[j] * w0, ay + NY[j] * w0, bx + NX[i] * w1, by + NY[i] * w1, bx - NX[i] * w1, by - NY[i] * w1, ax - NX[j] * w0, ay - NY[j] * w0, c0, c1, c1, c0);
+    return;
+  }
   ctx.fillStyle = col;
   ctx.beginPath();
   ctx.moveTo(ax + NX[j] * w0, ay + NY[j] * w0);
@@ -145,6 +166,16 @@ function band(ctx, i, off, w0, w1, col) {
 }
 // Cinta completa: width(i) → semiancho, color(i) → color del tramo que termina en i
 function ribbon(ctx, off, width, color, from = 1, to = M) {
+  if (ctx.quad) {
+    // lotes: color por esquina (continuo entre tramos); el primer tramo empieza con su color
+    let prev = null;
+    for (let i = Math.max(1, from); i < to; i++) {
+      const col = color(i);
+      band(ctx, i, off(i), width(i - 1), width(i), col, prev ?? col);
+      prev = col;
+    }
+    return;
+  }
   for (let i = Math.max(1, from); i < to; i++) band(ctx, i, off(i), width(i - 1), width(i), color(i));
 }
 function dot(ctx, col, x, y, r, a) {
@@ -189,7 +220,7 @@ const STYLES = {
       ribbon(ctx, () => o * s, (i) => w * 0.08 * T[i], (i) => rgba('#e0f2fe', T[i] * 0.7 * F[i]), 1, M * 0.55);
     }
     const f = Math.floor(rt * 18);
-    ctx.lineCap = 'round';
+    (L2 ?? ctx).lineCap = 'round';
     for (let i = 3; i < M - 2; i += 3) {
       if (F[i] < 0.3 || hash(i * 3 + f) < 0.55) continue;
       // arco entre los dos chorros (en zigzag de 4 tramos)
@@ -197,18 +228,19 @@ const STYLES = {
       const ay = PY[i] - LY[i] * o;
       const bx = PX[i] + LX[i] * o;
       const by = PY[i] + LY[i] * o;
-      ctx.globalAlpha = T[i] * 0.9;
-      ctx.strokeStyle = i % 2 ? c.b : '#e0f2fe';
-      ctx.lineWidth = w * 0.12;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
+      const g2 = L2 ?? ctx; // trazo: siempre en 2D
+      g2.globalAlpha = T[i] * 0.9;
+      g2.strokeStyle = i % 2 ? c.b : '#e0f2fe';
+      g2.lineWidth = w * 0.12;
+      g2.beginPath();
+      g2.moveTo(ax, ay);
       for (let k = 1; k < 4; k++) {
         const j = (hash(i * 13 + k + f) - 0.5) * w * 1.4;
-        ctx.lineTo(ax + ((bx - ax) * k) / 4 + NX[i] * j, ay + ((by - ay) * k) / 4 + NY[i] * j);
+        g2.lineTo(ax + ((bx - ax) * k) / 4 + NX[i] * j, ay + ((by - ay) * k) / 4 + NY[i] * j);
       }
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
+      g2.lineTo(bx, by);
+      g2.stroke();
+      g2.globalAlpha = 1;
     }
     for (let i = 4; i < M; i += 4) if (F[i] > 0.4 && hash(i + f * 7) > 0.7) dot(ctx, c.b, PX[i] + LX[i] * o * (hash(i + f) * 2 - 1), PY[i] + LY[i] * o * (hash(i + f) * 2 - 1), w * 1.1, T[i]);
   },
@@ -249,7 +281,7 @@ const STYLES = {
     ribbon(ctx, ZERO, (i) => w * (0.5 * T[i] + 0.06), (i) => rgba(i < 4 ? '#f7fee7' : c.a, T[i] * (0.25 + F[i] * 0.5)));
     ribbon(ctx, ZERO, (i) => w * 0.14 * T[i], (i) => rgba('#ffffff', T[i] * 0.5 * F[i]), 1, M * 0.45);
     // estela de panal: celdas alineadas con la trayectoria, en filas alternas
-    ctx.lineJoin = 'round';
+    (L2 ?? ctx).lineJoin = 'round';
     for (let i = 7, row = 0; i < M; i += 4, row++) {
       const age = 1 - T[i];
       const a = T[i] * (0.35 + F[i] * 0.6);
@@ -260,6 +292,21 @@ const STYLES = {
         const off = k * r * 1.8 * (1 + age * 0.6);
         const x = PX[i] + NX[i] * off;
         const y = PY[i] + NY[i] * off;
+        if (ctx.quad) {
+          // relleno en el lote (abanico de 4 triángulos) y borde en 2D
+          const fc = arr(rgba(c.a, a * 0.18));
+          const hx = (q) => x + Math.cos(ang + (q / 6) * Math.PI * 2) * r;
+          const hy = (q) => y + Math.sin(ang + (q / 6) * Math.PI * 2) * r;
+          for (let q = 1; q < 5; q++) ctx.tri(hx(0), hy(0), hx(q), hy(q), hx(q + 1), hy(q + 1), fc);
+          const g2 = L2;
+          g2.beginPath();
+          for (let q = 0; q < 6; q++) g2.lineTo(hx(q), hy(q));
+          g2.closePath();
+          g2.strokeStyle = rgba(row % 3 ? c.a : c.glow, a);
+          g2.lineWidth = w * 0.09;
+          g2.stroke();
+          continue;
+        }
         ctx.beginPath();
         for (let q = 0; q < 6; q++) {
           const qa = ang + (q / 6) * Math.PI * 2;
@@ -294,8 +341,11 @@ const STYLES = {
 };
 
 // ax, ay: punto de salida actual · spread: separación de los motores gemelos (0 = uno solo)
-export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head], spread = 0, rot = null) {
-  if (count < 3) return;
+// gctx: lienzo del lote WebGL (con la misma transformación) o null para dibujar todo en 2D.
+// Con lotes, la estela va a gctx y los trazos a ctx (2D); el renderer pega el lote debajo.
+// Devuelve true si dibujó algo.
+export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head], spread = 0, rot = null, gctx = null) {
+  if (count < 3) return false;
   AX = ax;
   AY = ay;
   SPREAD = spread;
@@ -304,9 +354,32 @@ export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head]
   CLX = CHD ? Math.cos(rot) : 0;
   CLY = CHD ? Math.sin(rot) : 0;
   build();
+  const g = gctx ?? ctx;
+  L2 = gctx ? ctx : null;
   ctx.globalCompositeOperation = 'lighter';
-  (STYLES[skin.trail] ?? STYLES.ion)(ctx, skin.colors, width, rt);
+  g.globalCompositeOperation = 'lighter';
+  (STYLES[skin.trail] ?? STYLES.ion)(g, skin.colors, width, rt);
+  L2 = null;
   ctx.lineCap = 'butt';
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  return true;
+}
+
+// Caja (mundo) que ocupa la estela, para pegar del lote solo ese recuadro
+export function trailBox(width) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < M; i++) {
+    if (PX[i] < x0) x0 = PX[i];
+    if (PX[i] > x1) x1 = PX[i];
+    if (PY[i] < y0) y0 = PY[i];
+    if (PY[i] > y1) y1 = PY[i];
+  }
+  const p = width * 4 + (SPREAD || 0) * 2; // ancho de la cinta, panal, chispas y humo
+  return [x0 - p, y0 - p, x1 + p, y1 + p];
 }

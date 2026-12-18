@@ -736,12 +736,11 @@ function drawMeteorFx2(ctx, rt, lw) {
       ctx.drawImage(glowDot('#1c1917'), z.x + Math.cos(a) * z.r * 0.4 - g, z.y + Math.sin(a) * z.r * 0.4 - g, g * 2, g * 2);
     }
     ctx.fillStyle = '#a8a29e';
-    for (let i = 0; i < 10; i++) {
+    motes(ctx, 10, (i) => {
       const a = i * 2.4 + rt * 0.7;
       const dd = z.r * (0.2 + 0.7 * ((i * 0.37) % 1));
-      ctx.globalAlpha = fade * 0.6;
-      ctx.fillRect(z.x + Math.cos(a) * dd - lw, z.y + Math.sin(a) * dd - lw, lw * 2, lw * 2);
-    }
+      return mote(z.x + Math.cos(a) * dd, z.y + Math.sin(a) * dd, lw, fade * 0.6);
+    });
   }
   // perdigones: roca sombreada (o cristal / lava incandescente) que gira, con estela
   for (const p of PELLETS) {
@@ -1034,11 +1033,13 @@ function drawToxicPending(ctx, s, k, rt, lw) {
     // los nanitos se arremolinan antes de salir
     ctx.fillStyle = '#ecfccb';
     ctx.globalAlpha = 0.6 + 0.4 * k;
+    ctx.beginPath(); // los 8 nanitos en un solo relleno (mismo brillo)
     for (let i = 0; i < 8; i++) {
       const a = rt * 7 + (i / 8) * TAU;
       const R = s.r * (1.6 - 0.5 * k);
-      ctx.fillRect(x + Math.cos(a) * R - lw, y + Math.sin(a) * R - lw, lw * 2, lw * 2);
+      ctx.rect(x + Math.cos(a) * R - lw, y + Math.sin(a) * R - lw, lw * 2, lw * 2);
     }
+    ctx.fill();
   } else if (s.tox === 't_coolant') {
     // escarcha que se extiende en púas
     ctx.strokeStyle = '#f0fdfa';
@@ -1081,13 +1082,12 @@ function drawToxicHazards(ctx, rt, lw) {
       ctx.globalAlpha = fade * 0.32;
       ctx.drawImage(glowDot('#84cc16'), z.x - r * 1.15, z.y - r * 1.15, r * 2.3, r * 2.3);
       ctx.fillStyle = '#ecfccb';
-      for (let i = 0; i < 26; i++) {
+      motes(ctx, 26, (i) => {
         const a = i * 2.39996 + z.t * 0.4 * (i % 2 ? 1 : -1);
         const d = r * (0.25 + 0.75 * (((i * 0.618) % 1) * 0.7 + 0.3 * Math.min(1, z.t * 2)));
         const q = lw * (1.2 + (i % 3) * 0.5) * (0.7 + 0.3 * Math.sin(rt * 18 + i));
-        ctx.globalAlpha = fade * (0.55 + 0.45 * Math.sin(rt * 9 + i * 1.7));
-        ctx.fillRect(z.x + Math.cos(a) * d - q, z.y + Math.sin(a) * d - q, q * 2, q * 2);
-      }
+        return mote(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, q, fade * (0.55 + 0.45 * Math.sin(rt * 9 + i * 1.7)));
+      });
       if (z.t > z.arm && z.t < z.life - 0.3) {
         ctx.strokeStyle = '#bef264';
         ctx.globalAlpha = fade * 0.4;
@@ -1111,13 +1111,12 @@ function drawToxicHazards(ctx, rt, lw) {
       }
       // motas: esporas que flotan o cristales de hielo que destellan
       ctx.fillStyle = z.k === 'spore' ? '#e6ef9f' : '#f0fdfa';
-      for (let i = 0; i < 12; i++) {
+      motes(ctx, 12, (i) => {
         const a = i * 2.4 + rt * (z.k === 'spore' ? 0.9 : 0.3);
         const d = r * (0.2 + 0.75 * ((i * 0.37) % 1));
-        ctx.globalAlpha = fade * (0.5 + 0.5 * Math.sin(rt * 5 + i));
         const q = lw * (z.k === 'spore' ? 1.6 : 1.2);
-        ctx.fillRect(z.x + Math.cos(a) * d - q, z.y + Math.sin(a) * d - q, q * 2, q * 2);
-      }
+        return mote(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, q, fade * (0.5 + 0.5 * Math.sin(rt * 5 + i)));
+      });
       // borde de aviso (cuando ya es peligroso)
       if (z.t > z.arm) {
         ctx.strokeStyle = z.k === 'spore' ? '#c4cf6a' : '#a5f3fc';
@@ -1219,6 +1218,34 @@ const TOXIC = {
 export const toxicLook = (id) => TOXIC[id];
 
 // ─── Dibujo (mundo) ─────────────────────────────────────────────────────────────────
+// Motas (cuadraditos) en LOTE: antes cada mota era su propia orden de dibujo (con su brillo
+// propio) y una nube tóxica llegaba a 26. Ahora se agrupan en 4 niveles de brillo y cada
+// nivel es UN relleno: el centelleo se mantiene (cada mota cambia de nivel al titilar).
+const MOTE_LV = 4;
+const MB = [[], [], [], []];
+function motes(ctx, n, fn) {
+  for (const b of MB) b.length = 0;
+  for (let i = 0; i < n; i++) {
+    const m = fn(i); // [x, y, medio lado, alfa]
+    if (!(m[3] > 0.004)) continue;
+    const L = Math.min(MOTE_LV - 1, Math.floor(Math.min(1, m[3]) * MOTE_LV));
+    MB[L].push(m[0], m[1], m[2]);
+  }
+  for (let L = 0; L < MOTE_LV; L++) {
+    const b = MB[L];
+    if (!b.length) continue;
+    ctx.globalAlpha = (L + 0.5) / MOTE_LV;
+    ctx.beginPath();
+    for (let k = 0; k < b.length; k += 3) ctx.rect(b[k] - b[k + 2], b[k + 1] - b[k + 2], b[k + 2] * 2, b[k + 2] * 2);
+    ctx.fill();
+  }
+}
+const MT = [0, 0, 0, 0];
+const mote = (x, y, q, a) => {
+  MT[0] = x; MT[1] = y; MT[2] = q; MT[3] = a;
+  return MT;
+};
+
 export function drawHazardFx(ctx, rt, lw) {
   if (!G) return;
   ctx.globalCompositeOperation = 'lighter';
@@ -1529,13 +1556,15 @@ function drawToxicFx(ctx, d, rt, lw, a) {
   const dmg = d.awake ? 1 : 0;
   if (g.motes) {
     // enjambre de nanitos orbitando
+    ctx.globalAlpha = a * 0.8;
+    ctx.fillStyle = '#e7e5e4';
+    ctx.beginPath(); // los 5 nanitos en un solo relleno (mismo brillo)
     for (let i = 0; i < 5; i++) {
       const q = rt * (1.4 + i * 0.3) + i * 1.3 + sd;
       const R = r * (1.25 + 0.2 * Math.sin(rt * 2 + i));
-      ctx.globalAlpha = a * 0.8;
-      ctx.fillStyle = '#e7e5e4';
-      ctx.fillRect(d.x + Math.cos(q) * R - r * 0.06, d.y + Math.sin(q) * R - r * 0.06, r * 0.12, r * 0.12);
+      ctx.rect(d.x + Math.cos(q) * R - r * 0.06, d.y + Math.sin(q) * R - r * 0.06, r * 0.12, r * 0.12);
     }
+    ctx.fill();
   }
   if (g.rad) {
     // anillo de radiación que se expande cada pocos segundos

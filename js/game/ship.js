@@ -177,6 +177,26 @@ on('absorb', () => {
   reconTakeAt = performance.now() / 1000;
 });
 
+// Núcleo del Quantum Void horneado (ver LIVE.quantum)
+const QCORE = new Map();
+function quantumCoreSprite(c, u) {
+  const key = c.a + c.b + u;
+  let cv = QCORE.get(key);
+  if (cv) return cv;
+  cv = document.createElement('canvas');
+  cv.width = cv.height = Math.ceil(1.9 * u) + 2;
+  const g = cv.getContext('2d');
+  g.setTransform(u, 0, 0, u, 0.95 * u + 1, 0.95 * u + 1);
+  g.beginPath();
+  g.arc(0, 0, 0.93, 0, TAU);
+  g.clip();
+  quantumCore(g, c);
+  torusHalf(g, c, false);
+  if (QCORE.size > 8) QCORE.clear();
+  QCORE.set(key, cv);
+  return cv;
+}
+
 const LIVE = {
   // ORBITAL RECON · núcleo resonador del bus (ver reconDraw en art/ships.js)
   //  · anillo de 12 celdas = chatarra en la red de arrastre (se encienden al absorber; con
@@ -198,19 +218,44 @@ const LIVE = {
     const full = n >= cap;
     g.globalCompositeOperation = 'lighter';
     // Anillo de celdas de la red
-    for (let i = 0; i < cap; i++) {
+    // Celdas agrupadas por brillo: las encendidas (salvo la última, que destella al entrar
+    // una pieza) en un relleno, la última aparte y las apagadas en dos niveles de titileo.
+    // Antes un relleno por celda (12); ahora 2–4.
+    const cell = (i) => {
       const a0 = -Math.PI / 2 + (i / cap) * TAU + 0.05;
       const a1 = -Math.PI / 2 + ((i + 1) / cap) * TAU - 0.05;
-      const on1 = i < n;
-      let v = on1 ? (full ? 0.65 + 0.35 * Math.sin(t * 9) : 0.85) : 0.08 + 0.05 * Math.sin(t * 2 + i);
-      if (on1 && i === n - 1) v = Math.min(1, v + tk * 0.8);
-      v *= 1 - pk * 0.8;
-      g.globalAlpha = v;
-      g.fillStyle = on1 ? (full ? '#ffffff' : c.a) : c.a;
-      g.beginPath();
+      g.moveTo(Math.cos(a0) * (ER - 0.075), Math.sin(a0) * (ER - 0.075));
       g.arc(0, 0, ER - 0.075, a0, a1);
       g.arc(0, 0, ER - 0.125, a1, a0, true);
       g.closePath();
+    };
+    const dim = 1 - pk * 0.8;
+    const onV = full ? 0.65 + 0.35 * Math.sin(t * 9) : 0.85;
+    if (n > 1) {
+      g.globalAlpha = onV * dim;
+      g.fillStyle = full ? '#ffffff' : c.a;
+      g.beginPath();
+      for (let i = 0; i < n - 1; i++) cell(i);
+      g.fill();
+    }
+    if (n > 0) {
+      g.globalAlpha = Math.min(1, onV + tk * 0.8) * dim;
+      g.fillStyle = full ? '#ffffff' : c.a;
+      g.beginPath();
+      cell(n - 1);
+      g.fill();
+    }
+    g.fillStyle = c.a;
+    for (let lv = 0; lv < 2; lv++) {
+      let any = false;
+      g.beginPath();
+      for (let i = n; i < cap; i++) {
+        if ((Math.sin(t * 2 + i) >= 0 ? 1 : 0) !== lv) continue;
+        cell(i);
+        any = true;
+      }
+      if (!any) continue;
+      g.globalAlpha = (lv ? 0.115 : 0.045) * dim;
       g.fill();
     }
     // Lente: resplandor del núcleo (energía del pulso) y anillos de enfoque que giran
@@ -222,12 +267,13 @@ const LIVE = {
     for (const [r, dir, segs, col] of [[0.17, 1, 3, c.a], [0.115, -1.6, 4, '#e0f2fe']]) {
       g.strokeStyle = col;
       g.globalAlpha = 0.75;
+      g.beginPath(); // los arcos de cada anillo en un solo trazo
       for (let k = 0; k < segs; k++) {
         const a = spin * dir + (k / segs) * TAU;
-        g.beginPath();
+        g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
         g.arc(0, 0, r, a, a + (TAU / segs) * 0.55);
-        g.stroke();
       }
+      g.stroke();
     }
     g.globalAlpha = 0.9;
     g.drawImage(glowDot('#ffffff'), -0.05, -0.05, 0.1, 0.1);
@@ -263,12 +309,13 @@ const LIVE = {
     g.arc(RX, RY, RR, 0, TAU);
     g.clip();
     const sw = t * 2.4;
-    for (let k = 0; k < 8; k++) {
-      g.globalAlpha = 0.32 * (1 - k / 8);
-      g.fillStyle = '#34d399';
+    // estela del barrido en 4 cuñas (antes 8): a este tamaño el degradado se ve igual
+    g.fillStyle = '#34d399';
+    for (let k = 0; k < 4; k++) {
+      g.globalAlpha = 0.32 * (1 - (k * 2 + 0.5) / 8);
       g.beginPath();
       g.moveTo(RX, RY);
-      g.arc(RX, RY, RR, sw - (k + 1) * 0.12, sw - k * 0.12);
+      g.arc(RX, RY, RR, sw - (k + 1) * 0.24, sw - k * 0.24);
       g.closePath();
       g.fill();
     }
@@ -288,9 +335,20 @@ const LIVE = {
       const ey = RY + Math.sin(a) * r;
       g.globalAlpha = 0.45 + 0.55 * Math.max(0, 1 - since / 2.2);
       g.drawImage(glowDot(full ? '#ffffff' : '#6ee7b7'), ex - 0.035, ey - 0.035, 0.07, 0.07);
+    }
+    // núcleos de los ecos: todos en un solo relleno (antes uno por eco)
+    if (n) {
+      g.globalAlpha = 1;
       g.fillStyle = full ? '#ffffff' : '#d1fae5';
       g.beginPath();
-      g.arc(ex, ey, 0.009, 0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.39996 + 0.6;
+        const r = RR * (0.3 + ((i * 0.37) % 0.6));
+        const ex = RX + Math.cos(a) * r;
+        const ey = RY + Math.sin(a) * r;
+        g.moveTo(ex + 0.009, ey);
+        g.arc(ex, ey, 0.009, 0, TAU);
+      }
       g.fill();
     }
     if (tk > 0) {
@@ -478,17 +536,18 @@ const LIVE = {
     const pass = (front) => {
       const isFront = (a) => Math.sin(a) >= 0 === front;
       g.lineCap = 'round';
+      // las 18 marcas del toroide en un solo trazo por pasada (antes una orden cada una)
+      g.strokeStyle = front ? 'rgba(15,5,35,.75)' : 'rgba(2,2,10,.45)';
+      g.lineWidth = front ? 0.04 : 0.03;
+      g.beginPath();
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * TAU + spin;
         if (!isFront(a)) continue;
         const [x, y] = torusPoint(a);
-        g.strokeStyle = front ? 'rgba(15,5,35,.75)' : 'rgba(2,2,10,.45)';
-        g.lineWidth = front ? 0.04 : 0.03;
-        g.beginPath();
         g.moveTo(x * 0.92, y * 0.85);
         g.lineTo(x * 1.08, y * 1.15);
-        g.stroke();
       }
+      g.stroke();
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * TAU + spin * 0.6 + 0.35;
         if (!isFront(a)) continue;
@@ -529,13 +588,12 @@ const LIVE = {
     };
     pass(false);
     // El núcleo (y el tramo delantero del toroide que lo cruza) tapa lo de atrás
-    g.save();
-    g.beginPath();
-    g.arc(0, 0, 0.93, 0, TAU);
-    g.clip();
-    quantumCore(g, c);
-    torusHalf(g, c, false);
-    g.restore();
+    // núcleo + tramo del toroide recortados al horizonte: no cambian nunca, se hornean una
+    // vez por tamaño en pantalla (antes ~20 órdenes y varios degradados nuevos por fotograma)
+    const m = g.getTransform();
+    const u = Math.max(8, Math.round(Math.hypot(m.a, m.b) / 4) * 4);
+    const img = quantumCoreSprite(c, u);
+    g.drawImage(img, -0.95 - 1 / u, -0.95 - 1 / u, img.width / u, img.height / u);
     pass(true);
     g.globalCompositeOperation = 'lighter';
     // Anillo de fotones: arcos que giran rápido justo fuera del horizonte
@@ -1953,36 +2011,45 @@ function wardenCoreLive(g, c, t, o) {
   const breath = 0.5 + 0.5 * Math.sin(t * (dep ? 5 : 1.6));
   // iris: los álabes se abren (más hueco central) y se cierran con la respiración
   const rIn = 0.13 + breath * 0.035;
-  for (let i = 0; i < 8; i++) {
-    const a = spin + (i / 8) * TAU;
-    const sw = 0.5 + breath * 0.12;
+  // Álabes agrupados: los pares y los impares en un relleno cada uno, con un degradado
+  // RADIAL (del hueco al borde: el mismo sentido que el degradado propio de cada álabe), y
+  // todos los filos en un trazo. Antes 16 órdenes y 8 degradados nuevos por fotograma; ahora 3.
+  const sw = 0.5 + breath * 0.12;
+  for (let par = 0; par < 2; par++) {
     g.beginPath();
-    g.moveTo(Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
-    g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
-    g.lineTo(Math.cos(a + sw + 0.25) * 0.31, CY + Math.sin(a + sw + 0.25) * 0.31);
-    g.closePath();
-    const bg = g.createLinearGradient(Math.cos(a) * rIn, CY + Math.sin(a) * rIn, Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
-    bg.addColorStop(0, i % 2 ? '#3f6212' : '#4d7c0f');
-    bg.addColorStop(1, i % 2 ? '#1a2e05' : '#365314');
+    for (let i = par; i < 8; i += 2) {
+      const a = spin + (i / 8) * TAU;
+      g.moveTo(Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
+      g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
+      g.lineTo(Math.cos(a + sw + 0.25) * 0.31, CY + Math.sin(a + sw + 0.25) * 0.31);
+      g.closePath();
+    }
+    const bg = g.createRadialGradient(0, CY, rIn, 0, CY, 0.32);
+    bg.addColorStop(0, par ? '#3f6212' : '#4d7c0f');
+    bg.addColorStop(1, par ? '#1a2e05' : '#365314');
     g.fillStyle = bg;
     g.fill();
-    // filo iluminado del álabe
-    g.strokeStyle = rgba(c.glow, 0.35 + 0.3 * breath);
-    g.lineWidth = 0.01;
-    g.beginPath();
+  }
+  // filos iluminados de los álabes
+  g.strokeStyle = rgba(c.glow, 0.35 + 0.3 * breath);
+  g.lineWidth = 0.01;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = spin + (i / 8) * TAU;
     g.moveTo(Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
     g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
-    g.stroke();
   }
-  // anillo interior de marcas que gira al revés
+  g.stroke();
+  // anillo interior de marcas que gira al revés (un trazo)
   g.strokeStyle = rgba(c.b, 0.75);
   g.lineWidth = 0.014;
+  g.beginPath();
   for (let k = 0; k < 6; k++) {
     const a = -spin * 1.6 + (k / 6) * TAU;
-    g.beginPath();
+    g.moveTo(Math.cos(a) * 0.33, CY + Math.sin(a) * 0.33);
     g.arc(0, CY, 0.33, a, a + 0.32);
-    g.stroke();
   }
+  g.stroke();
   // ojo de IA: orbe que late con un brillo que mira alrededor
   const ex = Math.cos(t * 0.9) * 0.025;
   const ey = Math.sin(t * 1.3) * 0.02;

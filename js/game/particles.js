@@ -327,6 +327,7 @@ function bake(img, poly, cut, pxU, hot) {
   c.ox = x0;
   c.oy = y0;
   c.u = u;
+  c.glv = (c.glv ?? 0) + 1; // el lienzo se reutiliza: el atlas WebGL debe volver a subirlo
   return c;
 }
 
@@ -355,6 +356,117 @@ export function clearParticles() {
   }
 }
 
+// ── CAMINO WEBGL ─────────────────────────────────────────────────────────────────────
+// Las partículas eran lo más caro de los momentos de acción: cada chispa, nube, esquirla y
+// trozo era una orden de dibujo suelta (con 420 chispas permitidas, una cadena de roturas
+// llegaba a ~670 órdenes en un fotograma). Todas son imágenes del atlas o polígonos macizos,
+// así que van al lote WebGL (gl/batch.js) en unos pocos envíos; el renderer pega solo el
+// recuadro donde hay partículas, encima de la nave, como antes. Mismo orden de capas:
+// nubes → trozos → esquirlas → (aditivo) esquirlas brillantes → chispas.
+// Los anillos, los destellos del escudo de proa y los números (pocos, vectoriales o texto)
+// siguen en 2D encima: drawParticlesTop.
+const RGBA = new Map(); // color CSS → [r, g, b, a] (0..1), una vez por color
+const probe = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+function rgbaOf(col) {
+  let v = RGBA.get(col);
+  if (v) return v;
+  probe.fillStyle = '#000';
+  probe.fillStyle = col;
+  const f = probe.fillStyle; // normalizado: '#rrggbb' o 'rgba(r, g, b, a)'
+  if (f[0] === '#') v = [parseInt(f.slice(1, 3), 16) / 255, parseInt(f.slice(3, 5), 16) / 255, parseInt(f.slice(5, 7), 16) / 255, 1];
+  else {
+    const m = f.match(/[\d.]+/g).map(Number);
+    v = [m[0] / 255, m[1] / 255, m[2] / 255, m[3] ?? 1];
+  }
+  RGBA.set(col, v);
+  return v;
+}
+const SHADE_LIT = [1, 1, 1, 0.16];
+const SHADE_DARK = [0, 0, 0, 0.32];
+const EDGE = [0, 0, 0, 0.35];
+const SP = new Float32Array(32); // puntos del polígono de la esquirla ya transformados
+// Abanico de triángulos sobre los puntos SP[0..m) (m puntos), escalados `k` desde el centro
+function fan(g, m, col, k = 1, cx = 0, cy = 0) {
+  const X = (i) => cx + (SP[i * 2] - cx) * k;
+  const Y = (i) => cy + (SP[i * 2 + 1] - cy) * k;
+  for (let i = 1; i < m - 1; i++) g.tri(X(0), Y(0), X(i), Y(i), X(i + 1), Y(i + 1), col);
+}
+function shardGL(g, p, B) {
+  const k = p.life / p.max;
+  const s = p.size * (0.55 + 0.45 * k);
+  const flip = Math.cos(p.fl);
+  const sy = 0.3 + 0.7 * Math.abs(flip);
+  const c = Math.cos(p.rot);
+  const n = Math.sin(p.rot);
+  const pts = p.shape;
+  const m = Math.min(16, pts.length / 2);
+  for (let i = 0; i < m; i++) {
+    const lx = pts[i * 2] * s;
+    const ly = pts[i * 2 + 1] * s * sy;
+    SP[i * 2] = p.x + lx * c - ly * n;
+    SP[i * 2 + 1] = p.y + lx * n + ly * c;
+  }
+  grow(B, p.x, p.y, s * 1.6);
+  g.globalAlpha = Math.min(1, k * 1.6);
+  const flat = fxMul < 1 && !p.glow;
+  // contorno oscuro (en 2D era un trazo de s·0,1): el mismo polígono un poco mayor debajo
+  if (!p.glow && !flat) fan(g, m, EDGE, 1.1, p.x, p.y);
+  fan(g, m, rgbaOf(p.color));
+  if (flat) return;
+  if (p.glow) {
+    const gg = s * 0.9;
+    g.drawImage(glowDot('#ffffff'), p.x - gg * 0.5, p.y - gg * 0.5, gg, gg);
+    return;
+  }
+  // sombra / luz en la mitad del polígono (como en 2D: puntos 0..m/2)
+  const half = Math.floor(m / 2) + 1;
+  fan(g, Math.min(m, half), flip > 0 ? SHADE_LIT : SHADE_DARK);
+  if (flip > 0.9) {
+    const gg = s * 0.8 * (flip - 0.9) * 10;
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(glowDot('#ffffff'), p.x - gg, p.y - gg, gg * 2, gg * 2);
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+function grow(B, x, y, r) {
+  if (x - r < B[0]) B[0] = x - r;
+  if (y - r < B[1]) B[1] = y - r;
+  if (x + r > B[2]) B[2] = x + r;
+  if (y + r > B[3]) B[3] = y + r;
+}
+const BOX = [0, 0, 0, 0];
+// g: contexto del lote WebGL con la transformación del mundo. Devuelve la caja (mundo) que
+// ocupan las partículas, o null si no hay ninguna.
+export function drawParticlesGL(g) {
+  if (!clouds.length && !chunks.length && !shards.length && !parts.length) return null;
+  const B = BOX;
+  B[0] = B[1] = Infinity;
+  B[2] = B[3] = -Infinity;
+  g.globalCompositeOperation = 'source-over';
+  for (const c of clouds) {
+    const k = c.life / c.max;
+    const r = c.r1 + (c.r0 - c.r1) * k * k;
+    g.globalAlpha = c.a * Math.min(1, k * 1.8) * Math.min(1, (1 - k) * 8 + 0.2);
+    g.drawImage(glowDot(c.color), c.x - r, c.y - r, r * 2, r * 2);
+    grow(B, c.x, c.y, r);
+  }
+  for (const c of chunks) grow(B, c.x, c.y, c.r * 1.5);
+  if (chunks.length) drawChunks(g);
+  for (const p of shards) if (!p.glow) shardGL(g, p, B);
+  g.globalCompositeOperation = 'lighter';
+  for (const p of shards) if (p.glow) shardGL(g, p, B);
+  for (const p of parts) {
+    const a = p.life / p.max;
+    const s = p.size * (0.4 + a * 0.6);
+    g.globalAlpha = a;
+    g.drawImage(glowDot(p.color), p.x - s, p.y - s, s * 2, s * 2);
+    grow(B, p.x, p.y, s);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  return B[2] >= B[0] ? B : null;
+}
+
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
   // Nubes de gas/polvo (mezcla normal) y esquirlas sólidas
@@ -374,6 +486,12 @@ export function drawParticles(ctx, G) {
     ctx.globalAlpha = a;
     ctx.drawImage(glowDot(p.color), p.x - s, p.y - s, s * 2, s * 2);
   }
+  drawParticlesTop(ctx, G, true);
+}
+
+// Lo vectorial y el texto (anillos, escudo de proa, números): siempre en 2D, encima
+export function drawParticlesTop(ctx, G, additive = false) {
+  if (!additive) ctx.globalCompositeOperation = 'lighter';
   for (const r of rings) {
     const a = r.life / r.max;
     ctx.globalAlpha = a;

@@ -218,12 +218,15 @@ function chip(g, kind, x, y, t, col, alpha, lw) {
     g.lineCap = 'butt';
   } else if (kind === 'toxic') {
     // riesgo biológico simplificado: tres lóbulos alrededor de un anillo
+    g.beginPath(); // los tres lóbulos en un solo relleno
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * TAU - Math.PI / 2;
-      g.beginPath();
-      g.arc(x + Math.cos(a) * t * 0.42, y + Math.sin(a) * t * 0.42, t * 0.27, 0, TAU);
-      g.fill();
+      const lx = x + Math.cos(a) * t * 0.42;
+      const ly = y + Math.sin(a) * t * 0.42;
+      g.moveTo(lx + t * 0.27, ly);
+      g.arc(lx, ly, t * 0.27, 0, TAU);
     }
+    g.fill();
     g.fillStyle = INK;
     g.beginPath();
     g.arc(x, y, t * 0.2, 0, TAU);
@@ -371,12 +374,15 @@ export function drawHazardMarks(g, view, rt, lw) {
     if (lock > 0.05) {
       g.globalAlpha = lock * dim;
       g.fillStyle = acc;
+      g.beginPath(); // los dos puntos en un solo relleno
       for (let k = 0; k < 2; k++) {
         const a = Math.PI / 4 + k * Math.PI;
-        g.beginPath();
-        g.arc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, lw * 1.5, 0, TAU);
-        g.fill();
+        const px = Math.cos(a) * R * 0.62;
+        const py = Math.sin(a) * R * 0.62;
+        g.moveTo(px + lw * 1.5, py);
+        g.arc(px, py, lw * 1.5, 0, TAU);
       }
+      g.fill();
     }
     view.world();
     // símbolo: solo al aparecer el peligro o cuando la nave se le acerca
@@ -532,17 +538,26 @@ function fuse(g, d, T, rt, lw, sx, sy, R, focus) {
   // mecha: 12 segmentos que se apagan; amarillo → rojo según se consume
   const col = f > 0.6 ? '#facc15' : f > 0.3 ? '#fb923c' : T.c;
   g.lineCap = 'butt';
-  for (let i = 0; i < N; i++) {
-    const a = -Math.PI / 2 + (i / N) * TAU + 0.05;
+  // Todos los segmentos encendidos en UN trazado (contorno + color) y los apagados en otro:
+  // antes cada segmento era su propio trazo (hasta 24 órdenes por núcleo), ahora 3. Mismo dibujo.
+  const seg = (from, to) => {
     g.beginPath();
-    g.arc(d.x, d.y, R, a, a + TAU / N - 0.1);
-    if (i < lit) inked(g, col, lw * 2.2, blink);
-    else {
-      g.globalAlpha = 0.35;
-      g.strokeStyle = INK;
-      g.lineWidth = lw * 2.2;
-      g.stroke();
+    for (let i = from; i < to; i++) {
+      const a = -Math.PI / 2 + (i / N) * TAU + 0.05;
+      g.moveTo(d.x + Math.cos(a) * R, d.y + Math.sin(a) * R);
+      g.arc(d.x, d.y, R, a, a + TAU / N - 0.1);
     }
+  };
+  if (lit > 0) {
+    seg(0, lit);
+    inked(g, col, lw * 2.2, blink);
+  }
+  if (lit < N) {
+    seg(lit, N);
+    g.globalAlpha = 0.35;
+    g.strokeStyle = INK;
+    g.lineWidth = lw * 2.2;
+    g.stroke();
   }
   // radio de explosión: solo si la nave está cerca y queda poca mecha (no llena la órbita)
   const BR = B.unstable.r;

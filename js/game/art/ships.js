@@ -2227,12 +2227,7 @@ export function quantumCore(g, c) {
 //  SERAPH ASCENDANT · entidad astral: núcleo-gema, armadura, seis alas de plumas y halo
 // =====================================================================================
 // Ala: hoja curva de luz con plumas primarias en abanico que caen desde su borde
-function wing(g, c, s, i, flap = 0, shine = -1) {
-  const a = -0.6 + i * 0.48 + flap;
-  const L = 2.2 - i * 0.38;
-  g.save();
-  g.scale(s, 1);
-  g.rotate(a);
+function wingBody(g, c, L) {
   // Plumas (de la punta hacia dentro, para que las interiores queden encima)
   const n = 6;
   for (let k = n - 1; k >= 0; k--) {
@@ -2266,6 +2261,42 @@ function wing(g, c, s, i, flap = 0, shine = -1) {
   g.moveTo(0.35, 0.04);
   g.quadraticCurveTo(L * 0.5, -0.34, L * 0.97, -0.1);
   g.stroke();
+}
+// Alas en vivo horneadas: cada ala (forma fija) se dibuja UNA vez por tamaño en pantalla y
+// se pega girada con el aleteo. Antes eran ~15 órdenes y 7 degradados nuevos por ala y
+// fotograma (6 alas: ~90 órdenes); ahora 1 por ala (+ el destello, que sigue en vivo).
+const WING = new Map();
+const WX0 = 0;
+const WY0 = -0.55;
+const WY1 = 0.8;
+function wingSprite(c, i, L, u) {
+  const key = `${c.a}${c.b}${i}:${u}`;
+  let cv = WING.get(key);
+  if (cv) return cv;
+  const x1 = L + 0.7;
+  cv = document.createElement('canvas');
+  cv.width = Math.ceil((x1 - WX0) * u) + 2;
+  cv.height = Math.ceil((WY1 - WY0) * u) + 2;
+  const g = cv.getContext('2d');
+  g.setTransform(u, 0, 0, u, -WX0 * u + 1, -WY0 * u + 1);
+  wingBody(g, c, L);
+  if (WING.size > 36) WING.clear();
+  WING.set(key, cv);
+  return cv;
+}
+function wing(g, c, s, i, flap = 0, shine = -1, live = false) {
+  const a = -0.6 + i * 0.48 + flap;
+  const L = 2.2 - i * 0.38;
+  g.save();
+  g.scale(s, 1);
+  g.rotate(a);
+  if (live) {
+    const m = g.getTransform();
+    const u = Math.max(8, Math.round(Math.hypot(m.a, m.b) / 4) * 4); // px por unidad
+    const img = wingSprite(c, i, L, u);
+    const k = 1 / u;
+    g.drawImage(img, WX0 - k, WY0 - k, img.width * k, img.height * k);
+  } else wingBody(g, c, L);
   // Destello que recorre el borde de ataque (solo en vivo)
   if (shine >= 0 && shine <= 1) {
     const u = shine;
@@ -2293,7 +2324,7 @@ export function seraphWings(g, c, t = null, boost = 0) {
       }
       const flap = Math.sin(t * (1.6 + boost * 2) - i * 0.55) * (0.05 + i * 0.025) * (1 + boost);
       const sh = ((t * 0.45 + i * 0.22) % 1.6) - 0.1;
-      wing(g, c, s, i, flap, sh);
+      wing(g, c, s, i, flap, sh, true);
     }
   }
 }

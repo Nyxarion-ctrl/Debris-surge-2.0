@@ -38,23 +38,131 @@ export function flightHiss(n, dt, x = 0) {
   emit('abilityFx', { kind: 'mflight', n, x });
 }
 
-// Estela: núcleo caliente que se enfría a humo gris
+// Estela: núcleo caliente que se enfría a humo gris. Antes era un trazo por tramo (13 por
+// misil); ahora 5 tramos de estilo uniforme (núcleo, llama viva, llama, humo, humo ancho),
+// cada uno UN trazo con el brillo y el grosor medios de sus tramos: misma lectura, la
+// andanada del Titan pasa de cientos de órdenes a unas decenas.
+const MBANDS = [[2, 6], [6, 8], [8, 12], [12, 20], [20, 999]];
 export function drawTrail(ctx, tr, lw, flame) {
-  for (let i = 2; i < tr.length; i += 2) {
-    const k = 1 - i / tr.length;
-    ctx.globalAlpha = (i < 8 ? 0.7 : 0.35) * k;
-    ctx.strokeStyle = i < 6 ? '#fff7ed' : i < 12 ? flame : 'rgba(168,162,158,1)';
-    ctx.lineWidth = lw * (i < 6 ? 1.2 : 1 + (1 - k) * 3.2);
+  const n = tr.length;
+  if (n < 4) return;
+  for (const [i0, i1raw] of MBANDS) {
+    const i1 = Math.min(i1raw, n);
+    if (i0 >= i1) break;
+    // tramo representativo (centro de la banda) para color, brillo y grosor
+    let im = Math.round((i0 + i1 - 2) / 4) * 2;
+    if (im < i0) im = i0;
+    const k = 1 - im / n;
+    ctx.globalAlpha = (im < 8 ? 0.7 : 0.35) * k;
+    ctx.strokeStyle = im < 6 ? '#fff7ed' : im < 12 ? flame : 'rgba(168,162,158,1)';
+    ctx.lineWidth = lw * (im < 6 ? 1.2 : 1 + (1 - k) * 3.2);
     ctx.beginPath();
-    ctx.moveTo(tr[i - 2], tr[i - 1]);
-    ctx.lineTo(tr[i], tr[i + 1]);
+    ctx.moveTo(tr[i0 - 2], tr[i0 - 1]);
+    for (let i = i0; i < i1; i += 2) ctx.lineTo(tr[i], tr[i + 1]);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
 }
 
+// Trazos por bandas para cualquier estela de proyectil (carga orbital): `style(f)` fija el
+// color, el brillo y el grosor para la frescura f (1 = cabeza → 0 = cola); cada banda es un
+// trazo. bands = cuántas bandas (3 por defecto) en vez de un trazo por tramo.
+export function bandTrail(ctx, tr, bands, style) {
+  const n = tr.length;
+  if (n < 4) return;
+  const seg = (n - 2) / 2; // tramos
+  const per = Math.max(1, Math.ceil(seg / bands));
+  for (let b = 0; b * per < seg; b++) {
+    const s0 = b * per;
+    const s1 = Math.min(seg, s0 + per);
+    const im = 2 + ((s0 + s1 - 1) / 2) * 2; // índice medio
+    style(1 - im / n, im);
+    ctx.beginPath();
+    ctx.moveTo(tr[s0 * 2], tr[s0 * 2 + 1]);
+    for (let i = s0 + 1; i <= s1; i++) ctx.lineTo(tr[i * 2], tr[i * 2 + 1]);
+    ctx.stroke();
+  }
+}
+
 // Modelo: ojiva con sensor, cuerpo dorado con banda, aletas en cruz, tobera y llama que
 // parpadea. s = semilongitud; lit = motor encendido; seed desfasa el parpadeo.
+// El cuerpo (aletas, tobera, cuerpo con degradado, banda, ojiva y sensor) se hornea UNA vez
+// por color y tamaño en pantalla y se pega con una sola orden; la llama (que parpadea) va
+// encima como imagen estirada. 3 órdenes por misil en vez de ~10 (y sin crear un degradado
+// nuevo por misil y fotograma).
+const BODY = new Map();
+const FLAME = new Map();
+const BX0 = -1.2;
+const BX1 = 1.35;
+const BY = 0.7;
+function bodySprite(c, px) {
+  const key = c.a + px;
+  let cv = BODY.get(key);
+  if (cv) return cv;
+  const u = px; // px por unidad de s
+  cv = document.createElement('canvas');
+  cv.width = Math.ceil((BX1 - BX0) * u) + 2;
+  cv.height = Math.ceil(BY * 2 * u) + 2;
+  const g = cv.getContext('2d');
+  g.setTransform(u, 0, 0, u, -BX0 * u + 1, BY * u + 1);
+  g.fillStyle = '#57534e';
+  g.beginPath();
+  g.moveTo(-0.55, -0.26);
+  g.lineTo(-1.15, -0.66);
+  g.lineTo(-1.02, -0.26);
+  g.moveTo(-0.55, 0.26);
+  g.lineTo(-1.15, 0.66);
+  g.lineTo(-1.02, 0.26);
+  g.fill();
+  g.fillStyle = '#78716c';
+  g.fillRect(0.25, -0.38, 0.2, 0.76);
+  g.fillStyle = '#292524';
+  g.fillRect(-1.12, -0.2, 0.16, 0.4);
+  const bg = g.createLinearGradient(0, -0.28, 0, 0.28);
+  bg.addColorStop(0, '#fef3c7');
+  bg.addColorStop(0.45, c.a);
+  bg.addColorStop(1, '#78350f');
+  g.fillStyle = bg;
+  g.fillRect(-0.98, -0.26, 1.55, 0.52);
+  g.fillStyle = 'rgba(28,25,23,.75)';
+  g.fillRect(-0.2, -0.26, 0.1, 0.52);
+  g.fillStyle = '#dc2626';
+  g.beginPath();
+  g.moveTo(0.57, -0.26);
+  g.quadraticCurveTo(1.3, 0, 0.57, 0.26);
+  g.fill();
+  g.fillStyle = '#fecaca';
+  g.fillRect(0.95, -0.05, 0.12, 0.1);
+  if (BODY.size > 24) BODY.clear();
+  BODY.set(key, cv);
+  return cv;
+}
+// Llama (dos lenguas: color y núcleo claro), de la tobera hacia atrás; se estira con el
+// parpadeo. Horneada a 64×24 px por color.
+function flameSprite(col) {
+  let cv = FLAME.get(col);
+  if (cv) return cv;
+  cv = document.createElement('canvas');
+  cv.width = 64;
+  cv.height = 24;
+  const g = cv.getContext('2d');
+  // x: 0 = punta (2,6 s detrás), 64 = tobera (1,05 s); y: ±0,24 s → ±12 px
+  const X = (v) => ((2.6 - v) / (2.6 - 1.05)) * 64;
+  g.fillStyle = col;
+  g.beginPath();
+  g.moveTo(X(1.05), 0);
+  g.lineTo(X(2.6), 12);
+  g.lineTo(X(1.05), 24);
+  g.fill();
+  g.fillStyle = '#fff7ed';
+  g.beginPath();
+  g.moveTo(X(1.05), 12 - 7);
+  g.lineTo(X(1.7), 12);
+  g.lineTo(X(1.05), 12 + 7);
+  g.fill();
+  FLAME.set(col, cv);
+  return cv;
+}
 export function drawMissile(ctx, x, y, a, s, c, rt, seed = 0, lit = true) {
   ctx.save();
   ctx.translate(x, y);
@@ -65,53 +173,17 @@ export function drawMissile(ctx, x, y, a, s, c, rt, seed = 0, lit = true) {
     ctx.globalAlpha = 0.85;
     const g = s * 2.8 * fl;
     ctx.drawImage(glowDot(c.flame), -s * 1.6 - g, -g, g * 2, g * 2);
-    ctx.fillStyle = c.flame;
-    ctx.beginPath();
-    ctx.moveTo(-s * 1.05, -s * 0.24);
-    ctx.lineTo(-s * (2.6 * fl), 0);
-    ctx.lineTo(-s * 1.05, s * 0.24);
-    ctx.fill();
-    ctx.fillStyle = '#fff7ed';
-    ctx.beginPath();
-    ctx.moveTo(-s * 1.05, -s * 0.14);
-    ctx.lineTo(-s * (1.7 * fl), 0);
-    ctx.lineTo(-s * 1.05, s * 0.14);
-    ctx.fill();
+    const L = s * Math.max(0.2, 2.6 * fl - 1.05);
+    ctx.drawImage(flameSprite(c.flame), -s * 1.05 - L, -s * 0.24, L, s * 0.48);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
-  // aletas traseras y canards
-  ctx.fillStyle = '#57534e';
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.55, -s * 0.26);
-  ctx.lineTo(-s * 1.15, -s * 0.66);
-  ctx.lineTo(-s * 1.02, -s * 0.26);
-  ctx.moveTo(-s * 0.55, s * 0.26);
-  ctx.lineTo(-s * 1.15, s * 0.66);
-  ctx.lineTo(-s * 1.02, s * 0.26);
-  ctx.fill();
-  ctx.fillStyle = '#78716c';
-  ctx.fillRect(s * 0.25, -s * 0.38, s * 0.2, s * 0.76);
-  // tobera
-  ctx.fillStyle = '#292524';
-  ctx.fillRect(-s * 1.12, -s * 0.2, s * 0.16, s * 0.4);
-  // cuerpo
-  const bg = ctx.createLinearGradient(0, -s * 0.28, 0, s * 0.28);
-  bg.addColorStop(0, '#fef3c7');
-  bg.addColorStop(0.45, c.a);
-  bg.addColorStop(1, '#78350f');
-  ctx.fillStyle = bg;
-  ctx.fillRect(-s * 0.98, -s * 0.26, s * 1.55, s * 0.52);
-  ctx.fillStyle = 'rgba(28,25,23,.75)';
-  ctx.fillRect(-s * 0.2, -s * 0.26, s * 0.1, s * 0.52);
-  // ojiva roja con sensor
-  ctx.fillStyle = '#dc2626';
-  ctx.beginPath();
-  ctx.moveTo(s * 0.57, -s * 0.26);
-  ctx.quadraticCurveTo(s * 1.3, 0, s * 0.57, s * 0.26);
-  ctx.fill();
-  ctx.fillStyle = '#fecaca';
-  ctx.fillRect(s * 0.95, -s * 0.05, s * 0.12, s * 0.1);
+  // cuerpo horneado al tamaño en pantalla (px por unidad de s, redondeado)
+  const m = ctx.getTransform();
+  const px = Math.max(6, Math.round((Math.hypot(m.a, m.b) * s) / 2) * 2);
+  const img = bodySprite(c, px);
+  const k = 1 / px;
+  ctx.drawImage(img, (BX0 - k) * s, (-BY - k) * s, img.width * k * s, img.height * k * s);
   ctx.restore();
 }
 

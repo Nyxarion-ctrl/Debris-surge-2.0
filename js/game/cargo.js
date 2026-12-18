@@ -26,7 +26,7 @@ import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow } from
 import { assistOn, pickTarget } from './aim.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
 import { spawnDrone, updateHive, drawHive } from './cargo/warden.js';
-import { steer, smoke, flightHiss, drawTrail, drawMissile } from './missile.js';
+import { steer, smoke, flightHiss, drawTrail, drawMissile, bandTrail } from './missile.js';
 
 // Parámetros de cada unidad (cap = piezas máximas · w = cuánto pesa la carga llena)
 export const CARGO = {
@@ -653,16 +653,14 @@ export function drawCargo(ctx, rt, lw, k) {
       drawMissile(ctx, sh.x, sh.y, Math.atan2(sh.vy, sh.vx), 0.0085, c, rt, sh.seed ?? 0);
       continue;
     }
-    for (let i = 2; i < tr.length; i += 2) {
-      const f = 1 - i / tr.length;
-      ctx.globalAlpha = (sh.kind === 'scrap' ? 0.35 : 0.7) * f;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw * (sh.kind === 'slug' || sh.kind === 'beam' ? 2.6 : 1.6) * f + lw * 0.3;
-      ctx.beginPath();
-      ctx.moveTo(tr[i - 2], tr[i - 1]);
-      ctx.lineTo(tr[i], tr[i + 1]);
-      ctx.stroke();
-    }
+    // estela en 3 bandas (un trazo cada una) en vez de un trazo por tramo (hasta 8)
+    ctx.strokeStyle = col;
+    const ba = sh.kind === 'scrap' ? 0.35 : 0.7;
+    const bw = sh.kind === 'slug' || sh.kind === 'beam' ? 2.6 : 1.6;
+    bandTrail(ctx, tr, 3, (f) => {
+      ctx.globalAlpha = ba * f;
+      ctx.lineWidth = lw * bw * f + lw * 0.3;
+    });
     ctx.globalCompositeOperation = 'lighter';
     glow(ctx, col, sh.x, sh.y, sh.kind === 'missile' ? 0.016 : 0.011, 0.9);
     ctx.globalCompositeOperation = 'source-over';

@@ -77,12 +77,15 @@ export function drawPowerupMarks(g, view, rt, lw) {
     g.lineWidth = lw * (1 + near * 0.5);
     g.stroke();
     g.fillStyle = '#ffffff';
+    g.beginPath(); // los tres satélites en un solo relleno
     for (let k = 0; k < 3; k++) {
       const a = rot + (k * TAU) / 3 + 1.25;
-      g.beginPath();
-      g.arc(d.x + Math.cos(a) * R, d.y + Math.sin(a) * R, lw * 1.5, 0, TAU);
-      g.fill();
+      const px = d.x + Math.cos(a) * R;
+      const py = d.y + Math.sin(a) * R;
+      g.moveTo(px + lw * 1.5, py);
+      g.arc(px, py, lw * 1.5, 0, TAU);
     }
+    g.fill();
 
     // 3) chincheta con «+» encima (siempre derecha): al aparecer o al acercarse la nave
     const fresh = Math.max(0, 1 - (rt - d.pmT) / PIN_NEW);

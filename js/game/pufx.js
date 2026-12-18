@@ -91,19 +91,25 @@ function drawField(ctx, s, rt, lw, m) {
   const d = ease(deploy(m));
   const c = COL.field;
   ctx.strokeStyle = c;
+  // las tres bobinas exteriores en un trazo y las tres interiores en otro (antes 6 trazos)
+  ctx.globalAlpha = 0.55 * d;
+  ctx.lineWidth = lw * 3;
+  ctx.beginPath();
   for (let i = 0; i < 3; i++) {
     const a = rt * 1.2 + (i * TAU) / 3;
-    ctx.globalAlpha = 0.55 * d;
-    ctx.lineWidth = lw * 3;
-    ctx.beginPath();
+    ctx.moveTo(s.x + Math.cos(a) * fr * d, s.y + Math.sin(a) * fr * d);
     ctx.arc(s.x, s.y, fr * d, a, a + 0.5);
-    ctx.stroke();
-    ctx.globalAlpha = 0.25 * d;
-    ctx.lineWidth = lw * 1.2;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, fr * 0.9 * d, -a, -a + 0.35);
-    ctx.stroke();
   }
+  ctx.stroke();
+  ctx.globalAlpha = 0.25 * d;
+  ctx.lineWidth = lw * 1.2;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = rt * 1.2 + (i * TAU) / 3;
+    ctx.moveTo(s.x + Math.cos(-a) * fr * 0.9 * d, s.y + Math.sin(-a) * fr * 0.9 * d);
+    ctx.arc(s.x, s.y, fr * 0.9 * d, -a, -a + 0.35);
+  }
+  ctx.stroke();
   // motas atraídas: entran desde el borde girando hacia la nave
   for (let i = 0; i < 12; i++) {
     const p = (rt * 0.55 + hash(i)) % 1;
@@ -138,23 +144,39 @@ function drawShield(ctx, s, Rs, rt, lw, m) {
   const h = R * 0.36;
   ctx.strokeStyle = c;
   ctx.lineWidth = lw;
-  for (let q = -3; q <= 3; q++) {
-    for (let r = -3; r <= 3; r++) {
-      const cx = s.x + h * 1.5 * q;
-      const cy = s.y + h * Math.sqrt(3) * (r + q / 2);
-      const dist = Math.hypot(cx - s.x, cy - s.y) / R;
-      if (dist > 1.1) continue;
-      // las celdas del borde se ven más (curvatura) y una ola de brillo las recorre
-      const wave = 0.5 + 0.5 * Math.sin(rt * 3 - dist * 5 + q);
-      ctx.globalAlpha = d * (0.08 + dist * 0.22 + wave * 0.12);
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU;
-        ctx.lineTo(cx + Math.cos(a) * h * 0.92, cy + Math.sin(a) * h * 0.92);
+  // Las celdas se agrupan en 4 niveles de brillo y cada nivel es UN trazo (antes un trazo
+  // por celda, ~37). El brillo de cada celda (borde más visible + ola) se redondea al nivel
+  // más cercano: a simple vista es el mismo escudo.
+  const LV = 4;
+  const lo = 0.08;
+  const hi = 0.08 + 1.1 * 0.22 + 0.12;
+  for (let L = 0; L < LV; L++) {
+    let any = false;
+    ctx.beginPath();
+    for (let q = -3; q <= 3; q++) {
+      for (let r = -3; r <= 3; r++) {
+        const cx = s.x + h * 1.5 * q;
+        const cy = s.y + h * Math.sqrt(3) * (r + q / 2);
+        const dist = Math.hypot(cx - s.x, cy - s.y) / R;
+        if (dist > 1.1) continue;
+        // las celdas del borde se ven más (curvatura) y una ola de brillo las recorre
+        const wave = 0.5 + 0.5 * Math.sin(rt * 3 - dist * 5 + q);
+        const al = 0.08 + dist * 0.22 + wave * 0.12;
+        if (Math.min(LV - 1, Math.floor(((al - lo) / (hi - lo)) * LV)) !== L) continue;
+        any = true;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          const x = cx + Math.cos(a) * h * 0.92;
+          const y = cy + Math.sin(a) * h * 0.92;
+          if (i) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        ctx.closePath();
       }
-      ctx.closePath();
-      ctx.stroke();
     }
+    if (!any) continue;
+    ctx.globalAlpha = d * (lo + ((L + 0.5) / LV) * (hi - lo));
+    ctx.stroke();
   }
   ctx.restore();
   // contorno y brillo que gira
@@ -198,11 +220,11 @@ function drawOver(ctx, s, Rs, rt, lw, m) {
   const f = Math.floor(rt * 12);
   ctx.strokeStyle = '#fef9c3';
   ctx.lineWidth = lw * 1.4;
+  ctx.globalAlpha = 0.9 * d;
+  ctx.beginPath(); // los tres rayos en un solo trazo
   for (let i = 0; i < 3; i++) {
     if (hash(f * 3 + i) < 0.35) continue;
     const a0 = hash(f * 7 + i * 13) * TAU;
-    ctx.globalAlpha = 0.9 * d;
-    ctx.beginPath();
     for (let k = 0; k <= 5; k++) {
       const a = a0 + k * 0.12;
       const r = er * (1 + (hash(f + i * 5 + k) - 0.5) * 0.35);
@@ -211,8 +233,8 @@ function drawOver(ctx, s, Rs, rt, lw, m) {
       if (k) ctx.lineTo(x, y);
       else ctx.moveTo(x, y);
     }
-    ctx.stroke();
   }
+  ctx.stroke();
   // chispas que saltan del anillo
   for (let i = 0; i < 6; i++) {
     const p = (rt * 1.8 + hash(i)) % 1;
