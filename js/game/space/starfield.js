@@ -494,7 +494,13 @@ function drawHeroes(ctx, G, rt, menuMix) {
   for (const s of heroes) {
     const x = ((((s.x * W + P.x) % W) + W) % W) * d;
     const y = ((((s.y * H + P.y) % H) + H) % H) * d;
-    let b = 0.94 + 0.06 * Math.sin(rt * 0.35 + s.ph);
+    // Titileo (centelleo atmosférico): cada estrella a su ritmo (0,5–1,4 Hz según su fase),
+    // con un temblor rápido encima y, de vez en cuando, un destello más fuerte. Solo cambia el
+    // brillo: cuesta lo mismo que antes y el cielo se ve vivo.
+    const f = 0.5 + ((s.ph * 7.3) % 0.9);
+    let b = 0.8 + 0.14 * Math.sin(rt * f * TAU + s.ph) + 0.06 * Math.sin(rt * 7.1 + s.ph * 3);
+    const g = Math.sin(rt * 0.23 + s.ph * 5.1);
+    if (g > 0.96) b += (g - 0.96) * 6; // destello ocasional
     if (s.varP) b *= 0.78 + 0.22 * Math.sin((rt / s.varP) * TAU + s.ph);
     const fs = s.size * d * (0.92 + 0.08 * b);
     ctx.globalAlpha = Math.min(1, (0.7 + 0.3 * s.m) * b);

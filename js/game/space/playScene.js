@@ -622,16 +622,17 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const a = alpha * ALPHA;
-  // Quietos si el jugador apagó las animaciones de fondo, en calidad Ligera sin hilo de
-  // planetas, y SIEMPRE en celular y tableta durante la partida: son decorado lejano (su giro
-  // de 1,2°/s no se percibe jugando) y repintarlos ocupaba el hilo de planetas y la GPU del
-  // móvil sin parar (ver planets.js · drawBodyAsync). En el menú sí giran.
-  const frozen = G.touch || G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
+  // Quietos si el jugador apagó las animaciones de fondo o en calidad Ligera sin hilo de
+  // planetas. Los PLANETAS además van quietos siempre en celular y tableta (cada uno en su
+  // mejor vista, planets.js · DEFS.view): repintarlos girando ocupaba el hilo de planetas y la
+  // GPU del móvil sin parar. La estación y las estrellas siguen animadas.
+  const frozen = G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
+  const still = frozen || G.touch; // los PLANETAS van quietos en táctil; la estación sigue animada
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
   for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];
     const [px, py] = par(p.depth);
-    drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a * (p.a ?? 1), rt, frozen);
+    drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a * (p.a ?? 1), rt, still);
   }
   const st = lay.station;
   const [sx, sy] = par(st.depth);

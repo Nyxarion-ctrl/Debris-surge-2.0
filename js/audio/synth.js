@@ -44,8 +44,9 @@ function driveCurve(k) {
 }
 
 export function voice(dest, t, p) {
-  const ctx = A.ctx;
+  const ctx = dest?.context ?? A.ctx; // también sirve para grabar en un OfflineAudioContext
   if (!ctx) return;
+  const low = A.low && !p.full; // full: síntesis completa aunque sea táctil (notas grabadas)
   const f = p.f ?? hz(p.n ?? 60);
   const a = p.a ?? 0.003;
   const d = p.d ?? 0.2;
@@ -119,7 +120,7 @@ export function voice(dest, t, p) {
   // En táctil el soplo de aire se omite: son 3 nodos por nota y el hilo de audio del
   // celular ya va justo. El brillo lo sostienen los charles, los metales y el ensanchador,
   // que son compartidos y no cuestan por nota.
-  if (p.air && p.wave !== 'noise' && !A.low) {
+  if (p.air && p.wave !== 'noise' && !low) {
     const [av, ahz] = p.air;
     const ns = ctx.createBufferSource();
     ns.buffer = A.noise;
@@ -148,7 +149,7 @@ export function voice(dest, t, p) {
   // se nota en notas que suenan un rato (pads, bajos, melodías); en un arpegio de 90 ms no
   // se oye la diferencia y se paga en cada nota, así que ahí se usa una sola voz.
   let [nv, cents] = p.uni ?? [1, 0];
-  if (A.low && nv > 1) {
+  if (low && nv > 1) {
     if (!s && d < 0.16) nv = 1;
     else {
       cents *= 0.8;
@@ -167,7 +168,7 @@ export function voice(dest, t, p) {
       o.frequency.exponentialRampToValueAtTime(f, t + (p.glt ?? 0.07));
     }
     if (nv > 1) o.detune.value = (i / (nv - 1) - 0.5) * 2 * cents;
-    if (p.vib && !A.low) {
+    if (p.vib && !low) {
       const l = ctx.createOscillator();
       const lg = ctx.createGain();
       l.frequency.value = p.vib[0];
@@ -190,7 +191,7 @@ export function voice(dest, t, p) {
     // Apertura estéreo: las voces del unísono se reparten entre los dos altavoces en vez
     // de salir todas del centro. Es el cambio que más ensancha el sonido.
     // Igual con la apertura por voz: en táctil basta el ensanchador compartido
-    const sp = A.low ? 0 : (p.spread ?? 0);
+    const sp = low ? 0 : (p.spread ?? 0);
     const g = nv > 1 ? ctx.createGain() : null;
     if (g) {
       g.gain.value = 1 / Math.sqrt(nv);
@@ -203,4 +204,84 @@ export function voice(dest, t, p) {
     o.start(t);
     o.stop(stop);
   }
+}
+
+// ═══ NOTAS GRABADAS (música) ═══════════════════════════════════════════════════════════
+// La música es generativa (acordes, arpegios, chispas al azar…) pero su vocabulario de
+// notas es finito: cada combinación de timbre + altura + duración se sintetiza UNA vez en
+// un OfflineAudioContext y luego se reproduce la grabación. Sintetizar en vivo costaba
+// 5–10 nodos de audio por nota (osciladores, filtros, LFOs, ruido) creados en el hilo
+// principal y procesados en tiempo real por el hilo de audio: en un móvil, con la acción
+// de la partida, el hilo de audio no daba abasto y la música se congelaba o se cortaba.
+// La grabación son 2–3 nodos (fuente, volumen y, si hace falta, panorama). En táctil además
+// se graba con la síntesis COMPLETA (soplo de aire, unísono, vibrato, apertura estéreo), que
+// en vivo se recortaba para no saturar. La primera vez que aparece una nota suena en vivo
+// mientras se graba en segundo plano.
+const NOTES = new Map(); // clave → AudioBuffer (null mientras se graba)
+const NOTE_MAX_S = 2.5; // notas más largas: siempre en vivo
+const NOTE_BUDGET_S = 40; // segundos de audio guardados como máximo (memoria acotada)
+let noteSecs = 0;
+let rendering = 0;
+const queue = [];
+const noteLen = (p) => {
+  const a = p.a ?? 0.003;
+  const d = p.d ?? 0.2;
+  return p.s ? a + Math.max(p.dur ?? 0, a + d) + (p.r ?? 0.08) : a + d;
+};
+const keyOf = (p) => {
+  let k = '';
+  for (const n in p) if (n !== 'vol' && n !== 'pan') k += `${n}=${typeof p[n] === 'number' ? Math.round(p[n] * 1e4) / 1e4 : JSON.stringify(p[n])};`;
+  return k;
+};
+function pump() {
+  if (rendering || !queue.length || typeof OfflineAudioContext === 'undefined') return;
+  const [key, p] = queue.shift();
+  const len = noteLen(p) + 0.12;
+  const sr = A.ctx.sampleRate;
+  let off;
+  try {
+    off = new OfflineAudioContext(2, Math.ceil(len * sr), sr);
+  } catch {
+    NOTES.delete(key);
+    return;
+  }
+  rendering = 1;
+  voice(off.destination, 0, { ...p, vol: 1, pan: 0, full: true });
+  off
+    .startRendering()
+    .then((buf) => {
+      NOTES.set(key, buf);
+      noteSecs += buf.duration;
+    })
+    .catch(() => NOTES.delete(key))
+    .finally(() => {
+      rendering = 0;
+      setTimeout(pump, 0);
+    });
+}
+export function cachedVoice(dest, t, p) {
+  const ctx = A.ctx;
+  if (!ctx || typeof OfflineAudioContext === 'undefined' || noteLen(p) > NOTE_MAX_S) return voice(dest, t, p);
+  const key = keyOf(p);
+  const buf = NOTES.get(key);
+  if (!buf) {
+    // aún no grabada: suena en vivo y se encola su grabación (una sola vez)
+    if (!NOTES.has(key) && noteSecs < NOTE_BUDGET_S) {
+      NOTES.set(key, null);
+      queue.push([key, p]);
+      pump();
+    }
+    return voice(dest, t, p);
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.value = p.vol ?? 0.2;
+  src.connect(g);
+  if (p.pan) {
+    const pn = ctx.createStereoPanner();
+    pn.pan.value = Math.max(-1, Math.min(1, p.pan));
+    g.connect(pn).connect(dest);
+  } else g.connect(dest);
+  src.start(t);
 }

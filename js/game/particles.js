@@ -34,6 +34,14 @@ export const setParticleCap = (n) => {
 };
 // Más chispas por explosión en Ultra y menos en Ligera (solo lo visual)
 let fxMul = 1;
+// Tamaño de lo que sueltan los meteoros y tóxicos al romperse (esquirlas, chispas, perdigones,
+// gotas): en táctil la pantalla es pequeña y se perdían; en PC algo más grandes también.
+// Solo cambia el dibujo, no el alcance de daño. setFxSize lo activa mientras se crean.
+let fxSize = 1;
+export const hzVis = () => (G?.touch ? 1.6 : 1.2);
+export function setFxSize(k) {
+  fxSize = k;
+}
 export const setParticleDensity = (k) => { fxMul = k; };
 
 // Formas de esquirla en radio 1 (x, y alternados)
@@ -64,7 +72,7 @@ export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false
   p.fl = rand(0, TAU); p.fs = rand(4, 11);
   // las rocas usan una de tres siluetas para que no se repitan
   const sh = shape === 'rock' ? ['rock', 'rock2', 'rock3'][(Math.random() * 3) | 0] : shape;
-  p.size = size; p.color = color; p.shape = SHAPES[sh] ?? SHAPES.tri;
+  p.size = size * fxSize; p.color = color; p.shape = SHAPES[sh] ?? SHAPES.tri;
   p.life = p.max = life * rand(0.75, 1.15); p.glow = glow;
   shards.push(p);
 }
@@ -88,7 +96,7 @@ export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, di
     p.vx = Math.cos(a) * v + dirX;
     p.vy = Math.sin(a) * v + dirY;
     p.life = p.max = life * rand(0.6, 1);
-    p.size = size * rand(0.6, 1.4);
+    p.size = size * rand(0.6, 1.4) * (1 + (fxSize - 1) * 0.5); // chispas: la mitad (se suman en brillo)
     p.color = color;
     parts.push(p);
   }

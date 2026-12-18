@@ -18,7 +18,7 @@
 //   sludge goterones de lodo pesado · rtg ondas de radiación · rod campo radiactivo
 import { BALANCE as B } from '../config/balance.js';
 import { emit, on } from '../core/events.js';
-import { burst, ring, cloud, shard, chunkify } from './particles.js';
+import { burst, ring, cloud, shard, chunkify, setFxSize, hzVis } from './particles.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
@@ -127,7 +127,16 @@ export function initHazard(game, d, inRing) {
 }
 
 // ─── Simulación ─────────────────────────────────────────────────────────────────────
+// todo lo que sueltan los peligros se dibuja a su tamaño visible (particles.hzVis)
 export function updateHazardFx(dt) {
+  setFxSize(hzVis());
+  try {
+    updateHazardFx0(dt);
+  } finally {
+    setFxSize(1);
+  }
+}
+function updateHazardFx0(dt) {
   if (!G) return;
   const t = G.t;
   for (const d of G.debris) {
@@ -237,6 +246,14 @@ function detonate(d) {
 
 // Destrucción: arranca la activación (atPlanet: chocó contra el planeta)
 function destroyed(d, atPlanet = false) {
+  setFxSize(hzVis());
+  try {
+    destroyed0(d, atPlanet);
+  } finally {
+    setFxSize(1);
+  }
+}
+function destroyed0(d, atPlanet) {
   if (d.type?.group === 'toxic' && !d.spent && TOX_SP[d.type.id]) return toxicDestroyed(d, atPlanet);
   if (d.type?.group === 'meteor' && !d.special && !d.spent && !atPlanet && !d.fragment) {
     d.spent = true;
@@ -584,12 +601,8 @@ function meteorEffect(d) {
     case 'h_comet': {
       const R = 0.13;
       for (const o of G.debris) {
-        if (o === d || o.dead || o.state !== 'orbit' || o.type.id === 'hulk') continue;
-        if (Math.hypot(o.x - x, o.y - y) < R) {
-          o.iceT = 1.8;
-          o.vx *= 0.15;
-          o.vy *= 0.15;
-        }
+        if (o === d || o.dead || (o.state !== 'orbit' && o.state !== 'incoming') || o.type.id === 'hulk') continue;
+        if (Math.hypot(o.x - x, o.y - y) < R) o.iceT = 1.8; // a cámara lenta (orbital.js)
       }
       ring(x, y, '#e0f2fe', 0.01, R / 0.35, 0.35, 0.005);
       shoveShip(x, y, R, 0.5);
@@ -702,18 +715,13 @@ function updateMeteorFx(dt) {
     }
   }
   if (SOOT.length) for (let i = SOOT.length - 1; i >= 0; i--) if (SOOT[i].t >= SOOT[i].life) SOOT.splice(i, 1);
-  // piezas congeladas por la escarcha del cometa: casi quietas mientras dura
+  // piezas heladas (cometa / refrigerante): orbital.js las mueve a cámara lenta mientras
+  // dura la escarcha. Antes se frenaba su velocidad, pero los choques y el anillo se la
+  // devolvían al instante y no se notaba
   for (const o of G.debris) {
     if (!(o.iceT > 0)) continue;
-    if (o.dead) {
-      o.iceT = 0;
-      continue;
-    }
-    o.iceT -= dt;
-    const f = Math.exp(-6 * dt);
-    o.vx *= f;
-    o.vy *= f;
-    o.held = true; // el anillo no lo arrastra mientras está helado
+    if (o.dead) o.iceT = 0;
+    else o.iceT -= dt;
   }
 }
 
@@ -743,21 +751,23 @@ function drawMeteorFx2(ctx, rt, lw) {
     });
   }
   // perdigones: roca sombreada (o cristal / lava incandescente) que gira, con estela
+  const pv = hzVis(); // tamaño visible (el alcance de daño sigue siendo p.r)
   for (const p of PELLETS) {
     const fade = Math.min(1, (p.life - p.t) * 3);
     const [cl, cd] = PEL[p.k];
+    const pr = p.r * pv;
     const hot = p.k === 'lava' || p.k === 'crystal';
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = fade * (hot ? 0.6 : 0.25);
     ctx.strokeStyle = cd;
-    ctx.lineWidth = p.r * 1.1;
+    ctx.lineWidth = pr * 1.1;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(p.x - p.vx * 0.1, p.y - p.vy * 0.1);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
     if (hot) {
-      const g = p.r * 3;
+      const g = pr * 3;
       ctx.drawImage(glowDot(cd), p.x - g, p.y - g, g * 2, g * 2);
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -768,11 +778,11 @@ function drawMeteorFx2(ctx, rt, lw) {
     ctx.beginPath();
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU;
-      const rr = p.r * (p.k === 'crystal' ? (i % 2 ? 0.55 : 1.15) : 0.85 + 0.15 * Math.sin(i * 2.7));
+      const rr = pr * (p.k === 'crystal' ? (i % 2 ? 0.55 : 1.15) : 0.85 + 0.15 * Math.sin(i * 2.7));
       ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
     }
     ctx.closePath();
-    const gr = ctx.createRadialGradient(-p.r * 0.35, -p.r * 0.35, 0, 0, 0, p.r * 1.1);
+    const gr = ctx.createRadialGradient(-pr * 0.35, -pr * 0.35, 0, 0, 0, pr * 1.1);
     gr.addColorStop(0, cl);
     gr.addColorStop(1, cd);
     ctx.fillStyle = gr;
@@ -785,7 +795,7 @@ function drawMeteorFx2(ctx, rt, lw) {
   ctx.lineWidth = lw * 1.2;
   for (const o of G.debris) {
     if (!(o.iceT > 0) || o.dead) continue;
-    const k = Math.min(1, o.iceT);
+    const k = Math.min(1, o.iceT * 2);
     ctx.globalAlpha = k * 0.4;
     const g = o.r * 1.6;
     ctx.drawImage(glowDot('#bae6fd'), o.x - g, o.y - g, g * 2, g * 2);
@@ -949,6 +959,15 @@ function updateToxic(dt) {
       continue;
     }
     z.r += (z.R - z.r) * Math.min(1, dt * 3);
+    // niebla criogénica: lo que flota dentro va a cámara lenta (también fuera de partida)
+    if (z.k === 'cryo' && z.t > z.arm && z.t < z.life - 0.3) {
+      for (const o of G.debris) {
+        if (o.dead || (o.state !== 'orbit' && o.state !== 'incoming') || o.type.id === 'hulk') continue;
+        const dx = o.x - z.x;
+        const dy = o.y - z.y;
+        if (dx * dx + dy * dy < (z.r + o.r) ** 2) o.iceT = Math.max(o.iceT || 0, 0.6);
+      }
+    }
     const inside = dist < z.r + sr * 0.5 && z.t > z.arm && z.t < z.life - 0.3;
     if (!live || !inside) {
       if (z.k === 'field') z.expo = Math.max(0, z.expo - dt);
@@ -1151,7 +1170,7 @@ function drawToxicHazards(ctx, rt, lw) {
       ctx.stroke();
     }
   }
-  const gk = Math.max(1, G.ES) * TH().size; // tamaño visible de las gotas según la pantalla
+  const gk = Math.max(1, G.ES) * TH().size * hzVis(); // tamaño visible de las gotas según la pantalla
   for (const p of GLOBS) {
     const fade = Math.min(1, (p.life - p.t) * 3);
     const acid = p.k === 'acid';

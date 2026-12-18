@@ -9,7 +9,7 @@
 //   meteor     roca: cada diseño a su manera (chispas de hierro, hielo, lava, hollín…)
 //   (los tóxicos revientan tras su aviso: evento toxicBurst de hazardfx.js)
 import { on } from '../core/events.js';
-import { burst, ring, shard, cloud, chunkify } from './particles.js';
+import { burst, ring, shard, cloud, chunkify, setFxSize, hzVis } from './particles.js';
 import { rand, TAU } from './physics.js';
 import { toxicLook } from './hazardfx.js';
 
@@ -41,7 +41,10 @@ function breakApart(e) {
 }
 const shatterFx = (e) => {
   breakApart(e);
+  const hz = e.kind === 'meteor' || e.kind === 'toxic';
+  if (hz) setFxSize(hzVis());
   (BREAK[e.kind] ?? BREAK.normal)(e);
+  if (hz) setFxSize(1);
 };
 
 const BREAK = {

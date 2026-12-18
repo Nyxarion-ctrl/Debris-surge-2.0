@@ -18,6 +18,7 @@ import { react } from './chemistry.js';
 
 const O = B.orbit;
 const TIME_FLOOR = 0.35;
+const HZ_OUT_V = 0.1; // velocidad de salida mínima (u/s) para que un peligro se rompa al expulsarlo
 const GEO = B.geo;
 
 export function updateOrbits(G, dt) {
@@ -29,8 +30,11 @@ export function updateOrbits(G, dt) {
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing') continue;
     if (d.frozen) continue; // detenido por la cronostasis (Chrono Bastion)
-    step(d, ts);
-    d.rot += d.vr * ts;
+    // escarcha (cometa / refrigerante): la pieza va a cámara lenta mientras dura (×0,15) y
+    // recupera su ritmo en el último medio segundo, conservando su rumbo
+    const tl = d.iceT > 0 ? ts * (1 - 0.85 * Math.min(1, d.iceT * 2)) : ts;
+    step(d, tl);
+    d.rot += d.vr * tl;
     const r = (d.dist = Math.hypot(d.x, d.y));
 
     // limpieza de seguridad: nada queda vagando para siempre fuera de la pantalla
@@ -72,7 +76,9 @@ export function updateOrbits(G, dt) {
       d.noScore = true;
       continue;
     }
-    if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0) {
+    // Un meteoro o un tóxico solo se rompe al salir si lo echaron con FUERZA: con un empujón
+    // flojo cruza el borde despacio, la gravedad lo frena y vuelve al anillo entero
+    if (r > GEO.escape && d.x * d.vx + d.y * d.vy > (d.type.hazard ? HZ_OUT_V * r : 0)) {
       d.state = 'expelled';
       if (onExpel(G, d)) {
         d.dead = true;

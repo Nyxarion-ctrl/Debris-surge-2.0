@@ -5,7 +5,7 @@
 //   0 calma · 1 oleada SURGE · 2 combo alto · 3 final de Blitz
 // Los cambios de intensidad se aplican al empezar el compás siguiente (suena musical).
 import { A, onReady, channel, setDelayTime } from './engine.js';
-import { voice } from './synth.js';
+import { cachedVoice as voice } from './synth.js';
 import { TRACKS } from './tracks.js';
 
 // El planificador corre en el hilo principal (setInterval): si un fotograma pesado lo
