@@ -622,9 +622,11 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const a = alpha * ALPHA;
-  // Quietos solo si el jugador apagó las animaciones de fondo, o en calidad Ligera cuando no
-  // hay hilo de planetas (navegadores viejos). Con hilo giran siempre: no cuesta al juego.
-  const frozen = G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
+  // Quietos si el jugador apagó las animaciones de fondo, en calidad Ligera sin hilo de
+  // planetas, y SIEMPRE en celular y tableta durante la partida: son decorado lejano (su giro
+  // de 1,2°/s no se percibe jugando) y repintarlos ocupaba el hilo de planetas y la GPU del
+  // móvil sin parar (ver planets.js · drawBodyAsync). En el menú sí giran.
+  const frozen = G.touch || G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
   for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];
