@@ -6,8 +6,8 @@ import { lifeIcon } from './lifeIcons.js';
 import { runsOf } from '../game/missions.js';
 import { pilotCard } from './missions.js';
 
-const MODES = ['normal', 'caos', 'blitz'];
-const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24' };
+const MODES = ['normal', 'caos', 'blitz', 'chain', 'daily'];
+const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24', chain: '#2dd4bf', daily: '#a78bfa' };
 const num = (n) => n.toLocaleString();
 
 function ship(id) {

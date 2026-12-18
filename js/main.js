@@ -10,7 +10,7 @@ import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethi
 import { detectTier } from './core/device.js';
 import { initInput, poll, press, flush, releaseHold, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
-import { on } from './core/events.js';
+import { on, emit } from './core/events.js';
 import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine } from './core/audio.js';
 import { setLang, detectLang } from './core/i18n.js';
 import { updatePlayer, stopAbility } from './game/player.js';
@@ -38,6 +38,7 @@ import { initPowerFx } from './game/pufx.js';
 import { drainPlanets } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
+import { dailySignal, dailyCfg } from './game/daily.js';
 import { BENCH, BENCH_COPIES, initBench, benchFrame, benchText } from './core/bench.js';
 
 initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/bench.js)
@@ -130,20 +131,35 @@ function applyQuality() {
 function equip(id) {
   const sk = getSkin(id);
   if (!isUnlocked(sk, save)) return;
-  G.skin = sk;
   store.set('skin', sk.id);
+  wear(sk);
+}
+// Pone una nave en uso (colores del HUD incluidos) SIN guardarla como elegida: la Señal del
+// día presta su nave aunque no esté desbloqueada, y al salir se vuelve a la del jugador
+function wear(sk) {
+  G.skin = sk;
   const root = document.documentElement.style;
   root.setProperty('--accent', sk.colors.a);
   root.setProperty('--accent-2', sk.colors.b);
   root.setProperty('--glow', `${sk.colors.glow}73`);
 }
 
+// Pista de cada modo (los que no tienen la suya usan la de Normal)
+const MUSIC = { normal: 'normal', caos: 'caos', blitz: 'blitz', tutorial: 'normal', chain: 'normal', daily: 'normal' };
+// la nave del jugador vuelve a estar en uso (tras volar la prestada de la Señal del día)
+const ownShip = () => G.skin?.id !== save.skin && wear(getSkin(save.skin));
+
 function startRun(mode) {
   document.activeElement?.blur?.();
   stopAbility(G);
   clearAll(G);
   clearParticles();
-  resetRun(mode);
+  // Señal del día: la nave y la anomalía de hoy (misma partida para todos)
+  const sig = mode === 'daily' ? dailySignal() : null;
+  if (sig) wear(getSkin(sig.ship));
+  else ownShip();
+  resetRun(mode, sig ? dailyCfg(sig) : undefined);
+  G.signal = sig;
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
@@ -156,15 +172,17 @@ function startRun(mode) {
   flush();
   releaseHold();
   hud.reset();
-  hud.setBest(save.best[mode] ?? 0);
+  // en la Señal del día, el mejor DE HOY (cada señal empieza de cero)
+  hud.setBest(sig ? (save.daily.key === sig.key ? save.daily.best : 0) : save.best[mode] ?? 0);
   hud.show(true);
   ui.show(null);
   loop.setPaused(false);
   resetMusicState();
   muffleMusic(false);
-  playMusic(mode === 'tutorial' ? 'normal' : mode);
+  playMusic(MUSIC[mode] ?? 'normal');
   if (save.engine) startEngine(G.skin);
   if (mode === 'tutorial') startTutorial();
+  if (sig) emit('dailyStart', sig);
 }
 
 function pause() {
@@ -197,6 +215,7 @@ function toMenu() {
   clearAll(G);
   clearParticles();
   G.phase = 'menu';
+  ownShip();
   hud.show(false);
   loop.setPaused(false);
   ui.refresh();
@@ -214,13 +233,24 @@ function finalize() {
   s.bestWave = Math.max(s.bestWave, G.wave.n);
   if (G.mode === 'caos') s.caosWave = Math.max(s.caosWave, G.wave.n);
   s.distance += G.stats.dist * 100; // 1 u de mundo = 100 km de órbita
-  const record = G.score > (save.best[G.mode] ?? 0);
+  let record = G.score > (save.best[G.mode] ?? 0);
   if (record) save.best[G.mode] = G.score;
+  // Señal del día: cuenta el MEJOR de hoy (intentos ilimitados); al cambiar de día empieza de 0
+  let best = save.best[G.mode];
+  if (G.mode === 'daily' && G.signal) {
+    const d = save.daily;
+    if (d.key !== G.signal.key) Object.assign(d, { key: G.signal.key, best: 0, tries: 0 });
+    d.tries++;
+    record = G.score > d.best;
+    if (record) d.best = G.score;
+    best = d.best;
+  }
   const fresh = refreshUnlocks(save); // desbloqueos persistentes (sin duplicados)
   store.save();
   return {
-    score: G.score, best: save.best[G.mode], record, wave: G.wave.n, combo: G.combo.max,
+    score: G.score, best, record, wave: G.wave.n, combo: G.combo.max,
     expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
+    noPulses: !!G.modeCfg.pulses && G.pulses <= 0, // Reacción en cadena: terminó por quedarse sin pulsos
     unlocked: fresh,
     // para compartir la partida (tarjeta y enlace de reto)
     mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,

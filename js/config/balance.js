@@ -148,5 +148,16 @@ export const BALANCE = Object.freeze({
     // cortos (4 s) y +4 s de tiempo por cada oleada limpia. Un golpe resta 6 s. Sin vidas:
     // vencer a un jefe da puntos; su recuperación dura 5 s con el reloj detenido.
     blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, haz: 0.6, hazMax: 12, clear: 4, cleanTime: 4, rest: 5 } },
+    // REACCIÓN EN CADENA: solo puntúan las piezas que salen en cadena (2.ª, 3.ª… de un mismo
+    // pulso); expulsar una sola no da puntos. Las piezas llegan EN GRUPOS (cluster) para que
+    // las cadenas se busquen a propósito. Pulsos LIMITADOS: cada cadena de 3 devuelve uno (y
+    // otro cada 2 piezas más), una oleada limpia da +2. Sin pulsos y sin cadena en curso, fin.
+    // Menos piezas en total que Normal (count 0,8) y pocos peligros: pesa menos en el móvil.
+    chain: {
+      lives: 3, spawnMul: 0.9, hazardMul: 0.7, time: 0,
+      chainOnly: true, chainMul: 1.6,
+      pulses: 15, pulsesMax: 30, refundAt: 3, refundEvery: 2, cleanPulses: 2,
+      plan: { count: 0.8, haz: 0.55, hazMax: 9, cluster: 5, clusterTouch: 4, clusterGap: 2.4 },
+    },
   },
 });

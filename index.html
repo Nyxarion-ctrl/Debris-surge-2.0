@@ -647,6 +647,8 @@
     <symbol id="i-orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.2 2.3-5 3.5-7.8.7 1.6 1.5 2.4 2.6 2.9C12 6.6 13 4.4 15 3c-.3 3.1 3.5 5.7 3.5 11.2 0 3.9-2.6 6.8-6.5 6.8z"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l9-12h-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="2.6"/><circle cx="12" cy="10.5" r="2.6"/><circle cx="18.5" cy="5" r="2.6"/><path d="M7.4 15.1l2.7-2.7M14 8.7l2.6-2"/><path d="M15.5 15.5l3.5 3.5M19 15.5V19h-3.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><circle cx="12" cy="11" r="1.8" fill="currentColor" stroke="none"/><path d="M8.3 7.3a5.2 5.2 0 0 0 0 7.4M15.7 7.3a5.2 5.2 0 0 1 0 7.4M5.4 4.4a9.3 9.3 0 0 0 0 13.2M18.6 4.4a9.3 9.3 0 0 1 0 13.2M12 13v8M9.5 21h5"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5a10.5 10.5 0 0 1 0 21a10.5 10.5 0 0 1 0-21" stroke-dasharray="3 3"/></symbol>
   </svg>
 
@@ -674,6 +676,7 @@
         <div class="hud-status">
           <div class="hud-lives" data-hud="lives"></div>
           <div class="hud-time" data-hud="time" hidden>1:30</div>
+          <div class="hud-ammo" data-hud="ammo" hidden data-i18n-aria="hud.pulses"><svg class="i"><use href="#i-pulse"/></svg><b data-hud="ammoN">15</b></div>
         </div>
         <button class="hud-pause" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
       </div>
@@ -717,7 +720,7 @@
       </div>
       <div class="ctrls">
         <button class="ctrl ctrl--ability" data-press="ability" data-i18n-aria="hud.ability"><svg class="i"><use href="#i-bolt"/></svg><kbd class="keys">E</kbd></button>
-        <button class="ctrl ctrl--pulse" data-press="pulse" data-i18n-aria="hud.pulse"><svg class="i"><use href="#i-pulse"/></svg></button>
+        <button class="ctrl ctrl--pulse" data-press="pulse" data-i18n-aria="hud.pulse"><svg class="i"><use href="#i-pulse"/></svg><b class="ctrl__count mono" data-hud="ammoBtn" hidden></b></button>
       </div>
     </div>
   </div>
@@ -772,6 +775,21 @@
             <span class="mode__ico tile-ico"><svg class="i"><use href="#i-bolt"/></svg></span>
             <b class="mode__name" data-i18n="mode.blitz"></b>
             <span class="mode__tag mono">⏱ 90s</span>
+          </button>
+        </div>
+        <!-- Modos especiales: botones anchos y compactos (icono · nombre · etiqueta) -->
+        <div class="modes modes--extra" role="group">
+          <button class="mode mode--wide" data-action="mode" data-mode="chain" style="--c:#2dd4bf">
+            <i class="mode__check"></i>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-chain"/></svg></span>
+            <b class="mode__name" data-i18n="mode.chain"></b>
+            <span class="mode__tag mono">◎ ×15</span>
+          </button>
+          <button class="mode mode--wide" data-action="mode" data-mode="daily" style="--c:#a78bfa">
+            <i class="mode__check"></i>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-signal"/></svg></span>
+            <b class="mode__name" data-i18n="mode.daily"></b>
+            <span class="mode__tag mono" data-daily-tag>#1</span>
           </button>
         </div>
 

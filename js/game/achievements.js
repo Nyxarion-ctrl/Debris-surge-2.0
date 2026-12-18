@@ -211,7 +211,8 @@ export function beginRun(mode, skin) {
     setL('allModes', bits(life.modeMask));
   }
   const si = SKINS.findIndex((s) => s.id === skin.id);
-  if (si >= 0) {
+  // la nave prestada de la Señal del día no cuenta como «unidad usada» si no es tuya
+  if (si >= 0 && (mode !== 'daily' || isUnlocked(skin, save))) {
     life.unitMask = (life.unitMask ?? 0) | (1 << si);
     setL('allUnits', bits(life.unitMask));
   }

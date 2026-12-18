@@ -69,7 +69,8 @@ export function onAbsorb(G, d, fromAbility = false) {
   bump(G, 1);
   if (!fromAbility) addSurge(G, SG.absorb);
   G.stats.absorbed++;
-  const pts = award(G, d.type.pts);
+  // Reacción en cadena (modo): recoger no puntúa (solo las cadenas); el combo sí sube
+  const pts = G.modeCfg.chainOnly ? 0 : award(G, d.type.pts);
   const pu = d.type.pu;
   if (pu) {
     addMod(G, `pu:${pu}`, POWERUPS[pu].mods, POWERUPS[pu].dur);
@@ -87,11 +88,16 @@ export function onExpel(G, d) {
   const ch = G.chains.get(d.chain);
   const n = ch ? ++ch.n : 1;
   if (ch) ch.t = 3;
-  const pts = award(G, d.type.pts * B.score.expelMul * (1 + B.score.chainBonus * (n - 1)));
+  const cfg = G.modeCfg;
+  // Reacción en cadena (modo): la 1.ª pieza de una cadena no puntúa; desde la 2.ª, la
+  // cadena vale más (chainMul). En los demás modos, como siempre.
+  const pts = cfg.chainOnly && n < 2 ? 0 : award(G, d.type.pts * B.score.expelMul * (1 + B.score.chainBonus * (n - 1)) * (cfg.chainOnly ? cfg.chainMul : 1));
   if (n >= 2) {
     G.stats.caroms++;
     addSurge(G, SG.carom * (n - 1));
     emit('carom', { x: d.x, y: d.y, n, d });
+    // pulsos devueltos: al llegar a `refundAt` piezas y luego cada `refundEvery` más
+    if (cfg.pulses && n >= cfg.refundAt && (n - cfg.refundAt) % cfg.refundEvery === 0) givePulses(G, 1, d.x, d.y);
   }
   emit('expel', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
   return true;
@@ -103,7 +109,7 @@ export function onDestroy(G, d) {
   if (G.phase !== 'playing') return;
   bump(G, 1);
   G.stats.expelled++;
-  const pts = award(G, d.type.pts * B.score.expelMul);
+  const pts = G.modeCfg.chainOnly ? 0 : award(G, d.type.pts * B.score.expelMul);
   emit('expel', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
   if (d.type.id === 'hulk') shatterHulk(G, d, 'ability');
   else if (d.type.fuse) detonate(G, d);
@@ -114,6 +120,16 @@ export function onClean(G) {
   const pts = Math.round(B.score.cleanBonus * G.wave.n * mod(G, 'score'));
   G.score += pts;
   emit('clean', { pts });
+  if (G.modeCfg.cleanPulses) givePulses(G, G.modeCfg.cleanPulses);
+}
+
+// Pulsos limitados (Reacción en cadena): devolver pulsos, con tope
+export function givePulses(G, k, x, y) {
+  const cfg = G.modeCfg;
+  if (!cfg.pulses || G.phase !== 'playing') return;
+  const before = G.pulses;
+  G.pulses = Math.min(cfg.pulsesMax ?? Infinity, G.pulses + k);
+  if (G.pulses > before) emit('pulsesGain', { n: G.pulses - before, x, y });
 }
 
 export function endRun(G) {
@@ -170,6 +186,13 @@ export function tickScoring(G, dt) {
   for (const [id, ch] of G.chains) if ((ch.t -= dt) <= 0) G.chains.delete(id);
   // Sin combo activo el medidor se descarga despacio (nunca si ya está lleno)
   if (c.n === 0 && G.sat.surge > 0 && G.sat.surge < 1) G.sat.surge = Math.max(0, G.sat.surge - SG.decay * dt);
+  // Sin pulsos (Reacción en cadena): la partida acaba cuando ya no queda ninguna cadena en
+  // curso (cada cadena sigue viva 3 s tras su última pieza: da tiempo a que termine)
+  if (G.modeCfg.pulses && G.pulses <= 0 && G.chains.size === 0) {
+    emit('pulsesOut');
+    endRun(G);
+    return;
+  }
   // (Blitz: el reloj se detiene durante la recuperación tras un jefe)
   if (G.modeCfg.time && G.wave.phase !== 'rest' && (G.timeLeft -= dt) <= 0) {
     G.timeLeft = 0;

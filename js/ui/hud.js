@@ -34,6 +34,7 @@ export function createHud(root, G) {
     combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
     wb: $('wb'), wbEye: $('wbEye'), wbTitle: $('wbTitle'), wbSub: $('wbSub'), wbCount: $('wbCount'),
     toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'),
+    ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'),
   };
   let prev = {};
 
@@ -96,6 +97,16 @@ export function createHud(root, G) {
     } else {
       put('lives', `${G.lives}:${G.skin.model}`, () => renderLives(Math.max(0, G.lives), G.modeCfg.lives, G.skin.model));
     }
+    // Pulsos que quedan (Reacción en cadena): en el HUD y sobre el botón de pulso del móvil
+    if (G.modeCfg.pulses) {
+      put('ammo', G.pulses, (v) => {
+        const low = v <= 3;
+        el.ammoN.textContent = v;
+        el.ammo.classList.toggle('is-low', low);
+        el.ammoBtn.textContent = v;
+        el.ammoBtn.classList.toggle('is-low', low);
+      });
+    }
     put('energy', Math.round(G.sat.energy * 50), (v) => {
       el.energy.style.transform = `scaleX(${v / 50})`;
       el.energy.parentElement.classList.toggle('is-low', v < 17);
@@ -132,6 +143,7 @@ export function createHud(root, G) {
   function banner(kind, eye, title, sub) {
     wbKind = kind;
     el.wb.dataset.kind = kind;
+    el.wb.style.removeProperty('--c'); // (la Señal del día lo tiñe con el color de su anomalía)
     el.wbEye.textContent = eye;
     el.wbTitle.textContent = title;
     el.wbSub.textContent = sub;
@@ -156,6 +168,12 @@ export function createHud(root, G) {
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
   on('repaired', () => toast(t('toast.repaired'), 'ok'));
+  // Señal del día: al empezar, la transmisión presenta la nave y la anomalía de hoy (4 s)
+  on('dailyStart', (sig) => {
+    banner('daily', t('wb.daily.eye', { n: sig.n }), t(`daily.${sig.anomaly.id}`), t('wb.daily.sub', { ship: G.skin.name, desc: t(`daily.${sig.anomaly.id}.d`) }));
+    el.wb.style.setProperty('--c', sig.anomaly.col);
+    setTimeout(() => hideBanner('daily'), 4200);
+  });
   on('gameover', () => hideBanner());
   on('clean', (e) => toast(`${t('toast.clean')}  +${e.pts.toLocaleString()}`, 'ok'));
   on('overload', () => toast(t('toast.overload'), 'danger'));
@@ -164,6 +182,13 @@ export function createHud(root, G) {
   on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
   on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
   on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));
+  // Reacción en cadena: pulsos ganados por limpiar la órbita (los de una cadena salen junto
+  // a la pieza, en particles.js) y aviso de que se acabaron
+  on('pulsesGain', (e) => {
+    if (e.x == null) toast(t('toast.pulses', { n: e.n }), 'ok');
+    el.ammo.animate(POP, { duration: 220, easing: 'ease-out' });
+  });
+  on('pulseFail', () => G.modeCfg.pulses && G.pulses <= 0 && toast(t('toast.noPulses'), 'danger'));
   // Logro desbloqueado / misión cumplida: aviso con su medalla en la esquina.
   // Como mucho 2 a la vez (en las primeras partidas se ganan varios juntos y una columna de
   // 6 avisos tapaba el anillo en el celular y los botones en horizontal). Los demás esperan
@@ -230,6 +255,7 @@ export function createHud(root, G) {
       wbKind = '';
       el.time.hidden = !G.modeCfg.time;
       el.lives.hidden = !!G.modeCfg.time;
+      el.ammo.hidden = el.ammoBtn.hidden = !G.modeCfg.pulses;
     },
     setBest(v) { el.best.textContent = v.toLocaleString(); },
     show(v) { root.hidden = !v; },

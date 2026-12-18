@@ -13,7 +13,8 @@ const DEFAULTS = {
   //           Nueva clave: con el motor aligerado cada equipo se vuelve a medir desde cero
   tutorial: false,
   tutorialDone: false, // completó el tutorial interactivo
-  best: { normal: 0, caos: 0, blitz: 0 },
+  best: { normal: 0, caos: 0, blitz: 0, chain: 0, daily: 0 },
+  daily: { key: '', best: 0, tries: 0 }, // Señal del día: mejor puntaje e intentos de la señal `key` (día UTC)
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
   unlocked: [], // unidades del hangar ganadas (persistente)
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada

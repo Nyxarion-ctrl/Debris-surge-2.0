@@ -143,6 +143,23 @@
 .mode[aria-pressed='true'] .mode__tag { color: var(--c); border-color: var(--c); }
 .mode[aria-pressed='true'] .mode__check { background: var(--c); border-color: var(--c); box-shadow: 0 0 8px var(--c); }
 @keyframes scan { to { transform: translateY(100%); } }
+/* Fila de modos especiales: botones anchos y bajos (icono a la izquierda, nombre y etiqueta
+   a la derecha). Ocupan poco alto: el menú sigue cabiendo en la primera pantalla del móvil */
+.modes--extra { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: -2px; }
+.mode--wide {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  justify-items: start;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 10px 12px 10px 22px;
+  text-align: left;
+}
+.mode--wide .mode__ico { grid-row: 1 / 3; width: 32px; height: 32px; border-radius: 9px; }
+.mode--wide .mode__name { align-self: end; letter-spacing: .1em; line-height: 1.15; }
+.mode--wide .mode__tag { align-self: start; }
+.mode--wide .mode__check { top: 50%; left: 9px; margin-top: -3.5px; }
 
 /* Informe del modo + récord */
 .briefing {
@@ -281,6 +298,7 @@ body[data-mode='caos'] .record b { color: var(--danger); }
   .menu { grid-template-columns: 1fr 1fr; gap: 22px; }
   .title { font-size: 44px; }
   .tagline, .briefing, .mode__tag, .mode__ico, .dock__btn .tile-ico { display: none; }
+  .mode--wide { grid-template-columns: 1fr; justify-items: center; padding: 11px 4px; text-align: center; }
   .dock__btn { justify-content: center; min-height: 40px; }
   .dock__btn b { text-align: center; }
   .console { padding: 16px; gap: 10px; }
@@ -294,12 +312,14 @@ body[data-mode='caos'] .record b { color: var(--danger); }
   .screen--menu { gap: 6px; }
   .menu { gap: 16px; }
   /* sin la nave del menú: el título baja a su sitio, bajo los planetas de la escena */
-  .hero { gap: 8px; padding-top: clamp(64px, 13vh, 110px); }
+  .hero { gap: 8px; padding-top: clamp(56px, 11vh, 100px); }
   .title { font-size: clamp(44px, 13vw, 56px); }
   .title__ver { font-size: 10px; margin-left: .7em; top: 0; }
   .tagline { font-size: 13px; }
   .console { padding: 16px; gap: 10px; }
   .mode { padding: 12px 4px 9px; gap: 6px; }
+  .mode--wide { padding: 8px 10px 8px 20px; gap: 3px 9px; }
+  .mode--wide .mode__name { font-size: 10px; letter-spacing: .08em; }
   .mode .tile-ico, .dock__btn .tile-ico { width: 32px; height: 32px; border-radius: 9px; }
   .briefing { padding: 10px 12px; gap: 6px; }
   .briefing__desc { min-height: 0; font-size: 13px; }

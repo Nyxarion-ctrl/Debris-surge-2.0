@@ -12,6 +12,8 @@ import { createProfile, menuPilot, touchStreak } from './profile.js';
 import { createRanking } from './ranking.js';
 import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
+import { dailySignal } from '../game/daily.js';
+import { getSkin } from '../config/skins.js';
 import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 
 export function createScreens(cb, G) {
@@ -199,8 +201,19 @@ export function createScreens(cb, G) {
     mode = m;
     document.body.dataset.mode = m;
     document.querySelectorAll('[data-action="mode"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === m));
-    $('[data-mode-desc]').textContent = t(`mode.${m}.d`);
-    $('[data-best]').textContent = (cb.getSave().best[m] ?? 0).toLocaleString();
+    const save = cb.getSave();
+    // Señal del día: número de la señal en su botón; la descripción dice la nave y la anomalía
+    // de hoy, y el récord es el MEJOR DE HOY (cada día empieza de cero)
+    const sig = dailySignal();
+    const tag = $('[data-daily-tag]');
+    if (tag) tag.textContent = `#${sig.n} · ${sig.hoursLeft}h`; // número y horas hasta la próxima señal
+    if (m === 'daily') {
+      $('[data-mode-desc]').textContent = t('mode.daily.d', { n: sig.n, ship: getSkin(sig.ship).name, anom: t(`daily.${sig.anomaly.id}`) });
+      $('[data-best]').textContent = (save.daily.key === sig.key ? save.daily.best : 0).toLocaleString();
+    } else {
+      $('[data-mode-desc]').textContent = t(`mode.${m}.d`);
+      $('[data-best]').textContent = (save.best[m] ?? 0).toLocaleString();
+    }
   }
 
   function refresh() {
@@ -271,7 +284,7 @@ export function createScreens(cb, G) {
   function showOver(r) {
     const o = screens.over;
     const f = (k, v) => { o.querySelector(`[data-over="${k}"]`).textContent = v; };
-    f('title', t(r.timed ? 'over.titleTime' : 'over.title'));
+    f('title', t(r.timed ? 'over.titleTime' : r.noPulses ? 'over.titleChain' : 'over.title'));
     f('score', r.score.toLocaleString());
     f('best', r.best.toLocaleString());
     f('wave', r.wave);

@@ -5,7 +5,7 @@ import { lifeIcon } from './lifeIcons.js';
 import { achIcon } from './achIcons.js';
 import { missionList } from '../game/missions.js';
 
-const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24' };
+const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24', chain: '#2dd4bf', daily: '#a78bfa' };
 const num = (n) => Math.round(n).toLocaleString();
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -16,7 +16,7 @@ export function createPause(root, G, getSave) {
   function render() {
     const save = getSave();
     const sk = G.skin;
-    const best = save.best[G.mode] ?? 0;
+    const best = G.mode === 'daily' ? (save.daily.key === G.signal?.key ? save.daily.best : 0) : save.best[G.mode] ?? 0;
     const toBest = best > 0 ? Math.min(1, G.score / best) : 1;
     const sat = Math.round(G.saturation * 100);
     const satCol = sat > 80 ? 'var(--danger)' : sat > 55 ? 'var(--warn)' : 'var(--ok)';

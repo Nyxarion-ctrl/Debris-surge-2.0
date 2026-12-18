@@ -111,6 +111,13 @@
 .life.is-lost .x { display: inline; opacity: .9; }
 .hud-time { font: 700 20px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--warn); }
 .hud-time.is-low { color: var(--danger); animation: blink .5s steps(2) infinite; }
+/* Pulsos que quedan (Reacción en cadena): icono de pulso + número, turquesa; con 3 o menos,
+   rojo y parpadeando; al recibir pulsos, un destello */
+.hud-ammo { display: flex; align-items: center; gap: 6px; font: 700 20px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: #5eead4; }
+.hud-ammo[hidden] { display: none; }
+.hud-ammo .i { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(45, 212, 191, .6)); }
+.hud-ammo.is-low { color: var(--danger); animation: blink .5s steps(2) infinite; }
+.hud-ammo.is-low .i { filter: none; }
 
 .hud-combo {
   position: absolute;
@@ -196,6 +203,10 @@
 .ctrl--pulse { display: none; width: 76px; height: 76px; background: conic-gradient(var(--accent) 360deg, transparent 0); color: #fff; }
 .ctrl--pulse .i { width: 30px; height: 30px; }
 .is-touch .ctrl--pulse { display: grid; }
+/* número de pulsos sobre el botón (Reacción en cadena): se lee sin apartar la vista del pulgar */
+.ctrl__count { position: absolute; top: -4px; right: -4px; min-width: 26px; height: 26px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; font-size: 13px; font-weight: 700; color: #042f2e; background: #5eead4; box-shadow: 0 0 0 2px rgba(5, 8, 22, .9), 0 0 12px rgba(45, 212, 191, .55); }
+.ctrl__count[hidden] { display: none; }
+.ctrl__count.is-low { color: #fff; background: var(--danger); box-shadow: 0 0 0 2px rgba(5, 8, 22, .9), 0 0 12px rgba(244, 63, 94, .6); }
 
 @keyframes blink { 50% { opacity: .35; } }
 
@@ -600,6 +611,7 @@ body.no-flash .hud__flash { display: none; }
 }
 .wb.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .wb[data-kind='rest'] { --c: var(--ok); }
+.wb[data-kind='daily'] .wb__eye { color: #c4b5fd; letter-spacing: .2em; }
 .wb__eye { font-size: 11px; letter-spacing: .28em; text-transform: uppercase; color: var(--c); }
 .wb__title {
   font: 700 clamp(20px, 3.4vw, 30px)/1.05 var(--font-ui);

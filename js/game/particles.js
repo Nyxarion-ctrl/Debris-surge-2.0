@@ -428,10 +428,12 @@ export function drawParticles(ctx, G) {
 export function initParticles() {
   // Las destrucciones (absorber, expulsar, quemarse, impactar) viven en fx.js
   const pts = () => !G.opt || G.opt.popups; // ajuste: números de puntos flotantes
-  on('absorb', (e) => pts() && popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
-  on('expel', (e) => pts() && popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
+  on('absorb', (e) => pts() && e.pts > 0 && popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
+  on('expel', (e) => pts() && e.pts > 0 && popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
   on('hulkBreak', (e) => pts() && e.pts && popup(e.x, e.y - 0.04, `+${e.pts}`, '#c4b5fd', 16));
   on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15));
+  // Reacción en cadena (modo): pulso devuelto por una cadena larga
+  on('pulsesGain', (e) => e.x != null && popup(e.x * 0.86, e.y * 0.86 - 0.05, t('toast.pulses', { n: e.n }), '#5eead4', 15));
   on('pulse', (e) => {
     ring(e.x, e.y, e.color, 0.02, e.r * 2.6, 0.38, 0.01);
     ring(e.x, e.y, '#ffffff', 0.01, e.r * 1.8, 0.25, 0.004);

@@ -41,9 +41,9 @@ export const MISSION_TEMPLATES = [
   { id: 'core', group: 'combat', stat: 'unstable', type: 'sum', icon: 'unstable', goals: [1, 2, 3], slots: [1, 2], week: 8,
     d: { es: 'Expulsa {n} núcleos inestables antes de que estallen', en: 'Expel {n} unstable cores before they blow', pt: 'Expulse {n} núcleos instáveis antes que explodam', ja: '不安定コアを爆発前に{n}個排出する' } },
   { id: 'caroms', group: 'combat', stat: 'caroms', type: 'sum', icon: 'carom', goals: [4, 12, 25], week: 90,
-    d: { es: 'Logra {n} carambolas', en: 'Land {n} caroms', pt: 'Consiga {n} carambolas', ja: 'キャロムを{n}回決める' } },
+    d: { es: 'Provoca {n} reacciones en cadena', en: 'Set off {n} chain reactions', pt: 'Provoque {n} reações em cadeia', ja: '連鎖反応を{n}回起こす' } },
   { id: 'chain', group: 'combat', stat: 'chain', type: 'max', icon: 'carom', goals: [2, 3, 4], week: 5,
-    d: { es: 'Encadena una carambola de {n} piezas', en: 'Chain a {n}-piece carom', pt: 'Encadeie uma carambola de {n} peças', ja: '{n}個連鎖のキャロムを決める' } },
+    d: { es: 'Encadena {n} piezas en una reacción en cadena', en: 'Chain {n} pieces in one chain reaction', pt: 'Encadeie {n} peças em uma reação em cadeia', ja: '1回の連鎖反応で{n}個つなげる' } },
   { id: 'bigpulse', group: 'combat', stat: 'bigPulse', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
     d: { es: 'Lanza {n} pulsos que golpeen 3 piezas o más', en: 'Fire {n} pulses that hit 3+ pieces', pt: 'Dispare {n} pulsos que atinjam 3+ peças', ja: '3個以上に当たるパルスを{n}回撃つ' } },
   // ─── TÉCNICA ───────────────────────────────────────────────────────────────────

@@ -19,8 +19,9 @@
 // salen), lanzados por tramos: piezas y peligros, un pesado, más piezas, otro pesado…
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
-import { spawn, pickType, pickOf, directShare } from './entities.js';
+import { spawn, spawnCluster, pickType, pickOf, directShare } from './entities.js';
 import { onClean } from './scoring.js';
+import { hash, withSeed } from '../core/rng.js';
 
 const W = B.waves;
 const P = W.plan;
@@ -29,6 +30,11 @@ const HEAVY = new Set(['hulk', 'unstable']);
 const TJ = W.traj;
 
 const mp = (G) => G.modeCfg.plan ?? {};
+// Señal del día: semilla de cada decisión de la oleada (plan, cada aparición, cada goteo).
+// 0 en los demás modos → withSeed no cambia nada.
+const seedOf = (G, ...k) => (G.modeCfg.seed ? hash(G.modeCfg.seed, ...k) : 0);
+// tamaño del racimo (Reacción en cadena): algo menor en pantallas táctiles (menos piezas a la vez)
+const clusterSize = (G) => (G.touch ? mp(G).clusterTouch : 0) || mp(G).cluster;
 const every = () => BOSS.every;
 export const isBossWave = (n) => every() > 0 && n > 0 && n % every() === 0;
 // Ajustes de jefe/recuperación del modo (Caos repara menos, Blitz descansa menos)
@@ -49,21 +55,29 @@ export function updateWaves(G, dt) {
     // el aviso de un jefe es limpio: no gotea ninguna pieza antes de que empiece
     if (!w.boss && w.spawnT <= 0) {
       // goteo de la calma: nunca cascos ni núcleos (solo existen en los jefes)
-      spawn(G, pickType(G, false, false));
-      w.spawnT = interval(G, W.calmInterval, ramp);
+      w.drip = (w.drip ?? 0) + 1;
+      // (Señal del día: el tipo y la geometría con semillas separadas: nunca se arrastran)
+      const type = withSeed(seedOf(G, w.n, 0xca1, w.drip, 1), () => pickType(G, false, false));
+      withSeed(seedOf(G, w.n, 0xca1, w.drip), () => {
+        spawn(G, type);
+        w.spawnT = interval(G, W.calmInterval, ramp);
+      });
     }
     if (w.t <= 0) setPhase(G, 'surge');
   } else if (w.phase === 'surge') {
-    if (w.spawnT <= 0) {
+    if (w.spawnT <= 0) withSeed(seedOf(G, w.n, w.planI), () => {
       // cada entrada del plan es «familia» o «familia:trayectoria» (p. ej. meteor:graze)
       const tok = w.plan[w.planI];
       const [fam, traj] = tok ? tok.split(':') : [];
       if (fam) G.spawnTraj = traj ?? null;
-      if (fam && spawn(G, pickOf(G, fam))) w.planI++;
+      // «cluster»: un racimo de piezas que llegan juntas (modo Reacción en cadena)
+      const type = fam && fam !== 'cluster' ? withSeed(seedOf(G, w.n, w.planI, 1), () => pickOf(G, fam)) : null;
+      if (fam === 'cluster' ? spawnCluster(G, clusterSize(G)) : fam && spawn(G, type)) w.planI++;
       G.spawnTraj = null;
-      // los pesados dejan un respiro un poco mayor detrás
-      w.spawnT = interval(G, W.surgeInterval, ramp) * (HEAVY.has(fam) ? 1.5 : 1);
-    }
+      // los pesados dejan un respiro un poco mayor detrás; un racimo trae varias piezas a la
+      // vez, así que deja más hueco (nunca coinciden dos racimos: sin picos de piezas en pantalla)
+      w.spawnT = interval(G, W.surgeInterval, ramp) * (HEAVY.has(fam) ? 1.5 : fam === 'cluster' ? mp(G).clusterGap ?? 1 : 1);
+    });
     w.budget = w.plan.length - w.planI;
     if (w.budget <= 0) setPhase(G, 'clear');
   } else if (w.boss) {
@@ -109,11 +123,14 @@ export function normalHazards(n, mode = {}) {
 export function buildPlan(n, mode = {}) {
   const total = Math.min(P.max, Math.round((P.base + n * P.grow) * (mode.count ?? 1)));
   const nHaz = Math.min(normalHazards(n, mode), total);
-  const nMet = Math.round(nHaz * P.meteorShare);
+  const nMet = Math.round(nHaz * (mode.meteorShare ?? P.meteorShare));
   const nTox = nHaz - nMet;
   const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) : 0;
   const nCol = Math.max(0, total - nHaz - nPu);
-  const list = weave([...meteors(n, nMet), ...rep('toxic', nTox)], rep('collect', nCol));
+  // en grupos: las mismas piezas, repartidas en racimos de `cluster` (menos entradas, cada
+  // una trae varias piezas juntas)
+  const col = mode.cluster ? rep('cluster', Math.max(1, Math.round(nCol / mode.cluster))) : rep('collect', nCol);
+  const list = weave([...meteors(n, nMet), ...rep('toxic', nTox)], col);
   // mejoras repartidas por el medio de la oleada
   for (let i = 0; i < nPu; i++) list.splice(Math.floor(list.length * (0.3 + (0.4 * (i + 1)) / (nPu + 1))), 0, 'pu');
   return list;
@@ -188,7 +205,7 @@ function setPhase(G, phase) {
   const w = G.wave;
   w.phase = phase;
   if (phase === 'surge') {
-    w.plan = w.boss ? buildBossPlan(w.n, mp(G)) : buildPlan(w.n, mp(G));
+    w.plan = withSeed(seedOf(G, w.n, 0x91a), () => (w.boss ? buildBossPlan(w.n, mp(G)) : buildPlan(w.n, mp(G))));
     w.planI = 0;
     w.budget = w.plan.length;
     w.spawnT = 0;
@@ -221,6 +238,7 @@ function bossDown(G, clean) {
 function nextWave(G) {
   const w = G.wave;
   w.n++;
+  w.drip = 0;
   w.boss = isBossWave(w.n);
   w.phase = 'calm';
   w.t = w.boss ? BOSS.warn : W.calmDur;
@@ -251,7 +269,9 @@ function threatsLeft(G) {
 export function waveLeft(G) {
   const w = G.wave;
   if (w.phase === 'calm' || w.phase === 'rest') return 0;
-  let n = Math.max(0, (w.plan?.length ?? 0) - (w.planI ?? 0));
+  let n = 0;
+  const k = mp(G).cluster ? clusterSize(G) : 1; // un racimo trae varias piezas
+  for (let i = w.planI ?? 0; i < (w.plan?.length ?? 0); i++) n += w.plan[i] === 'cluster' ? k : 1;
   for (const d of G.debris) if (!d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming')) n++;
   return n;
 }

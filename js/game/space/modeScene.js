@@ -4,6 +4,10 @@
 //   BLITZ  contrarreloj dorado: viñeta ámbar y un RELOJ ORBITAL (arco dorado alrededor del
 //          anillo que se vacía con el tiempo). En los últimos 15 s la viñeta se vuelve roja
 //          y late cada vez más rápido
+//   CADENA turquesa: viñeta que respira despacio; con 3 pulsos o menos se vuelve roja y
+//          late (te estás quedando sin pulsos)
+//   SEÑAL  violeta: viñeta tenue con interferencias (bandas de señal que cruzan la pantalla
+//          de arriba abajo cada pocos segundos, como una transmisión que llega con ruido)
 // Coste mínimo: una imagen de viñeta precalculada (estirada a la pantalla), unas pocas
 // líneas y un arco. En calidad Ligera las brasas se omiten.
 import { rgba } from '../color.js';
@@ -50,6 +54,23 @@ export function drawModeAtmosphere(ctx, G, rt, w, h) {
       ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
       ctx.lineCap = 'butt';
+    }
+  } else if (G.mode === 'chain') {
+    const low = G.pulses <= 3;
+    ctx.globalAlpha = low ? 0.5 + 0.18 * Math.sin(rt * 6) : 0.34 + 0.08 * Math.sin(rt * 0.7);
+    ctx.drawImage(vignette(low ? '#ef4444' : '#14b8a6'), 0, 0, w, h);
+  } else if (G.mode === 'daily') {
+    ctx.globalAlpha = 0.32 + 0.06 * Math.sin(rt * 0.8);
+    ctx.drawImage(vignette('#7c3aed'), 0, 0, w, h);
+    // interferencia: una banda clara que baja por la pantalla durante 1,2 s cada 7 s
+    const p = (rt % 7) / 1.2;
+    if (p < 1 && G.quality !== 'low') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.07 * Math.sin(p * Math.PI);
+      ctx.fillStyle = '#c4b5fd';
+      ctx.fillRect(0, p * h * 1.2 - h * 0.1, w, h * 0.035);
+      ctx.fillRect(0, p * h * 1.2 - h * 0.16, w, h * 0.008);
+      ctx.globalCompositeOperation = 'source-over';
     }
   } else if (G.mode === 'blitz') {
     const late = G.timeLeft < 15;

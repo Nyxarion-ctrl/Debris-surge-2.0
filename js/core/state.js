@@ -22,6 +22,7 @@ export const G = {
   score: 0,
   lives: 0,
   timeLeft: 0,
+  pulses: 0, // pulsos que quedan (solo en modos con pulsos limitados: Reacción en cadena)
   sat: { x: 0, y: 0.3, px: 0, py: 0, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 0, surge: 0, dmg: 0 },
   ability: null, // habilidad en curso (js/game/abilities.js)
   death: null, // secuencia de destrucción de la nave (js/game/shipfx.js)
@@ -124,18 +125,18 @@ function applyCamera() {
   G.oy = G.cy + G.cam.y * G.U;
 }
 
-export function resetRun(mode) {
-  const cfg = B.modes[mode] ?? B.modes.normal;
+// cfg: configuración propia de la partida (Señal del día: se arma con la señal de hoy)
+export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   Object.assign(G, {
     phase: 'playing', mode, modeCfg: cfg, t: 0, score: 0,
-    lives: cfg.lives, timeLeft: cfg.time, saturation: 0, overload: 0, chainSeq: 0, danger: false,
+    lives: cfg.lives, timeLeft: cfg.time, pulses: cfg.pulses ?? 0, saturation: 0, overload: 0, chainSeq: 0, danger: false,
   });
   const y = Math.min(0.38, G.halfH - 0.1);
   Object.assign(G.sat, { x: 0, y, px: 0, py: y, vx: 0, vy: 0, bank: 0, heading: 0, rot: 0, turn: 0, energy: 1, cd: 0, invuln: 1, surge: 0, dmg: 0, repair: null, aimHead: null, kx: 0, ky: 0 });
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });
-  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0 });
+  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0, drip: 0 });
   Object.assign(G.stats, { absorbed: 0, expelled: 0, caroms: 0, dist: 0 });
   G.mods.length = 0;
   G.chains.clear();

@@ -272,10 +272,15 @@ export function firePulse(G, opts = {}) {
   const s = G.sat;
   const free = opts.free || hasMod(G, 'freePulse');
   if (!opts.free && s.cd > 0) return;
+  // Pulsos limitados (Reacción en cadena): sin pulsos no sale (y no gasta energía); los
+  // pulsos gratis de habilidades no cuentan
+  const counted = !opts.free && !!G.modeCfg.pulses;
+  if (counted && G.pulses <= 0) return emit('pulseFail');
   if (!free) {
     if (s.energy < P.cost) return emit('pulseFail');
     s.energy -= P.cost;
   }
+  if (counted) G.pulses--;
   // FUERZA DEL PULSO = carga × velocidad de la nave × masa del objeto, con tope.
   //   carga: la energía que había al disparar (mínima → ×0,55 · media → ×1 · llena → ×1,5)
   //   velocidad: la nave en movimiento aporta parte de su inercia (hasta +30 %)

@@ -220,9 +220,13 @@ function countByCat(G) {
 // Elige categoría respetando oleada mínima, tope en pantalla y enfriamiento; luego el diseño.
 function pickCollectible(G) {
   const n = G.wave.n;
-  const counts = countByCat(G);
+  // Señal del día (semilla): la categoría depende SOLO de la oleada. Los topes por piezas
+  // vivas y el enfriamiento por tiempo dependen de cómo juega cada uno, y con ellos la
+  // partida dejaba de ser la misma para todos
+  const fixed = !!G.modeCfg?.seed;
+  const counts = fixed ? null : countByCat(G);
   const cats = Object.entries(CATEGORIES).filter(([id, c]) =>
-    n >= c.minWave && (counts[id] ?? 0) < c.cap && G.t - (lastRare[id] ?? -1e9) >= c.cooldown);
+    n >= c.minWave && (fixed || ((counts[id] ?? 0) < c.cap && G.t - (lastRare[id] ?? -1e9) >= c.cooldown)));
   // Debut: una categoría recién desbloqueada se adelanta para que se vea pronto
   const debut = cats.find(([id, c]) => c.debut && !seen.has(id));
   const [cat] = debut && Math.random() < DEBUT_CHANCE ? debut : pickWeighted(cats, ([, c]) => c.share);
@@ -257,6 +261,32 @@ export function pickOf(G, fam) {
   if (fam === 'meteor' || fam === 'toxic') return pickVaried(fam, BY_GROUP[fam]);
   if (fam === 'pu') return pickWeighted(PUS, (t) => ((t.minWave ?? 1) > G.wave.n ? 0 : t.weight)) ?? PUS[0];
   return TYPES[fam];
+}
+
+// GRUPO de piezas recogibles que llegan juntas (modo Reacción en cadena): la primera entra
+// como cualquier pieza y las demás vuelan pegadas a ella en formación de punta de flecha,
+// con su MISMA velocidad, así llegan al anillo como un racimo contra el que lanzar otra.
+// Separación según el tamaño de cada par: nunca nacen solapadas (no se empujan al aparecer).
+const CLUSTER = [[0, 0], [-1, 0.62], [-1, -0.62], [-2, 1.24], [-2, 0], [-2, -1.24], [-3, 0.62], [-3, -0.62]];
+export function spawnCluster(G, n) {
+  const first = spawn(G, pickOf(G, 'collect'));
+  if (!first) return null;
+  const sp = Math.hypot(first.vx, first.vy) || 1;
+  const ux = first.vx / sp;
+  const uy = first.vy / sp;
+  for (let i = 1; i < n && G.debris.length < G.limits.debris; i++) {
+    const d = spawn(G, pickOf(G, 'collect'));
+    if (!d) break;
+    const [f, l] = CLUSTER[i % CLUSTER.length];
+    const gap = (first.r + d.r) * 1.35;
+    d.x = first.x + (ux * f - uy * l) * gap;
+    d.y = first.y + (uy * f + ux * l) * gap;
+    d.vx = first.vx;
+    d.vy = first.vy;
+    d.traj = first.traj;
+    d.ballistic = first.ballistic;
+  }
+  return first;
 }
 
 export function resetRarity() {

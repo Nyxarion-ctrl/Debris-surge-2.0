@@ -69,7 +69,7 @@ export function readChallenge() {
     q.delete(SHARE.param);
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
     const o = JSON.parse(unb64(raw.slice(0, 600)));
-    const mode = ['normal', 'caos', 'blitz'].includes(o.m) ? o.m : 'normal';
+    const mode = ['normal', 'caos', 'blitz', 'chain', 'daily'].includes(o.m) ? o.m : 'normal';
     const score = Math.max(0, Math.min(1e9, Math.floor(+o.s || 0)));
     if (!score) return null;
     return {
@@ -92,7 +92,7 @@ export const inviteText = () => t('share.text.invite');
 // ─── TARJETA (canvas 1200×630) ────────────────────────────────────────────────────
 const W = 1200;
 const H = 630;
-const MODE_COL = { normal: '#22d3ee', caos: '#f43f5e', blitz: '#fbbf24' };
+const MODE_COL = { normal: '#22d3ee', caos: '#f43f5e', blitz: '#fbbf24', chain: '#2dd4bf', daily: '#a78bfa' };
 
 function rnd(seed) {
   let s = seed >>> 0 || 1;
