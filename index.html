@@ -14,7 +14,24 @@
   <link rel="stylesheet" href="css/hud.css">
   <link rel="stylesheet" href="css/screens.css">
   <link rel="stylesheet" href="css/themes.css">
-  <script type="module" src="js/main.js"></script>
+  <script>
+    // ARRANQUE SEGURO. Si la carga del juego falla (un módulo que no llegó, o una versión
+    // mezclada justo después de subir archivos: un módulo nuevo junto a otro aún en caché) o se
+    // queda colgada, la página se recarga sola (como hacía el jugador a mano), como mucho 2
+    // veces por sesión. main.js avisa con __ds2Alive en cuanto se ejecuta.
+    (function () {
+      var KEY = 'ds2:bootTry';
+      window.__bootRetry = function () {
+        var n = 0;
+        try { n = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
+        if (n >= 2) return;
+        try { sessionStorage.setItem(KEY, n + 1); } catch (e) {}
+        location.reload();
+      };
+      setTimeout(function () { if (!window.__ds2Alive) window.__bootRetry(); }, 20000);
+    })();
+  </script>
+  <script type="module">import('./js/main.js').catch(function () { window.__bootRetry(); });</script>
   <script>
     // Siempre la última versión subida (ver sw.js). No se registra dentro del iframe de un
     // portal (CrazyGames/Poki), donde el portal maneja su propia caché.
@@ -308,7 +325,7 @@
       }
       var lay = null; // PC: capas de mosaico [lejanas, cercanas]
       function tileL(c, ox, oy) {
-        var w = c.width, h = c.height, x = Math.round(((ox % w) + w) % w), y = Math.round(((oy % h) + h) % h);
+        var w = c.width, h = c.height, x = ((ox % w) + w) % w, y = ((oy % h) + h) % h; // con decimales: deriva continua
         g.drawImage(c, x - w, y - h); g.drawImage(c, x, y - h); g.drawImage(c, x - w, y); g.drawImage(c, x, y);
       }
       function tail(col, head) {

@@ -397,6 +397,7 @@ if (BENCH) {
 }
 
 // Inicio (cada etapa avisa a la pantalla de carga)
+window.__ds2Alive = true; // arranque seguro (index.html): los módulos llegaron y se ejecutan
 const boot = window.__boot;
 const step = (v, k) => boot?.step(v, k) ?? Promise.resolve();
 async function start() {
@@ -438,6 +439,11 @@ async function start() {
   initMilestones(document.getElementById('hud'));
   initInput(canvas);
   ui.refresh();
+  try {
+    sessionStorage.removeItem('ds2:bootTry'); // cargó bien: se reinicia el contador de reintentos
+  } catch {
+    // sin sessionStorage (modo privado estricto): no pasa nada
+  }
   ui.show(save.tutorial ? 'menu' : 'howto');
   loop.start();
   // Bienvenida: el toque/tecla desbloquea el audio y arranca la música del menú

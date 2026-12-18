@@ -497,9 +497,12 @@ function starLayers(G) {
   return deep;
 }
 // Pega una capa de mosaico desplazada (ox, oy en px reales)
+// Posición con decimales (sin redondear): la capa avanza fracciones de píxel por fotograma
+// y el desplazamiento se ve continuo. Redondeada, a la velocidad lenta de la deriva, daba un
+// salto de 1 px cada medio segundo o más (se veía a tirones).
 function tile(ctx, c, ox, oy, w, h) {
-  const x = Math.round(wrapMod(ox, w));
-  const y = Math.round(wrapMod(oy, h));
+  const x = wrapMod(ox, w);
+  const y = wrapMod(oy, h);
   ctx.drawImage(c, x - w, y - h);
   ctx.drawImage(c, x, y - h);
   ctx.drawImage(c, x - w, y);
@@ -696,7 +699,8 @@ let starKey = '';
 function layerShift(G, rt, layer, menuMix, out) {
   const depth = LAYER_PARALLAX[layer] / LAYER_PARALLAX[2];
   const m = Math.min(G.W, G.H);
-  const drift = rt * LAYER_DRIFT[layer] * (0.3 + menuMix * 0.7);
+  // en partida la deriva sigue, más lenta que en el menú (PC: algo más viva, se nota que se mueve)
+  const drift = rt * LAYER_DRIFT[layer] * ((DEEP ? 0.45 : 0.3) + menuMix * (DEEP ? 0.55 : 0.7));
   out.x = -drift - pointer.x * 26 * depth * menuMix - G.sat.x * m * LAYER_PARALLAX[layer] * (1 - menuMix);
   out.y = drift * 0.35 - pointer.y * 16 * depth * menuMix - G.sat.y * m * LAYER_PARALLAX[layer] * (1 - menuMix);
 }

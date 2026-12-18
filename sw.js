@@ -21,8 +21,14 @@ self.addEventListener('fetch', (e) => {
   // Solo archivos propios del juego (fuentes externas y APIs pasan directo)
   if (url.origin !== self.location.origin) return;
   e.respondWith((async () => {
+    // Si la red se cuelga (conexión que no responde al volver a abrir el juego) y hay copia
+    // guardada, a los 8 s se usa la copia: un módulo colgado dejaba la carga parada para siempre
+    const saved = await caches.match(req, { ignoreSearch: true });
+    const ctrl = saved ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : 0;
     try {
-      const net = await fetch(req, { cache: 'no-cache' });
+      const net = await fetch(req, { cache: 'no-cache', signal: ctrl?.signal });
+      clearTimeout(timer);
       if (!net.ok || net.type !== 'basic') return net;
       // Se marca la respuesta como "no-cache" para que el navegador tampoco la reutilice de
       // su caché en memoria al recargar la página (si no, una recarga mostraba lo anterior)
@@ -33,8 +39,8 @@ self.addEventListener('fetch', (e) => {
       caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
       return res;
     } catch (err) {
-      const hit = await caches.match(req, { ignoreSearch: true });
-      if (hit) return hit;
+      clearTimeout(timer);
+      if (saved) return saved;
       throw err;
     }
   })());
