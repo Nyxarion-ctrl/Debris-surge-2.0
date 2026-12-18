@@ -316,7 +316,17 @@ const DENSITY = {
   high: { far: 160, near: 36, hero: 1.1 },
   ultra: { far: 230, near: 50, hero: 1.5 },
 };
+// En PC (más potencia, pantallas grandes) caben más brillantes vivas que en el móvil
 const HERO_MAX = { low: 6, high: 12, ultra: 18 };
+const HERO_MAX_PC = { low: 10, high: 20, ultra: 28 };
+// ESTRELLAS QUE TITILAN: una parte de las cercanas no se hornea y se dibuja viva (1 orden
+// cada una, del atlas: en PC con WebGL van todas en el mismo lote). Por cada 100 000 px CSS²
+// y con tope: el móvil unas pocas más (las órdenes ahorradas en planetas las pagan); el PC,
+// muchas, porque le sobra rendimiento.
+const TWINKLE = { touch: { low: [2, 8], high: [4, 18], ultra: [5, 24] }, pc: { low: [2, 30], high: [4, 70], ultra: [6, 110] } };
+const TW = 7; // x, y, tamaño (px CSS) · brillo · color · fase · frecuencia
+let twList = new Float32Array(0);
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const SF = 6; // x, y (px CSS) · tamaño (px CSS) · brillo · color · capa (0 lejana, 1 cercana)
 let starList = null;
 let heroes = []; // estrellas brillantes vivas
@@ -339,9 +349,17 @@ function buildStars(G) {
     }
     return 3;
   };
-  const nFar = Math.round(area * D.far);
-  const nNear = Math.round(area * D.near);
+  // PC: un 30 % más de estrellas horneadas (van en el fondo: no cuestan nada por fotograma)
+  const PCK = TOUCH ? 1 : 1.3;
+  const nFar = Math.round(area * D.far * PCK);
+  const nNear = Math.round(area * D.near * PCK);
   starList = new Float32Array((nFar + nNear) * SF);
+  // las que titilan: elegidas con su PROPIO azar (la lista de siempre no cambia de sitio)
+  const [twK, twMax] = TWINKLE[TOUCH ? 'touch' : 'pc'][lv];
+  const nTw = Math.min(twMax, Math.round(((G.W * G.H) / 1e5) * twK), nNear);
+  const T = mulberry32(hash(Math.round(G.W), Math.round(G.H), 0x7a11));
+  twList = new Float32Array(nTw * TW);
+  let tw = 0;
   for (let i = 0; i < nFar + nNear; i++) {
     const o = i * SF;
     const near = i >= nFar;
@@ -352,10 +370,23 @@ function buildStars(G) {
     starList[o + 3] = m;
     starList[o + 4] = pick();
     starList[o + 5] = near ? 1 : 0;
+    // cercana elegida para titilar (no las de picos, que ya son las brillantes vivas del fondo)
+    if (near && tw < nTw && m < 0.8 && T() < (nTw - tw) / (nFar + nNear - i)) {
+      starList[o + 5] = 2;
+      const t = tw++ * TW;
+      twList[t] = starList[o];
+      twList[t + 1] = starList[o + 1];
+      twList[t + 2] = starList[o + 2];
+      twList[t + 3] = m;
+      twList[t + 4] = starList[o + 4];
+      twList[t + 5] = T() * TAU;
+      twList[t + 6] = 0.35 + T() * 0.9; // 0,35–1,25 Hz: cada una a su ritmo
+    }
   }
+  if (tw < nTw) twList = twList.subarray(0, tw * TW);
   // estrellas brillantes vivas: pocas, repartidas, del tipo espectral que toque
   heroes = [];
-  const nh = Math.max(3, Math.min(HERO_MAX[lv], Math.round(((G.W * G.H) / 1e5) * D.hero)));
+  const nh = Math.max(3, Math.min((TOUCH ? HERO_MAX : HERO_MAX_PC)[lv], Math.round(((G.W * G.H) / 1e5) * D.hero * (TOUCH ? 1 : 1.4))));
   for (let i = 0; i < nh; i++) {
     const m = 0.55 + R() * 0.45;
     heroes.push({
@@ -385,6 +416,7 @@ export function bakeStars(g, G, ox, oy, k) {
     const s = starList[o + 2] * k;
     const m = starList[o + 3];
     const ci = starList[o + 4];
+    if (starList[o + 5] === 2) continue; // titila: se dibuja viva (drawTwinkles)
     if (!starList[o + 5]) {
       // lejanas: puntitos muy tenues casi todas
       g.globalAlpha = 0.16 + m * 0.62;
@@ -475,7 +507,37 @@ export const nebulaVersion = () => nebVer;
 // horneado ya lleva la nebulosa y las dos capas de estrellas (bakeStars).
 // gctx: lienzo WebGL por lotes (estrellas, polvo y chispas son imágenes del atlas). La cola
 // de los meteoros fugaces lleva degradado y se queda en 2D, encima, como siempre.
+// Estrellas que titilan, en su sitio exacto del fondo horneado: (x0, y0) = dónde cae el
+// px CSS (0, 0) de la capa de estrellas en la pantalla; k = px por px CSS. Titileo como el
+// de la atmósfera: cada una a su ritmo, con un temblor rápido encima; su núcleo y su halo
+// en una sola imagen del atlas
+function drawTwinkles(ctx, rt, x0, y0, k, alpha) {
+  if (!twList.length || alpha < 0.01) return;
+  const A = atlas();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let t = 0; t < twList.length; t += TW) {
+    const m = twList[t + 3];
+    const ph = twList[t + 5];
+    const b = 0.62 + 0.28 * Math.sin(rt * twList[t + 6] * TAU + ph) + 0.1 * Math.sin(rt * 6.3 + ph * 4);
+    const s = twList[t + 2] * k * (1.7 + m) * (0.85 + 0.25 * b);
+    ctx.globalAlpha = alpha * Math.max(0, Math.min(1, (0.45 + m * 0.55) * b));
+    blit(ctx, A, AT.glow[twList[t + 4]], x0 + twList[t] * k - s / 2, y0 + twList[t + 1] * k - s / 2, s);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+// Origen de la capa de estrellas en el fondo de la partida (playScene.drawPlayBase)
+function playTwinkles(ctx, G, rt, alpha) {
+  const d = G.dpr;
+  const m = Math.min(G.W, G.H);
+  const k = Math.ceil(G.W * 1.08 * d) / (G.W * 1.08);
+  const x0 = Math.round((-G.W * 0.04 - G.sat.x * m * 0.2 * 0.035) * d) + G.W * 0.04 * k;
+  const y0 = Math.round((-G.H * 0.04 - G.sat.y * m * 0.2 * 0.035) * d) + G.H * 0.04 * k;
+  drawTwinkles(ctx, rt, x0, y0, k, alpha);
+}
+
 export function drawLiveStars(ctx, G, rt, dt, gctx = null) {
+  playTwinkles(gctx || ctx, G, rt, 1);
   drawHeroes(gctx || ctx, G, rt, 0); // el resto de estrellas ya va horneado en el fondo
   drawDust(gctx || ctx, G, rt, 0);
   drawMeteors(ctx, G, dt, 0, gctx);
@@ -704,7 +766,10 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
     ctx.globalAlpha = playDrawn ? menuMix : 1;
     ctx.drawImage(getMenuSky(G), Math.round(nx * dpr), Math.round(ny * dpr));
     ctx.globalAlpha = 1;
+    drawTwinkles(ctx, rt, Math.round(nx * dpr) + G.W * 0.03 * dpr, Math.round(ny * dpr) + G.H * 0.03 * dpr, dpr, playDrawn ? menuMix : 1);
   }
+  // transición: las que titilan del fondo de la partida, que va debajo
+  if (playDrawn && play > 0.001) playTwinkles(ctx, G, rt, play);
   // (respaldo: si la partida no tenía su fondo listo, su nebulosa sin estrellas)
   if (play > 0.001 && !playDrawn) {
     playNebula(G);

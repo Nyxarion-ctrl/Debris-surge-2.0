@@ -43,9 +43,26 @@ export function flightHiss(n, dt, x = 0) {
 // cada uno UN trazo con el brillo y el grosor medios de sus tramos: misma lectura, la
 // andanada del Titan pasa de cientos de órdenes a unas decenas.
 const MBANDS = [[2, 6], [6, 8], [8, 12], [12, 20], [20, 999]];
+// En PC (le sobra rendimiento) la estela vuelve a ser fina: un trazo por tramo, con su
+// degradado de brillo y grosor tramo a tramo. Las bandas quedan para celular y tableta.
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export function drawTrail(ctx, tr, lw, flame) {
   const n = tr.length;
   if (n < 4) return;
+  if (!TOUCH) {
+    for (let i = 2; i < n; i += 2) {
+      const k = 1 - i / n;
+      ctx.globalAlpha = (i < 8 ? 0.7 : 0.35) * k;
+      ctx.strokeStyle = i < 6 ? '#fff7ed' : i < 12 ? flame : 'rgba(168,162,158,1)';
+      ctx.lineWidth = lw * (i < 6 ? 1.2 : 1 + (1 - k) * 3.2);
+      ctx.beginPath();
+      ctx.moveTo(tr[i - 2], tr[i - 1]);
+      ctx.lineTo(tr[i], tr[i + 1]);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
   for (const [i0, i1raw] of MBANDS) {
     const i1 = Math.min(i1raw, n);
     if (i0 >= i1) break;
@@ -71,7 +88,7 @@ export function bandTrail(ctx, tr, bands, style) {
   const n = tr.length;
   if (n < 4) return;
   const seg = (n - 2) / 2; // tramos
-  const per = Math.max(1, Math.ceil(seg / bands));
+  const per = TOUCH ? Math.max(1, Math.ceil(seg / bands)) : 1; // PC: un trazo por tramo (fino)
   for (let b = 0; b * per < seg; b++) {
     const s0 = b * per;
     const s1 = Math.min(seg, s0 + per);

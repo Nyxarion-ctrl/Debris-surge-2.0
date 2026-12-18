@@ -222,7 +222,10 @@
       // [color, peso] por tipo espectral: O/B · B/A · A · F · G · K · M (igual que starfield.js)
       var TEMPS = [['#9bb0ff', 0.07], ['#aabfff', 0.11], ['#cad7ff', 0.16], ['#f8f7ff', 0.24], ['#fff4ea', 0.18], ['#ffd2a1', 0.16], ['#ffbe7a', 0.08]];
       var DENSITY = { low: [95, 24, 0.8], high: [160, 36, 1.1], ultra: [230, 50, 1.5] };
-      var HERO_MAX = { low: 6, high: 12, ultra: 18 };
+      var HERO_MAX = ENV.touch ? { low: 6, high: 12, ultra: 18 } : { low: 10, high: 20, ultra: 28 };
+      // las que titilan (las mismas que el menú: starfield.js · TWINKLE)
+      var TWK = ENV.touch ? { low: [2, 8], high: [4, 18], ultra: [5, 24] } : { low: [2, 30], high: [4, 70], ultra: [6, 110] };
+      var twk = [];
       var W, H, D, neb, heroes = [], meteors = [], nextM = 0.8, last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
       ENV.onPointer = function (x, y) { mx = x; my = y; };
       // misma calidad que usará el juego (main.js applyQuality: Auto sigue el nivel recordado)
@@ -355,13 +358,21 @@
         // estrellas lejanas y cercanas: misma semilla y densidad que el menú, horneadas
         var DS = DENSITY[lv], R = mulberry32(hash(Math.round(W), Math.round(H), 0x57a7));
         var cw = W * 1.1, ch = H * 1.1, area = (cw * ch) / 1e5;
-        var nFar = Math.round(area * DS[0]), nNear = Math.round(area * DS[1]);
+        var PCK = ENV.touch ? 1 : 1.3; // PC: más estrellas horneadas (como starfield.js)
+        var nFar = Math.round(area * DS[0] * PCK), nNear = Math.round(area * DS[1] * PCK);
         var ox = W * 0.03 * D, oy = H * 0.03 * D;
+        var tk = TWK[lv], nTw = Math.min(tk[1], Math.round(((W * H) / 1e5) * tk[0]), nNear), T = mulberry32(hash(Math.round(W), Math.round(H), 0x7a11));
+        twk = [];
         n.globalCompositeOperation = 'lighter';
         for (var j = 0; j < nFar + nNear; j++) {
           var near = j >= nFar, mm = Math.pow(R(), near ? 2.4 : 3.2);
-          var sx = ox + (R() * cw - W * 0.05) * D, sy = oy + (R() * ch - H * 0.05) * D;
+          var cx0 = R() * cw - W * 0.05, cy0 = R() * ch - H * 0.05;
+          var sx = ox + cx0 * D, sy = oy + cy0 * D;
           var s = (near ? 1.8 + mm * 2.9 : 0.95 + mm * 1.7) * D, ci = pick(R());
+          if (near && twk.length < nTw && mm < 0.8 && T() < (nTw - twk.length) / (nFar + nNear - j)) {
+            twk.push({ x: cx0, y: cy0, s: s / D, m: mm, ci: ci, ph: T() * TAU, f: 0.35 + T() * 0.9 });
+            continue;
+          }
           if (!near) { n.globalAlpha = 0.16 + mm * 0.62; blit(n, 2, ci, sx - s / 2, sy - s / 2, s); continue; }
           if (mm > 0.35) { var gs = s * (1.6 + mm); n.globalAlpha = 0.12 + mm * 0.22; blit(n, 1, ci, sx - gs, sy - gs, gs * 2); }
           n.globalAlpha = 0.55 + mm * 0.45; blit(n, 2, ci, sx - s / 2, sy - s / 2, s);
@@ -370,7 +381,7 @@
         n.globalCompositeOperation = 'source-over'; n.globalAlpha = 1;
         // vivas: pocas estrellas brillantes con picos (las mismas que el menú)
         heroes = [];
-        var nh = Math.max(3, Math.min(HERO_MAX[lv], Math.round(((W * H) / 1e5) * DS[2])));
+        var nh = Math.max(3, Math.min(HERO_MAX[lv], Math.round(((W * H) / 1e5) * DS[2] * (ENV.touch ? 1 : 1.4))));
         for (var e = 0; e < nh; e++) {
           var hm = 0.55 + R() * 0.45;
           heroes.push({ x: R(), y: R(), ci: pick(R()), m: hm, size: 7.5 + hm * 6.5, ph: R() * TAU, varP: e % 3 === 0 ? 18 + R() * 22 : 0 });
@@ -396,6 +407,16 @@
         // nebulosa + estrellas horneadas: una sola orden, paralaje mínimo del puntero (como el menú)
         px0 += (mx - px0) * Math.min(1, dt * 2.5); py0 += (my - py0) * Math.min(1, dt * 2.5);
         g.drawImage(neb, Math.round((-px0 * 8 - W * 0.03) * D), Math.round((-py0 * 5 - H * 0.03) * D));
+        // estrellas que titilan, en su sitio del cielo horneado
+        g.globalCompositeOperation = 'lighter';
+        var tx0 = Math.round((-px0 * 8 - W * 0.03) * D) + W * 0.03 * D, ty0 = Math.round((-py0 * 5 - H * 0.03) * D) + H * 0.03 * D;
+        for (var w2 = 0; w2 < twk.length; w2++) {
+          var q2 = twk[w2];
+          var bb = 0.62 + 0.28 * Math.sin(t * q2.f * TAU + q2.ph) + 0.1 * Math.sin(t * 6.3 + q2.ph * 4);
+          var ts = q2.s * D * (1.7 + q2.m) * (0.85 + 0.25 * bb);
+          g.globalAlpha = Math.max(0, Math.min(1, (0.45 + q2.m * 0.55) * bb));
+          blit(g, 1, q2.ci, tx0 + q2.x * D - ts / 2, ty0 + q2.y * D - ts / 2, ts);
+        }
         // brillantes vivas: titilan y, 1 de cada 3, brillo variable lento
         g.globalCompositeOperation = 'lighter';
         var drift = t * 4.2, hx0 = -drift - px0 * 26, hy0 = drift * 0.35 - py0 * 16;
@@ -629,6 +650,7 @@
       var root = document.getElementById('boot');
       var srcs = [['boot-sky', 'src-sky', true], ['boot-emblem', 'src-emblem', false]];
       var D = Math.min(devicePixelRatio || 1, 2);
+      var TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
       var canWork = false;
       try { canWork = typeof Worker !== 'undefined' && !!HTMLCanvasElement.prototype.transferControlToOffscreen && !!new OffscreenCanvas(1, 1).getContext('2d'); } catch (e) {}
       var workers = [], envs = [];
@@ -638,10 +660,10 @@
         if (!cv) return;
         if (canWork) {
           var wsrc = 'var RUN = ' + code + ';\n' +
-            'var ENV = { D: 1, W: 1, H: 1, on: true, mk: function () { return new OffscreenCanvas(1, 1); }, alive: function () { return ENV.on; },\n' +
+            'var ENV = { D: 1, W: 1, H: 1, touch: false, on: true, mk: function () { return new OffscreenCanvas(1, 1); }, alive: function () { return ENV.on; },\n' +
             '  raf: self.requestAnimationFrame ? function (f) { return self.requestAnimationFrame(f); } : function (f) { return setTimeout(function () { f(performance.now()); }, 16); } };\n' +
             'onmessage = function (e) { var m = e.data;\n' +
-            '  if (m.t === "init") { ENV.D = m.D; ENV.W = m.W; ENV.H = m.H; RUN(m.cv, ENV); }\n' +
+            '  if (m.t === "init") { ENV.D = m.D; ENV.W = m.W; ENV.H = m.H; ENV.touch = m.touch; RUN(m.cv, ENV); }\n' +
             '  else if (m.t === "size") { ENV.W = m.W; ENV.H = m.H; ENV.onResize && ENV.onResize(); }\n' +
             '  else if (m.t === "ptr") { ENV.onPointer && ENV.onPointer(m.x, m.y); }\n' +
             '  else if (m.t === "stop") { ENV.on = false; close(); } };';
@@ -649,12 +671,12 @@
             var url = URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' }));
             var w = new Worker(url);
             var off = cv.transferControlToOffscreen();
-            w.postMessage({ t: 'init', cv: off, D: D, W: innerWidth, H: innerHeight }, [off]);
+            w.postMessage({ t: 'init', cv: off, D: D, W: innerWidth, H: innerHeight, touch: TOUCH }, [off]);
             workers.push([w, s[2]]);
             return;
           } catch (e) { /* sigue en el hilo principal */ }
         }
-        var env = { D: D, W: innerWidth, H: innerHeight, mk: function () { return document.createElement('canvas'); },
+        var env = { D: D, W: innerWidth, H: innerHeight, touch: TOUCH, mk: function () { return document.createElement('canvas'); },
           alive: function () { return cv.isConnected; }, raf: function (f) { return requestAnimationFrame(f); } };
         envs.push([env, s[2]]);
         (new Function('return ' + code))()(cv, env);

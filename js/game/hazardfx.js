@@ -1240,8 +1240,9 @@ export const toxicLook = (id) => TOXIC[id];
 // Motas (cuadraditos) en LOTE: antes cada mota era su propia orden de dibujo (con su brillo
 // propio) y una nube tóxica llegaba a 26. Ahora se agrupan en 4 niveles de brillo y cada
 // nivel es UN relleno: el centelleo se mantiene (cada mota cambia de nivel al titilar).
-const MOTE_LV = 4;
-const MB = [[], [], [], []];
+// En PC 12 niveles (el titileo de cada mota casi continuo); en táctil 4.
+const MOTE_LV = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 4 : 12;
+const MB = Array.from({ length: MOTE_LV }, () => []);
 function motes(ctx, n, fn) {
   for (const b of MB) b.length = 0;
   for (let i = 0; i < n; i++) {

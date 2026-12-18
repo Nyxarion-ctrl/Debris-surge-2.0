@@ -16,6 +16,9 @@ import { on } from '../core/events.js';
 import { glowDot } from './sprites.js';
 import { ring, burst } from './particles.js';
 import { TAU } from './physics.js';
+// Niveles de brillo de las celdas del escudo: PC 12 (la ola de brillo se ve continua),
+// celular y tableta 4 (un trazo por nivel)
+const SHIELD_LV = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 4 : 12;
 
 const COL = { field: '#22d3ee', shield: '#34d399', overcharge: '#fde047', slow: '#c084fc', double: '#f59e0b', planet: '#60a5fa' };
 const TIMED = ['field', 'overcharge', 'slow', 'double'];
@@ -147,7 +150,7 @@ function drawShield(ctx, s, Rs, rt, lw, m) {
   // Las celdas se agrupan en 4 niveles de brillo y cada nivel es UN trazo (antes un trazo
   // por celda, ~37). El brillo de cada celda (borde más visible + ola) se redondea al nivel
   // más cercano: a simple vista es el mismo escudo.
-  const LV = 4;
+  const LV = SHIELD_LV;
   const lo = 0.08;
   const hi = 0.08 + 1.1 * 0.22 + 0.12;
   for (let L = 0; L < LV; L++) {

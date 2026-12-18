@@ -123,8 +123,11 @@ function applyQuality() {
   G.quality = q;
   G.ultra = auto ? !!lv.ultra : save.quality === 'ultra';
   Object.assign(G.limits, B.limits[G.ultra ? 'ultra' : q]);
-  setParticleCap(G.limits.particles);
-  setParticleDensity(G.ultra ? 1.4 : q === 'low' ? 0.6 : 1);
+  // PC (no táctil): más partículas a la vez y más chispas por explosión, porque le sobra
+  // rendimiento; celular y tableta, como siempre
+  const pc = !G.touch;
+  setParticleCap(Math.round(G.limits.particles * (pc && q !== 'low' ? 1.25 : 1)));
+  setParticleDensity(G.ultra ? (pc ? 1.6 : 1.4) : q === 'low' ? 0.6 : pc ? 1.2 : 1);
   document.body.classList.toggle('lowfx', q === 'low');
   renderer.resize();
   redraw = true; // cambiar la calidad vacía el lienzo: repintar aunque haya una pantalla encima

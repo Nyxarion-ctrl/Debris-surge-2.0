@@ -203,6 +203,42 @@ function glowDisc(col) {
   glowCache.set(col, c);
   return c;
 }
+// Estrella de 4 puntas (destellos de hielo) y cruz de luz fina, horneadas en blanco
+let SP4 = null;
+function sparkle4() {
+  if (SP4) return SP4;
+  SP4 = canvas(64);
+  const g = SP4.getContext('2d');
+  const s = 32;
+  g.fillStyle = '#ffffff';
+  g.translate(32, 32);
+  g.beginPath();
+  g.moveTo(-s, 0);
+  g.lineTo(0, -s * 0.12);
+  g.lineTo(s, 0);
+  g.lineTo(0, s * 0.12);
+  g.moveTo(0, -s);
+  g.lineTo(s * 0.12, 0);
+  g.lineTo(0, s);
+  g.lineTo(-s * 0.12, 0);
+  g.fill();
+  return SP4;
+}
+let CROSS = null;
+function crossFlare() {
+  if (CROSS) return CROSS;
+  CROSS = canvas(64);
+  const g = CROSS.getContext('2d');
+  g.strokeStyle = 'rgba(240,250,255,.9)';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(0, 32);
+  g.lineTo(64, 32);
+  g.moveTo(32, 0);
+  g.lineTo(32, 64);
+  g.stroke();
+  return CROSS;
+}
 const clipDisc = (ctx, x, y, r) => {
   ctx.beginPath();
   ctx.arc(x, y, r * 0.995, 0, TAU);
@@ -602,23 +638,15 @@ const TYPES = {
         }
       }
       // destellos de cristales de hielo en el lado iluminado
-      ctx.fillStyle = '#ffffff';
+      // (la estrella de 4 puntas va horneada: 1 drawImage en vez de 10 órdenes de trazo)
+      const sp = sparkle4();
       for (let i = 0; i < 7; i++) {
         const tw = Math.max(0, Math.sin(rt * (1.4 + hash(i) * 1.2) + i * 2.4));
         if (tw < 0.05) continue;
         const [px, py] = discPoint(i + 40, seed, x, y, r * 0.85, -1);
         const s = r * 0.09 * tw;
         ctx.globalAlpha = alpha * tw;
-        ctx.beginPath();
-        ctx.moveTo(px - s, py);
-        ctx.lineTo(px, py - s * 0.12);
-        ctx.lineTo(px + s, py);
-        ctx.lineTo(px, py + s * 0.12);
-        ctx.moveTo(px, py - s);
-        ctx.lineTo(px + s * 0.12, py);
-        ctx.lineTo(px, py + s);
-        ctx.lineTo(px - s * 0.12, py);
-        ctx.fill();
+        ctx.drawImage(sp, px - s, py - s, s * 2, s * 2);
       }
     },
     // anillo de escarcha vivo: un barrido de luz suave que da la vuelta, cristales que lo
@@ -670,14 +698,7 @@ const TYPES = {
         if (tw > 0.9 && i % 4 === 0) {
           const L2 = s * 2.4 * (tw - 0.9) * 10;
           ctx.globalAlpha = alpha * (tw - 0.9) * 8 * (sa < 0 ? 0.4 : 0.8);
-          ctx.strokeStyle = 'rgba(240,250,255,.9)';
-          ctx.lineWidth = Math.max(0.5, r * 0.006);
-          ctx.beginPath();
-          ctx.moveTo(sx - L2, sa * rr * tilt);
-          ctx.lineTo(sx + L2, sa * rr * tilt);
-          ctx.moveTo(sx, sa * rr * tilt - L2 * 0.6);
-          ctx.lineTo(sx, sa * rr * tilt + L2 * 0.6);
-          ctx.stroke();
+          ctx.drawImage(crossFlare(), sx - L2, sa * rr * tilt - L2 * 0.6, L2 * 2, L2 * 1.2);
         }
       }
       // hielo de los géiseres: nace junto al borde interior y deriva hacia fuera orbitando
@@ -1070,7 +1091,7 @@ const TYPES = {
     atm: '#67e8f9', shadow: 0.82, nightRim: 0.4, spec: 0.035, tilt: 0.45,
     // aurora polar turquesa
     fx(ctx, x, y, r, rt, seed, alpha) {
-      clipDisc(ctx, x, y, r);
+      // la aurora va a ≤ 0,935 r del centro: dentro del disco, sin recorte
       aurora(ctx, x, y, r, rt, alpha, -2.4, -1.4, ['rgba(103,232,249,.9)', 'rgba(167,243,208,.8)']);
     },
     ring: { inner: 1.5, outer: 2.05, tilt: 0.26, angle: 0.42, pal: 'ringIce', thin: true, shadow: 0.35 },
@@ -1181,10 +1202,9 @@ const TYPES = {
       { orbit: 1.95, tilt: 0.24, angle: -0.22, period: 52, size: 0.08, col: ['#fde68a', '#92400e'], ph: 2.6 },
     ],
     fx(ctx, x, y, r, rt, seed, alpha) {
-      ctx.save();
-      clipDisc(ctx, x, y, r);
+      // los relámpagos (0,1 r) nacen a ≤ 0,85 r del centro: nunca salen del disco, no hace
+      // falta recortarlos
       flashes(ctx, x, y, r, rt, seed, alpha, 1.3, 'rgba(255,228,196,.95)', 0.1, 1, 3);
-      ctx.restore();
     },
     gen(N, w, h) {
       const surface = paint(w, h, (i, u, v) => {
@@ -1213,8 +1233,30 @@ const TYPES = {
   },
 };
 
-// Lunitas que orbitan un planeta: delante del disco se ven enteras; detrás, solo fuera de él
+// Lunitas que orbitan un planeta: delante del disco se ven enteras; detrás, solo fuera de él.
+// La esfera (mismo degradado de luz que antes) va horneada: 1 drawImage por luna; el recorte
+// contra el planeta solo se hace cuando la luna está pasando por su borde
+const moonCache = new Map();
+function moonSprite(col) {
+  const key = col[0] + col[1];
+  let c = moonCache.get(key);
+  if (c) return c;
+  c = canvas(64);
+  const g = c.getContext('2d');
+  const mr = 31;
+  const gr = g.createRadialGradient(32 - mr * 0.45, 32 - mr * 0.45, mr * 0.1, 32, 32, mr);
+  gr.addColorStop(0, col[0]);
+  gr.addColorStop(0.65, col[1]);
+  gr.addColorStop(1, '#0c0a09');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(32, 32, mr, 0, TAU);
+  g.fill();
+  moonCache.set(key, c);
+  return c;
+}
 function drawMoons(ctx, moons, x, y, r, rt, alpha) {
+  ctx.globalCompositeOperation = 'source-over';
   for (const m of moons) {
     const a = (rt / m.period) * TAU + m.ph;
     const ex = Math.cos(a) * r * m.orbit;
@@ -1225,26 +1267,19 @@ function drawMoons(ctx, moons, x, y, r, rt, alpha) {
     const my = y + ex * sa + ey * ca;
     const mr = r * m.size * (1 + Math.sin(a) * 0.08);
     const behind = Math.sin(a) < 0;
-    ctx.save();
-    if (behind) {
-      if (Math.hypot(mx - x, my - y) < r - mr) { ctx.restore(); continue; }
+    const dd = Math.hypot(mx - x, my - y);
+    if (behind && dd < r - mr) continue; // tapada del todo
+    const s = mr * (64 / 62); // la esfera ocupa 62 de los 64 px del dibujo
+    ctx.globalAlpha = alpha * (behind ? 0.85 : 1);
+    if (behind && dd < r + mr) {
+      ctx.save();
       ctx.beginPath();
       ctx.rect(x - r * 4, y - r * 4, r * 8, r * 8);
       ctx.arc(x, y, r * 0.995, 0, TAU, true);
       ctx.clip();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = alpha * (behind ? 0.85 : 1);
-    // esfera con la misma luz que la escena (arriba-izquierda)
-    const gr = ctx.createRadialGradient(mx - mr * 0.45, my - mr * 0.45, mr * 0.1, mx, my, mr);
-    gr.addColorStop(0, m.col[0]);
-    gr.addColorStop(0.65, m.col[1]);
-    gr.addColorStop(1, '#0c0a09');
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    ctx.arc(mx, my, mr, 0, TAU);
-    ctx.fill();
-    ctx.restore();
+      ctx.drawImage(moonSprite(m.col), mx - s, my - s, s * 2, s * 2);
+      ctx.restore();
+    } else ctx.drawImage(moonSprite(m.col), mx - s, my - s, s * 2, s * 2);
   }
 }
 
@@ -1898,12 +1933,9 @@ function liveFx(ctx, body, x, y, r, alpha, rt, front, dead = false) {
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = 'source-over';
   }
-  if (body.cfg.moons) {
-    ctx.save();
-    drawMoons(ctx, body.cfg.moons, x, y, r, rt, alpha);
-    ctx.restore();
-  }
+  if (body.cfg.moons) drawMoons(ctx, body.cfg.moons, x, y, r, rt, alpha); // solo toca alpha y mezcla
   ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = 'source-over';
   front();
   if (body.cfg.ringFx) {
     ctx.save();
