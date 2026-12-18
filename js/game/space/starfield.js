@@ -1,17 +1,34 @@
-// Cielo profundo: nebulosa volumétrica por ruido, banda galáctica, polvo oscuro,
-// estrellas por temperatura en 3 capas de parallax con centelleo, destellos de difracción
-// y estrellas fugaces. Todo lo estático se hornea en una textura; en el loop solo se dibujan
-// las ~300 estrellas vivas y los meteoros.
+// Cielo profundo: nebulosa volumétrica por ruido, banda galáctica, polvo oscuro, estrellas
+// realistas y estrellas fugaces.
+//
+// ESTRELLAS COMO EN LA REALIDAD (y casi gratis):
+//  · Color por tipo espectral (O/B azuladas → A blancas → F/G blanco-amarillas → K naranjas
+//    → M naranja-rojizas), con los tonos que percibe el ojo (tabla de Mitchell Charity,
+//    «What color is a star?»): tintes suaves, nunca colores saturados ni rosas.
+//  · Brillo: muchísimas tenues y muy pocas brillantes (distribución de magnitudes).
+//  · En el espacio NO titilan (el titileo lo produce la atmósfera): el fondo estrellado es
+//    quieto y se HORNEA, junto con la nebulosa, en el fondo del menú y en el de la partida
+//    (dos capas: lejana muy poblada y cercana con halo suave). Cada fondo se pega 1:1 en
+//    píxeles enteros: las estrellas no cuestan ninguna orden ni ningún píxel extra.
+//    (Probado y descartado: pintarlas como patrones a pantalla completa ahorraba órdenes
+//    pero rellenaba la pantalla dos veces por fotograma.)
+//  · Las estrellas salen de una semilla: el menú y la partida tienen el mismo cielo y no se
+//    guardan lienzos aparte, solo la lista.
+//  · Solo unas pocas estrellas brillantes siguen vivas: núcleo, resplandor y picos de
+//    difracción, con una respiración muy sutil; algunas son VARIABLES (cambian de brillo
+//    en ciclos lentos de decenas de segundos, como las cefeidas).
+// Antes: 214 órdenes/fotograma y 6,5 ms en el menú del móvil (541 y 6,5 ms en PC).
 import { createNoise, smooth } from './noise.js';
 import { pointer } from './pointer.js';
+import { mulberry32, hash } from '../../core/rng.js';
 
 const TAU = Math.PI * 2;
 
 // Colores por temperatura estelar (azul caliente → naranja frío) y peso de aparición.
+// [color percibido, peso] por tipo espectral: O/B · B/A · A · F · G · K · M
 const STAR_TEMPS = [
-  ['#cfe3ff', 0.22], ['#ffffff', 0.38], ['#e0f2fe', 0.14], ['#fff4d6', 0.13], ['#ffd8a8', 0.08], ['#f5c2ff', 0.05],
+  ['#9bb0ff', 0.07], ['#aabfff', 0.11], ['#cad7ff', 0.16], ['#f8f7ff', 0.24], ['#fff4ea', 0.18], ['#ffd2a1', 0.16], ['#ffbe7a', 0.08],
 ];
-const LAYER_SIZE = [0.6, 0.95, 1.45];
 const LAYER_PARALLAX = [0.006, 0.014, 0.03];
 const LAYER_DRIFT = [1.2, 2.4, 4.2]; // px/s de deriva en el menú
 
@@ -57,10 +74,10 @@ function flareSprite(color) {
     g.fill();
     g.restore();
   };
-  spike(h, 1.3, 0, 0.95);
-  spike(h, 1.3, Math.PI / 2, 0.95);
-  spike(h * 0.45, 0.8, Math.PI / 4, 0.5);
-  spike(h * 0.45, 0.8, -Math.PI / 4, 0.5);
+  spike(h, 0.9, 0, 0.62);
+  spike(h, 0.9, Math.PI / 2, 0.62);
+  spike(h * 0.4, 0.6, Math.PI / 4, 0.16);
+  spike(h * 0.4, 0.6, -Math.PI / 4, 0.16);
   flares.set(color, c);
   return c;
 }
@@ -247,62 +264,126 @@ function buildNebula(G, play = false) {
 }
 
 // ---------------------------------------------------------------------------------
-//  Estrellas vivas
-//  Cada estrella: x, y (0..1) · tamaño · fase · velocidad de centelleo · capa · color ·
-//  tipo (0 punto, 1 halo, 2 destello de difracción) · brillo base
+//  Estrellas: lista con semilla (horneada en los fondos) + unas pocas brillantes vivas
 // ---------------------------------------------------------------------------------
-const F = 9;
-let stars = null;
-let order = null; // puntos ordenados por color: menos cambios de fillStyle
-let glowIdx = null;
-let flareIdx = null;
-
-// DENSIDAD EQUILIBRADA (PC, móvil y tablet): misma cantidad de estrellas por área de
-// pantalla en px CSS. Un px CSS ocupa casi el mismo ángulo a la vista en todos los
-// dispositivos (el móvil tiene píxeles más pequeños pero se mira más cerca), así que con
-// la misma densidad el cielo se ve igual de poblado en un monitor grande, un portátil,
-// un móvil o una tablet. Antes un tope fijo dejaba los monitores grandes con la mitad de
-// estrellas que un portátil, y los destellos grandes eran fijos: en móvil había 5 veces más.
-const DENSITY = { ultra: 64, high: 44, low: 26 }; // estrellas vivas por cada 100 000 px CSS²
-const FLARES = { ultra: 1.1, high: 0.75, low: 0.4 }; // destellos de difracción por cada 100 000 px CSS²
-// Tope de dibujo según la gama del dispositivo (solo afecta a pantallas enormes)
-const CAP = { high: 1000, mid: 920, low: 520 };
+// DENSIDAD EQUILIBRADA (PC, móvil y tablet): misma cantidad por área de pantalla en px CSS
+// (un px CSS ocupa casi el mismo ángulo a la vista en todos los dispositivos), así el cielo
+// se ve igual de poblado en un monitor, un portátil, un móvil o una tablet.
+// Por cada 100 000 px CSS²: estrellas lejanas · cercanas · brillantes vivas
+const DENSITY = {
+  low: { far: 95, near: 24, hero: 0.8 },
+  high: { far: 160, near: 36, hero: 1.1 },
+  ultra: { far: 230, near: 50, hero: 1.5 },
+};
+const HERO_MAX = { low: 6, high: 12, ultra: 18 };
+const SF = 6; // x, y (px CSS) · tamaño (px CSS) · brillo · color · capa (0 lejana, 1 cercana)
+let starList = null;
+let heroes = []; // estrellas brillantes vivas
+let starVer = 0;
+let menuSky = null; // nebulosa del menú + estrellas, horneada a la resolución de la pantalla
 
 function buildStars(G) {
-  const low = G.quality === 'low';
-  const lv = low ? 'low' : G.ultra ? 'ultra' : 'high';
-  const area = (G.W * G.H) / 1e5;
-  const cap = Math.min((CAP[G.tier] ?? CAP.mid) * (G.ultra ? 1.4 : 1), low ? 420 : Infinity);
-  const count = Math.round(Math.max(60, Math.min(cap, area * DENSITY[lv])));
-  // si el tope recorta la cantidad, los destellos se recortan en la misma proporción
-  const kept = count / Math.max(1, area * DENSITY[lv]);
-  stars = new Float32Array(count * F);
-  const dots = [];
-  const glows = [];
-  const fl = [];
-  const maxFlares = Math.max(2, Math.round(area * FLARES[lv] * Math.min(1, kept)));
-  buildDust(G, area);
-  for (let i = 0; i < count; i++) {
-    const o = i * F;
-    const layer = i % 3;
-    const mag = Math.random() ** 2.6; // muchas tenues, pocas brillantes
-    stars[o] = Math.random();
-    stars[o + 1] = Math.random();
-    stars[o + 2] = LAYER_SIZE[layer] * (0.65 + mag * 1.3);
-    stars[o + 3] = Math.random() * TAU;
-    stars[o + 4] = 0.5 + Math.random() * 2.4;
-    stars[o + 5] = layer;
-    stars[o + 6] = pickTemp();
-    let kind = 0;
-    if (layer === 2 && mag > 0.55 && fl.length < maxFlares) kind = 2;
-    else if (layer >= 1 && mag > 0.35) kind = 1;
-    stars[o + 7] = kind;
-    stars[o + 8] = 0.35 + mag * 0.65;
-    (kind === 2 ? fl : kind === 1 ? glows : dots).push(i);
+  const lv = G.quality === 'low' ? 'low' : G.ultra ? 'ultra' : 'high';
+  const D = DENSITY[lv];
+  // se cubre un poco más que la pantalla (los fondos se desplazan con el paralaje)
+  const W = G.W * 1.1;
+  const H = G.H * 1.1;
+  const area = (W * H) / 1e5;
+  const R = mulberry32(hash(Math.round(G.W), Math.round(G.H), 0x57a7));
+  const pick = () => {
+    let r = R();
+    for (let i = 0; i < STAR_TEMPS.length; i++) {
+      r -= STAR_TEMPS[i][1];
+      if (r <= 0) return i;
+    }
+    return 3;
+  };
+  const nFar = Math.round(area * D.far);
+  const nNear = Math.round(area * D.near);
+  starList = new Float32Array((nFar + nNear) * SF);
+  for (let i = 0; i < nFar + nNear; i++) {
+    const o = i * SF;
+    const near = i >= nFar;
+    const m = R() ** (near ? 2.4 : 3.2); // muchas tenues, pocas brillantes
+    starList[o] = R() * W - G.W * 0.05;
+    starList[o + 1] = R() * H - G.H * 0.05;
+    starList[o + 2] = near ? 1.8 + m * 2.9 : 0.95 + m * 1.7;
+    starList[o + 3] = m;
+    starList[o + 4] = pick();
+    starList[o + 5] = near ? 1 : 0;
   }
-  order = dots.sort((a, b) => stars[a * F + 6] - stars[b * F + 6]);
-  glowIdx = glows;
-  flareIdx = fl;
+  // estrellas brillantes vivas: pocas, repartidas, del tipo espectral que toque
+  heroes = [];
+  const nh = Math.max(3, Math.min(HERO_MAX[lv], Math.round(((G.W * G.H) / 1e5) * D.hero)));
+  for (let i = 0; i < nh; i++) {
+    const m = 0.55 + R() * 0.45;
+    heroes.push({
+      x: R(), y: R(), ci: pick(), m, size: 7.5 + m * 6.5, ph: R() * TAU,
+      // 1 de cada 3 es variable: ciclo lento de 18–40 s y ±22 % de brillo
+      varP: i % 3 === 0 ? 18 + R() * 22 : 0,
+    });
+  }
+  starVer++;
+  menuSky = null;
+  buildDust(G, (G.W * G.H) / 1e5);
+}
+
+// Versión de la lista (los fondos horneados la llevan dentro: se rehacen al cambiar)
+export const starVersion = () => starVer;
+
+// Hornea las estrellas en un lienzo `g`: (ox, oy) = dónde cae el px CSS (0, 0); k = px del
+// lienzo por px CSS. Una vez por fondo; en el juego no cuestan nada.
+export function bakeStars(g, G, ox, oy, k) {
+  if (!starList) return;
+  const A = atlas();
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let o = 0; o < starList.length; o += SF) {
+    const x = ox + starList[o] * k;
+    const y = oy + starList[o + 1] * k;
+    const s = starList[o + 2] * k;
+    const m = starList[o + 3];
+    const ci = starList[o + 4];
+    if (!starList[o + 5]) {
+      // lejanas: puntitos muy tenues casi todas
+      g.globalAlpha = 0.16 + m * 0.62;
+      blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
+      continue;
+    }
+    // cercanas: núcleo nítido, halo suave en las más brillantes y, en poquísimas, picos
+    if (m > 0.35) {
+      const gs = s * (1.6 + m);
+      g.globalAlpha = 0.12 + m * 0.22;
+      blit(g, A, AT.glow[ci], x - gs, y - gs, gs * 2);
+    }
+    g.globalAlpha = 0.55 + m * 0.45;
+    blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
+    if (m > 0.8) {
+      const fs = s * 2.6;
+      g.globalAlpha = 0.22;
+      blit(g, A, AT.flare[ci], x - fs, y - fs, fs * 2);
+    }
+  }
+  g.restore();
+}
+
+// Fondo del menú: nebulosa + estrellas a la resolución EXACTA de la pantalla (cubre
+// -3 %..103 %): cada fotograma se pega 1:1 en píxeles enteros, sin re-escalar
+function getMenuSky(G) {
+  const d = G.dpr;
+  const w = Math.ceil(G.W * 1.06 * d);
+  const h = Math.ceil(G.H * 1.06 * d);
+  if (menuSky && menuSky.width === w && menuSky.height === h && menuSky.ver === starVer) return menuSky;
+  const c = menuSky && menuSky.width === w && menuSky.height === h ? menuSky : canvas(w, h);
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'copy';
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(nebula, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+  bakeStars(g, G, G.W * 0.03 * d, G.H * 0.03 * d, d);
+  c.ver = starVer;
+  menuSky = c;
+  return c;
 }
 
 // Cielo de la partida ya generado (para hornearlo con el resto del fondo) y su versión:
@@ -317,12 +398,12 @@ export function playNebula(G) {
 }
 export const nebulaVersion = () => nebVer;
 
-// Solo estrellas vivas y fugaces (el fondo horneado de la partida ya lleva la nebulosa)
-// gctx: lienzo WebGL por lotes. Las estrellas, el polvo y las chispas son solo imágenes
-// del atlas: van al lote y salen en 2 o 3 envíos en vez de 200 órdenes de dibujo. La cola
+// Partida: solo las estrellas brillantes vivas, el polvo (Ultra) y las fugaces; el fondo
+// horneado ya lleva la nebulosa y las dos capas de estrellas (bakeStars).
+// gctx: lienzo WebGL por lotes (estrellas, polvo y chispas son imágenes del atlas). La cola
 // de los meteoros fugaces lleva degradado y se queda en 2D, encima, como siempre.
 export function drawLiveStars(ctx, G, rt, dt, gctx = null) {
-  drawStars(gctx || ctx, G, rt, 0);
+  drawHeroes(gctx || ctx, G, rt, 0); // el resto de estrellas ya va horneado en el fondo
   drawDust(gctx || ctx, G, rt, 0);
   drawMeteors(ctx, G, dt, 0, gctx);
 }
@@ -350,93 +431,43 @@ export function buildStarfield(G) {
   }
   // Las estrellas solo se reparten de nuevo si cambia el tamaño o el detalle: al cambiar
   // únicamente la resolución interna (gobernador) no «saltan» de sitio
-  if (key !== starKey || !stars) {
+  if (key !== starKey || !starList) {
     starKey = key;
     buildStars(G);
   }
 }
 let starKey = '';
 
-// Posición en pantalla con deriva (menú) y parallax (puntero en menú / satélite en partida).
-function starPos(o, G, rt, menuMix, out) {
-  const { W, H } = G;
-  const layer = stars[o + 5];
+// Deriva y paralaje de una capa: 2 = estrellas brillantes vivas (las de delante)
+// Menú: deriva diagonal lenta + puntero · Partida: deriva mínima + satélite
+function layerShift(G, rt, layer, menuMix, out) {
   const depth = LAYER_PARALLAX[layer] / LAYER_PARALLAX[2];
-  const m = Math.min(W, H);
-  // Menú: deriva diagonal lenta + puntero · Partida: deriva mínima + satélite
+  const m = Math.min(G.W, G.H);
   const drift = rt * LAYER_DRIFT[layer] * (0.3 + menuMix * 0.7);
-  const dx = -drift - pointer.x * 26 * depth * menuMix - G.sat.x * m * LAYER_PARALLAX[layer] * (1 - menuMix);
-  const dy = drift * 0.35 - pointer.y * 16 * depth * menuMix - G.sat.y * m * LAYER_PARALLAX[layer] * (1 - menuMix);
-  out.x = ((((stars[o] * W + dx) % W) + W) % W) * G.dpr;
-  out.y = ((((stars[o + 1] * H + dy) % H) + H) % H) * G.dpr;
+  out.x = -drift - pointer.x * 26 * depth * menuMix - G.sat.x * m * LAYER_PARALLAX[layer] * (1 - menuMix);
+  out.y = drift * 0.35 - pointer.y * 16 * depth * menuMix - G.sat.y * m * LAYER_PARALLAX[layer] * (1 - menuMix);
 }
 
 const P = { x: 0, y: 0 };
 
-function drawStars(ctx, G, rt, menuMix) {
-  const d = G.dpr;
+// Estrellas brillantes vivas: una orden cada una (o un quad del lote WebGL). Respiración muy
+// sutil (±6 %) y, las variables, un ciclo lento de brillo. Sin giro ni titileo: en el
+// espacio la luz de una estrella es estable.
+function drawHeroes(ctx, G, rt, menuMix) {
   const A = atlas();
-  // 1) Puntos redondos con centelleo realista: respiración lenta + titileo fino (la
-  //    turbulencia del aire) y, de vez en cuando, un destello breve en el que la estrella
-  //    crece y se aclara. Solo drawImage de un sprite de 16 px por estrella.
+  const d = G.dpr;
+  const { W, H } = G;
+  layerShift(G, rt, 2, menuMix, P);
   ctx.globalCompositeOperation = 'lighter';
-  // Todas las estrellas se dibujan también en partida (antes en táctiles solo la mitad de
-  // los puntos: el cielo de móvil y tablet quedaba con la mitad de densidad que en PC).
-  // El coste lo controla la densidad por área y el tope por gama de buildStars.
-  for (let j = 0; j < order.length; j++) {
-    const o = order[j] * F;
-    starPos(o, G, rt, menuMix, P);
-    const ph = stars[o + 3];
-    const sp = stars[o + 4];
-    const flash = Math.max(0, Math.sin(rt * sp * 0.23 + ph * 1.7) - 0.965) * 28; // 0..~1, breve
-    const tw = stars[o + 8] * (0.6 + 0.26 * Math.sin(rt * sp + ph) + 0.1 * Math.sin(rt * sp * 6.3 + ph * 3) + flash * 0.35);
-    const s = stars[o + 2] * d * (2.6 + flash * 1.6);
-    ctx.globalAlpha = tw > 1 ? 1 : tw;
-    blit(ctx, A, AT.dot[stars[o + 6]], P.x - s / 2, P.y - s / 2, s);
+  for (const s of heroes) {
+    const x = ((((s.x * W + P.x) % W) + W) % W) * d;
+    const y = ((((s.y * H + P.y) % H) + H) % H) * d;
+    let b = 0.94 + 0.06 * Math.sin(rt * 0.35 + s.ph);
+    if (s.varP) b *= 0.78 + 0.22 * Math.sin((rt / s.varP) * TAU + s.ph);
+    const fs = s.size * d * (0.92 + 0.08 * b);
+    ctx.globalAlpha = Math.min(1, (0.7 + 0.3 * s.m) * b);
+    blit(ctx, A, AT.flare[s.ci], x - fs, y - fs, fs * 2);
   }
-
-  // 2) Estrellas con halo: núcleo nítido + resplandor que respira
-  ctx.globalCompositeOperation = 'lighter';
-  for (const i of glowIdx) {
-    const o = i * F;
-    starPos(o, G, rt, menuMix, P);
-    const ph = stars[o + 3];
-    const sp = stars[o + 4];
-    const tw = 0.55 + 0.45 * Math.sin(rt * sp * 0.8 + ph);
-    const ci = stars[o + 6];
-    const s = stars[o + 2] * d;
-    const gs = s * (3.2 + tw * 1.6);
-    ctx.globalAlpha = stars[o + 8] * (0.35 + tw * 0.45);
-    blit(ctx, A, AT.glow[ci], P.x - gs, P.y - gs, gs * 2);
-    ctx.globalAlpha = stars[o + 8] * (0.7 + tw * 0.3);
-    const cs = s * 2.2;
-    blit(ctx, A, AT.dot[ci], P.x - cs / 2, P.y - cs / 2, cs);
-    // las más brillantes muestran una cruz de difracción tenue que respira
-    if (stars[o + 8] > 0.82) {
-      const fs = s * (3.4 + tw * 1.2);
-      ctx.globalAlpha = 0.25 + tw * 0.3;
-      blit(ctx, A, AT.flare[ci], P.x - fs, P.y - fs, fs * 2);
-    }
-  }
-
-  // 3) Destellos de difracción: pulso de tamaño, giro muy lento y "chispazo" ocasional
-  for (const i of flareIdx) {
-    const o = i * F;
-    starPos(o, G, rt, menuMix, P);
-    const ph = stars[o + 3];
-    const sp = stars[o + 4] * 0.6;
-    const wave = Math.sin(rt * sp + ph);
-    const spark = Math.max(0, wave - 0.92) / 0.08; // pico breve: la estrella "estalla"
-    const ci = stars[o + 6];
-    const fs = stars[o + 2] * d * (6.5 + wave * 1.5 + spark * 6);
-    const rot = Math.sin(rt * 0.05 + ph) * 0.35;
-    const c = Math.cos(rot);
-    const sn = Math.sin(rot);
-    ctx.globalAlpha = 0.55 + 0.3 * wave + spark * 0.15;
-    ctx.setTransform(c, sn, -sn, c, P.x, P.y);
-    blit(ctx, A, AT.flare[ci], -fs, -fs, fs * 2);
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
 }
@@ -591,31 +622,27 @@ function drawDust(ctx, G, rt, menuMix) {
   ctx.globalAlpha = 1;
 }
 
-export function drawStarfield(ctx, G, rt, dt, menuMix = 1) {
+// menuMix: 1 = menú · 0 = partida. playDrawn: el fondo horneado de la partida ya está pintado
+// debajo (backdrop.js, durante la transición): el del menú se funde encima con menuMix.
+export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
   const { W, H, dpr } = G;
-  const m = Math.min(W, H);
   const play = 1 - menuMix;
-
-  // Nebulosa: parallax mínimo
-  const nx = -pointer.x * 8 * menuMix - G.sat.x * m * 0.012 * play;
-  const ny = -pointer.y * 5 * menuMix - G.sat.y * m * 0.012 * play;
-  // Cada fase tiene su propio cielo; al cambiar de fase se funden
-  if (menuMix > 0.001) ctx.drawImage(nebula, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
-  if (play > 0.001) {
-    playNebula(G); // por si se juega antes de tenerlo
-    ctx.globalAlpha = menuMix > 0.001 ? play : 1;
-    ctx.drawImage(nebulaPlay, (-W * 0.03 + nx) * dpr, (-H * 0.03 + ny) * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+  // Nebulosa + estrellas del menú, con un paralaje mínimo del puntero (1:1, píxeles enteros)
+  if (menuMix > 0.001) {
+    const nx = -pointer.x * 8 * menuMix - W * 0.03;
+    const ny = -pointer.y * 5 * menuMix - H * 0.03;
+    ctx.globalAlpha = playDrawn ? menuMix : 1;
+    ctx.drawImage(getMenuSky(G), Math.round(nx * dpr), Math.round(ny * dpr));
     ctx.globalAlpha = 1;
   }
-
-  // En partida el cielo se atenúa: la acción manda
-  const dim = play * 0.25;
-  if (dim > 0.01) {
-    ctx.fillStyle = `rgba(3,5,14,${dim.toFixed(2)})`;
-    ctx.fillRect(0, 0, W * dpr, H * dpr);
+  // (respaldo: si la partida no tenía su fondo listo, su nebulosa sin estrellas)
+  if (play > 0.001 && !playDrawn) {
+    playNebula(G);
+    ctx.globalAlpha = menuMix > 0.001 ? play : 1;
+    ctx.drawImage(nebulaPlay, -W * 0.03 * dpr, -H * 0.03 * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+    ctx.globalAlpha = 1;
   }
-
-  drawStars(ctx, G, rt, menuMix);
+  drawHeroes(ctx, G, rt, menuMix);
   drawDust(ctx, G, rt, menuMix);
   drawMeteors(ctx, G, dt, menuMix);
 }

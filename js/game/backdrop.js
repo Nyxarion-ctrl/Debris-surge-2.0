@@ -10,7 +10,7 @@ import { TAU } from './physics.js';
 import { buildStarfield, drawStarfield, warmStarfield } from './space/starfield.js';
 import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
-import { buildPlayScene, drawPlayScene, drawPlayFast } from './space/playScene.js';
+import { buildPlayScene, drawPlayScene, drawPlayFast, drawPlayBase } from './space/playScene.js';
 import { tickPointer } from './space/pointer.js';
 import { drawSection, SECTION_SCENES, resetSections } from './space/sections.js';
 
@@ -52,8 +52,11 @@ export function drawSky(ctx, G, rt, dt, gl = null) {
   if (cover < 1 && menuMix === 0 && drawPlayFast(ctx, G, rt, dt, gl)) {
     // partida a pleno: fondo horneado en una sola capa (ver playScene.drawPlayFast)
   } else if (cover < 1) {
-    drawStarfield(ctx, G, rt, dt, menuMix);
-    if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix);
+    // transición menú ↔ partida: el fondo horneado de la partida debajo y el del menú
+    // fundiéndose encima (los dos llevan ya sus estrellas)
+    const based = menuMix < 1 && drawPlayBase(ctx, G);
+    drawStarfield(ctx, G, rt, dt, menuMix, based);
+    if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix, based);
     if (menuMix > 0) drawMenuScene(ctx, G, rt, dt, menuMix);
   }
   for (const id of SECTION_SCENES) if (secMix[id] > 0) drawSection(ctx, G, rt, id, secMix[id]);

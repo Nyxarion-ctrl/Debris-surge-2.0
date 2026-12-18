@@ -11,7 +11,7 @@
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
-import { playNebula, nebulaVersion, drawLiveStars } from './starfield.js';
+import { playNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
 
 const TAU = Math.PI * 2;
 
@@ -352,6 +352,9 @@ function buildBase(G) {
   g.drawImage(neb, G.W * 0.01 * sx, G.H * 0.01 * sx, G.W * 1.06 * sx, G.H * 1.06 * sx);
   g.fillStyle = 'rgba(3,5,14,.25)'; // en partida el cielo se atenúa: la acción manda
   g.fillRect(0, 0, w, h);
+  // las dos capas de estrellas, horneadas aquí: en partida no cuestan ninguna orden
+  bakeStars(g, G, G.W * 0.04 * sx, G.H * 0.04 * sx, sx);
+  baseStars = starVersion();
   g.globalAlpha = 0.9;
   g.drawImage(belt, 0, 0, w, h);
   g.globalAlpha = 0.64;
@@ -367,17 +370,25 @@ function buildBase(G) {
 }
 let baseW = 0;
 let baseH = 0;
+let baseStars = -1;
 
-// Partida a pleno (sin fundido con el menú): fondo horneado + estrellas vivas + planetas
-export function drawPlayFast(ctx, G, rt, dt, gl = null) {
+// Fondo horneado de la partida (nebulosa, estrellas, cinturón y rayos) en una sola copia 1:1.
+// También lo usa la transición menú ↔ partida (backdrop.js): debajo del cielo del menú.
+export function drawPlayBase(ctx, G) {
   if (!belt) return false;
-  if (!base || baseVer !== nebulaVersion() || baseW !== Math.ceil(G.W * 1.08 * G.dpr) || baseH !== Math.ceil(G.H * 1.08 * G.dpr)) buildBase(G);
+  if (!base || baseVer !== nebulaVersion() || baseStars !== starVersion() || baseW !== Math.ceil(G.W * 1.08 * G.dpr) || baseH !== Math.ceil(G.H * 1.08 * G.dpr)) buildBase(G);
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const px = -G.sat.x * m * 0.2 * 0.035;
   const py = -G.sat.y * m * 0.2 * 0.035;
   // copia 1:1 en píxeles enteros (el desplazamiento de paralaje es de pocos píxeles)
   ctx.drawImage(base, Math.round((-G.W * 0.04 + px) * d), Math.round((-G.H * 0.04 + py) * d));
+  return true;
+}
+
+// Partida a pleno (sin fundido con el menú): fondo horneado + estrellas vivas + planetas
+export function drawPlayFast(ctx, G, rt, dt, gl = null) {
+  if (!drawPlayBase(ctx, G)) return false;
   drawLiveStars(ctx, G, rt, dt, gl?.ctx || null);
   // El lote se pega aquí: las estrellas quedan sobre la nebulosa y DEBAJO de los
   // asteroides y la estación, igual que cuando se dibujaban una a una.
@@ -578,14 +589,15 @@ function drawStation(ctx, x, y, s, rt, a) {
   ctx.globalAlpha = 1;
 }
 
-export function drawPlayScene(ctx, G, rt, dt, alpha) {
+// based: el fondo horneado (que ya lleva los rayos y el cinturón) está pintado debajo
+export function drawPlayScene(ctx, G, rt, dt, alpha, based = false) {
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
 
   // Estrella lejana asomando por el borde (detrás de todo)
-  if (rays) {
+  if (rays && !based) {
     const [px, py] = par(0.08);
     const S = rays.width;
     ctx.globalCompositeOperation = 'lighter';
@@ -597,7 +609,7 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
   if (belt) {
     const [px, py] = par(0.2);
     ctx.globalAlpha = alpha * 0.9;
-    ctx.drawImage(belt, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
+    if (!based) ctx.drawImage(belt, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
     drawRocks(ctx, G, rt, dt, alpha);
   }
   ctx.globalAlpha = 1;
