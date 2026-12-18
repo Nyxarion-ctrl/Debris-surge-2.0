@@ -5,7 +5,7 @@
 //   0 calma · 1 oleada SURGE · 2 combo alto · 3 final de Blitz
 // Los cambios de intensidad se aplican al empezar el compás siguiente (suena musical).
 import { A, onReady, channel, setDelayTime } from './engine.js';
-import { cachedVoice as voice } from './synth.js';
+import { voice as liveVoice, cachedVoice } from './synth.js';
 import { TRACKS } from './tracks.js';
 
 // El planificador corre en el hilo principal (setInterval): si un fotograma pesado lo
@@ -16,6 +16,10 @@ import { TRACKS } from './tracks.js';
 // s que se programan por adelantado. En pantallas táctiles 0,8: un fotograma pesado o el
 // navegador frenando el temporizador (más de 0,4 s sin revisar) cortaba la música.
 const LOOKAHEAD = A.low ? 0.8 : 0.22; // A.low = pantalla táctil
+// Celular y tableta: notas grabadas (synth.cachedVoice, menos carga para su hilo de audio).
+// PC: síntesis en vivo de cada nota, como siempre (cada repetición suena algo distinta:
+// el ruido y el soplo arrancan en otro punto), porque le sobra CPU.
+const voice = A.low ? cachedVoice : liveVoice;
 const TICK = 25; // ms entre revisiones del planificador
 
 const S = {

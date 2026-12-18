@@ -177,6 +177,11 @@ on('absorb', () => {
   reconTakeAt = performance.now() / 1000;
 });
 
+// PC (sin pantalla táctil): algunos detalles vivos se dibujan con todo su degradado
+// (álabes del Warden, estela del radar, titileo de cada celda del Recon). En celular y
+// tableta van agrupados para gastar menos órdenes.
+const SHIP_PC = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+
 // Núcleo del Quantum Void horneado (ver LIVE.quantum)
 const QCORE = new Map();
 function quantumCoreSprite(c, u) {
@@ -246,7 +251,16 @@ const LIVE = {
       g.fill();
     }
     g.fillStyle = c.a;
-    for (let lv = 0; lv < 2; lv++) {
+    if (SHIP_PC) {
+      // PC: cada celda apagada titila con su brillo propio (continuo)
+      for (let i = n; i < cap; i++) {
+        g.globalAlpha = (0.08 + 0.05 * Math.sin(t * 2 + i)) * dim;
+        g.beginPath();
+        cell(i);
+        g.fill();
+      }
+    }
+    for (let lv = 0; lv < 2 && !SHIP_PC; lv++) {
       let any = false;
       g.beginPath();
       for (let i = n; i < cap; i++) {
@@ -310,12 +324,15 @@ const LIVE = {
     g.clip();
     const sw = t * 2.4;
     // estela del barrido en 4 cuñas (antes 8): a este tamaño el degradado se ve igual
+    // (PC: las 8 cuñas originales, degradado más suave)
     g.fillStyle = '#34d399';
-    for (let k = 0; k < 4; k++) {
-      g.globalAlpha = 0.32 * (1 - (k * 2 + 0.5) / 8);
+    const NW = SHIP_PC ? 8 : 4;
+    const WS = 0.96 / NW;
+    for (let k = 0; k < NW; k++) {
+      g.globalAlpha = 0.32 * (1 - ((k + 0.5) * (8 / NW) - 0.5) / 8);
       g.beginPath();
       g.moveTo(RX, RY);
-      g.arc(RX, RY, RR, sw - (k + 1) * 0.24, sw - k * 0.24);
+      g.arc(RX, RY, RR, sw - (k + 1) * WS, sw - k * WS);
       g.closePath();
       g.fill();
     }
@@ -2015,7 +2032,23 @@ function wardenCoreLive(g, c, t, o) {
   // RADIAL (del hueco al borde: el mismo sentido que el degradado propio de cada álabe), y
   // todos los filos en un trazo. Antes 16 órdenes y 8 degradados nuevos por fotograma; ahora 3.
   const sw = 0.5 + breath * 0.12;
-  for (let par = 0; par < 2; par++) {
+  // PC: cada álabe con su propio degradado lineal a lo largo de la hoja, como el diseño original
+  if (SHIP_PC) {
+    for (let i = 0; i < 8; i++) {
+      const a = spin + (i / 8) * TAU;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * rIn, CY + Math.sin(a) * rIn);
+      g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
+      g.lineTo(Math.cos(a + sw + 0.25) * 0.31, CY + Math.sin(a + sw + 0.25) * 0.31);
+      g.closePath();
+      const bg = g.createLinearGradient(Math.cos(a) * rIn, CY + Math.sin(a) * rIn, Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
+      bg.addColorStop(0, i % 2 ? '#3f6212' : '#4d7c0f');
+      bg.addColorStop(1, i % 2 ? '#1a2e05' : '#365314');
+      g.fillStyle = bg;
+      g.fill();
+    }
+  }
+  for (let par = 0; par < 2 && !SHIP_PC; par++) {
     g.beginPath();
     for (let i = par; i < 8; i += 2) {
       const a = spin + (i / 8) * TAU;

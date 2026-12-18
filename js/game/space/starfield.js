@@ -403,41 +403,158 @@ function buildStars(G) {
 // Versión de la lista (los fondos horneados la llevan dentro: se rehacen al cambiar)
 export const starVersion = () => starVer;
 
+// Una estrella horneada (lejana: punto; cercana: núcleo, halo y, en poquísimas, picos)
+function bakeOne(g, A, x, y, s, m, ci, near) {
+  if (!near) {
+    // lejanas: puntitos muy tenues casi todas
+    g.globalAlpha = 0.16 + m * 0.62;
+    blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
+    return;
+  }
+  if (m > 0.35) {
+    const gs = s * (1.6 + m);
+    g.globalAlpha = 0.12 + m * 0.22;
+    blit(g, A, AT.glow[ci], x - gs, y - gs, gs * 2);
+  }
+  g.globalAlpha = 0.55 + m * 0.45;
+  blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
+  if (m > 0.8) {
+    const fs = s * 2.6;
+    g.globalAlpha = 0.22;
+    blit(g, A, AT.flare[ci], x - fs, y - fs, fs * 2);
+  }
+}
+
 // Hornea las estrellas en un lienzo `g`: (ox, oy) = dónde cae el px CSS (0, 0); k = px del
 // lienzo por px CSS. Una vez por fondo; en el juego no cuestan nada.
+// En PC solo las lejanas: las cercanas van en su capa con paralaje (drawStarLayers).
 export function bakeStars(g, G, ox, oy, k) {
   if (!starList) return;
   const A = atlas();
   g.save();
   g.globalCompositeOperation = 'lighter';
   for (let o = 0; o < starList.length; o += SF) {
-    const x = ox + starList[o] * k;
-    const y = oy + starList[o + 1] * k;
-    const s = starList[o + 2] * k;
-    const m = starList[o + 3];
-    const ci = starList[o + 4];
     if (starList[o + 5] === 2) continue; // titila: se dibuja viva (drawTwinkles)
-    if (!starList[o + 5]) {
-      // lejanas: puntitos muy tenues casi todas
-      g.globalAlpha = 0.16 + m * 0.62;
-      blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
-      continue;
-    }
-    // cercanas: núcleo nítido, halo suave en las más brillantes y, en poquísimas, picos
-    if (m > 0.35) {
-      const gs = s * (1.6 + m);
-      g.globalAlpha = 0.12 + m * 0.22;
-      blit(g, A, AT.glow[ci], x - gs, y - gs, gs * 2);
-    }
-    g.globalAlpha = 0.55 + m * 0.45;
-    blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
-    if (m > 0.8) {
-      const fs = s * 2.6;
-      g.globalAlpha = 0.22;
-      blit(g, A, AT.flare[ci], x - fs, y - fs, fs * 2);
-    }
+    if (DEEP && starList[o + 5] === 1) continue; // PC: las cercanas van en su capa con paralaje
+    bakeOne(g, A, ox + starList[o] * k, oy + starList[o + 1] * k, starList[o + 2] * k, starList[o + 3], starList[o + 4], starList[o + 5] === 1);
   }
   g.restore();
+}
+
+// ─── PC: PROFUNDIDAD ──────────────────────────────────────────────────────────────────
+// En PC las estrellas CERCANAS vuelven a ir en su propia capa, que deriva y se desplaza con
+// su paralaje (las lejanas, casi quietas por la distancia, siguen en el fondo y las
+// brillantes vivas van más rápido): el cielo tiene profundidad, como el diseño original. La
+// capa es UN lienzo de mosaico del tamaño de la pantalla que se pega en 4 trozos al
+// desplazarse (una pantalla de relleno: para la GPU de un PC es muy poco).
+// En celular y tableta todas siguen horneadas en el fondo (cero órdenes por fotograma).
+const DEEP = !TOUCH;
+let deep = null;
+const wrapMod = (v, m) => ((v % m) + m) % m;
+function starLayers(G) {
+  const d = G.dpr;
+  const w = Math.ceil(G.W * d);
+  const h = Math.ceil(G.H * d);
+  if (deep && deep.ver === starVer && deep.w === w && deep.h === h) return deep;
+  const A = atlas();
+  const L = deep && deep.w === w && deep.h === h ? deep.c : [null, canvas(w, h)];
+  {
+    const g = L[1].getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+  }
+  const M = 18 * d; // margen: las que tocan un borde se repiten en el opuesto (mosaico sin cortes)
+  for (let o = 0; o < starList.length; o += SF) {
+    const f = starList[o + 5];
+    if (f !== 1) continue; // solo las cercanas (las lejanas, en el fondo; las que titilan, vivas)
+    const g = L[1].getContext('2d');
+    const x = wrapMod(starList[o], G.W) * d;
+    const y = wrapMod(starList[o + 1], G.H) * d;
+    const sz = starList[o + 2] * d;
+    const m = starList[o + 3];
+    const ci = starList[o + 4];
+    const near = f === 1;
+    const wx = x < M ? w : x > w - M ? -w : 0;
+    const wy = y < M ? h : y > h - M ? -h : 0;
+    bakeOne(g, A, x, y, sz, m, ci, near);
+    if (wx) bakeOne(g, A, x + wx, y, sz, m, ci, near);
+    if (wy) bakeOne(g, A, x, y + wy, sz, m, ci, near);
+    if (wx && wy) bakeOne(g, A, x + wx, y + wy, sz, m, ci, near);
+  }
+  L[1].getContext('2d').globalAlpha = 1;
+  deep = { c: L, ver: starVer, w, h, bmp: null };
+  // Se pega como ImageBitmap: con el lote WebGL activo, pegar un lienzo obligaba al
+  // navegador a copiarlo entero en cada fotograma (medido: +11 ms); la imagen no
+  const me = deep;
+  if (typeof createImageBitmap === 'function') {
+    createImageBitmap(L[1]).then((b) => {
+      if (deep === me) me.bmp = b;
+      else b.close?.();
+    }, () => {});
+  }
+  return deep;
+}
+// Pega una capa de mosaico desplazada (ox, oy en px reales)
+function tile(ctx, c, ox, oy, w, h) {
+  const x = Math.round(wrapMod(ox, w));
+  const y = Math.round(wrapMod(oy, h));
+  ctx.drawImage(c, x - w, y - h);
+  ctx.drawImage(c, x, y - h);
+  ctx.drawImage(c, x - w, y);
+  ctx.drawImage(c, x, y);
+}
+// gctx: lote WebGL de la partida (PC con WebGL). Allí cada estrella cercana va como su propio
+// quad (un millar cabe en el mismo lote, una sola llamada a la GPU): pegar la capa entera
+// en el lienzo 2D mientras el lote está abierto costaba +11 ms por fotograma (medido).
+// Sin lote (menú, o PC sin WebGL): la capa de mosaico, 4 copias.
+function drawStarLayers(ctx, G, rt, menuMix, gctx = null) {
+  if (!starList) return;
+  const d = G.dpr;
+  layerShift(G, rt, 1, menuMix, P);
+  if (gctx) {
+    ctx = gctx;
+    ctx.globalCompositeOperation = 'lighter';
+    const A = atlas();
+    const W = G.W;
+    const H = G.H;
+    const M = 18;
+    for (let o = 0; o < starList.length; o += SF) {
+      if (starList[o + 5] !== 1) continue;
+      const x = wrapMod(starList[o] + P.x, W);
+      const y = wrapMod(starList[o + 1] + P.y, H);
+      const sz = starList[o + 2] * d;
+      const m = starList[o + 3];
+      const ci = starList[o + 4];
+      bakeOne(ctx, A, x * d, y * d, sz, m, ci, true);
+      const wx = x < M ? W : x > W - M ? -W : 0;
+      const wy = y < M ? H : y > H - M ? -H : 0;
+      if (wx) bakeOne(ctx, A, (x + wx) * d, y * d, sz, m, ci, true);
+      if (wy) bakeOne(ctx, A, x * d, (y + wy) * d, sz, m, ci, true);
+    }
+  } else {
+    const S = starLayers(G);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1;
+    tile(ctx, S.bmp || S.c[1], P.x * d, P.y * d, S.w, S.h);
+  }
+  // las que titilan van con la capa cercana
+  if (twList.length) {
+    const A = atlas();
+    for (let t = 0; t < twList.length; t += TW) {
+      const m = twList[t + 3];
+      const ph = twList[t + 5];
+      const b = 0.62 + 0.28 * Math.sin(rt * twList[t + 6] * TAU + ph) + 0.1 * Math.sin(rt * 6.3 + ph * 4);
+      const sz = twList[t + 2] * d * (1.7 + m) * (0.85 + 0.25 * b);
+      ctx.globalAlpha = Math.max(0, Math.min(1, (0.45 + m * 0.55) * b));
+      const x = wrapMod(twList[t] + P.x, G.W) * d;
+      const y = wrapMod(twList[t + 1] + P.y, G.H) * d;
+      blit(ctx, A, AT.glow[twList[t + 4]], x - sz / 2, y - sz / 2, sz);
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
 }
 
 // Estrellas para los fondos de las secciones del menú (Hangar, Logros…): el mismo estilo
@@ -537,7 +654,8 @@ function playTwinkles(ctx, G, rt, alpha) {
 }
 
 export function drawLiveStars(ctx, G, rt, dt, gctx = null) {
-  playTwinkles(gctx || ctx, G, rt, 1);
+  if (DEEP) drawStarLayers(ctx, G, rt, 0, gctx); // PC: capa cercana con paralaje
+  else playTwinkles(gctx || ctx, G, rt, 1);
   drawHeroes(gctx || ctx, G, rt, 0); // el resto de estrellas ya va horneado en el fondo
   drawDust(gctx || ctx, G, rt, 0);
   drawMeteors(ctx, G, dt, 0, gctx);
@@ -766,10 +884,12 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
     ctx.globalAlpha = playDrawn ? menuMix : 1;
     ctx.drawImage(getMenuSky(G), Math.round(nx * dpr), Math.round(ny * dpr));
     ctx.globalAlpha = 1;
-    drawTwinkles(ctx, rt, Math.round(nx * dpr) + G.W * 0.03 * dpr, Math.round(ny * dpr) + G.H * 0.03 * dpr, dpr, playDrawn ? menuMix : 1);
+    if (!DEEP) drawTwinkles(ctx, rt, Math.round(nx * dpr) + G.W * 0.03 * dpr, Math.round(ny * dpr) + G.H * 0.03 * dpr, dpr, playDrawn ? menuMix : 1);
   }
   // transición: las que titilan del fondo de la partida, que va debajo
-  if (playDrawn && play > 0.001) playTwinkles(ctx, G, rt, play);
+  if (!DEEP && playDrawn && play > 0.001) playTwinkles(ctx, G, rt, play);
+  // PC: las capas de estrellas con su deriva y paralaje (menú, partida y transición)
+  if (DEEP) drawStarLayers(ctx, G, rt, menuMix);
   // (respaldo: si la partida no tenía su fondo listo, su nebulosa sin estrellas)
   if (play > 0.001 && !playDrawn) {
     playNebula(G);

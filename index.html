@@ -299,6 +299,18 @@
         return (sprites[col] = c);
       }
       // cola de fugaz (128 × 16, cola a la izquierda) y cabeza (halo + núcleo), una por color
+      // una estrella horneada (lejana: punto; cercana: núcleo, halo y, en poquísimas, picos)
+      function bk(n, sx, sy, s, mm, ci, near) {
+        if (!near) { n.globalAlpha = 0.16 + mm * 0.62; blit(n, 2, ci, sx - s / 2, sy - s / 2, s); return; }
+        if (mm > 0.35) { var gs = s * (1.6 + mm); n.globalAlpha = 0.12 + mm * 0.22; blit(n, 1, ci, sx - gs, sy - gs, gs * 2); }
+        n.globalAlpha = 0.55 + mm * 0.45; blit(n, 2, ci, sx - s / 2, sy - s / 2, s);
+        if (mm > 0.8) { var fs0 = s * 2.6; n.globalAlpha = 0.22; blit(n, 0, ci, sx - fs0, sy - fs0, fs0 * 2); }
+      }
+      var lay = null; // PC: capas de mosaico [lejanas, cercanas]
+      function tileL(c, ox, oy) {
+        var w = c.width, h = c.height, x = Math.round(((ox % w) + w) % w), y = Math.round(((oy % h) + h) % h);
+        g.drawImage(c, x - w, y - h); g.drawImage(c, x, y - h); g.drawImage(c, x - w, y); g.drawImage(c, x, y);
+      }
       function tail(col, head) {
         var k = 't' + col + head; if (sprites[k]) return sprites[k];
         var c = ENV.mk(); c.width = 128; c.height = 16;
@@ -361,6 +373,10 @@
         var PCK = ENV.touch ? 1 : 1.3; // PC: más estrellas horneadas (como starfield.js)
         var nFar = Math.round(area * DS[0] * PCK), nNear = Math.round(area * DS[1] * PCK);
         var ox = W * 0.03 * D, oy = H * 0.03 * D;
+        if (!ENV.touch) {
+          lay = [null, ENV.mk()];
+          for (var li = 1; li < 2; li++) { lay[li].width = Math.ceil(W * D); lay[li].height = Math.ceil(H * D); lay[li].getContext('2d').globalCompositeOperation = 'lighter'; lay[li] = lay[li].getContext('2d'); }
+        }
         var tk = TWK[lv], nTw = Math.min(tk[1], Math.round(((W * H) / 1e5) * tk[0]), nNear), T = mulberry32(hash(Math.round(W), Math.round(H), 0x7a11));
         twk = [];
         n.globalCompositeOperation = 'lighter';
@@ -373,10 +389,18 @@
             twk.push({ x: cx0, y: cy0, s: s / D, m: mm, ci: ci, ph: T() * TAU, f: 0.35 + T() * 0.9 });
             continue;
           }
-          if (!near) { n.globalAlpha = 0.16 + mm * 0.62; blit(n, 2, ci, sx - s / 2, sy - s / 2, s); continue; }
-          if (mm > 0.35) { var gs = s * (1.6 + mm); n.globalAlpha = 0.12 + mm * 0.22; blit(n, 1, ci, sx - gs, sy - gs, gs * 2); }
-          n.globalAlpha = 0.55 + mm * 0.45; blit(n, 2, ci, sx - s / 2, sy - s / 2, s);
-          if (mm > 0.8) { var fs0 = s * 2.6; n.globalAlpha = 0.22; blit(n, 0, ci, sx - fs0, sy - fs0, fs0 * 2); }
+          if (!ENV.touch && near) {
+            // PC: las cercanas en su capa de mosaico (deriva con paralaje, como el menú: starfield.js · DEEP)
+            var lg = lay[1], lw = lay[1].canvas.width, lh = lay[1].canvas.height, M = 18 * D;
+            var qx = (((cx0 % W) + W) % W) * D, qy = (((cy0 % H) + H) % H) * D;
+            var wx = qx < M ? lw : qx > lw - M ? -lw : 0, wy = qy < M ? lh : qy > lh - M ? -lh : 0;
+            bk(lg, qx, qy, s, mm, ci, near);
+            if (wx) bk(lg, qx + wx, qy, s, mm, ci, near);
+            if (wy) bk(lg, qx, qy + wy, s, mm, ci, near);
+            if (wx && wy) bk(lg, qx + wx, qy + wy, s, mm, ci, near);
+            continue;
+          }
+          bk(n, sx, sy, s, mm, ci, near);
         }
         n.globalCompositeOperation = 'source-over'; n.globalAlpha = 1;
         // vivas: pocas estrellas brillantes con picos (las mismas que el menú)
@@ -407,15 +431,23 @@
         // nebulosa + estrellas horneadas: una sola orden, paralaje mínimo del puntero (como el menú)
         px0 += (mx - px0) * Math.min(1, dt * 2.5); py0 += (my - py0) * Math.min(1, dt * 2.5);
         g.drawImage(neb, Math.round((-px0 * 8 - W * 0.03) * D), Math.round((-py0 * 5 - H * 0.03) * D));
-        // estrellas que titilan, en su sitio del cielo horneado
+        // estrellas que titilan, en su sitio del cielo horneado (PC: con la capa cercana, que deriva)
         g.globalCompositeOperation = 'lighter';
         var tx0 = Math.round((-px0 * 8 - W * 0.03) * D) + W * 0.03 * D, ty0 = Math.round((-py0 * 5 - H * 0.03) * D) + H * 0.03 * D;
+        var lx1 = 0, ly1 = 0;
+        if (lay) {
+          // capa cercana como el menú: deriva 2,4 px/s y paralaje del puntero ×0,47
+          g.globalAlpha = 1;
+          lx1 = -t * 2.4 - px0 * 26 * 0.467; ly1 = t * 2.4 * 0.35 - py0 * 16 * 0.467;
+          tileL(lay[1].canvas, lx1 * D, ly1 * D);
+        }
         for (var w2 = 0; w2 < twk.length; w2++) {
           var q2 = twk[w2];
           var bb = 0.62 + 0.28 * Math.sin(t * q2.f * TAU + q2.ph) + 0.1 * Math.sin(t * 6.3 + q2.ph * 4);
           var ts = q2.s * D * (1.7 + q2.m) * (0.85 + 0.25 * bb);
           g.globalAlpha = Math.max(0, Math.min(1, (0.45 + q2.m * 0.55) * bb));
-          blit(g, 1, q2.ci, tx0 + q2.x * D - ts / 2, ty0 + q2.y * D - ts / 2, ts);
+          var qx2 = lay ? ((((q2.x + lx1) % W) + W) % W) * D : tx0 + q2.x * D, qy2 = lay ? ((((q2.y + ly1) % H) + H) % H) * D : ty0 + q2.y * D;
+          blit(g, 1, q2.ci, qx2 - ts / 2, qy2 - ts / 2, ts);
         }
         // brillantes vivas: titilan y, 1 de cada 3, brillo variable lento
         g.globalCompositeOperation = 'lighter';
