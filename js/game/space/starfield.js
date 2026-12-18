@@ -82,6 +82,47 @@ function flareSprite(color) {
   return c;
 }
 
+// Cola de estrella fugaz: cono con el degradado de siempre (cabeza → color → nada) en una
+// imagen de TAIL_L × TAIL_W (cola a la izquierda). La punta redonda la cubre el núcleo de
+// la cabeza (más ancho que la cola)
+const TAIL_L = 128;
+const TAIL_W = 16;
+function tailSprite(color, head) {
+  const key = `t${color}${head}`;
+  let c = flares.get(key);
+  if (c) return c;
+  c = canvas(TAIL_L, TAIL_W);
+  const g = c.getContext('2d');
+  const h = TAIL_W / 2;
+  const gr = g.createLinearGradient(TAIL_L, 0, 0, 0);
+  gr.addColorStop(0, head);
+  gr.addColorStop(0.15, color);
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.moveTo(TAIL_L, 0);
+  g.lineTo(0, h);
+  g.lineTo(TAIL_L, TAIL_W);
+  g.closePath();
+  g.fill();
+  flares.set(key, c);
+  return c;
+}
+// Cabeza: halo del color con el núcleo blanco encima, misma proporción que antes
+function headSprite(color, head, fire) {
+  const key = `h${color}${head}${fire ? 1 : 0}`;
+  let c = flares.get(key);
+  if (c) return c;
+  c = canvas(64, 64);
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'lighter';
+  g.drawImage(glowSprite(color), 0, 0, 64, 64);
+  const cs = 32 * (fire ? 5 / 16 : 3 / 9);
+  g.drawImage(glowSprite(head), 32 - cs, 32 - cs, cs * 2, cs * 2);
+  flares.set(key, c);
+  return c;
+}
+
 function glowSprite(color) {
   const key = `g${color}`;
   let c = flares.get(key);
@@ -589,25 +630,16 @@ function drawMeteors(ctx, G, dt, menuMix, gctx = null) {
     const tx = hx - ux * L;
     const ty = hy - uy * L;
     const w = s.w * d;
-    // Cola cónica: ancha en la cabeza, se afina hasta desaparecer
-    const gr = ctx.createLinearGradient(hx, hy, tx, ty);
-    gr.addColorStop(0, s.head);
-    gr.addColorStop(0.15, s.color);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    // Cola cónica: ancha en la cabeza, se afina hasta desaparecer. Horneada UNA vez por
+    // color y estirada/girada a su sitio: 1 orden en vez de degradado + trazo (11)
     ctx.globalAlpha = env;
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    ctx.moveTo(hx + nx * w, hy + ny * w);
-    ctx.lineTo(tx, ty);
-    ctx.lineTo(hx - nx * w, hy - ny * w);
-    ctx.arc(hx, hy, w, Math.atan2(-ny, -nx), Math.atan2(ny, nx));
-    ctx.fill();
-    // Cabeza incandescente (el bólido parpadea)
+    ctx.setTransform((hx - tx) / TAIL_L, (hy - ty) / TAIL_L, (nx * w * 2) / TAIL_W, (ny * w * 2) / TAIL_W, tx - nx * w, ty - ny * w);
+    ctx.drawImage(tailSprite(s.color, s.head), 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Cabeza incandescente (el bólido parpadea): halo y núcleo en una sola imagen
     const flick = s.fire ? 0.8 + 0.2 * Math.sin(s.life * 60) : 1;
     const hs = (s.fire ? 16 : 9) * d * flick;
-    ctx.drawImage(glowSprite(s.color), hx - hs, hy - hs, hs * 2, hs * 2);
-    const cs = (s.fire ? 5 : 3) * d;
-    ctx.drawImage(glowSprite(s.head), hx - cs, hy - cs, cs * 2, cs * 2);
+    ctx.drawImage(headSprite(s.color, s.head, s.fire), hx - hs, hy - hs, hs * 2, hs * 2);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';

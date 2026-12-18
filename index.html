@@ -295,6 +295,23 @@
         x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
         return (sprites[col] = c);
       }
+      // cola de fugaz (128 × 16, cola a la izquierda) y cabeza (halo + núcleo), una por color
+      function tail(col, head) {
+        var k = 't' + col + head; if (sprites[k]) return sprites[k];
+        var c = ENV.mk(); c.width = 128; c.height = 16;
+        var x = c.getContext('2d'), gr = x.createLinearGradient(128, 0, 0, 0);
+        gr.addColorStop(0, head); gr.addColorStop(0.15, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = gr; x.beginPath(); x.moveTo(128, 0); x.lineTo(0, 8); x.lineTo(128, 16); x.closePath(); x.fill();
+        return (sprites[k] = c);
+      }
+      function headS(col, head, fire) {
+        var k = 'h' + col + head + (fire ? 1 : 0); if (sprites[k]) return sprites[k];
+        var c = ENV.mk(); c.width = c.height = 64;
+        var x = c.getContext('2d'), cs = 32 * (fire ? 5 / 16 : 3 / 9);
+        x.globalCompositeOperation = 'lighter';
+        x.drawImage(sprite(col), 0, 0, 64, 64); x.drawImage(sprite(head), 32 - cs, 32 - cs, cs * 2, cs * 2);
+        return (sprites[k] = c);
+      }
       function size() {
         D = ENV.D;
         W = ENV.W; H = ENV.H;
@@ -379,13 +396,17 @@
         // nebulosa + estrellas horneadas: una sola orden, paralaje mínimo del puntero (como el menú)
         px0 += (mx - px0) * Math.min(1, dt * 2.5); py0 += (my - py0) * Math.min(1, dt * 2.5);
         g.drawImage(neb, Math.round((-px0 * 8 - W * 0.03) * D), Math.round((-py0 * 5 - H * 0.03) * D));
-        // brillantes vivas: respiración sutil y, 1 de cada 3, brillo variable lento
+        // brillantes vivas: titilan y, 1 de cada 3, brillo variable lento
         g.globalCompositeOperation = 'lighter';
         var drift = t * 4.2, hx0 = -drift - px0 * 26, hy0 = drift * 0.35 - py0 * 16;
         for (var i = 0; i < heroes.length; i++) {
           var s = heroes[i];
           var x = ((((s.x * W + hx0) % W) + W) % W) * D, y = ((((s.y * H + hy0) % H) + H) % H) * D;
-          var b = 0.94 + 0.06 * Math.sin(t * 0.35 + s.ph);
+          // titileo: el mismo que el menú y la partida (starfield.js · drawHeroes)
+          var f = 0.5 + ((s.ph * 7.3) % 0.9);
+          var b = 0.8 + 0.14 * Math.sin(t * f * TAU + s.ph) + 0.06 * Math.sin(t * 7.1 + s.ph * 3);
+          var gg = Math.sin(t * 0.23 + s.ph * 5.1);
+          if (gg > 0.96) b += (gg - 0.96) * 6;
           if (s.varP) b *= 0.78 + 0.22 * Math.sin((t / s.varP) * TAU + s.ph);
           var fs = s.size * D * (0.92 + 0.08 * b);
           g.globalAlpha = Math.min(1, (0.7 + 0.3 * s.m) * b);
@@ -412,14 +433,13 @@
           var kk = m.life / m.max, env = Math.min(1, (1 - kk) / 0.12) * Math.min(1, kk / 0.3);
           var spd = Math.hypot(m.vx, m.vy), ux = m.vx / spd, uy = m.vy / spd, nx = -uy, ny = ux;
           var hx = m.x * D, hy = m.y * D, L = m.len * D * (0.5 + env * 0.5), tx = hx - ux * L, ty = hy - uy * L, w = m.w * D;
-          var gr = g.createLinearGradient(hx, hy, tx, ty);
-          gr.addColorStop(0, m.head); gr.addColorStop(0.15, m.col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-          g.globalAlpha = env; g.fillStyle = gr;
-          g.beginPath(); g.moveTo(hx + nx * w, hy + ny * w); g.lineTo(tx, ty); g.lineTo(hx - nx * w, hy - ny * w);
-          g.arc(hx, hy, w, Math.atan2(-ny, -nx), Math.atan2(ny, nx)); g.fill();
-          var flick = m.fire ? 0.8 + 0.2 * Math.sin(m.life * 60) : 1, hs = (m.fire ? 16 : 9) * D * flick, cs = (m.fire ? 5 : 3) * D;
-          g.drawImage(sprite(m.col), hx - hs, hy - hs, hs * 2, hs * 2);
-          g.drawImage(sprite(m.head), hx - cs, hy - cs, cs * 2, cs * 2);
+          // cola y cabeza horneadas (como el menú): 2 órdenes en vez de 13
+          g.globalAlpha = env;
+          g.setTransform((hx - tx) / 128, (hy - ty) / 128, nx * w / 8, ny * w / 8, tx - nx * w, ty - ny * w);
+          g.drawImage(tail(m.col, m.head), 0, 0);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          var flick = m.fire ? 0.8 + 0.2 * Math.sin(m.life * 60) : 1, hs = (m.fire ? 16 : 9) * D * flick;
+          g.drawImage(headS(m.col, m.head, m.fire), hx - hs, hy - hs, hs * 2, hs * 2);
         }
         ENV.raf(frame);
       }

@@ -697,7 +697,7 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   // mejor vista, planets.js · DEFS.view): repintarlos girando ocupaba el hilo de planetas y la
   // GPU del móvil sin parar. La estación y las estrellas siguen animadas.
   const frozen = G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
-  const still = frozen || G.touch; // los PLANETAS van quietos en táctil; la estación sigue animada
+  const still = frozen || (G.touch && 'still'); // táctil: planetas sin girar, con sus animaciones; la estación sigue animada
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
   for (const id of ['zefira', 'kora', 'aurelia']) {
     const p = lay[id];

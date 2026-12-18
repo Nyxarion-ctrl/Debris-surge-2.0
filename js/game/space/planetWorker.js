@@ -15,7 +15,7 @@ onmessage = (e) => {
       const bmps = [];
       for (const job of m.list) {
         const bmp = workerDraw(job);
-        list.push({ id: job.id, gen: bmp ? job.gen : -1, size: job.size, rp: job.rp, bmp });
+        list.push({ id: job.id, gen: bmp ? job.gen : -1, size: job.size, rp: job.rp, part: job.part, bmp });
         if (bmp) bmps.push(bmp);
       }
       postMessage({ t: 'frames', list }, bmps);

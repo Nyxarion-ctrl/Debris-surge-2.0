@@ -1805,7 +1805,30 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   // vez; girando, a ~20 Hz (la rotación de fondo es lentísima: no se nota y ahorra 2/3)
   const key = `${size}:${Math.round(rp * 4)}:${frozen ? 1 : 0}`;
   body.phase ??= [...body.id].reduce((h, c) => h + c.charCodeAt(0), 0) % 3;
-  const reuse = body.compKey === key && (frozen || (compFrame + body.phase) % 3 !== 0);
+  if (frozen) {
+    // quieto: capas fijas compuestas una vez (base, luces que laten, anillo delantero)
+    const parts = (body.stillC ??= {});
+    if (body.compKey !== key || parts.size !== C.width) {
+      parts.size = C.width;
+      for (const pt of ['base', 'lights', 'front']) {
+        const need = pt === 'base' || (pt === 'lights' ? lightPulse(body) && body.lights : body.ringC);
+        if (!need) {
+          parts[pt] = null;
+          continue;
+        }
+        const P = pt === 'base' ? C : parts[pt]?.width === C.width ? parts[pt] : canvas(C.width);
+        const g = P.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, P.width, P.height);
+        drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, true, pt);
+        parts[pt] = P;
+      }
+      body.compKey = key;
+    }
+    drawStill(ctx, body, x, y, r, alpha, rt, size / px, size, parts.base, parts.lights, parts.front, frozen === true);
+    return;
+  }
+  const reuse = body.compKey === key && (compFrame + body.phase) % 3 !== 0;
   if (!reuse) {
     const g = C.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1819,45 +1842,92 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   ctx.globalAlpha = 1;
 }
 
-function drawBodyRaw(ctx, body, x, y, r, alpha, rt, frozen = false) {
+// part (planeta QUIETO): las capas fijas se componen UNA vez y lo animado se dibuja vivo
+// encima (liveFx), en el orden de siempre:
+//   'base'   anillo trasero, superficie, nubes, sombra, luces sin pulso y halo
+//   'lights' luces de ciudad/lava que laten (su pulso se aplica al pegarlas)
+//   'front'  mitad delantera del anillo
+// sin part: el planeta entero girando (PC), como siempre.
+function drawBodyRaw(ctx, body, x, y, r, alpha, rt, frozen = false, part = null) {
   refresh(body, rt, frozen);
   const d = r * 2;
   ctx.globalAlpha = alpha;
+  if (part === 'front') {
+    if (body.ringC) drawRing(ctx, body, x, y, r, true);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  if (part === 'lights') {
+    ctx.globalCompositeOperation = 'lighter';
+    if (body.lights) drawLayer(ctx, body.lights, x - r, y - r, d, alpha, true);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    return;
+  }
   if (body.ringC) drawRing(ctx, body, x, y, r, false);
   drawLayer(ctx, body.surface, x - r, y - r, d, alpha, false);
   if (body.clouds) drawLayer(ctx, body.clouds, x - r, y - r, d, alpha, false);
   ctx.drawImage(body.shadowC, x - r, y - r, d, d);
   ctx.globalCompositeOperation = 'lighter';
-  if (body.lights) {
-    const p = body.cfg.lights.pulse;
-    drawLayer(ctx, body.lights, x - r, y - r, d, alpha * (p ? 0.72 + 0.28 * p * Math.sin(rt * 0.9 + body.seed) : 1), true);
-  }
+  if (body.lights && !(part === 'base' && lightPulse(body))) drawLayer(ctx, body.lights, x - r, y - r, d, alpha * lightK(body, rt), true);
   const gr = r * GLOW_PAD;
   ctx.drawImage(body.glowC, x - gr, y - gr, gr * 2, gr * 2);
   ctx.globalCompositeOperation = 'source-over';
-  // Animación propia del planeta (erupciones, rayos, auroras, destellos…)
-  if (!frozen && body.cfg.fx) {
+  if (part === 'base') {
+    ctx.globalAlpha = 1;
+    return;
+  }
+  liveFx(ctx, body, x, y, r, alpha, rt, () => body.ringC && drawRing(ctx, body, x, y, r, true));
+  ctx.globalAlpha = 1;
+}
+const lightPulse = (body) => !!body.cfg.lights?.pulse;
+const lightK = (body, rt) => {
+  const p = body.cfg.lights?.pulse;
+  return p ? 0.72 + 0.28 * p * Math.sin(rt * 0.9 + body.seed) : 1;
+};
+// Lo que se mueve en cada planeta: su animación propia (erupciones, rayos, auroras,
+// destellos…), las lunas en su órbita, la mitad delantera del anillo y sus motas
+function liveFx(ctx, body, x, y, r, alpha, rt, front, dead = false) {
+  // dead: fondo quieto del todo (animaciones de fondo apagadas o calidad Ligera sin hilo):
+  // lunas y motas en su vista fija y sin rayos ni erupciones, como antes
+  if (dead) rt = DEFS[body.id]?.view ?? 20;
+  if (body.cfg.fx && !dead) {
     ctx.save();
     body.cfg.fx(ctx, x, y, r, rt, body.seed, alpha);
     ctx.restore();
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = 'source-over';
   }
-  // Quieto: lunas y motas del anillo se congelan en la misma vista (son parte del diseño);
-  // los efectos que solo tienen sentido en movimiento (rayos, erupciones) no se dibujan
-  const vt = frozen ? (DEFS[body.id]?.view ?? 20) : rt;
   if (body.cfg.moons) {
     ctx.save();
-    drawMoons(ctx, body.cfg.moons, x, y, r, vt, alpha);
+    drawMoons(ctx, body.cfg.moons, x, y, r, rt, alpha);
     ctx.restore();
   }
-  if (body.ringC) drawRing(ctx, body, x, y, r, true);
+  ctx.globalAlpha = alpha;
+  front();
   if (body.cfg.ringFx) {
     ctx.save();
-    body.cfg.ringFx(ctx, x, y, r, vt, body, alpha);
+    body.cfg.ringFx(ctx, x, y, r, rt, body, alpha);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+// Pega las capas fijas ya compuestas (S: lado en unidades del lienzo) y anima lo demás
+// (src: lado en píxeles del compuesto dentro de cada imagen; S: lado en el lienzo de destino)
+function drawStill(ctx, body, x, y, r, alpha, rt, S, src, base, lights, front, dead) {
+  if (dead) rt = DEFS[body.id]?.view ?? 20;
+  const a = Math.min(1, alpha);
+  const x0 = x - S / 2;
+  const y0 = y - S / 2;
+  ctx.globalAlpha = a;
+  ctx.drawImage(base, 0, 0, src, src, x0, y0, S, S);
+  if (lights) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a * lightK(body, rt);
+    ctx.drawImage(lights, 0, 0, src, src, x0, y0, S, S);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  liveFx(ctx, body, x, y, r, a, rt, () => front && ctx.drawImage(front, 0, 0, src, src, x0, y0, S, S), dead);
 }
 
 // =====================================================================================
@@ -1991,6 +2061,21 @@ function gotFrame(m) {
     return;
   }
   const s = body.rs;
+  if (m.part) {
+    // capa de un planeta quieto
+    const st = s.still;
+    if (!m.bmp || !st || m.gen !== s.gen) {
+      m.bmp?.close();
+      return;
+    }
+    st[m.part]?.close();
+    st[m.part] = m.bmp;
+    if (m.part === 'base') {
+      st.size = m.size;
+      st.rp = m.rp;
+    }
+    return;
+  }
   s.busy = false;
   if (!m.bmp || m.gen !== s.gen) {
     m.bmp?.close(); // pedido viejo (cambió el tamaño mientras se pintaba) o planeta sin montar
@@ -2042,6 +2127,7 @@ function fallback() {
     if (!body.remote) continue;
     body.remote = false;
     body.rs?.bmp?.close();
+    for (const pt of ['base', 'lights', 'front']) body.rs?.still?.[pt]?.close();
     body.rs = null;
     if (!builds.has(body.id)) makeBody(body.id, body.S, body.quality ?? 'high');
   }
@@ -2074,8 +2160,27 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   // Pedirlo en cada fotograma subía a la GPU una imagen nueva por planeta y fotograma
   // (en PC, 12,6 M píxeles/s en Alta y 30 M en Ultra). Todos los planetas del fotograma
   // viajan en un solo mensaje.
+  if (frozen) {
+    // quieto: el hilo compone UNA vez las capas fijas (base, luces que laten, anillo
+    // delantero) y aquí se anima lo demás en cada fotograma (liveFx): rayos, erupciones,
+    // auroras, lunas y motas del anillo siguen vivos sin repintar el planeta entero
+    const st = (s.still ??= { gen: -1, base: null, lights: null, front: null, size: 0, rp: 1 });
+    if (st.gen !== s.gen) {
+      st.gen = s.gen;
+      for (const pt of ['base', 'lights', 'front']) {
+        if (pt === 'base' || (pt === 'lights' ? lightPulse(body) : body.cfg.ring)) request({ id: body.id, size, rp, rt, frozen: true, gen: s.gen, part: pt });
+        else {
+          st[pt]?.close();
+          st[pt] = null;
+        }
+      }
+    }
+    if (!st.base) return;
+    drawStill(ctx, body, x, y, r, alpha, rt, (st.size * (rp / st.rp)) / px, st.size, st.base, st.lights, st.front, frozen === true);
+    return;
+  }
   const every = body.quality === 'low' ? 3 : 2;
-  if (!s.busy && (fresh || (!frozen && compFrame % every === 0))) {
+  if (!s.busy && (fresh || compFrame % every === 0)) {
     s.busy = true;
     request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
   }
@@ -2102,7 +2207,7 @@ export function workerBuild(id, S, quality, tex) {
   // pequeño salto de 1 px al cruzar cada texel que se notaba en los planetas chicos)
   body.interp = true;
 }
-export function workerDraw({ id, size, rp, rt, frozen }) {
+export function workerDraw({ id, size, rp, rt, frozen, part = null }) {
   const body = bodies.get(id);
   if (!body?.lut) return null;
   let C = body.comp;
@@ -2118,11 +2223,13 @@ export function workerDraw({ id, size, rp, rt, frozen }) {
   // (Compartido entre todos los planetas del lote, algunos se quedaban quietos un instante
   // y el giro se veía a tirones)
   budgetRt = -1;
-  drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, frozen);
+  drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, frozen, part);
   return C.transferToImageBitmap();
 }
 
 // Dibuja un planeta en (x, y) con radio r en las unidades de la transformación actual.
+// frozen: false = gira (PC) · 'still' = sin girar pero con sus animaciones vivas (táctil)
+//         · true = fondo quieto del todo (animaciones de fondo apagadas / Ligera sin hilo)
 export function drawPlanetBody(ctx, id, x, y, r, alpha, rt, frozen = false) {
   const body = bodies.get(id);
   if ((body?.lut || body?.remote) && r > 0 && alpha > 0.01) drawBody(ctx, body, x, y, r, alpha, rt, frozen);
@@ -2134,5 +2241,5 @@ export function drawPlanetBody(ctx, id, x, y, r, alpha, rt, frozen = false) {
 // planetas y la GPU del móvil todo el tiempo. Quieto no cuesta nada ni parpadea. En PC gira.
 const TOUCH_HOME = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export function drawHomePlanet(ctx, G, rt) {
-  drawPlanetBody(ctx, 'home', 0, 0, G.planetR ?? B.geo.planetR, 1, rt, TOUCH_HOME);
+  drawPlanetBody(ctx, 'home', 0, 0, G.planetR ?? B.geo.planetR, 1, rt, TOUCH_HOME && 'still');
 }
