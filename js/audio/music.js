@@ -13,7 +13,9 @@ import { TRACKS } from './tracks.js';
 // su envolvente saltaba de golpe al volumen → chasquidos y estática cada vez que caían los
 // FPS. Ahora: margen amplio (en táctil 0,4 s, que cubre cualquier tirón normal) y las
 // notas que aun así llegasen tarde se omiten en vez de sonar cortadas.
-const LOOKAHEAD = A.low ? 0.4 : 0.22; // s que se programan por adelantado
+// s que se programan por adelantado. En pantallas táctiles 0,8: un fotograma pesado o el
+// navegador frenando el temporizador (más de 0,4 s sin revisar) cortaba la música.
+const LOOKAHEAD = A.low ? 0.8 : 0.22; // A.low = pantalla táctil
 const TICK = 25; // ms entre revisiones del planificador
 
 const S = {
@@ -154,7 +156,9 @@ function tickSched() {
   // Si nos quedamos atrás (pestaña lenta), saltamos al presente sin ráfaga de notas
   if (S.nextT < A.ctx.currentTime - 0.25) S.nextT = A.ctx.currentTime + 0.05;
   while (S.nextT < horizon) {
-    if (S.nextT >= A.ctx.currentTime + 0.004) playStep(S.nextT);
+    // con la música apagada no se sintetiza nada (antes seguía creando ~170 nodos de audio por
+    // segundo en silencio); el compás sigue corriendo para volver a tiempo al encenderla
+    if (A.musicOn && S.nextT >= A.ctx.currentTime + 0.004) playStep(S.nextT);
     S.nextT += stepDur;
     S.step++;
   }

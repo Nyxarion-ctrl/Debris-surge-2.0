@@ -4,10 +4,10 @@ import { setViewport, updateCamera } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
 import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
-import { drawParticles, drawParticlesGL, drawParticlesTop } from './particles.js';
+import { drawParticles } from './particles.js';
 import { createGLBatch } from './gl/batch.js';
 import { BENCH_COPIES } from '../core/bench.js';
-import { pushTrail, drawTrail, trailBox } from './trail.js';
+import { pushTrail, drawTrail } from './trail.js';
 import { drawField } from './field.js';
 import { drawPulseRing } from './pulsering.js';
 import { drawPulseWave } from './pulsewave.js';
@@ -60,7 +60,13 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
   // Sin WebGL (o con ?gl=0, o si el navegador pierde el contexto) se dibuja como siempre.
   let gb = null;
   let glCanvas = null;
-  if (gl && !/[?&]gl=0\b/.test(location.search)) {
+  // MÓVILES Y TABLETS: siempre 2D (salvo ?gl=1 para comparar). Medido en un móvil real: con
+  // WebGL la CPU iba sobrada (6–8 ms por fotograma) y aun así 23–32 FPS, porque cada vez que
+  // la capa WebGL se pega en #game la GPU tiene que terminar, copiar un búfer de pantalla
+  // completa y sincronizar dos contextos; en GPUs de móvil (por teselas) eso pesa como pintar
+  // la pantalla varias veces. El camino 2D no copia nada entre contextos.
+  const forceGL = /[?&]gl=1\b/.test(location.search);
+  if (gl && !/[?&]gl=0\b/.test(location.search) && (!G.touch || forceGL)) {
     glCanvas = document.createElement('canvas');
     gb = createGLBatch(glCanvas);
     if (!gb) glCanvas = null;
@@ -68,7 +74,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
   // Elección automática: cada GPU/navegador es distinto, así que en la primera partida de
   // este dispositivo se miden ambos caminos alternándolos (se ven idénticos, el jugador no
   // nota el cambio) y se queda el más rápido. La elección se guarda; ?gl=1 la repite.
-  const PICK = 'ds2:render:v2'; // v2: se repite la prueba con el motor aligerado (planetas en otro hilo)
+  const PICK = 'ds2:render:v3'; // v3: se repite la prueba (estelas y partículas vuelven a 2D)
   let pick = null;
   try {
     pick = /[?&]gl=1\b/.test(location.search) ? null : localStorage.getItem(PICK);
@@ -280,52 +286,9 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     }
     // partículas siempre en 2D y al final: sus brillos van por encima de la nave, como siempre
     world();
-    if (part !== 'all' && gb) drawParticlesBatched(ctx);
-    else drawParticles(ctx, G);
+    drawParticles(ctx, G);
     drawPulseWave(ctx, 1 / G.S); // onda del pulso propia de cada nave (pulsewave.js)
     if (G.tut?.target) drawTutTarget(ctx, G.tut.target, rt);
-  }
-
-  // Partículas por lotes (WebGL): chispas, nubes, esquirlas y trozos en unos pocos envíos
-  // (antes una orden por partícula). Se pega SOLO el recuadro de pantalla donde hay
-  // partículas, encima de la nave; los anillos, el escudo de proa y los números van en 2D.
-  function drawParticlesBatched(ctx) {
-    const m = ctx.getTransform();
-    gb.begin();
-    gb.ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-    const bb = drawParticlesGL(gb.ctx);
-    gb.end();
-    if (bb) pasteBox(ctx, m, bb);
-    drawParticlesTop(ctx, G);
-  }
-  // Pega del lienzo WebGL solo el recuadro de pantalla que ocupa la caja bb (mundo) y
-  // devuelve el lienzo 2D a la transformación m
-  function pasteBox(ctx, m, bb) {
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (let i = 0; i < 4; i++) {
-      const wx = i & 1 ? bb[2] : bb[0];
-      const wy = i & 2 ? bb[3] : bb[1];
-      const px = m.a * wx + m.c * wy + m.e;
-      const py = m.b * wx + m.d * wy + m.f;
-      if (px < x0) x0 = px;
-      if (px > x1) x1 = px;
-      if (py < y0) y0 = py;
-      if (py > y1) y1 = py;
-    }
-    x0 = Math.max(0, Math.floor(x0) - 2);
-    y0 = Math.max(0, Math.floor(y0) - 2);
-    x1 = Math.min(canvas.width, Math.ceil(x1) + 2);
-    y1 = Math.min(canvas.height, Math.ceil(y1) + 2);
-    if (x1 > x0 && y1 > y0) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(glCanvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-    }
-    ctx.setTransform(m);
   }
 
   // Coloca un objeto del mundo en (x, y) con giro propio y escala (sin save/restore).
@@ -661,18 +624,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     const [ax, ay, spread] = nozzle();
     const tw = B.sat.r * G.ES * 0.55;
     const trot = modelOf(sk).engines.length ? s.rot : null;
-    if (useGL && gb) {
-      // estela por lotes (WebGL): cintas, chispas y humo en un envío; trazos en 2D
-      const m = ctx.getTransform();
-      gb.begin();
-      gb.ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-      const drawn = drawTrail(ctx, sk, tw, rt, ax, ay, spread, trot, gb.ctx);
-      gb.end();
-      if (drawn) {
-        // los trazos 2D (Volt, Warden) ya están dibujados; la cinta es aditiva: el orden da igual
-        pasteBox(ctx, m, trailBox(tw));
-      }
-    } else drawTrail(ctx, sk, tw, rt, ax, ay, spread, trot);
+    drawTrail(ctx, sk, tw, rt, ax, ay, spread, trot);
 
     // Absorción propia de la nave: lo que entra por debajo del casco
     world();
