@@ -367,6 +367,38 @@ export function bakeStars(g, G, ox, oy, k) {
   g.restore();
 }
 
+// Estrellas para los fondos de las secciones del menú (Hangar, Logros…): el mismo estilo
+// realista (punto redondo del color de su temperatura, halo suave en las más brillantes)
+// horneado una vez en su base. r = azar con semilla de la sección; d = px por px CSS.
+export function bakeSectionStars(g, w, h, d, n, r) {
+  const A = atlas();
+  const pick = () => {
+    let v = r();
+    for (let i = 0; i < STAR_TEMPS.length; i++) {
+      v -= STAR_TEMPS[i][1];
+      if (v <= 0) return i;
+    }
+    return 3;
+  };
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const x = r() * w;
+    const y = r() * h;
+    const m = r() ** 3; // muchas tenues, pocas brillantes
+    const ci = pick();
+    const s = (1.1 + m * 2.6) * d;
+    if (m > 0.4) {
+      const gs = s * (1.5 + m);
+      g.globalAlpha = 0.1 + m * 0.2;
+      blit(g, A, AT.glow[ci], x - gs, y - gs, gs * 2);
+    }
+    g.globalAlpha = 0.2 + m * 0.75;
+    blit(g, A, AT.dot[ci], x - s / 2, y - s / 2, s);
+  }
+  g.restore();
+}
+
 // Fondo del menú: nebulosa + estrellas a la resolución EXACTA de la pantalla (cubre
 // -3 %..103 %): cada fotograma se pega 1:1 en píxeles enteros, sin re-escalar
 function getMenuSky(G) {

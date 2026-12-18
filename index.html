@@ -212,52 +212,97 @@
     })();
   </script>
   <script type="text/plain" id="src-sky">function (cv, ENV) {
-    // Cielo de la pantalla de carga: el mismo estilo que el menú (nebulosa violeta,
-    // estrellas que centellean con halos y destellos, deriva lenta y estrellas fugaces
-    // con cola, cabeza incandescente y chispas). Funciona solo, antes de cargar el juego.
+    // Cielo de la pantalla de carga: el MISMO cielo que el menú (js/game/space/starfield.js),
+    // con la paleta real por tipo espectral, las estrellas horneadas en la nebulosa (cero
+    // coste por fotograma), unas pocas brillantes vivas y estrellas fugaces. Misma semilla,
+    // densidad y estilo que el menú: al pasar de la carga al menú el cielo no cambia.
+    // Funciona solo, antes de cargar el juego (por eso repite aquí ese código).
       var g = cv.getContext('2d');
-      var TEMPS = ['#cfe3ff', '#ffffff', '#ffffff', '#e0f2fe', '#fff4d6', '#ffd8a8', '#f5c2ff'];
-      var W, H, D, neb, stars = [], meteors = [], nextM = 0.8, last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
+      var TAU = Math.PI * 2;
+      // [color, peso] por tipo espectral: O/B · B/A · A · F · G · K · M (igual que starfield.js)
+      var TEMPS = [['#9bb0ff', 0.07], ['#aabfff', 0.11], ['#cad7ff', 0.16], ['#f8f7ff', 0.24], ['#fff4ea', 0.18], ['#ffd2a1', 0.16], ['#ffbe7a', 0.08]];
+      var DENSITY = { low: [95, 24, 0.8], high: [160, 36, 1.1], ultra: [230, 50, 1.5] };
+      var HERO_MAX = { low: 6, high: 12, ultra: 18 };
+      var W, H, D, neb, heroes = [], meteors = [], nextM = 0.8, last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
       ENV.onPointer = function (x, y) { mx = x; my = y; };
-      var sprites = {};
-      function sprite(col, flare) {
-        var k = col + (flare ? 'f' : 'g');
-        if (sprites[k]) return sprites[k];
-        var S = flare ? 64 : 32, h = S / 2, c = ENV.mk();
-        c.width = c.height = S;
-        var x = c.getContext('2d');
-        var gr = x.createRadialGradient(h, h, 0, h, h, flare ? h * 0.45 : h);
-        gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        x.fillStyle = gr; x.fillRect(0, 0, S, S);
-        if (flare) {
+      // misma calidad que usará el juego (main.js applyQuality: Auto sigue el nivel recordado)
+      var lv = 'high';
+      try {
+        var sv = JSON.parse(localStorage.getItem('ds2:save') || '{}') || {};
+        var qq = sv.quality || 'auto';
+        if (qq === 'low' || qq === 'ultra') lv = qq;
+        else if (qq === 'auto') lv = sv.perfLv3 === 0 ? 'ultra' : sv.perfLv3 === 6 ? 'low' : 'high';
+      } catch (e) { lv = 'high'; }
+      // azar con semilla (js/core/rng.js): las mismas estrellas en el mismo sitio que el menú
+      function hash() {
+        var h = 0x811c9dc5;
+        for (var i = 0; i < arguments.length; i++) {
+          h = Math.imul(h ^ (arguments[i] | 0), 0x01000193); h ^= h >>> 15;
+          h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
+        }
+        return (h >>> 0) || 1;
+      }
+      function mulberry32(seed) {
+        var s = seed >>> 0;
+        return function () {
+          s = (s + 0x6d2b79f5) | 0;
+          var q = Math.imul(s ^ (s >>> 15), 1 | s);
+          q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q;
+          return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      // Atlas: destello 64 px · halo 32 px · punto 16 px por temperatura, en UNA imagen
+      var ATLAS = null;
+      function atlas() {
+        if (ATLAS) return ATLAS;
+        var n = TEMPS.length;
+        ATLAS = ENV.mk(); ATLAS.width = 64 * n; ATLAS.height = 112;
+        var x = ATLAS.getContext('2d');
+        for (var i = 0; i < n; i++) {
+          var col = TEMPS[i][0], ox = i * 64, h = 32;
+          var core = x.createRadialGradient(ox + h, h, 0, ox + h, h, h * 0.45);
+          core.addColorStop(0, 'rgba(255,255,255,1)'); core.addColorStop(0.18, col); core.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = core; x.fillRect(ox, 0, 64, 64);
           x.globalCompositeOperation = 'lighter';
-          [[h, 1.3, 0, 0.95], [h, 1.3, Math.PI / 2, 0.95], [h * 0.45, 0.8, Math.PI / 4, 0.5], [h * 0.45, 0.8, -Math.PI / 4, 0.5]].forEach(function (p) {
-            x.save(); x.translate(h, h); x.rotate(p[2]);
+          [[h, 0.9, 0, 0.62], [h, 0.9, Math.PI / 2, 0.62], [h * 0.4, 0.6, Math.PI / 4, 0.16], [h * 0.4, 0.6, -Math.PI / 4, 0.16]].forEach(function (p) {
+            x.save(); x.translate(ox + h, h); x.rotate(p[2]);
             var lg = x.createLinearGradient(-p[0], 0, p[0], 0);
             lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,' + p[3] + ')'); lg.addColorStop(1, 'rgba(255,255,255,0)');
             x.fillStyle = lg; x.beginPath(); x.moveTo(-p[0], 0); x.lineTo(0, -p[1]); x.lineTo(p[0], 0); x.lineTo(0, p[1]); x.closePath(); x.fill(); x.restore();
           });
+          x.globalCompositeOperation = 'source-over';
+          var gx = i * 32, gr = x.createRadialGradient(gx + 16, 80, 0, gx + 16, 80, 16);
+          gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = gr; x.fillRect(gx, 64, 32, 32);
+          var dx = i * 16, dg = x.createRadialGradient(dx + 8, 104, 0, dx + 8, 104, 8);
+          dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.16, 'rgba(255,255,255,.95)'); dg.addColorStop(0.3, col);
+          dg.addColorStop(0.55, col + '55'); dg.addColorStop(1, col + '00');
+          x.fillStyle = dg; x.fillRect(dx, 96, 16, 16);
         }
-        return (sprites[k] = c);
+        return ATLAS;
       }
-      // punto redondo: núcleo blanco nítido, color de su temperatura y caída suave
-      function dot(col) {
-        var k = col + 'd';
-        if (sprites[k]) return sprites[k];
-        var c = ENV.mk(); c.width = c.height = 16;
-        var x = c.getContext('2d'), gr = x.createRadialGradient(8, 8, 0, 8, 8, 8);
-        gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, 'rgba(255,255,255,.95)'); gr.addColorStop(0.3, col);
-        gr.addColorStop(0.55, col + '55'); gr.addColorStop(1, col + '00');
-        x.fillStyle = gr; x.fillRect(0, 0, 16, 16);
-        return (sprites[k] = c);
+      function blit(ctx, kind, ci, x, y, w) {
+        var S = kind === 0 ? 64 : kind === 1 ? 32 : 16, sy = kind === 0 ? 0 : kind === 1 ? 64 : 96;
+        ctx.drawImage(ATLAS, ci * S, sy, S, S, x, y, w, w);
+      }
+      // halo redondo de la cabeza de las fugaces
+      var sprites = {};
+      function sprite(col) {
+        if (sprites[col]) return sprites[col];
+        var c = ENV.mk(); c.width = c.height = 32;
+        var x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+        return (sprites[col] = c);
       }
       function size() {
         D = ENV.D;
         W = ENV.W; H = ENV.H;
         cv.width = Math.round(W * D); cv.height = Math.round(H * D);
-        // Nebulosa horneada: gas violeta/magenta, nubes cian y banda galáctica en diagonal
+        atlas();
+        // Nebulosa horneada (cubre -3 %..103 % para el paralaje del puntero, como el menú)
         neb = ENV.mk();
-        neb.width = cv.width; neb.height = cv.height;
+        neb.width = Math.ceil(W * 1.06 * D); neb.height = Math.ceil(H * 1.06 * D);
         var n = neb.getContext('2d'), w = neb.width, h = neb.height, m = Math.max(w, h);
         var bg = n.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, m * 0.8);
         bg.addColorStop(0, '#0d1436'); bg.addColorStop(0.55, '#070b1f'); bg.addColorStop(1, '#02030a');
@@ -274,35 +319,44 @@
         band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, 'rgba(196,181,253,.07)'); band.addColorStop(1, 'rgba(0,0,0,0)');
         n.fillStyle = band; n.fillRect(-m, -m * 0.16, m * 2, m * 0.32);
         n.restore();
-        // polvo fino de la banda
         n.globalCompositeOperation = 'source-over';
-        // (por área: antes eran 2600 fijos y en móvil la banda quedaba 6 veces más densa)
+        // polvo fino de la banda (por área)
         for (var i = 0, nb = Math.round((W * H) / 800); i < nb; i++) {
           var u = Math.random() * 2 - 1, v = (Math.random() + Math.random() + Math.random() - 1.5) * 0.18;
           var px = w / 2 + (u * Math.cos(-0.5) - v * Math.sin(-0.5)) * m, py = h / 2 + (u * Math.sin(-0.5) + v * Math.cos(-0.5)) * m;
           n.globalAlpha = Math.random() * 0.35; n.fillStyle = '#e0e7ff'; n.fillRect(px, py, D * 0.7, D * 0.7);
         }
-        // polvo de fondo: miles de estrellas diminutas horneadas (cuestan cero por frame)
-        for (var z = 0; z < Math.round((w * h) / (900 * D * D)); z++) {
-          n.globalAlpha = 0.06 + Math.pow(Math.random(), 3) * 0.3;
-          n.fillStyle = TEMPS[(Math.random() * TEMPS.length) | 0];
-          var zs = D * (Math.random() < 0.9 ? 0.6 : 1);
-          n.fillRect(Math.random() * w, Math.random() * h, zs, zs);
+        // campo profundo: puntitos muy tenues del color de su temperatura (como el menú)
+        var pick = function (r) { for (var k = 0; k < TEMPS.length; k++) { r -= TEMPS[k][1]; if (r <= 0) return k; } return 3; };
+        var dotPx = Math.max(1, 1.4 * D);
+        for (var z = 0, nz = Math.round((W * H * 1.1236) / (lv === 'low' ? 4450 : lv === 'ultra' ? 1150 : 1720)); z < nz; z++) {
+          n.globalAlpha = 0.08 + Math.pow(Math.random(), 3) * 0.32;
+          n.fillStyle = TEMPS[pick(Math.random())][0];
+          n.fillRect(Math.random() * w, Math.random() * h, dotPx, dotPx);
         }
         n.globalAlpha = 1;
-        // estrellas en 3 capas (lejanas pequeñas, cercanas grandes y con halo)
-        stars = [];
-        // Misma densidad que el menú y la partida (js/game/space/starfield.js): estrellas por
-        // cada 100 000 px CSS² según la calidad guardada, igual en PC, móvil y tablet; así al
-        // pasar de la carga al menú el cielo no cambia de densidad
-        var lowQ = false;
-        try { lowQ = (JSON.parse(localStorage.getItem('ds2:save') || '{}') || {}).quality === 'low'; } catch (e) { lowQ = false; }
-        var count = Math.round(Math.max(60, Math.min(lowQ ? 420 : 1000, ((W * H) / 1e5) * (lowQ ? 26 : 44))));
-        for (var j = 0; j < count; j++) {
-          var layer = Math.random() < 0.6 ? 0 : Math.random() < 0.7 ? 1 : 2;
-          stars.push({ x: Math.random() * W, y: Math.random() * H, l: layer, s: [0.7, 1.05, 1.6][layer] * (0.8 + Math.random() * 0.5),
-            c: TEMPS[(Math.random() * TEMPS.length) | 0], ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 2.2,
-            a: [0.5, 0.75, 0.95][layer] * (0.6 + Math.random() * 0.4), glow: layer === 2 && Math.random() < 0.45, flare: layer === 2 && Math.random() < 0.12 });
+        // estrellas lejanas y cercanas: misma semilla y densidad que el menú, horneadas
+        var DS = DENSITY[lv], R = mulberry32(hash(Math.round(W), Math.round(H), 0x57a7));
+        var cw = W * 1.1, ch = H * 1.1, area = (cw * ch) / 1e5;
+        var nFar = Math.round(area * DS[0]), nNear = Math.round(area * DS[1]);
+        var ox = W * 0.03 * D, oy = H * 0.03 * D;
+        n.globalCompositeOperation = 'lighter';
+        for (var j = 0; j < nFar + nNear; j++) {
+          var near = j >= nFar, mm = Math.pow(R(), near ? 2.4 : 3.2);
+          var sx = ox + (R() * cw - W * 0.05) * D, sy = oy + (R() * ch - H * 0.05) * D;
+          var s = (near ? 1.8 + mm * 2.9 : 0.95 + mm * 1.7) * D, ci = pick(R());
+          if (!near) { n.globalAlpha = 0.16 + mm * 0.62; blit(n, 2, ci, sx - s / 2, sy - s / 2, s); continue; }
+          if (mm > 0.35) { var gs = s * (1.6 + mm); n.globalAlpha = 0.12 + mm * 0.22; blit(n, 1, ci, sx - gs, sy - gs, gs * 2); }
+          n.globalAlpha = 0.55 + mm * 0.45; blit(n, 2, ci, sx - s / 2, sy - s / 2, s);
+          if (mm > 0.8) { var fs0 = s * 2.6; n.globalAlpha = 0.22; blit(n, 0, ci, sx - fs0, sy - fs0, fs0 * 2); }
+        }
+        n.globalCompositeOperation = 'source-over'; n.globalAlpha = 1;
+        // vivas: pocas estrellas brillantes con picos (las mismas que el menú)
+        heroes = [];
+        var nh = Math.max(3, Math.min(HERO_MAX[lv], Math.round(((W * H) / 1e5) * DS[2])));
+        for (var e = 0; e < nh; e++) {
+          var hm = 0.55 + R() * 0.45;
+          heroes.push({ x: R(), y: R(), ci: pick(R()), m: hm, size: 7.5 + hm * 6.5, ph: R() * TAU, varP: e % 3 === 0 ? 18 + R() * 22 : 0 });
         }
       }
       function launch(from) {
@@ -322,35 +376,20 @@
         var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-        g.drawImage(neb, 0, 0);
-        // estrellas: deriva lenta por capa + centelleo
+        // nebulosa + estrellas horneadas: una sola orden, paralaje mínimo del puntero (como el menú)
         px0 += (mx - px0) * Math.min(1, dt * 2.5); py0 += (my - py0) * Math.min(1, dt * 2.5);
-        for (var i = 0; i < stars.length; i++) {
-          var s = stars[i];
-          var par = [6, 14, 28][s.l];
-          var dx = (s.x - t * [1.2, 2.4, 4.2][s.l] - px0 * par) % W; if (dx < 0) dx += W;
-          var dy = (s.y - t * [0.6, 1.2, 2.1][s.l] - py0 * par) % H; if (dy < 0) dy += H;
-          var tw = s.a * (0.62 + 0.3 * Math.sin(t * s.sp + s.ph) + 0.08 * Math.sin(t * s.sp * 6.3 + s.ph * 3));
-          var px = dx * D, py = dy * D, sz = s.s * D;
-          // destello breve ocasional: la estrella crece y se aclara un instante
-          var fl = Math.max(0, Math.sin(t * s.sp * 0.23 + s.ph * 1.7) - 0.965) * 28;
-          g.globalCompositeOperation = 'lighter';
-          var ds = sz * (2.6 + fl * 1.6);
-          g.globalAlpha = Math.min(1, tw + fl * 0.35); g.drawImage(dot(s.c), px - ds / 2, py - ds / 2, ds, ds);
-          if (s.glow || s.flare) {
-            var b = 0.55 + 0.45 * Math.sin(t * s.sp * 0.8 + s.ph);
-            if (s.flare) {
-              var wave = Math.sin(t * s.sp * 0.6 + s.ph), spark = Math.max(0, wave - 0.92) / 0.08;
-              var fs = sz * (6.5 + wave * 1.5 + spark * 6);
-              g.globalAlpha = 0.55 + 0.3 * wave + spark * 0.15;
-              g.drawImage(sprite(s.c, true), px - fs, py - fs, fs * 2, fs * 2);
-            } else {
-              var gs = sz * (3.2 + b * 1.6);
-              g.globalAlpha = s.a * (0.35 + b * 0.45);
-              g.drawImage(sprite(s.c), px - gs, py - gs, gs * 2, gs * 2);
-              if (s.a > 0.82) { var cf = sz * (3.4 + b * 1.2); g.globalAlpha = 0.25 + b * 0.3; g.drawImage(sprite(s.c, true), px - cf, py - cf, cf * 2, cf * 2); }
-            }
-          }
+        g.drawImage(neb, Math.round((-px0 * 8 - W * 0.03) * D), Math.round((-py0 * 5 - H * 0.03) * D));
+        // brillantes vivas: respiración sutil y, 1 de cada 3, brillo variable lento
+        g.globalCompositeOperation = 'lighter';
+        var drift = t * 4.2, hx0 = -drift - px0 * 26, hy0 = drift * 0.35 - py0 * 16;
+        for (var i = 0; i < heroes.length; i++) {
+          var s = heroes[i];
+          var x = ((((s.x * W + hx0) % W) + W) % W) * D, y = ((((s.y * H + hy0) % H) + H) % H) * D;
+          var b = 0.94 + 0.06 * Math.sin(t * 0.35 + s.ph);
+          if (s.varP) b *= 0.78 + 0.22 * Math.sin((t / s.varP) * TAU + s.ph);
+          var fs = s.size * D * (0.92 + 0.08 * b);
+          g.globalAlpha = Math.min(1, (0.7 + 0.3 * s.m) * b);
+          blit(g, 0, s.ci, x - fs, y - fs, fs * 2);
         }
         // estrellas fugaces
         if ((nextM -= dt) <= 0) {

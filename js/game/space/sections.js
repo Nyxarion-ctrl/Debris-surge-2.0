@@ -7,6 +7,8 @@
 //  settings      Sala de máquinas: anillos de engranajes que giran en silencio
 //  howto         Simulador: plano de la órbita con el planeta, los anillos y la nave en práctica
 // Cada uno hornea su base (degradado + estrellas propias) una vez y anima encima solo lo vivo.
+import { bakeSectionStars } from './starfield.js';
+
 const TAU = Math.PI * 2;
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
 const rnd = (s) => () => {
@@ -39,12 +41,9 @@ function bake(G, seed, c0, c1, c2, starTint, stars = 260) {
     g.fillRect(0, 0, w, h);
   }
   const n = Math.round(stars * (w * h) / (1600 * 900 * G.dpr * G.dpr) + 80);
-  for (let i = 0; i < n; i++) {
-    const s = r() < 0.9 ? 1 : 2;
-    g.globalAlpha = 0.15 + r() ** 2 * 0.7;
-    g.fillStyle = r() < 0.7 ? '#ffffff' : starTint.replace('A', '1');
-    g.fillRect(r() * w, r() * h, s * G.dpr * 0.8, s * G.dpr * 0.8);
-  }
+  // estrellas con el mismo estilo realista que el menú y la partida (starfield.js); el tono
+  // de la sección lo dan el degradado y los velos
+  bakeSectionStars(g, w, h, G.dpr, n, r);
   g.globalAlpha = 1;
   const vig = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.hypot(w, h) * 0.6);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
