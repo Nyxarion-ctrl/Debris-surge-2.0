@@ -30,7 +30,7 @@ import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
 import { resetTrail } from './game/trail.js';
 import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
-import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks } from './game/achievements.js';
+import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './game/missions.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
@@ -270,6 +270,14 @@ on('gameover', () => {
   achEndRun(result);
   result.ach = [...runUnlocks()];
   result.xp = endRunMissions(result);
+  // Requisitos que dependen de lo que se suma al cerrar la partida (días de la Señal, logros
+  // y XP de piloto): se revisan otra vez para que la unidad salga ya en este informe
+  const more = refreshUnlocks(save);
+  if (more.length) {
+    result.unlocked.push(...more);
+    syncUnits(); // logros de «unidades desbloqueadas»
+    store.save();
+  }
   // Si la nave se destruye, el informe final espera a que termine su secuencia
   setTimeout(() => {
     hud.show(false);

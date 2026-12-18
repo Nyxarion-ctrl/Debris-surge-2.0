@@ -5,10 +5,12 @@ import { on as onEvent, emit } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
 import { ACHIEVEMENTS, BY_STAT } from '../config/achievements.js';
 import { SKINS, isUnlocked } from '../config/skins.js';
+import { ANOMALIES } from './daily.js';
 
 const CATS6 = ['normal', 'satellite', 'military', 'special', 'ancient', 'legendary'];
 const LEGENDS = ['l_heart', 'l_antimatter', 'l_magnetar', 'l_dyson', 'l_quasar'];
-const MODES = ['normal', 'caos', 'blitz'];
+const MODES = ['normal', 'caos', 'blitz', 'chain', 'daily'];
+const DAY = 86400000;
 const HAZARDS = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
 const bits = (n) => {
   let c = 0;
@@ -34,6 +36,7 @@ const freshRun = () => ({
   runMinutes: 0, runCats: 0, catMask: 0, puTrio: 0, puSet: new Set(), pacifist: 0, rPulses: 0,
   caosClean: 0, shieldSave: 0, record: 0, hit: false, overloaded: false, lastDist: 0,
   rBosses: 0, bossFlawless: 0, bossCaos: 0, bossHit: false,
+  chainScore: 0, chainWave: 0, chainLink: 0, dailyScore: 0,
 });
 
 // Valor actual de una medida
@@ -129,7 +132,10 @@ export function initAchievements(game, saveData, saveFn) {
     if (!playing()) return;
     addL('caroms');
     maxR('caromMax', e.n);
+    if (G.mode === 'chain') maxR('chainLink', e.n);
   });
+  // Reacción en cadena: pulsos devueltos por las cadenas (y por las oleadas limpias)
+  on('pulsesGain', (e) => playing() && G.mode === 'chain' && addL('chainRefund', e.n));
   on('pulse', (e) => {
     if (!playing()) return;
     addL('pulses');
@@ -184,6 +190,15 @@ export function initAchievements(game, saveData, saveFn) {
     if (e.boss && e.phase === 'calm') run.bossHit = false;
     maxR('wave', e.n);
     if (G.mode === 'caos') maxR('caosWave', e.n);
+    if (G.mode === 'chain') maxR('chainWave', e.n);
+    // Señal del día: cada anomalía cuenta como superada al llegar a la oleada 5 con ella
+    if (G.mode === 'daily' && e.n >= 5 && G.signal) {
+      const ai = ANOMALIES.findIndex((x) => x.id === G.signal.anomaly.id);
+      if (ai >= 0) {
+        life.anomMask = (life.anomMask ?? 0) | (1 << ai);
+        setL('dailyAnoms', bits(life.anomMask));
+      }
+    }
     if (!run.hit) maxR('hitless', e.n);
     if (e.n >= 5 && G.t < 180) maxR('speedrun', 1);
     if (e.n >= 3 && run.rPulses === 0) maxR('pacifist', 1);
@@ -242,6 +257,19 @@ export function endRun(result) {
   addL('games');
   addL('scoreTotal', result.score);
   if (G.mode === 'blitz') maxR('blitzScore', result.score);
+  if (G.mode === 'chain') maxR('chainScore', result.score);
+  if (G.mode === 'daily' && G.signal) {
+    maxR('dailyScore', result.score);
+    addL('dailyRuns');
+    // días distintos y racha de días seguidos (por el día UTC de la señal)
+    const day = Math.floor(Date.parse(G.signal.key) / DAY);
+    if (life.dailyLast !== day) {
+      life.dailyRun = life.dailyLast === day - 1 ? (life.dailyRun ?? 0) + 1 : 1;
+      life.dailyLast = day;
+      addL('dailyDays');
+      setL('dailyStreak', Math.max(life.dailyStreak ?? 0, life.dailyRun));
+    }
+  }
   if (result.record && result.score > 0) maxR('record', 1);
   // Mejores marcas de partida: muestran el progreso de los logros "en una sola partida"
   for (const k of Object.keys(run)) {

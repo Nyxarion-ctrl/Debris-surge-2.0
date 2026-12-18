@@ -1,4 +1,4 @@
-// 129 logros. Datos puros: el progreso lo lleva js/game/achievements.js y la pantalla
+// 150 logros. Datos puros: el progreso lo lleva js/game/achievements.js y la pantalla
 // js/ui/achievements.js.
 //
 // Cada logro: id · cat (categoría) · tier 1 bronce · 2 plata · 3 oro · 4 órbita (platino)
@@ -8,7 +8,7 @@
 // Puntos por nivel (para el total del panel)
 export const TIER_PTS = [0, 10, 25, 50, 100];
 
-export const CATS = ['clean', 'expel', 'combo', 'survive', 'score', 'tech', 'collect', 'units', 'feats'];
+export const CATS = ['clean', 'expel', 'combo', 'survive', 'score', 'modes', 'tech', 'collect', 'units', 'feats'];
 
 // Descripciones por medida. {n} = meta.
 export const DESC = {
@@ -57,7 +57,18 @@ export const DESC = {
   zeroSat: { es: 'Termina una oleada con la saturación por debajo del 10 %.', en: 'Finish a wave with saturation under 10%.', pt: 'Termine uma onda com saturação abaixo de 10%.', ja: '飽和度10%未満でウェーブを終える。' },
   speedrun: { es: 'Llega a la oleada 5 en menos de 3 minutos.', en: 'Reach wave 5 in under 3 minutes.', pt: 'Chegue à onda 5 em menos de 3 minutos.', ja: '3分以内にウェーブ5へ到達する。' },
   marathon: { es: 'Aguanta 10 minutos en una sola partida.', en: 'Last 10 minutes in a single run.', pt: 'Resista 10 minutos em uma só partida.', ja: '1回のプレイで10分間生き残る。' },
-  allModes: { es: 'Juega los 3 modos: Normal, Caos y Blitz.', en: 'Play all 3 modes: Normal, Chaos and Blitz.', pt: 'Jogue os 3 modos: Normal, Caos e Blitz.', ja: 'ノーマル・カオス・ブリッツの3モードを遊ぶ。' },
+  allModes: { es: 'Juega {n} modos de juego distintos.', en: 'Play {n} different game modes.', pt: 'Jogue {n} modos de jogo diferentes.', ja: '{n}種類のモードを遊ぶ。' },
+  // Reacción en cadena
+  chainScore: { es: 'Consigue {n} puntos en Reacción en cadena.', en: 'Score {n} points in Chain Reaction.', pt: 'Faça {n} pontos em Reação em cadeia.', ja: 'チェインリアクションで{n}点獲得する。' },
+  chainWave: { es: 'Llega a la oleada {n} en Reacción en cadena.', en: 'Reach wave {n} in Chain Reaction.', pt: 'Chegue à onda {n} em Reação em cadeia.', ja: 'チェインリアクションでウェーブ{n}に到達する。' },
+  chainLink: { es: 'Encadena {n} piezas con un solo pulso en Reacción en cadena.', en: 'Chain {n} pieces from a single pulse in Chain Reaction.', pt: 'Encadeie {n} peças com um só pulso em Reação em cadeia.', ja: 'チェインリアクションで1回のパルスから{n}個つなげる。' },
+  chainRefund: { es: 'Recupera {n} pulsos con tus cadenas en Reacción en cadena.', en: 'Earn back {n} pulses with your chains in Chain Reaction.', pt: 'Recupere {n} pulsos com suas cadeias em Reação em cadeia.', ja: 'チェインリアクションで連鎖によりパルスを{n}回取り戻す。' },
+  // Señal del día
+  dailyRuns: { es: 'Juega {n} partidas de la Señal del día.', en: 'Play {n} Daily Signal runs.', pt: 'Jogue {n} partidas do Sinal do dia.', ja: 'デイリーシグナルを{n}回プレイする。' },
+  dailyDays: { es: 'Responde a la Señal del día en {n} días distintos.', en: 'Answer the Daily Signal on {n} different days.', pt: 'Responda ao Sinal do dia em {n} dias diferentes.', ja: '{n}日分のデイリーシグナルに応答する。' },
+  dailyStreak: { es: 'Juega la Señal del día {n} días seguidos.', en: 'Play the Daily Signal {n} days in a row.', pt: 'Jogue o Sinal do dia {n} dias seguidos.', ja: 'デイリーシグナルを{n}日連続でプレイする。' },
+  dailyScore: { es: 'Consigue {n} puntos en una Señal del día.', en: 'Score {n} points in a Daily Signal.', pt: 'Faça {n} pontos em um Sinal do dia.', ja: 'デイリーシグナルで{n}点獲得する。' },
+  dailyAnoms: { es: 'Supera las {n} anomalías de la Señal del día (llega a la oleada 5 con cada una).', en: 'Beat all {n} Daily Signal anomalies (reach wave 5 with each).', pt: 'Supere as {n} anomalias do Sinal do dia (chegue à onda 5 com cada uma).', ja: 'デイリーシグナルの{n}種の異常をすべて突破する（それぞれでウェーブ5に到達）。' },
   allAbilities: { es: 'Usa la habilidad de las 10 unidades.', en: 'Use the ability of all 10 units.', pt: 'Use a habilidade das 10 unidades.', ja: '10機すべての能力を使う。' },
   allUnits: { es: 'Juega una partida con cada una de las 10 unidades.', en: 'Play a run with each of the 10 units.', pt: 'Jogue uma partida com cada uma das 10 unidades.', ja: '10機すべてで1回ずつプレイする。' },
   runCats: { es: 'Absorbe piezas de las 6 categorías en una misma partida.', en: 'Absorb pieces of all 6 categories in one run.', pt: 'Absorva peças das 6 categorias na mesma partida.', ja: '1回のプレイで6カテゴリすべてを吸収する。' },
@@ -78,7 +89,7 @@ export const DESC = {
 const L = [];
 // Serie: varias metas de la misma medida, cada una con su propio nombre
 // Nombres en japonés (por el nombre en inglés de cada logro)
-const JA = {"Orbital Sweeper": "軌道の掃除人", "Steady Collector": "堅実な回収者", "Stellar Vacuum": "星間掃除機", "Clear Skies": "澄みわたる空", "Keeper of the Void": "虚空の守り手", "Good Shift": "いい仕事", "Double Shift": "二交代", "No Rest": "休みなし", "Wormhole": "ワームホール", "Spotless Orbit": "汚れなき軌道", "Perfectionist": "完璧主義者", "Absolute Silence": "完全なる静寂", "First Push": "最初のひと押し", "Get Out": "出ていけ", "Orbital Bouncer": "軌道の用心棒", "Escape Velocity": "脱出速度", "Event Horizon": "事象の地平線", "Quick Sweep": "速攻掃除", "Eviction": "立ち退き", "Shockfront": "衝撃波面", "Supernova": "超新星", "Decontaminator": "除染係", "Hazmat Suit": "防護服", "Rock Deflector": "岩はじき", "Planetary Shield": "惑星の盾", "Tugboat": "タグボート", "Heavy Salvage": "重量サルベージ", "Bomb Tech": "爆弾処理班", "Nerves of Steel": "鋼の神経", "On a Roll": "絶好調", "Fired Up": "燃え上がる", "Unstoppable": "止められない", "Off the Charts": "計測不能", "Singularity": "特異点", "Space Billiards": "宇宙ビリヤード", "Bank Shot": "バンクショット", "Rebound Master": "跳ね返しの達人", "Warming Up": "ウォーミングアップ", "Stable Orbit": "安定軌道", "Veteran": "ベテラン", "Containment Wall": "封じ込めの壁", "Last Line": "最終防衛線", "Unbreakable": "不屈", "Chaos Tamer": "混沌の調教師", "Eye of the Storm": "嵐の目", "Lord of Entropy": "エントロピーの支配者", "Untouchable": "無傷", "Orbital Ghost": "軌道の幽霊", "Flight Hours": "飛行時間", "Career Pilot": "職業パイロット", "Life in Orbit": "軌道の人生", "Reinforced Plating": "強化装甲", "Fortress": "要塞", "First Credits": "初めての報酬", "Profitable Contract": "儲かる契約", "Hazard Pay": "危険手当", "Big Haul": "大漁", "Stellar Fortune": "星の財産", "O.R.B.I.T. Legend": "O.R.B.I.T.の伝説", "Orbital Savings": "軌道の貯金", "Millionaire": "百万長者", "Orbital Empire": "軌道帝国", "Lightning": "電光石火", "Time Attack": "タイムアタック", "Ninety Seconds of Glory": "栄光の90秒", "Liftoff": "リフトオフ", "Recruit": "新兵", "Duty Pilot": "当直パイロット", "Commander": "司令官", "Living Legend": "生ける伝説", "Trigger Finger": "早撃ち", "Steady Pulse": "安定したパルス", "Shockwaves": "衝撃波", "First Deployment": "初出撃", "Specialist": "スペシャリスト", "Tactician": "戦術家", "Living Arsenal": "歩く兵器庫", "Upgrade Online": "強化オンライン", "Power Hunter": "パワーハンター", "Overcharged": "オーバーチャージ", "Around the World": "世界一周", "Navigator": "航海士", "Interstellar Voyager": "星間航行者", "Growing Fleet": "成長する艦隊", "Squadron": "飛行隊", "Admiral": "提督", "Unleashed": "解き放たれた力", "Sixfold": "6倍", "Triple Bank": "トリプルバンク", "Domino Effect": "ドミノ効果", "On the Edge": "ギリギリ", "Emergency Reboot": "緊急再起動", "Orbital Marathon": "軌道マラソン", "Saved by the Bell": "間一髪", "New Record": "新記録", "Wide Sweep": "広範囲掃討", "Detonator": "起爆係", "Pacifist": "平和主義者", "Master Stroke": "会心の一撃", "Ultimate Weapon": "究極兵器", "Endless Recharge": "無限チャージ", "Perfect Trio": "完璧な3つ", "Orbital Speedrun": "軌道スピードラン", "Scrapper": "スクラップ屋", "Satellite Graveyard": "衛星の墓場", "Orbital Disarmament": "軌道軍縮", "Rare Tech": "希少技術", "Star Archaeologist": "星の考古学者", "Legend Collector": "伝説コレクター", "Legendary Find": "伝説の発見", "Legendary Pantheon": "伝説のパンテオン", "Full Sample": "完全サンプル", "Exclusion Zone": "立入禁止区域", "Crystal Clear": "一点の曇りもなく", "Order in Chaos": "混沌の中の秩序", "All-Rounder": "万能選手", "Full Arsenal": "全兵装", "Three Paths": "3つの道", "Orbital Legend": "軌道の伝説", "Newton's Table": "ニュートンのテーブル", "Fourfold": "4倍", "Boss Hunter": "ボスハンター", "Wavebreaker": "波砕き", "Orbital Warlord": "軌道の覇王", "Triple Crown": "三冠", "Not a Scratch": "かすり傷なし", "Chaos Overlord": "混沌の覇者", "Orbital Workshop": "軌道の工房", "Mechanic on Duty": "当直メカニック", "Phoenix": "不死鳥"};
+const JA = {"Five Paths": "5つの道", "Spark Plug": "点火プラグ", "Chain Breaker": "連鎖の達人", "Critical Mass": "臨界質量", "Domino Run": "ドミノ走行", "Fission": "核分裂", "Long Fuse": "長い導火線", "Perpetual Motion": "永久機関", "Recycled Pulse": "再生パルス", "Self-Sustaining": "自己持続", "First Signal": "最初の信号", "Regular Listener": "常連の受信者", "Signal Keeper": "信号の守り手", "Weekly Frequency": "週の周波数", "Okafor's Ear": "オカフォーの耳", "Three-Day Link": "3日間の通信", "Unbroken Signal": "途切れぬ信号", "Clear Reception": "良好な受信", "Strong Signal": "強い信号", "Signal Peak": "信号のピーク", "Anomaly Hunter": "異常ハンター", "Orbital Sweeper": "軌道の掃除人", "Steady Collector": "堅実な回収者", "Stellar Vacuum": "星間掃除機", "Clear Skies": "澄みわたる空", "Keeper of the Void": "虚空の守り手", "Good Shift": "いい仕事", "Double Shift": "二交代", "No Rest": "休みなし", "Wormhole": "ワームホール", "Spotless Orbit": "汚れなき軌道", "Perfectionist": "完璧主義者", "Absolute Silence": "完全なる静寂", "First Push": "最初のひと押し", "Get Out": "出ていけ", "Orbital Bouncer": "軌道の用心棒", "Escape Velocity": "脱出速度", "Event Horizon": "事象の地平線", "Quick Sweep": "速攻掃除", "Eviction": "立ち退き", "Shockfront": "衝撃波面", "Supernova": "超新星", "Decontaminator": "除染係", "Hazmat Suit": "防護服", "Rock Deflector": "岩はじき", "Planetary Shield": "惑星の盾", "Tugboat": "タグボート", "Heavy Salvage": "重量サルベージ", "Bomb Tech": "爆弾処理班", "Nerves of Steel": "鋼の神経", "On a Roll": "絶好調", "Fired Up": "燃え上がる", "Unstoppable": "止められない", "Off the Charts": "計測不能", "Singularity": "特異点", "Space Billiards": "宇宙ビリヤード", "Bank Shot": "バンクショット", "Rebound Master": "跳ね返しの達人", "Warming Up": "ウォーミングアップ", "Stable Orbit": "安定軌道", "Veteran": "ベテラン", "Containment Wall": "封じ込めの壁", "Last Line": "最終防衛線", "Unbreakable": "不屈", "Chaos Tamer": "混沌の調教師", "Eye of the Storm": "嵐の目", "Lord of Entropy": "エントロピーの支配者", "Untouchable": "無傷", "Orbital Ghost": "軌道の幽霊", "Flight Hours": "飛行時間", "Career Pilot": "職業パイロット", "Life in Orbit": "軌道の人生", "Reinforced Plating": "強化装甲", "Fortress": "要塞", "First Credits": "初めての報酬", "Profitable Contract": "儲かる契約", "Hazard Pay": "危険手当", "Big Haul": "大漁", "Stellar Fortune": "星の財産", "O.R.B.I.T. Legend": "O.R.B.I.T.の伝説", "Orbital Savings": "軌道の貯金", "Millionaire": "百万長者", "Orbital Empire": "軌道帝国", "Lightning": "電光石火", "Time Attack": "タイムアタック", "Ninety Seconds of Glory": "栄光の90秒", "Liftoff": "リフトオフ", "Recruit": "新兵", "Duty Pilot": "当直パイロット", "Commander": "司令官", "Living Legend": "生ける伝説", "Trigger Finger": "早撃ち", "Steady Pulse": "安定したパルス", "Shockwaves": "衝撃波", "First Deployment": "初出撃", "Specialist": "スペシャリスト", "Tactician": "戦術家", "Living Arsenal": "歩く兵器庫", "Upgrade Online": "強化オンライン", "Power Hunter": "パワーハンター", "Overcharged": "オーバーチャージ", "Around the World": "世界一周", "Navigator": "航海士", "Interstellar Voyager": "星間航行者", "Growing Fleet": "成長する艦隊", "Squadron": "飛行隊", "Admiral": "提督", "Unleashed": "解き放たれた力", "Sixfold": "6倍", "Triple Bank": "トリプルバンク", "Domino Effect": "ドミノ効果", "On the Edge": "ギリギリ", "Emergency Reboot": "緊急再起動", "Orbital Marathon": "軌道マラソン", "Saved by the Bell": "間一髪", "New Record": "新記録", "Wide Sweep": "広範囲掃討", "Detonator": "起爆係", "Pacifist": "平和主義者", "Master Stroke": "会心の一撃", "Ultimate Weapon": "究極兵器", "Endless Recharge": "無限チャージ", "Perfect Trio": "完璧な3つ", "Orbital Speedrun": "軌道スピードラン", "Scrapper": "スクラップ屋", "Satellite Graveyard": "衛星の墓場", "Orbital Disarmament": "軌道軍縮", "Rare Tech": "希少技術", "Star Archaeologist": "星の考古学者", "Legend Collector": "伝説コレクター", "Legendary Find": "伝説の発見", "Legendary Pantheon": "伝説のパンテオン", "Full Sample": "完全サンプル", "Exclusion Zone": "立入禁止区域", "Crystal Clear": "一点の曇りもなく", "Order in Chaos": "混沌の中の秩序", "All-Rounder": "万能選手", "Full Arsenal": "全兵装", "Three Paths": "3つの道", "Orbital Legend": "軌道の伝説", "Newton's Table": "ニュートンのテーブル", "Fourfold": "4倍", "Boss Hunter": "ボスハンター", "Wavebreaker": "波砕き", "Orbital Warlord": "軌道の覇王", "Triple Crown": "三冠", "Not a Scratch": "かすり傷なし", "Chaos Overlord": "混沌の覇者", "Orbital Workshop": "軌道の工房", "Mechanic on Duty": "当直メカニック", "Phoenix": "不死鳥"};
 function series(cat, stat, scope, icon, list) {
   list.forEach(([goal, tier, es, en, pt]) => L.push({ id: `${stat}_${goal}`, cat, stat, scope, goal, tier, icon, name: { es, en, pt, ja: JA[en] }, desc: stat }));
 }
@@ -168,7 +179,7 @@ series('survive', 'wave', 'run', 'wave', [
   [20, 3, 'Última línea', 'Last Line', 'Última linha'],
   [30, 4, 'Inquebrantable', 'Unbreakable', 'Inquebrável'],
 ]);
-series('survive', 'caosWave', 'run', 'chaos', [
+series('modes', 'caosWave', 'run', 'chaos', [
   [5, 2, 'Domador del caos', 'Chaos Tamer', 'Domador do caos'],
   [10, 3, 'Ojo del huracán', 'Eye of the Storm', 'Olho do furacão'],
   [20, 4, 'Señor de la entropía', 'Lord of Entropy', 'Senhor da entropia'],
@@ -181,7 +192,7 @@ series('survive', 'bosses', 'life', 'crown', [
 ]);
 feat('survive', 'rBosses_3', 'rBosses', 'run', 3, 4, 'crown', 'Triple corona', 'Triple Crown', 'Coroa tripla');
 feat('survive', 'bossFlawless', 'bossFlawless', 'run', 1, 3, 'shield', 'Sin un rasguño', 'Not a Scratch', 'Sem um arranhão');
-feat('survive', 'bossCaos', 'bossCaos', 'run', 1, 4, 'chaos', 'Jefe del caos', 'Chaos Overlord', 'Chefe do caos');
+feat('modes', 'bossCaos', 'bossCaos', 'run', 1, 4, 'chaos', 'Jefe del caos', 'Chaos Overlord', 'Chefe do caos');
 series('survive', 'repairs', 'life', 'heart', [
   [1, 1, 'Taller en órbita', 'Orbital Workshop', 'Oficina em órbita'],
   [10, 2, 'Mecánico de guardia', 'Mechanic on Duty', 'Mecânico de plantão'],
@@ -220,7 +231,7 @@ series('score', 'scoreTotal', 'life', 'score', [
   [150000, 3, 'Millonario', 'Millionaire', 'Milionário'],
   [1500000, 4, 'Imperio orbital', 'Orbital Empire', 'Império orbital'],
 ]);
-series('score', 'blitzScore', 'run', 'blitz', [
+series('modes', 'blitzScore', 'run', 'blitz', [
   [3000, 1, 'Relámpago', 'Lightning', 'Relâmpago'],
   [8000, 2, 'Contrarreloj', 'Time Attack', 'Contra o relógio'],
   [15000, 4, 'Noventa segundos de gloria', 'Ninety Seconds of Glory', 'Noventa segundos de glória'],
@@ -233,6 +244,49 @@ series('score', 'games', 'life', 'games', [
   [150, 3, 'Comandante', 'Commander', 'Comandante'],
   [500, 4, 'Leyenda viva', 'Living Legend', 'Lenda viva'],
 ]);
+
+// ─── MODOS (Caos y Blitz arriba; Reacción en cadena y Señal del día aquí) ───────────
+feat('modes', 'allModes', 'allModes', 'life', 3, 1, 'modes', 'Tres caminos', 'Three Paths', 'Três caminhos');
+feat('modes', 'allModes_5', 'allModes', 'life', 5, 2, 'modes', 'Cinco caminos', 'Five Paths', 'Cinco caminhos');
+// Reacción en cadena: solo puntúan las cadenas (una cadena de 3 ≈ 200–350 puntos con combo
+// bajo; una buena partida de 6–8 oleadas ronda los 6–10 mil)
+series('modes', 'chainScore', 'run', 'chain', [
+  [2000, 1, 'Bujía', 'Spark Plug', 'Vela de ignição'],
+  [6000, 2, 'Rompecadenas', 'Chain Breaker', 'Quebra-correntes'],
+  [15000, 3, 'Masa crítica', 'Critical Mass', 'Massa crítica'],
+]);
+series('modes', 'chainWave', 'run', 'chain', [
+  [4, 1, 'Mecha larga', 'Long Fuse', 'Pavio longo'],
+  [8, 3, 'Fisión', 'Fission', 'Fissão'],
+]);
+series('modes', 'chainLink', 'run', 'chain', [
+  [6, 2, 'Carrera de dominós', 'Domino Run', 'Corrida de dominós'],
+  [9, 4, 'Movimiento perpetuo', 'Perpetual Motion', 'Moto-perpétuo'],
+]);
+series('modes', 'chainRefund', 'life', 'chain', [
+  [25, 1, 'Pulso reciclado', 'Recycled Pulse', 'Pulso reciclado'],
+  [150, 3, 'Autosostenible', 'Self-Sustaining', 'Autossustentável'],
+]);
+// Señal del día: una por día (UTC), intentos ilimitados
+series('modes', 'dailyRuns', 'life', 'signal', [
+  [1, 1, 'Primera señal', 'First Signal', 'Primeiro sinal'],
+  [15, 2, 'Oyente habitual', 'Regular Listener', 'Ouvinte habitual'],
+  [60, 3, 'Guardián de la señal', 'Signal Keeper', 'Guardião do sinal'],
+]);
+series('modes', 'dailyDays', 'life', 'signal', [
+  [7, 2, 'Frecuencia semanal', 'Weekly Frequency', 'Frequência semanal'],
+  [30, 4, 'El oído de Okafor', "Okafor's Ear", 'O ouvido de Okafor'],
+]);
+series('modes', 'dailyStreak', 'life', 'signal', [
+  [3, 2, 'Enlace de tres días', 'Three-Day Link', 'Enlace de três dias'],
+  [7, 3, 'Señal ininterrumpida', 'Unbroken Signal', 'Sinal ininterrupto'],
+]);
+series('modes', 'dailyScore', 'run', 'signal', [
+  [5000, 1, 'Recepción limpia', 'Clear Reception', 'Recepção limpa'],
+  [15000, 2, 'Señal fuerte', 'Strong Signal', 'Sinal forte'],
+  [40000, 3, 'Pico de señal', 'Signal Peak', 'Pico de sinal'],
+]);
+feat('modes', 'dailyAnoms', 'dailyAnoms', 'life', 4, 3, 'signal', 'Cazador de anomalías', 'Anomaly Hunter', 'Caçador de anomalias');
 
 // ─── TÉCNICA (pulso, habilidad, mejoras) ─────────────────────────────────────────
 series('tech', 'pulses', 'life', 'pulse', [
@@ -277,7 +331,7 @@ feat('collect', 'legendAll', 'legendAll', 'life', 5, 4, 'c_legendary', 'Panteón
 feat('collect', 'runCats', 'runCats', 'run', 6, 3, 'collection', 'Muestrario completo', 'Full Sample', 'Mostruário completo');
 feat('collect', 'rHazards_10', 'rHazards', 'run', 10, 2, 'toxic', 'Zona de exclusión', 'Exclusion Zone', 'Zona de exclusão');
 feat('collect', 'zeroSat', 'zeroSat', 'run', 1, 2, 'clean', 'Cristalino', 'Crystal Clear', 'Cristalino');
-feat('collect', 'caosClean', 'caosClean', 'run', 1, 3, 'chaos', 'Orden en el caos', 'Order in Chaos', 'Ordem no caos');
+feat('modes', 'caosClean', 'caosClean', 'run', 1, 3, 'chaos', 'Orden en el caos', 'Order in Chaos', 'Ordem no caos');
 
 // ─── UNIDADES ────────────────────────────────────────────────────────────────────
 series('units', 'units', 'life', 'unit', [
@@ -287,7 +341,7 @@ series('units', 'units', 'life', 'unit', [
 ]);
 feat('units', 'allUnits', 'allUnits', 'life', 10, 3, 'unit', 'Piloto todoterreno', 'All-Rounder', 'Piloto versátil');
 feat('units', 'allAbilities', 'allAbilities', 'life', 10, 4, 'ability', 'Arsenal completo', 'Full Arsenal', 'Arsenal completo');
-feat('units', 'allModes', 'allModes', 'life', 3, 1, 'modes', 'Tres caminos', 'Three Paths', 'Três caminhos');
+
 
 // ─── META ────────────────────────────────────────────────────────────────────────
 feat('feats', 'meta', 'meta', 'life', 0, 4, 'crown', 'Leyenda orbital', 'Orbital Legend', 'Lenda orbital');

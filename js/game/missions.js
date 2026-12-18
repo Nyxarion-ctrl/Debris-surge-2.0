@@ -133,6 +133,13 @@ export function initMissions(game, saveData, saveFn) {
   // Lista de misiones cambiada (v4: grupos, plantillas nuevas y puntaje nuevo): el progreso
   // del día y de la semana en curso pertenecía a otras misiones → se empieza de cero una sola
   // vez (la XP no se toca)
+  // v5: misiones de Reacción en cadena y Señal del día (la lista cambió otra vez)
+  if (!save.mis.v5) {
+    for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db|w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
+    save.mis.v5 = 1;
+    save.mis.v4 = 1;
+    persist();
+  }
   if (!save.mis.v4) {
     for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db|w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
     save.mis.v4 = 1;
@@ -141,7 +148,7 @@ export function initMissions(game, saveData, saveFn) {
   roll();
   // Historial: si aún no hay partidas guardadas, el mejor puntaje previo cuenta como una
   if (!save.runs.length) {
-    for (const m of ['normal', 'caos', 'blitz']) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
+    for (const m of ['normal', 'caos', 'blitz', 'chain']) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
   }
   const playing = () => G.phase === 'playing' && G.mode !== 'tutorial'; // el tutorial no cuenta
   on('absorb', (e) => {
@@ -167,6 +174,7 @@ export function initMissions(game, saveData, saveFn) {
     if (!playing()) return;
     add('caroms');
     best('chain', e.n);
+    if (G.mode === 'chain') best('chainLink', e.n);
   });
   on('pulse', (e) => playing() && e.hits >= 3 && add('bigPulse'));
   on('combo', (n) => playing() && best('combo', n));
@@ -225,6 +233,14 @@ export function endRunMissions(result) {
   add('games');
   add('total', result.score);
   if (G.mode === 'blitz') add('blitz');
+  if (G.mode === 'chain') {
+    add('chainRuns');
+    best('chainScore', result.score);
+  }
+  if (G.mode === 'daily') {
+    add('daily');
+    best('dailyScore', result.score);
+  }
   runXp = Math.min(RUN_XP.max, Math.floor(result.score / RUN_XP.per));
   save.mis.xp += runXp;
   recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id);

@@ -36,6 +36,9 @@ const P = {
   collection: '<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>',
   unit: '<path d="M12 2.5l1.8 3.4.7 5.1 5.5 2.4-.4 2.4-5 .4.4 3.6-3 1.7-3-1.7.4-3.6-5-.4-.4-2.4L9.5 11l.7-5.1z"/>',
   modes: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 11l6-3.5M9 13l6 3.5"/>',
+  // Reacción en cadena: tres eslabones (piezas que se empujan) · Señal del día: antena y ondas
+  chain: '<circle cx="5" cy="17" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="7" r="2.5"/><path d="M7 15.5l2.8-2M14.2 10.5l2.6-1.9M17 3.5l3.5 0M21 3.5v3.5"/>',
+  signal: '<path d="M12 13v8M9 21h6"/><circle cx="12" cy="11" r="2"/><path d="M8.3 7.3a5.2 5.2 0 0 0 0 7.4M15.7 7.3a5.2 5.2 0 0 1 0 7.4M5.5 4.5a9.2 9.2 0 0 0 0 13M18.5 4.5a9.2 9.2 0 0 1 0 13"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/>',
 };
 

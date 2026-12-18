@@ -44,6 +44,8 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Provoca {n} reacciones en cadena', en: 'Set off {n} chain reactions', pt: 'Provoque {n} reações em cadeia', ja: '連鎖反応を{n}回起こす' } },
   { id: 'chain', group: 'combat', stat: 'chain', type: 'max', icon: 'carom', goals: [2, 3, 4], week: 5,
     d: { es: 'Encadena {n} piezas en una reacción en cadena', en: 'Chain {n} pieces in one chain reaction', pt: 'Encadeie {n} peças em uma reação em cadeia', ja: '1回の連鎖反応で{n}個つなげる' } },
+  { id: 'chainlink', group: 'combat', stat: 'chainLink', type: 'max', icon: 'chain', goals: [3, 4, 6], week: 8,
+    d: { es: 'Encadena {n} piezas con un pulso en Reacción en cadena', en: 'Chain {n} pieces from one pulse in Chain Reaction', pt: 'Encadeie {n} peças com um pulso em Reação em cadeia', ja: 'チェインリアクションで1回のパルスから{n}個つなげる' } },
   { id: 'bigpulse', group: 'combat', stat: 'bigPulse', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
     d: { es: 'Lanza {n} pulsos que golpeen 3 piezas o más', en: 'Fire {n} pulses that hit 3+ pieces', pt: 'Dispare {n} pulsos que atinjam 3+ peças', ja: '3個以上に当たるパルスを{n}回撃つ' } },
   // ─── TÉCNICA ───────────────────────────────────────────────────────────────────
@@ -82,6 +84,14 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Vuela {n} minutos', en: 'Fly for {n} minutes', pt: 'Voe por {n} minutos', ja: '{n}分間飛行する' } },
   { id: 'blitz', group: 'progress', stat: 'blitz', type: 'sum', icon: 'blitz', goals: [1, 2, 4], week: 12,
     d: { es: 'Juega {n} partidas en modo Blitz', en: 'Play {n} Blitz runs', pt: 'Jogue {n} partidas no modo Blitz', ja: 'ブリッツモードを{n}回プレイする' } },
+  { id: 'chainruns', group: 'progress', stat: 'chainRuns', type: 'sum', icon: 'chain', goals: [1, 2, 4], week: 12,
+    d: { es: 'Juega {n} partidas de Reacción en cadena', en: 'Play {n} Chain Reaction runs', pt: 'Jogue {n} partidas de Reação em cadeia', ja: 'チェインリアクションを{n}回プレイする' } },
+  { id: 'chainscore', group: 'progress', stat: 'chainScore', type: 'max', icon: 'chain', goals: [1000, 2500, 5000], week: 10000,
+    d: { es: 'Consigue {n} puntos en Reacción en cadena', en: 'Score {n} points in Chain Reaction', pt: 'Faça {n} pontos em Reação em cadeia', ja: 'チェインリアクションで{n}点獲得する' } },
+  { id: 'signal', group: 'progress', stat: 'daily', type: 'sum', icon: 'signal', goals: [1, 2, 3], week: 10,
+    d: { es: 'Juega {n} partidas de la Señal del día', en: 'Play {n} Daily Signal runs', pt: 'Jogue {n} partidas do Sinal do dia', ja: 'デイリーシグナルを{n}回プレイする' } },
+  { id: 'signalscore', group: 'progress', stat: 'dailyScore', type: 'max', icon: 'signal', goals: [2500, 6000, 12000], week: 25000,
+    d: { es: 'Consigue {n} puntos en la Señal del día', en: 'Score {n} points in the Daily Signal', pt: 'Faça {n} pontos no Sinal do dia', ja: 'デイリーシグナルで{n}点獲得する' } },
   { id: 'caos', group: 'progress', stat: 'caosWave', type: 'max', icon: 'chaos', goals: [2, 4, 6], week: 10,
     d: { es: 'Llega a la oleada {n} en modo Caos', en: 'Reach wave {n} in Chaos mode', pt: 'Chegue à onda {n} no modo Caos', ja: 'カオスモードでウェーブ{n}に到達する' } },
 ];
