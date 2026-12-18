@@ -35,6 +35,7 @@ import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
 import { initPowerFx } from './game/pufx.js';
+import { initPulseWave, updatePulseWave, clearPulseWave } from './game/pulsewave.js';
 import { drainPlanets } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
@@ -154,6 +155,7 @@ function startRun(mode) {
   stopAbility(G);
   clearAll(G);
   clearParticles();
+  clearPulseWave();
   // Señal del día: la nave y la anomalía de hoy (misma partida para todos)
   const sig = mode === 'daily' ? dailySignal() : null;
   if (sig) wear(getSkin(sig.ship));
@@ -214,6 +216,7 @@ function toMenu() {
   clearHazardFx();
   clearAll(G);
   clearParticles();
+  clearPulseWave();
   G.phase = 'menu';
   ownShip();
   hud.show(false);
@@ -312,6 +315,7 @@ function update(rawDt) {
   tickMissions(rawDt);
   sweep(G);
   updateParticles(dt);
+  updatePulseWave(dt);
   tickPlanetHits(dt);
 }
 
@@ -404,6 +408,7 @@ async function start() {
   initCargo(G);
   initHazardFx(G);
   initPowerFx(G);
+  initPulseWave();
   initPlanetHits(G);
   initAbsorb(G);
   await step(0.92, 's5');

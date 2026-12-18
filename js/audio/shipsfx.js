@@ -622,6 +622,64 @@ const REPAIR = {
   },
 };
 
+// ═══ PULSO: capa propia de cada nave (encima del golpe común de sfx.js) ═══════════════
+// Corta (≤ 0,35 s) y discreta: el golpe común da el peso; esta capa dice QUIÉN dispara,
+// con el mismo timbre que su motor y su habilidad. k = carga del pulso (0,55–1,5).
+const PULSE = {
+  // Recon: ping de radar con eco
+  recon(t, k) {
+    bell(t, 88, 0.45, 0.035 * k);
+    bell(t + 0.11, 88, 0.3, 0.02 * k);
+  },
+  // Nova: bocanada de llama que se abre
+  nova(t, k) {
+    noise(WET, t, 'lowpass', 500, 3200, 0.3, 0.11 * k, 1.2, 0.01);
+    tone(WET, t, 'sine', 140, 300, 0.25, 0.06 * k);
+  },
+  // Phantom: soplo fantasma que cae, casi sin tono
+  phantom(t, k) {
+    noise(WET, t, 'bandpass', 5200, 900, 0.32, 0.1 * k, 3, 0.01);
+    tone(HALL, t, 'sine', 720, 360, 0.3, 0.025 * k, { vib: [9, 30] });
+  },
+  // Aurora: campanilla de cristal (quinta)
+  aurora(t, k) {
+    bell(t, 84, 0.5, 0.035 * k);
+    bell(t + 0.04, 91, 0.45, 0.025 * k);
+  },
+  // Chrono: tic-tac de escape y un golpe de campana grave
+  chrono(t, k) {
+    tone(DRY, t, 'sine', 2600, 2300, 0.03, 0.05 * k);
+    tone(DRY, t + 0.09, 'sine', 2000, 1800, 0.03, 0.045 * k);
+    bell(t + 0.02, 57, 0.5, 0.04 * k);
+  },
+  // Warden: zumbido de enjambre que sale disparado
+  warden(t, k) {
+    tone(WET, t, 'sawtooth', 220, 520, 0.22, 0.035 * k, { flt: ['bandpass', 1100, 0, 0, 2], vib: [28, 40] });
+    noise(DRY, t, 'bandpass', 1800, 0, 0.05, 0.08 * k, 3);
+  },
+  // Volt: chasquido eléctrico que sube y crepita
+  volt(t, k) {
+    tone(DRY, t, 'sawtooth', 300, 2600, 0.12, 0.045 * k, { flt: ['bandpass', 1600, 4200, 0.12, 3] });
+    noise(DRY, t + 0.02, 'highpass', 3500, 0, 0.08, 0.14 * k);
+    noise(DRY, t + 0.1, 'bandpass', R(3500, 6000), 0, 0.02, 0.06 * k, 6);
+  },
+  // Quantum: aspiración breve y golpe de vacío
+  quantum(t, k) {
+    tone(WET, t, 'sine', 90, 260, 0.08, 0.06 * k);
+    tone(WET, t + 0.08, 'sine', 160, 32, 0.3, 0.09 * k);
+  },
+  // Titan: cañonazo con eco metálico de la recámara
+  titan(t, k) {
+    boom(t, 80, 0.32, 0.1 * k);
+    noise(DRY, t + 0.03, 'bandpass', 1300, 0, 0.06, 0.12 * k, 4);
+  },
+  // Seraph: arpegio de luz y destello de aire
+  seraph(t, k) {
+    [79, 84, 88].forEach((n, i) => voice(HALL, t + i * 0.035, { wave: 'triangle', n, d: 0.35, vol: 0.022 * k }));
+    noise(HALL, t, 'highpass', 7000, 0, 0.25, 0.04 * k);
+  },
+};
+
 // Prioridad de mezcla por acción (ver js/audio/mix.js)
 const PRIO = { titanShot: 1, hit: 2, launch: 3, mflight: 3, blast: 4 };
 
@@ -642,6 +700,11 @@ export const SHIP_SFX = {
   hit(skin) {
     if (!ok()) return;
     HIT[skin.cls]?.(now());
+  },
+  // Capa propia del pulso (k = carga 0,55–1,5; acotada para no saturar)
+  pulse(skin, k = 1) {
+    if (!ok() || !gate('pulseVoice', 0.05)) return;
+    PULSE[skin.voice]?.(now(), Math.max(0.7, Math.min(1.25, k)));
   },
   death(type) {
     if (!ok()) return;

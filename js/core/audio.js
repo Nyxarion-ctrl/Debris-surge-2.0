@@ -45,7 +45,10 @@ export function initAudio(sound, music) {
   on('carom', (e) => SFX.carom(e.n, e.x));
   on('clank', (e) => SFX.clank(e.x));
   on('shove', (e) => SFX.shove(e.x, e.k));
-  on('pulse', (e) => SFX.pulse(e.hits));
+  on('pulse', (e) => {
+    SFX.pulse(e.hits); // golpe común (peso)
+    if (G.skin) SHIP_SFX.pulse(G.skin, e.charge); // timbre propio de la nave
+  });
   on('pulseFail', () => SFX.pulseFail());
   on('hit', () => {
     SFX.hit();

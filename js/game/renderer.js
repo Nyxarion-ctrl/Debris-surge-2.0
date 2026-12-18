@@ -10,6 +10,7 @@ import { BENCH_COPIES } from '../core/bench.js';
 import { pushTrail, drawTrail } from './trail.js';
 import { drawField } from './field.js';
 import { drawPulseRing } from './pulsering.js';
+import { drawPulseWave } from './pulsewave.js';
 import { repairLook } from './repair.js';
 import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
@@ -280,6 +281,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     // partículas siempre en 2D y al final: sus brillos van por encima de la nave, como siempre
     world();
     drawParticles(ctx, G);
+    drawPulseWave(ctx, 1 / G.S); // onda del pulso propia de cada nave (pulsewave.js)
     if (G.tut?.target) drawTutTarget(ctx, G.tut.target, rt);
   }
 

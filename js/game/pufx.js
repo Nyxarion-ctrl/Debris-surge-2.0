@@ -5,7 +5,7 @@
 //   shield      escudo        · burbuja de celdas hexagonales con un brillo que la recorre;
 //                               no caduca: dura hasta el próximo golpe
 //   overcharge  pulso infinito· el anillo de energía arde dorado y crepitan rayos alrededor
-//   slow        crono-lento   · esfera de reloj con marcas y una aguja que gira despacio, y
+//   slow        crono-lento   · reloj de arena que orbita y se da la vuelta, anillo discontinuo y
 //                               ondas violetas lentas desde el planeta (el tiempo va a la mitad)
 //   double      ×2 puntos     · insignia «×2» dorada que orbita la nave y chispas que suben
 // Las mejoras con tiempo muestran un arco de cuenta atrás de su color junto a la nave, que
@@ -224,42 +224,84 @@ function drawOver(ctx, s, Rs, rt, lw, m) {
   }
 }
 
-// CRONO-LENTO: esfera de reloj alrededor de la nave (marcas y aguja lenta) y ondas
-// violetas que salen despacio del planeta: todo el debris va a la mitad
+// CRONO-LENTO: reloj de ARENA violeta que orbita despacio la nave (se da la vuelta cada
+// pocos segundos y la arena cae), un anillo discontinuo que gira lento y ondas violetas que
+// salen despacio del planeta: todo el debris va a la mitad. (Antes era una esfera de reloj
+// con marcas y aguja al mismo radio que el indicador de carga de Chrono Bastion, que es un
+// reloj: con esa nave no se distinguía la mejora de la propia nave.)
 function drawSlow(ctx, s, Rs, rt, lw, m) {
   const d = ease(deploy(m));
   const c = COL.slow;
   const R = Rs * 3.0;
+  // anillo discontinuo lento (sin marcas de hora: no es un reloj)
   ctx.strokeStyle = c;
-  ctx.lineWidth = lw * 1.4;
-  ctx.globalAlpha = 0.5 * d;
+  ctx.setLineDash([R * 0.35, R * 0.22]);
+  ctx.lineDashOffset = -rt * R * 0.12;
+  ctx.lineWidth = lw * 1.3;
+  ctx.globalAlpha = 0.4 * d;
   ctx.beginPath();
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU - rt * 0.15;
-    const L = i % 3 ? 0.88 : 0.8;
-    ctx.moveTo(s.x + Math.cos(a) * R * L, s.y + Math.sin(a) * R * L);
-    ctx.lineTo(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R);
-  }
+  ctx.arc(s.x, s.y, R * 0.92, 0, TAU);
   ctx.stroke();
-  // aguja que barre despacio con estela
-  const h = rt * 0.9;
-  for (let k = 0; k < 5; k++) {
-    ctx.globalAlpha = (0.8 - k * 0.15) * d;
-    ctx.lineWidth = lw * (2.2 - k * 0.3);
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    const a = h - k * 0.08;
-    ctx.lineTo(s.x + Math.cos(a) * R * 0.95, s.y + Math.sin(a) * R * 0.95);
-    ctx.stroke();
+  ctx.setLineDash([]);
+  // reloj de arena que orbita (como la insignia ×2, al otro lado) y gira al vaciarse
+  const a = Math.PI - rt * 0.45;
+  const hx = s.x + Math.cos(a) * R;
+  const hy = s.y + Math.sin(a) * R;
+  const cyc = (rt % 3.2) / 3.2; // 3,2 s por vuelta de arena
+  const flip = cyc > 0.86 ? ((cyc - 0.86) / 0.14) * Math.PI : 0;
+  const hw = Rs * 0.55;
+  const hh = Rs * 0.8;
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(flip);
+  ctx.globalAlpha = 0.9 * d;
+  ctx.lineWidth = lw * 1.6;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-hw, -hh);
+  ctx.lineTo(hw, -hh);
+  ctx.lineTo(hw * 0.12, 0);
+  ctx.lineTo(hw, hh);
+  ctx.lineTo(-hw, hh);
+  ctx.lineTo(-hw * 0.12, 0);
+  ctx.closePath();
+  ctx.stroke();
+  // arena: arriba se vacía, abajo se llena, y un hilo cae por el cuello
+  const k = flip ? 1 : Math.min(1, cyc / 0.86);
+  ctx.fillStyle = c;
+  ctx.globalAlpha = 0.7 * d;
+  ctx.beginPath();
+  const top = (1 - k) * 0.85;
+  if (top > 0.02) {
+    const y0 = -hh * top;
+    const x0 = hw * (0.12 + 0.88 * top) * 0.92;
+    ctx.moveTo(-x0, y0);
+    ctx.lineTo(x0, y0);
+    ctx.lineTo(0, -hh * 0.04);
+    ctx.closePath();
   }
+  const bot = k * 0.85;
+  if (bot > 0.02) {
+    const y1 = hh * (1 - bot);
+    const x1 = hw * (0.12 + 0.88 * (1 - bot)) * 0.92;
+    ctx.moveTo(-x1, y1);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(hw * 0.92, hh * 0.98);
+    ctx.lineTo(-hw * 0.92, hh * 0.98);
+    ctx.closePath();
+  }
+  if (!flip && k < 1) ctx.rect(-lw * 0.8, 0, lw * 1.6, hh * (1 - bot));
+  ctx.fill();
+  ctx.restore();
   // ondas lentas desde el planeta (el anillo de juego respira en violeta)
+  ctx.strokeStyle = c;
   for (let i = 0; i < 2; i++) {
-    const k = (rt * 0.18 + i * 0.5) % 1;
-    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.22 * d;
+    const kk = (rt * 0.18 + i * 0.5) % 1;
+    ctx.globalAlpha = Math.sin(kk * Math.PI) * 0.22 * d;
     ctx.lineWidth = lw * 3;
     ctx.beginPath();
     const ri = G.ringIn ?? B.geo.ringIn;
-    ctx.arc(0, 0, ri + (B.geo.escape - ri) * k, 0, TAU);
+    ctx.arc(0, 0, ri + (B.geo.escape - ri) * kk, 0, TAU);
     ctx.stroke();
   }
 }

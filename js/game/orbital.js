@@ -17,10 +17,13 @@ import { jolt, CRIT, hitHulk } from './heavyhit.js';
 import { react } from './chemistry.js';
 
 const O = B.orbit;
+const TIME_FLOOR = 0.35;
 const GEO = B.geo;
 
 export function updateOrbits(G, dt) {
-  const ts = dt * mod(G, 'time');
+  // Frenos del tiempo acumulados (Cronostasis ×0,45 · Crono-lento ×0,5 = ×0,225) con suelo
+  // en ×0,35: juntarlos sigue compensando, pero el juego no se queda casi parado
+  const ts = dt * Math.max(TIME_FLOOR, mod(G, 'time'));
   let ringMass = 0;
 
   for (const d of G.debris) {

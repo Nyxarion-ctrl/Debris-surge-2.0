@@ -434,11 +434,7 @@ export function initParticles() {
   on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15));
   // Reacción en cadena (modo): pulso devuelto por una cadena larga
   on('pulsesGain', (e) => e.x != null && popup(e.x * 0.86, e.y * 0.86 - 0.05, t('toast.pulses', { n: e.n }), '#5eead4', 15));
-  on('pulse', (e) => {
-    ring(e.x, e.y, e.color, 0.02, e.r * 2.6, 0.38, 0.01);
-    ring(e.x, e.y, '#ffffff', 0.01, e.r * 1.8, 0.25, 0.004);
-    burst(e.x, e.y, e.color, 10, e.r * 2.4, 0.01, 0.35);
-  });
+  // pulso: la onda propia de cada nave vive en pulsewave.js
   on('ability', (e) => {
     ring(e.x, e.y, e.color, 0.02, 0.9, 0.6, 0.014);
     burst(e.x, e.y, e.color, 24, 0.5, 0.016, 0.7);
