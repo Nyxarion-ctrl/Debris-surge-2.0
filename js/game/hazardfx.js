@@ -184,7 +184,7 @@ function updateHazardFx0(dt) {
     p.life -= dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (G.phase === 'playing' && Math.hypot(p.x - s.x, p.y - s.y) < sr + 0.004 * SH().size) {
+    if (G.phase === 'playing' && Math.hypot(p.x - s.x, p.y - s.y) < sr + 0.004 * SH().size * (p.sc ?? 1)) {
       p.life = 0;
       p.fx = true;
       impactFx(p.x, p.y, p.vx, p.vy, 'spike', true);
@@ -337,6 +337,10 @@ function volatileFx(s) {
 // METRALLA: estallido metálico seco y abanico de esquirlas incandescentes (peligrosas;
 // cantidad, velocidad y alcance según la plataforma: balance.js → shrapnel).
 // Expulsada, el abanico apunta hacia dentro; contra el planeta, hacia fuera.
+// Tamaño real del meteoro respecto a su tamaño de diseño (pequeño ×0,72 · mediano ×1 ·
+// grande ×1,42 o ×1,22 en celular): lo que suelta se escala igual, dibujo y área de daño
+const sizeK = (s) => Math.max(0.6, Math.min(1.5, s.r / (s.type.r * Math.min(G.ES, s.type.esMax ?? G.ES))));
+
 function shrapnelFx(s) {
   const base = s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x);
   const S = SH();
@@ -344,7 +348,7 @@ function shrapnelFx(s) {
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * 0.32 * (S.fan ?? 1) + rand(-0.08, 0.08);
     const v = 0.32 * S.speed;
-    SHARDS.push({ x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, life: 1.5 * S.life });
+    SHARDS.push({ x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, life: 1.5 * S.life, sc: sizeK(s) });
   }
   burst(s.x, s.y, '#ffffff', 1, 0.001, s.r * 2.2, 0.1);
   burst(s.x, s.y, '#e2e8f0', 10, 0.35, 0.005, 0.4);
@@ -605,6 +609,7 @@ function meteorEffect(d) {
   const x = d.x;
   const y = d.y;
   const base = Math.atan2(-y, -x); // hacia dentro del anillo
+  const sk = sizeK(d); // trozos al tamaño real de este meteoro
   const pel = (n, spread, v, r, k, extra = {}) => {
     // los que DAÑAN a la nave (perdigón, cristal, lava): alcance, velocidad y cantidad
     // controlados por plataforma (balance.js → shrapnel). Los lóbulos del binario no
@@ -620,7 +625,7 @@ function meteorEffect(d) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread * fan : 0) + rand(-0.05, 0.05);
       // celular: velocidades escalonadas (uno sí, uno no) para que se separen también en fondo
       const sp = v * (fan > 1 ? (i % 2 ? 1.1 : 0.88) * rand(0.95, 1.05) : rand(0.85, 1.15));
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * Math.max(1, G.ES) * (harm ? S.size : 1), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * Math.max(1, G.ES) * (harm ? S.size : 1), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
     }
   };
   switch (id) {
@@ -1394,7 +1399,7 @@ export function drawHazardFx(ctx, rt, lw) {
   for (const p of SHARDS) {
     const f = Math.min(1, p.life * 2);
     const ang = Math.atan2(p.vy, p.vx);
-    const sz = 0.0042 * sv;
+    const sz = 0.0042 * sv * (p.sc ?? 1); // al tamaño de su meteoro
     ctx.globalAlpha = f * 0.8;
     placeImg(ctx, M, projTrail('#fb923c'), p.x, p.y, ang, sz * 3 + Math.hypot(p.vx, p.vy) * 0.2, sz * 1.1, -0.97, -0.5, 1, 1);
     ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
