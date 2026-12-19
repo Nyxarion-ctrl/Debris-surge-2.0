@@ -1467,6 +1467,36 @@ function wires2(g, x, y, rnd, n, len, cols, t, i) {
   }
 }
 
+// Celular: las partes FIJAS de una herida (quemadura, lámina, panal, grietas, placas…) se
+// pintan UNA vez en una imagen y luego se pegan en su sitio y en el mismo orden de capas;
+// lo animado (brillos que laten, chispas, cables, arcos) sigue en vivo encima. Mismo
+// dibujo con muchas menos órdenes por fotograma. En PC se pinta todo en vivo, como siempre.
+// Clave: las grietas `cr` de cada nave y herida (únicas por nave y vida) + la parte.
+const STAMPS = new WeakMap();
+const STAMP_OS = 2; // sobremuestreo: la imagen guardada nunca se ve más blanda que en vivo
+function stamp(g, cr, part, x, y, r, paint) {
+  if (!TOUCH_DMG) {
+    paint(g);
+    return;
+  }
+  const m = g.getTransform();
+  const px = Math.max(8, Math.min(512, Math.ceil(r * 2 * Math.hypot(m.a, m.b) * STAMP_OS)));
+  let parts = STAMPS.get(cr);
+  if (!parts) STAMPS.set(cr, (parts = new Map()));
+  const key = `${part}|${px}`;
+  let c = parts.get(key);
+  if (!c) {
+    if (parts.size > 24) parts.clear();
+    c = canvas(px, px);
+    const h = c.getContext('2d');
+    const k = px / (r * 2);
+    h.setTransform(k, 0, 0, k, px / 2 - x * k, px / 2 - y * k);
+    paint(h);
+    parts.set(key, c);
+  }
+  g.drawImage(c, x - r, y - r, r * 2, r * 2);
+}
+
 // Una herida PROPIA por unidad (cada vida perdida añade una, en los puntos M.dmg)
 const WOUNDS = {
   // ORBITAL RECON (satélite): la lámina dorada MLI se rasga y se enrosca hacia fuera,
@@ -1474,45 +1504,46 @@ const WOUNDS = {
   // refrigerante (vaho cian que late)
   recon(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.55, 0.95);
-    // pétalos de lámina dorada levantados alrededor del boquete
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * TAU + rnd() * 0.5;
-      const r = 0.13 + rnd() * 0.05;
-      const L = 0.22 + rnd() * 0.08;
-      g.beginPath();
-      g.moveTo(x + Math.cos(a - 0.35) * r, y + Math.sin(a - 0.35) * r);
-      g.quadraticCurveTo(x + Math.cos(a) * (L + 0.06), y + Math.sin(a) * (L + 0.06), x + Math.cos(a + 0.35) * r, y + Math.sin(a + 0.35) * r);
-      g.closePath();
-      const gr = g.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L);
-      gr.addColorStop(0, '#78350f');
-      gr.addColorStop(0.6, k % 2 ? '#fbbf24' : '#fde68a');
-      gr.addColorStop(1, '#b45309');
-      g.fillStyle = gr;
-      g.fill();
-      g.strokeStyle = 'rgba(69,26,3,.8)';
-      g.lineWidth = 0.01;
-      g.stroke();
-    }
-    // boquete con panal de aluminio al fondo
-    jagged(g, x, y, cr, 0.12, 8);
-    g.fillStyle = '#0b0d12';
-    g.fill();
-    g.save();
-    g.clip();
-    g.strokeStyle = 'rgba(148,163,184,.55)';
-    g.lineWidth = 0.008;
-    for (let r = -3; r <= 3; r++) {
-      for (let q = -3; q <= 3; q++) {
-        const hx = x + q * 0.05 + (r % 2) * 0.025;
-        const hy = y + r * 0.044;
+    // (las medidas de los pétalos se sacan fuera: el generador sigue igual para los cables)
+    const pet = [];
+    for (let k = 0; k < 6; k++) pet.push([(k / 6) * TAU + rnd() * 0.5, 0.13 + rnd() * 0.05, 0.22 + rnd() * 0.08]);
+    // parte fija: quemadura, pétalos de lámina dorada levantados y boquete con panal de aluminio
+    stamp(g, cr, 'recon', x, y, 0.62, (g) => {
+      scorch(g, x, y, 0.55, 0.95);
+      pet.forEach(([a, r, L], k) => {
         g.beginPath();
-        for (let k = 0; k < 6; k++) g.lineTo(hx + Math.cos((k / 6) * TAU) * 0.026, hy + Math.sin((k / 6) * TAU) * 0.026);
+        g.moveTo(x + Math.cos(a - 0.35) * r, y + Math.sin(a - 0.35) * r);
+        g.quadraticCurveTo(x + Math.cos(a) * (L + 0.06), y + Math.sin(a) * (L + 0.06), x + Math.cos(a + 0.35) * r, y + Math.sin(a + 0.35) * r);
         g.closePath();
+        const gr = g.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L);
+        gr.addColorStop(0, '#78350f');
+        gr.addColorStop(0.6, k % 2 ? '#fbbf24' : '#fde68a');
+        gr.addColorStop(1, '#b45309');
+        g.fillStyle = gr;
+        g.fill();
+        g.strokeStyle = 'rgba(69,26,3,.8)';
+        g.lineWidth = 0.01;
         g.stroke();
+      });
+      jagged(g, x, y, cr, 0.12, 8);
+      g.fillStyle = '#0b0d12';
+      g.fill();
+      g.save();
+      g.clip();
+      g.strokeStyle = 'rgba(148,163,184,.55)';
+      g.lineWidth = 0.008;
+      for (let r = -3; r <= 3; r++) {
+        for (let q = -3; q <= 3; q++) {
+          const hx = x + q * 0.05 + (r % 2) * 0.025;
+          const hy = y + r * 0.044;
+          g.beginPath();
+          for (let k = 0; k < 6; k++) g.lineTo(hx + Math.cos((k / 6) * TAU) * 0.026, hy + Math.sin((k / 6) * TAU) * 0.026);
+          g.closePath();
+          g.stroke();
+        }
       }
-    }
-    g.restore();
+      g.restore();
+    });
     g.strokeStyle = rgba('#fb923c', pulse(t, i, 5));
     g.lineWidth = 0.02;
     jagged(g, x, y, cr, 0.12, 8);
@@ -1526,7 +1557,6 @@ const WOUNDS = {
   // (se ve el sustrato negro) y por la herida rezuma plasma naranja que gotea
   nova(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.45, 0.6);
     // trozo de espejo caído
     const pts = [];
     for (let k = 0; k < 5; k++) {
@@ -1534,11 +1564,16 @@ const WOUNDS = {
       const r = 0.07 + rnd() * 0.07;
       pts.push(x + Math.cos(a) * r, y + Math.sin(a) * r);
     }
-    g.beginPath();
-    for (let k = 0; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
-    g.closePath();
-    g.fillStyle = '#120802';
-    g.fill();
+    const spokes = [];
+    for (let k = 0; k < 10; k++) spokes.push([(k / 10) * TAU + rnd() * 0.3, 0.22 + rnd() * 0.16]);
+    stamp(g, cr, 'nova0', x, y, 0.47, (g) => {
+      scorch(g, x, y, 0.45, 0.6);
+      g.beginPath();
+      for (let k = 0; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
+      g.closePath();
+      g.fillStyle = '#120802';
+      g.fill();
+    });
     // plasma que rezuma del hueco
     const k1 = 0.55 + 0.45 * Math.sin(t * 3 + i);
     g.fillStyle = rad(g, x, y, 0.13, [[0, `rgba(255,251,235,${k1})`], [0.4, 'rgba(251,146,60,.85)'], [1, 'rgba(194,65,12,0)']]);
@@ -1549,30 +1584,28 @@ const WOUNDS = {
     g.beginPath();
     g.ellipse(x + 0.02, y + 0.06 + d * 0.3, 0.025, 0.04 + d * 0.03, 0, 0, TAU);
     g.fill();
-    // telaraña del espejo: radios y anillos concéntricos irregulares
-    g.strokeStyle = 'rgba(255,251,235,.85)';
-    g.lineWidth = 0.013;
-    const spokes = [];
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * TAU + rnd() * 0.3;
-      const r = 0.22 + rnd() * 0.16;
-      spokes.push([a, r]);
-      g.beginPath();
-      g.moveTo(x + Math.cos(a) * 0.08, y + Math.sin(a) * 0.08);
-      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-      g.stroke();
-    }
-    for (const rr2 of [0.13, 0.2, 0.28]) {
-      g.beginPath();
-      spokes.forEach(([a, r], k) => {
-        if (r < rr2) return;
-        const px = x + Math.cos(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
-        const py = y + Math.sin(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
-        if (k) g.lineTo(px, py);
-        else g.moveTo(px, py);
-      });
-      g.stroke();
-    }
+    // telaraña del espejo: radios y anillos concéntricos irregulares (fija: va encima del plasma)
+    stamp(g, cr, 'nova1', x, y, 0.42, (g) => {
+      g.strokeStyle = 'rgba(255,251,235,.85)';
+      g.lineWidth = 0.013;
+      for (const [a, r] of spokes) {
+        g.beginPath();
+        g.moveTo(x + Math.cos(a) * 0.08, y + Math.sin(a) * 0.08);
+        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        g.stroke();
+      }
+      for (const rr2 of [0.13, 0.2, 0.28]) {
+        g.beginPath();
+        spokes.forEach(([a, r], k) => {
+          if (r < rr2) return;
+          const px = x + Math.cos(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
+          const py = y + Math.sin(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
+          if (k) g.lineTo(px, py);
+          else g.moveTo(px, py);
+        });
+        g.stroke();
+      }
+    });
     leakGlow(g, '#fdba74', x, y, 0.24, t, i);
   },
 
@@ -1580,42 +1613,46 @@ const WOUNDS = {
   // malla interior, y el camuflaje FALLA en franjas desplazadas que parpadean
   phantom(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.4, 0.65);
-    jagged(g, x, y, cr, 0.12, 6);
-    g.fillStyle = '#0b1220';
-    g.fill();
-    g.save();
-    g.clip();
-    g.strokeStyle = 'rgba(148,163,184,.6)';
-    g.lineWidth = 0.01;
-    g.beginPath();
-    for (let k = -5; k <= 5; k++) {
-      g.moveTo(x + k * 0.04 - 0.25, y - 0.25);
-      g.lineTo(x + k * 0.04 + 0.25, y + 0.25);
-      g.moveTo(x + k * 0.04 + 0.25, y - 0.25);
-      g.lineTo(x + k * 0.04 - 0.25, y + 0.25);
-    }
-    g.stroke();
-    g.restore();
-    // escamas hexagonales levantadas (con su cara clara)
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * TAU + rnd();
-      const r = 0.15 + rnd() * 0.06;
-      const hx = x + Math.cos(a) * r;
-      const hy = y + Math.sin(a) * r;
-      g.save();
-      g.translate(hx, hy);
-      g.rotate(a + 0.4);
-      g.beginPath();
-      for (let q = 0; q < 6; q++) g.lineTo(Math.cos((q / 6) * TAU) * 0.055, Math.sin((q / 6) * TAU) * 0.04);
-      g.closePath();
-      g.fillStyle = k % 2 ? '#475569' : '#334155';
+    const sc = [];
+    for (let k = 0; k < 5; k++) sc.push([(k / 5) * TAU + rnd(), 0.15 + rnd() * 0.06]);
+    // parte fija: quemadura, malla interior y escamas levantadas
+    stamp(g, cr, 'phantom', x, y, 0.42, (g) => {
+      scorch(g, x, y, 0.4, 0.65);
+      jagged(g, x, y, cr, 0.12, 6);
+      g.fillStyle = '#0b1220';
       g.fill();
-      g.strokeStyle = 'rgba(203,213,225,.55)';
-      g.lineWidth = 0.008;
+      g.save();
+      g.clip();
+      g.strokeStyle = 'rgba(148,163,184,.6)';
+      g.lineWidth = 0.01;
+      g.beginPath();
+      for (let k = -5; k <= 5; k++) {
+        g.moveTo(x + k * 0.04 - 0.25, y - 0.25);
+        g.lineTo(x + k * 0.04 + 0.25, y + 0.25);
+        g.moveTo(x + k * 0.04 + 0.25, y - 0.25);
+        g.lineTo(x + k * 0.04 - 0.25, y + 0.25);
+      }
       g.stroke();
       g.restore();
-    }
+      // escamas hexagonales levantadas (con su cara clara)
+      for (let k = 0; k < 5; k++) {
+        const [a, r] = sc[k];
+        const hx = x + Math.cos(a) * r;
+        const hy = y + Math.sin(a) * r;
+        g.save();
+        g.translate(hx, hy);
+        g.rotate(a + 0.4);
+        g.beginPath();
+        for (let q = 0; q < 6; q++) g.lineTo(Math.cos((q / 6) * TAU) * 0.055, Math.sin((q / 6) * TAU) * 0.04);
+        g.closePath();
+        g.fillStyle = k % 2 ? '#475569' : '#334155';
+        g.fill();
+        g.strokeStyle = 'rgba(203,213,225,.55)';
+        g.lineWidth = 0.008;
+        g.stroke();
+        g.restore();
+      }
+    });
     // fallo del camuflaje: franjas desplazadas de su color
     const on1 = (t * 3 + i * 0.4) % 1 < 0.45;
     if (on1) {
@@ -1666,14 +1703,17 @@ const WOUNDS = {
     g.lineTo(f[4], f[5]);
     g.closePath();
     g.stroke();
-    // fracturas ramificadas
+    // fracturas ramificadas (fijas)
     g.lineCap = 'round';
-    g.strokeStyle = rgba(c.b, 0.55);
-    g.lineWidth = 0.04;
-    crackPaths(g, x, y, cr, 1.6);
-    g.strokeStyle = 'rgba(255,255,255,.95)';
-    g.lineWidth = 0.014;
-    crackPaths(g, x, y, cr, 1.6);
+    stamp(g, cr, 'aurora', x, y, 0.62, (g) => {
+      g.lineCap = 'round';
+      g.strokeStyle = rgba(c.b, 0.55);
+      g.lineWidth = 0.04;
+      crackPaths(g, x, y, cr, 1.6);
+      g.strokeStyle = 'rgba(255,255,255,.95)';
+      g.lineWidth = 0.014;
+      crackPaths(g, x, y, cr, 1.6);
+    });
     // destello que recorre una grieta
     const p = cr[(Math.floor(t * 1.5) + i) % 4];
     const u = (t * 1.5) % 1;
@@ -1689,54 +1729,60 @@ const WOUNDS = {
   // que tartamudea (avanza y retrocede) y una grieta temporal cian que «congela» la luz
   chrono(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.36, 0.5);
-    jagged(g, x, y, cr, 0.13, 7);
-    g.fillStyle = '#01070c';
-    g.fill();
-    // engranaje interior mellado (le faltan dientes) que tartamudea
+    const rays = [];
+    for (let k = 0; k < 8; k++) rays.push([(k / 8) * TAU + rnd() * 0.3, 0.24 + rnd() * 0.12]);
+    stamp(g, cr, 'chrono0', x, y, 0.38, (g) => {
+      scorch(g, x, y, 0.36, 0.5);
+      jagged(g, x, y, cr, 0.13, 7);
+      g.fillStyle = '#01070c';
+      g.fill();
+    });
+    // engranaje interior mellado (le faltan dientes) que tartamudea: se hornea y se gira
     const stutter = Math.floor(t * 2) * 0.35 + Math.sin(t * 25) * 0.04 * (Math.sin(t * 2) > 0 ? 1 : 0);
     g.save();
     g.translate(x, y);
     g.rotate(stutter);
-    g.beginPath();
-    const teeth = 10;
-    for (let k = 0; k < teeth * 2; k++) {
-      const miss = k === 3 || k === 4 || k === 11;
-      const r = k % 2 && !miss ? 0.13 : 0.1;
-      g.lineTo(Math.cos((k / (teeth * 2)) * TAU) * r, Math.sin((k / (teeth * 2)) * TAU) * r);
-    }
-    g.closePath();
-    const mg = g.createLinearGradient(-0.13, -0.13, 0.13, 0.13);
-    mg.addColorStop(0, '#fde68a');
-    mg.addColorStop(0.5, '#a16207');
-    mg.addColorStop(1, '#422006');
-    g.fillStyle = mg;
-    g.fill();
-    g.beginPath();
-    g.arc(0, 0, 0.035, 0, TAU);
-    g.fillStyle = '#01070c';
-    g.fill();
+    stamp(g, cr, 'chronoGear', 0, 0, 0.15, (g) => {
+      g.beginPath();
+      const teeth = 10;
+      for (let k = 0; k < teeth * 2; k++) {
+        const miss = k === 3 || k === 4 || k === 11;
+        const r = k % 2 && !miss ? 0.13 : 0.1;
+        g.lineTo(Math.cos((k / (teeth * 2)) * TAU) * r, Math.sin((k / (teeth * 2)) * TAU) * r);
+      }
+      g.closePath();
+      const mg = g.createLinearGradient(-0.13, -0.13, 0.13, 0.13);
+      mg.addColorStop(0, '#fde68a');
+      mg.addColorStop(0.5, '#a16207');
+      mg.addColorStop(1, '#422006');
+      g.fillStyle = mg;
+      g.fill();
+      g.beginPath();
+      g.arc(0, 0, 0.035, 0, TAU);
+      g.fillStyle = '#01070c';
+      g.fill();
+    });
     g.restore();
-    // vidrio de la esfera estrellado (radios y arcos)
-    g.strokeStyle = 'rgba(224,242,254,.85)';
-    g.lineWidth = 0.012;
-    g.beginPath();
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * TAU + rnd() * 0.3;
-      const r = 0.24 + rnd() * 0.12;
-      g.moveTo(x + Math.cos(a) * 0.14, y + Math.sin(a) * 0.14);
-      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
-    g.stroke();
-    g.beginPath();
-    g.arc(x, y, 0.2, 0.3, 2.2);
-    g.arc(x, y, 0.27, 3.4, 5.1);
-    g.stroke();
-    // grieta temporal: luz cian que se queda «congelada» y salta
+    // vidrio de la esfera estrellado (radios y arcos, fijo) y grieta temporal: luz cian que
+    // se queda «congelada» y salta (solo dos estados: se hornean los dos)
     const fr = Math.floor(t * 3) % 2;
-    g.strokeStyle = rgba(c.a, 0.5 + fr * 0.4);
-    g.lineWidth = 0.02;
-    crackPaths(g, x, y, cr, 1.3);
+    stamp(g, cr, `chrono${fr}`, x, y, 0.5, (g) => {
+      g.strokeStyle = 'rgba(224,242,254,.85)';
+      g.lineWidth = 0.012;
+      g.beginPath();
+      for (const [a, r] of rays) {
+        g.moveTo(x + Math.cos(a) * 0.14, y + Math.sin(a) * 0.14);
+        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      g.stroke();
+      g.beginPath();
+      g.arc(x, y, 0.2, 0.3, 2.2);
+      g.arc(x, y, 0.27, 3.4, 5.1);
+      g.stroke();
+      g.strokeStyle = rgba(c.a, 0.5 + fr * 0.4);
+      g.lineWidth = 0.02;
+      crackPaths(g, x, y, cr, 1.3);
+    });
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
 
@@ -1746,43 +1792,54 @@ const WOUNDS = {
   warden(g, x, y, i, c, t, cr) {
     if (i === 2) return wardenCore(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.42, 0.75);
     // hueco rectangular (rotura siguiendo las juntas de las planchas)
     const w = 0.2 + rnd() * 0.04;
     const h = 0.15 + rnd() * 0.03;
-    g.beginPath();
-    g.moveTo(x - w, y - h);
-    g.lineTo(x - w * 0.2, y - h * 1.15);
-    g.lineTo(x + w, y - h * 0.8);
-    g.lineTo(x + w * 0.85, y + h * 0.3);
-    g.lineTo(x + w * 1.05, y + h);
-    g.lineTo(x - w * 0.4, y + h * 1.1);
-    g.lineTo(x - w * 1.05, y + h * 0.4);
-    g.closePath();
-    g.fillStyle = '#07090a';
-    g.fill();
+    const rv = [rnd() * TAU, rnd() * TAU, rnd() * TAU]; // remaches saltados
+    const hole = (g) => {
+      g.beginPath();
+      g.moveTo(x - w, y - h);
+      g.lineTo(x - w * 0.2, y - h * 1.15);
+      g.lineTo(x + w, y - h * 0.8);
+      g.lineTo(x + w * 0.85, y + h * 0.3);
+      g.lineTo(x + w * 1.05, y + h);
+      g.lineTo(x - w * 0.4, y + h * 1.1);
+      g.lineTo(x - w * 1.05, y + h * 0.4);
+      g.closePath();
+    };
+    // parte fija: quemadura, hueco y conductos interiores
+    stamp(g, cr, 'warden0', x, y, 0.44, (g) => {
+      scorch(g, x, y, 0.42, 0.75);
+      hole(g);
+      g.fillStyle = '#07090a';
+      g.fill();
+      g.save();
+      g.clip();
+      // conductos interiores: 3 tubos horizontales con abrazaderas
+      const tubes = [[-0.08, '#52525b'], [0, '#3f3f46'], [0.08, '#71717a']];
+      tubes.forEach(([dy, col], k) => {
+        const ty = y + dy;
+        const gr = g.createLinearGradient(0, ty - 0.03, 0, ty + 0.03);
+        gr.addColorStop(0, '#d4d4d8');
+        gr.addColorStop(0.45, col);
+        gr.addColorStop(1, '#18181b');
+        g.fillStyle = gr;
+        if (k === 1) {
+          // el del medio está partido: dos muñones con el borde mellado
+          g.fillRect(x - 0.3, ty - 0.025, 0.27, 0.05);
+          g.fillRect(x + 0.06, ty - 0.025, 0.25, 0.05);
+        } else {
+          g.fillRect(x - 0.3, ty - 0.025, 0.6, 0.05);
+        }
+        g.fillStyle = '#a1a1aa';
+        g.fillRect(x - 0.15, ty - 0.032, 0.022, 0.064);
+        g.fillRect(x + 0.14, ty - 0.032, 0.022, 0.064);
+      });
+      g.restore();
+    });
+    hole(g);
     g.save();
     g.clip();
-    // conductos interiores: 3 tubos horizontales con abrazaderas
-    const tubes = [[-0.08, '#52525b'], [0, '#3f3f46'], [0.08, '#71717a']];
-    tubes.forEach(([dy, col], k) => {
-      const ty = y + dy;
-      const gr = g.createLinearGradient(0, ty - 0.03, 0, ty + 0.03);
-      gr.addColorStop(0, '#d4d4d8');
-      gr.addColorStop(0.45, col);
-      gr.addColorStop(1, '#18181b');
-      g.fillStyle = gr;
-      if (k === 1) {
-        // el del medio está partido: dos muñones con el borde mellado
-        g.fillRect(x - 0.3, ty - 0.025, 0.27, 0.05);
-        g.fillRect(x + 0.06, ty - 0.025, 0.25, 0.05);
-      } else {
-        g.fillRect(x - 0.3, ty - 0.025, 0.6, 0.05);
-      }
-      g.fillStyle = '#a1a1aa';
-      g.fillRect(x - 0.15, ty - 0.032, 0.022, 0.064);
-      g.fillRect(x + 0.14, ty - 0.032, 0.022, 0.064);
-    });
     // fluido ámbar que sale a chorros del tubo roto
     const pump = 0.5 + 0.5 * Math.sin(t * 9 + i);
     g.fillStyle = rad(g, x + 0.015, y, 0.09, [[0, rgba(c.leak, 0.95)], [1, rgba(c.leak, 0)]]);
@@ -1795,35 +1852,44 @@ const WOUNDS = {
       g.fill();
     }
     g.restore();
-    // planchas dobladas hacia fuera en dos bordes (cara clara + sombra)
-    for (const [sx, sy, ang] of [[x - w * 0.6, y - h * 1.1, -0.25], [x + w * 0.7, y + h * 0.95, 0.2]]) {
-      g.save();
-      g.translate(sx, sy);
-      g.rotate(ang);
-      g.fillStyle = 'rgba(0,0,0,.45)';
-      g.fillRect(-0.12, 0.006, 0.24, 0.05);
-      const pg = g.createLinearGradient(0, -0.04, 0, 0.03);
-      pg.addColorStop(0, '#e4e4e7');
-      pg.addColorStop(1, '#52525b');
-      g.fillStyle = pg;
+    // planchas dobladas hacia fuera (fijas) y caja de la baliza
+    const bx = x - w * 0.8;
+    const by = y + h * 0.75;
+    stamp(g, cr, 'warden1', x, y, 0.4, (g) => {
+      // planchas dobladas hacia fuera en dos bordes (cara clara + sombra)
+      for (const [sx, sy, ang] of [[x - w * 0.6, y - h * 1.1, -0.25], [x + w * 0.7, y + h * 0.95, 0.2]]) {
+        g.save();
+        g.translate(sx, sy);
+        g.rotate(ang);
+        g.fillStyle = 'rgba(0,0,0,.45)';
+        g.fillRect(-0.12, 0.006, 0.24, 0.05);
+        const pg = g.createLinearGradient(0, -0.04, 0, 0.03);
+        pg.addColorStop(0, '#e4e4e7');
+        pg.addColorStop(1, '#52525b');
+        g.fillStyle = pg;
+        g.beginPath();
+        g.moveTo(-0.12, 0);
+        g.lineTo(0.12, 0);
+        g.lineTo(0.1, -0.05);
+        g.lineTo(0.02, -0.058);
+        g.lineTo(-0.1, -0.045);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = 'rgba(39,39,42,.8)';
+        g.lineWidth = 0.008;
+        g.stroke();
+        g.fillStyle = '#3f3f46';
+        g.beginPath();
+        g.arc(-0.06, -0.024, 0.009, 0, TAU);
+        g.arc(0.07, -0.026, 0.009, 0, TAU);
+        g.fill();
+        g.restore();
+      }
+      g.fillStyle = '#18181b';
       g.beginPath();
-      g.moveTo(-0.12, 0);
-      g.lineTo(0.12, 0);
-      g.lineTo(0.1, -0.05);
-      g.lineTo(0.02, -0.058);
-      g.lineTo(-0.1, -0.045);
-      g.closePath();
+      g.arc(bx, by, 0.03, 0, TAU);
       g.fill();
-      g.strokeStyle = 'rgba(39,39,42,.8)';
-      g.lineWidth = 0.008;
-      g.stroke();
-      g.fillStyle = '#3f3f46';
-      g.beginPath();
-      g.arc(-0.06, -0.024, 0.009, 0, TAU);
-      g.arc(0.07, -0.026, 0.009, 0, TAU);
-      g.fill();
-      g.restore();
-    }
+    });
     // borde del corte, aún caliente
     g.strokeStyle = rgba('#fb923c', 0.35 + 0.3 * Math.sin(t * 4 + i));
     g.lineWidth = 0.012;
@@ -1833,13 +1899,7 @@ const WOUNDS = {
     g.lineTo(x + w, y - h * 0.8);
     g.stroke();
     // baliza de aviso rota (rojo/ámbar alterno, a veces se apaga)
-    const bx = x - w * 0.8;
-    const by = y + h * 0.75;
     const ph = Math.floor(t * 3 + i) % 3;
-    g.fillStyle = '#18181b';
-    g.beginPath();
-    g.arc(bx, by, 0.03, 0, TAU);
-    g.fill();
     if (ph < 2) {
       const col = ph ? '#f59e0b' : '#ef4444';
       g.fillStyle = col;
@@ -1849,22 +1909,26 @@ const WOUNDS = {
       leakGlow(g, col, bx, by, 0.1, t, i);
     }
     // remaches saltados
-    for (let k = 0; k < 3; k++) {
-      const a = rnd() * TAU;
+    stamp(g, cr, 'warden2', x, y, 0.3, (g) => {
       g.fillStyle = '#0b0f0a';
-      g.beginPath();
-      g.arc(x + Math.cos(a) * 0.27, y + Math.sin(a) * 0.24, 0.016, 0, TAU);
-      g.fill();
-    }
+      for (const a of rv) {
+        g.beginPath();
+        g.arc(x + Math.cos(a) * 0.27, y + Math.sin(a) * 0.24, 0.016, 0, TAU);
+        g.fill();
+      }
+    });
   },
 
   // ARC TEMPEST (tormenta eléctrica): bobina chamuscada con el cobre a la vista, aislante
   // derretido y arcos de cortocircuito que saltan entre los extremos de las grietas
   volt(g, x, y, i, c, t, cr) {
-    scorch(g, x, y, 0.45, 0.8);
+    stamp(g, cr, 'volt0', x, y, 0.47, (g) => {
+      scorch(g, x, y, 0.45, 0.8);
+      jagged(g, x, y, cr, 0.11, 7);
+      g.fillStyle = '#0a0604';
+      g.fill();
+    });
     jagged(g, x, y, cr, 0.11, 7);
-    g.fillStyle = '#0a0604';
-    g.fill();
     g.save();
     g.clip();
     // espiras de cobre de la bobina (algunas al rojo)
@@ -1876,21 +1940,24 @@ const WOUNDS = {
       g.stroke();
     }
     g.restore();
-    // aislante derretido (gotas oscuras)
-    g.fillStyle = 'rgba(15,10,5,.85)';
-    for (let k = 0; k < 4; k++) {
-      const p = cr[k];
-      g.beginPath();
-      g.ellipse(x + p[2] * 1.2, y + p[3] * 1.2 + 0.02, 0.025, 0.04, 0, 0, TAU);
-      g.fill();
-    }
+    // aislante derretido (gotas oscuras) y grietas: fijos
     g.lineCap = 'round';
-    g.strokeStyle = 'rgba(0,0,0,.75)';
-    g.lineWidth = 0.045;
-    crackPaths(g, x, y, cr, 1.3);
-    g.strokeStyle = rgba(c.b, 0.7);
-    g.lineWidth = 0.016;
-    crackPaths(g, x, y, cr, 1.3);
+    stamp(g, cr, 'volt1', x, y, 0.55, (g) => {
+      g.fillStyle = 'rgba(15,10,5,.85)';
+      for (let k = 0; k < 4; k++) {
+        const p = cr[k];
+        g.beginPath();
+        g.ellipse(x + p[2] * 1.2, y + p[3] * 1.2 + 0.02, 0.025, 0.04, 0, 0, TAU);
+        g.fill();
+      }
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(0,0,0,.75)';
+      g.lineWidth = 0.045;
+      crackPaths(g, x, y, cr, 1.3);
+      g.strokeStyle = rgba(c.b, 0.7);
+      g.lineWidth = 0.016;
+      crackPaths(g, x, y, cr, 1.3);
+    });
     // cortocircuito: arcos entre puntas de grietas, en ráfagas
     if ((t * 5 + i * 0.7) % 1 < 0.45) {
       g.globalCompositeOperation = 'lighter';
@@ -1938,9 +2005,13 @@ const WOUNDS = {
   titan(g, x, y, i, c, t, cr) {
     if (i < 2) return titanWing(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
-    scorch(g, x, y, 0.55, 0.85);
-    // capas del blindaje en escalones
-    breach(g, x, y, cr, 0.17, 11, [[1.25, '#78350f'], [1.0, '#57534e'], [0.78, '#292524'], [0.52, '#0c0605']]);
+    const rv = [];
+    for (let k = 0; k < 5; k++) rv.push((k / 5) * TAU + rnd() * 0.4);
+    // quemadura y capas del blindaje en escalones (fijas)
+    stamp(g, cr, 'titan0', x, y, 0.57, (g) => {
+      scorch(g, x, y, 0.55, 0.85);
+      breach(g, x, y, cr, 0.17, 11, [[1.25, '#78350f'], [1.0, '#57534e'], [0.78, '#292524'], [0.52, '#0c0605']]);
+    });
     // núcleo al rojo vivo que palpita
     const k1 = 0.6 + 0.4 * Math.sin(t * 4 + i);
     g.fillStyle = rad(g, x, y, 0.1, [[0, `rgba(254,243,199,${k1})`], [0.5, 'rgba(249,115,22,.8)'], [1, 'rgba(124,45,18,0)']]);
@@ -1959,23 +2030,25 @@ const WOUNDS = {
       g.ellipse(gx, y + 0.18 + d * 0.25, 0.022, 0.032 + d * 0.02, 0, 0, TAU);
       g.fill();
     }
-    // remaches arrancados alrededor (agujeros con rebaba)
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * TAU + rnd() * 0.4;
-      const hx = x + Math.cos(a) * 0.3;
-      const hy = y + Math.sin(a) * 0.3;
-      g.fillStyle = '#0c0605';
-      g.beginPath();
-      g.arc(hx, hy, 0.02, 0, TAU);
-      g.fill();
-      g.strokeStyle = 'rgba(253,230,138,.6)';
-      g.lineWidth = 0.007;
-      g.stroke();
-    }
+    // remaches arrancados alrededor (agujeros con rebaba) y sombra de las grietas: fijos
+    stamp(g, cr, 'titan1', x, y, 0.55, (g) => {
+      for (const a of rv) {
+        const hx = x + Math.cos(a) * 0.3;
+        const hy = y + Math.sin(a) * 0.3;
+        g.fillStyle = '#0c0605';
+        g.beginPath();
+        g.arc(hx, hy, 0.02, 0, TAU);
+        g.fill();
+        g.strokeStyle = 'rgba(253,230,138,.6)';
+        g.lineWidth = 0.007;
+        g.stroke();
+      }
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(0,0,0,.6)';
+      g.lineWidth = 0.026;
+      crackPaths(g, x, y, cr, 1.15);
+    });
     g.lineCap = 'round';
-    g.strokeStyle = 'rgba(0,0,0,.6)';
-    g.lineWidth = 0.026;
-    crackPaths(g, x, y, cr, 1.15);
     g.strokeStyle = rgba(c.leak, pulse(t, i, 6));
     g.lineWidth = 0.011;
     crackPaths(g, x, y, cr, 1.15);
@@ -1986,8 +2059,6 @@ const WOUNDS = {
   // brillo y de ella ascienden brasas de luz; la herida «sangra» luz rosada
   seraph(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
-    g.fillStyle = rad(g, x, y, 0.36, [[0, 'rgba(30,18,4,.75)'], [1, 'rgba(30,18,4,0)']]);
-    g.fillRect(x - 0.36, y - 0.36, 0.72, 0.72);
     // fractura en pluma: raquis central y barbas a los lados
     const a = -Math.PI / 2 + (rnd() - 0.5) * 0.8;
     const L = 0.34;
@@ -1995,8 +2066,8 @@ const WOUNDS = {
     const ey = y + Math.sin(a) * L;
     const bx = x - Math.cos(a) * L * 0.4;
     const by = y - Math.sin(a) * L * 0.4;
-    g.lineCap = 'round';
-    for (const [w, col] of [[0.05, 'rgba(92,40,10,.85)'], [0.02, rgba(c.leak, pulse(t, i, 5) + 0.2)]]) {
+    const feather = (g, w, col) => {
+      g.lineCap = 'round';
       g.strokeStyle = col;
       g.lineWidth = w;
       g.beginPath();
@@ -2013,7 +2084,19 @@ const WOUNDS = {
         }
       }
       g.stroke();
-    }
+    };
+    // sombra y trazo oscuro de la pluma (fijos)
+    stamp(g, cr, 'seraph0', x, y, 0.38, (g) => {
+      g.fillStyle = rad(g, x, y, 0.36, [[0, 'rgba(30,18,4,.75)'], [1, 'rgba(30,18,4,0)']]);
+      g.fillRect(x - 0.36, y - 0.36, 0.72, 0.72);
+      feather(g, 0.05, 'rgba(92,40,10,.85)');
+    });
+    g.lineCap = 'round';
+    // luz que late en la pluma: es un único trazo, así que se hornea opaco y se pega con
+    // la transparencia del momento (idéntico a trazarlo con ese color)
+    g.globalAlpha = Math.min(1, pulse(t, i, 5) + 0.2);
+    stamp(g, cr, 'seraph1', x, y, 0.38, (g) => feather(g, 0.02, c.leak));
+    g.globalAlpha = 1;
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
 };
@@ -2129,29 +2212,57 @@ function wardenCore(g, x, y, i, c, t, cr) {
   const R = 0.45 / S; // borde del anillo de la turbina
   const a0 = Math.atan2(y - cy, x - cx);
   const span = 0.85;
-  scorch(g, x, y, 0.38, 0.7);
   // raja en arco a lo largo del anillo (más ancha en el centro del impacto)
   const N = 10;
-  g.beginPath();
+  const slit = [];
   for (let k = 0; k <= N; k++) {
     const u = k / N;
     const a = a0 - span + u * span * 2;
     const w = 0.06 * Math.sin(u * Math.PI) + 0.008;
     const r = R + w + (rnd() - 0.5) * 0.015;
-    g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    slit.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
   for (let k = N; k >= 0; k--) {
     const u = k / N;
     const a = a0 - span + u * span * 2;
     const w = 0.06 * Math.sin(u * Math.PI) + 0.008;
     const r = R - w + (rnd() - 0.5) * 0.015;
-    g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    slit.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
-  g.closePath();
-  g.fillStyle = '#020602';
-  g.fill();
+  // grietas que salen del anillo hacia fuera (sus quiebros, fijos)
+  const cracks = [];
+  for (let k = 0; k < 4; k++) {
+    const a = a0 - span * 0.8 + (k / 3) * span * 1.6;
+    let px = cx + Math.cos(a) * (R + 0.07);
+    let py = cy + Math.sin(a) * (R + 0.07);
+    const pts = [px, py];
+    for (let q = 0; q < 3; q++) {
+      const d = a + (rnd() - 0.5) * 0.8;
+      px += Math.cos(d) * 0.05;
+      py += Math.sin(d) * 0.05;
+      pts.push(px, py);
+    }
+    cracks.push(pts);
+  }
+  const slitPath = (g) => {
+    g.beginPath();
+    for (let k = 0; k < slit.length; k += 2) g.lineTo(slit[k], slit[k + 1]);
+    g.closePath();
+  };
+  const crackPath = (g, pts) => {
+    g.beginPath();
+    g.moveTo(pts[0], pts[1]);
+    for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
+  };
+  stamp(g, cr, 'core0', x, y, 0.4, (g) => {
+    scorch(g, x, y, 0.38, 0.7);
+    slitPath(g);
+    g.fillStyle = '#020602';
+    g.fill();
+  });
   // plasma verde dentro de la raja, latiendo
   const beat = 0.55 + 0.45 * Math.sin(t * 6 + i);
+  slitPath(g);
   g.save();
   g.clip();
   g.fillStyle = rad(g, x, y, 0.22, [[0, `rgba(236,252,203,${0.9 * beat})`], [0.35, rgba(c.a, 0.85)], [1, 'rgba(20,83,45,.2)']]);
@@ -2163,16 +2274,19 @@ function wardenCore(g, x, y, i, c, t, cr) {
     g.drawImage(glowDot('#ecfccb'), cx + Math.cos(a) * R - 0.04, cy + Math.sin(a) * R - 0.04, 0.08, 0.08);
   }
   g.restore();
-  // borde de la carcasa levantado (labio exterior claro, interior en sombra)
-  g.strokeStyle = 'rgba(228,228,231,.7)';
-  g.lineWidth = 0.012;
-  g.beginPath();
-  g.arc(cx, cy, R + 0.07, a0 - span * 0.7, a0 + span * 0.7);
-  g.stroke();
-  g.strokeStyle = 'rgba(0,0,0,.6)';
-  g.beginPath();
-  g.arc(cx, cy, R - 0.07, a0 - span * 0.7, a0 + span * 0.7);
-  g.stroke();
+  // borde de la carcasa levantado (labio exterior claro, interior en sombra) y la sombra
+  // de las grietas: fijos (las grietas no tocan el álabe que se mueve)
+  stamp(g, cr, 'core1', x, y, 0.42, (g) => {
+    g.strokeStyle = 'rgba(228,228,231,.7)';
+    g.lineWidth = 0.012;
+    g.beginPath();
+    g.arc(cx, cy, R + 0.07, a0 - span * 0.7, a0 + span * 0.7);
+    g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,.6)';
+    g.beginPath();
+    g.arc(cx, cy, R - 0.07, a0 - span * 0.7, a0 + span * 0.7);
+    g.stroke();
+  });
   // álabe de turbina partido, doblado hacia fuera por la raja
   const ba = a0 + 0.12;
   const bx = cx + Math.cos(ba) * (R - 0.02);
@@ -2198,21 +2312,17 @@ function wardenCore(g, x, y, i, c, t, cr) {
   g.restore();
   // grietas que salen del anillo hacia fuera, iluminadas de verde a pulsos
   g.lineCap = 'round';
-  for (let k = 0; k < 4; k++) {
-    const a = a0 - span * 0.8 + (k / 3) * span * 1.6;
-    let px = cx + Math.cos(a) * (R + 0.07);
-    let py = cy + Math.sin(a) * (R + 0.07);
-    g.beginPath();
-    g.moveTo(px, py);
-    for (let q = 0; q < 3; q++) {
-      const d = a + (rnd() - 0.5) * 0.8;
-      px += Math.cos(d) * 0.05;
-      py += Math.sin(d) * 0.05;
-      g.lineTo(px, py);
-    }
+  stamp(g, cr, 'core2', x, y, 0.42, (g) => {
+    g.lineCap = 'round';
     g.strokeStyle = 'rgba(0,0,0,.7)';
     g.lineWidth = 0.022;
-    g.stroke();
+    for (const pts of cracks) {
+      crackPath(g, pts);
+      g.stroke();
+    }
+  });
+  for (let k = 0; k < 4; k++) {
+    crackPath(g, cracks[k]);
     g.strokeStyle = rgba(c.a, 0.35 + 0.55 * Math.max(0, Math.sin(t * 4 - k * 0.9 + i)));
     g.lineWidth = 0.009;
     g.stroke();
@@ -2228,35 +2338,54 @@ function titanWing(g, x, y, i, c, t, cr) {
   const ang = (i ? -0.5 : 0.5) + (rnd() - 0.5) * 0.3;
   const L = 0.38;
   const W = 0.12;
+  // forma del tajo y de las tiras levantadas (fijas; el generador sigue el mismo orden)
+  const up = [];
+  const dn = [];
+  for (let k = 1; k <= 6; k++) up.push(0.8 + rnd() * 0.4);
+  for (let k = 5; k >= 1; k--) dn.push(0.8 + rnd() * 0.4);
+  const strips = [];
+  for (const sgn of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      const px = (k ? 0.17 : -0.2) * (sgn > 0 ? 1 : -1) + (rnd() - 0.5) * 0.03;
+      strips.push([sgn, px, 0.06 + rnd() * 0.02]);
+    }
+  }
+  const slit = (g) => {
+    g.beginPath();
+    g.moveTo(-L, 0);
+    for (let k = 1; k <= 6; k++) g.lineTo(-L + (k / 6) * 2 * L, -W * Math.sin((k / 6) * Math.PI) * up[k - 1]);
+    for (let k = 5; k >= 1; k--) g.lineTo(-L + (k / 6) * 2 * L, W * Math.sin((k / 6) * Math.PI) * dn[5 - k]);
+    g.closePath();
+  };
   g.save();
   g.translate(x, y);
   g.rotate(ang);
-  // quemadura alargada
-  g.fillStyle = rad(g, 0, 0, L * 1.2, [[0, 'rgba(20,10,4,.75)'], [0.6, 'rgba(20,10,4,.35)'], [1, 'rgba(20,10,4,0)']]);
-  g.save();
-  g.scale(1, 0.45);
-  g.fillRect(-L * 1.2, -L * 1.2, L * 2.4, L * 2.4);
-  g.restore();
-  // tajo (forma de hoja irregular)
-  g.beginPath();
-  g.moveTo(-L, 0);
-  for (let k = 1; k <= 6; k++) g.lineTo(-L + (k / 6) * 2 * L, -W * Math.sin((k / 6) * Math.PI) * (0.8 + rnd() * 0.4));
-  for (let k = 5; k >= 1; k--) g.lineTo(-L + (k / 6) * 2 * L, W * Math.sin((k / 6) * Math.PI) * (0.8 + rnd() * 0.4));
-  g.closePath();
-  g.fillStyle = '#0c0605';
-  g.fill();
+  // quemadura alargada, tajo y costillas de la estructura interna (fijos)
+  stamp(g, cr, 'wing0', 0, 0, 0.47, (g) => {
+    g.fillStyle = rad(g, 0, 0, L * 1.2, [[0, 'rgba(20,10,4,.75)'], [0.6, 'rgba(20,10,4,.35)'], [1, 'rgba(20,10,4,0)']]);
+    g.save();
+    g.scale(1, 0.45);
+    g.fillRect(-L * 1.2, -L * 1.2, L * 2.4, L * 2.4);
+    g.restore();
+    slit(g);
+    g.fillStyle = '#0c0605';
+    g.fill();
+    g.save();
+    g.clip();
+    for (let k = -3; k <= 3; k++) {
+      const rx = k * 0.1;
+      const gr = g.createLinearGradient(rx - 0.016, 0, rx + 0.016, 0);
+      gr.addColorStop(0, '#a8a29e');
+      gr.addColorStop(1, '#292524');
+      g.fillStyle = gr;
+      g.fillRect(rx - 0.016, -W, 0.032, W * 2);
+    }
+    g.restore();
+  });
+  // línea de combustible ardiendo a lo largo del tajo
+  slit(g);
   g.save();
   g.clip();
-  // costillas de la estructura interna
-  for (let k = -3; k <= 3; k++) {
-    const rx = k * 0.1;
-    const gr = g.createLinearGradient(rx - 0.016, 0, rx + 0.016, 0);
-    gr.addColorStop(0, '#a8a29e');
-    gr.addColorStop(1, '#292524');
-    g.fillStyle = gr;
-    g.fillRect(rx - 0.016, -W, 0.032, W * 2);
-  }
-  // línea de combustible ardiendo a lo largo del tajo
   const hot = 0.55 + 0.45 * Math.sin(t * 5 + i * 2);
   g.fillStyle = `rgba(249,115,22,${0.5 + hot * 0.4})`;
   g.fillRect(-L, -0.012, L * 2, 0.024);
@@ -2278,12 +2407,10 @@ function titanWing(g, x, y, i, c, t, cr) {
     g.fill();
   }
   g.globalCompositeOperation = 'source-over';
-  // tiras de blindaje dorado levantadas en ambos labios del tajo
-  for (const sgn of [-1, 1]) {
-    for (let k = 0; k < 2; k++) {
-      const px = (k ? 0.17 : -0.2) * (sgn > 0 ? 1 : -1) + (rnd() - 0.5) * 0.03;
+  // tiras de blindaje dorado levantadas en ambos labios del tajo (fijas, sobre el fuego)
+  stamp(g, cr, 'wing1', 0, 0, 0.3, (g) => {
+    for (const [sgn, px, len] of strips) {
       const py = sgn * W * 0.55;
-      const len = 0.06 + rnd() * 0.02;
       const hw = 0.05;
       // la tira se dobla HACIA FUERA del tajo (se ve su cara interior más oscura)
       g.beginPath();
@@ -2302,7 +2429,7 @@ function titanWing(g, x, y, i, c, t, cr) {
       g.lineWidth = 0.008;
       g.stroke();
     }
-  }
+  });
   // borde fundido del tajo
   g.strokeStyle = rgba('#fbbf24', 0.45 + 0.35 * hot);
   g.lineWidth = 0.014;
