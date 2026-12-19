@@ -161,7 +161,31 @@ export const SKINS = [
 export const getSkin = (id) => SKINS.find((s) => s.id === id) ?? SKINS[0];
 
 // Valor actual del jugador para una condición de desbloqueo
+// PROGRESO PARA DESBLOQUEAR: cuenta solo lo hecho desde el reinicio de desbloqueos (v4):
+// los totales restan lo que había en ese momento (save.lockBase) y las marcas usan las
+// conseguidas desde entonces (save.lockBest, ver noteRun). Así, tras bloquear todas las
+// unidades, ninguna vuelve a abrirse sola con las estadísticas viejas: hay que ganarlas.
+const BEST_KINDS = ['score', 'blitz', 'wave', 'caosWave', 'combo', 'chain'];
+const SUM_KINDS = ['expelled', 'absorbed', 'games', 'distance', 'bosses', 'dailyDays', 'clean', 'xp', 'achievements'];
 export function reqValue(kind, save) {
+  if (BEST_KINDS.includes(kind)) return save.lockBest?.[kind] ?? 0;
+  const raw = rawValue(kind, save);
+  return SUM_KINDS.includes(kind) ? Math.max(0, raw - (save.lockBase?.[kind] ?? 0)) : raw;
+}
+// Marcas de una partida terminada (main.js finalize), para el progreso de desbloqueo
+export function noteRun(save, mode, score, wave, combo) {
+  const b = save.lockBest;
+  const up = (k, v) => {
+    b[k] = Math.max(b[k] ?? 0, v);
+  };
+  if (mode === 'normal') up('score', score);
+  if (mode === 'blitz') up('blitz', score);
+  if (mode === 'chain') up('chain', score);
+  if (mode === 'caos') up('caosWave', wave);
+  up('wave', wave);
+  up('combo', combo);
+}
+function rawValue(kind, save) {
   const s = save.stats;
   switch (kind) {
     case 'score': return save.best.normal;
@@ -223,14 +247,16 @@ export function migrateUnlocks(save) {
   }
   save.skinsV2 = true;
 }
-// v3 (juego completo): las unidades guardadas antes (de pruebas o con los requisitos viejos)
-// se revisan UNA vez contra los requisitos actuales. Solo quedan desbloqueadas las que de
-// verdad los cumplen; el resto vuelve a bloquearse. Recon siempre está disponible.
+// Reinicio de desbloqueos (juego completo): todas bloqueadas salvo Recon, una sola vez.
 export function relockUnlocks(save) {
-  if (save.skinsV3) return false;
+  // v4: TODAS las unidades vuelven a bloquearse (solo Recon queda) y el progreso para
+  // desbloquearlas empieza de cero desde aquí. Una sola vez.
+  if (save.skinsV4) return false;
   save.skinsV2 = true;
-  save.unlocked = [];
-  refreshUnlocks(save);
   save.skinsV3 = true;
+  save.unlocked = [];
+  for (const k of SUM_KINDS) save.lockBase[k] = rawValue(k, save);
+  for (const k of BEST_KINDS) save.lockBest[k] = 0;
+  save.skinsV4 = true;
   return true;
 }

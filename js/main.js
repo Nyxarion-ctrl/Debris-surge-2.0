@@ -1,7 +1,7 @@
 // Arranque: conecta módulos, gestiona el ciclo de partida y corre el loop.
 import { BALANCE as B } from './config/balance.js';
 import { liveVoices } from './audio/mix.js';
-import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks, relockUnlocks } from './config/skins.js';
+import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks, relockUnlocks, noteRun } from './config/skins.js';
 import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
@@ -49,7 +49,7 @@ initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/
 
 const save = store.load();
 migrateUnlocks(save);
-relockUnlocks(save); // una vez: bloquea las unidades que no cumplen los requisitos actuales
+relockUnlocks(save); // una vez: bloquea todas las unidades salvo Recon (se vuelven a ganar)
 refreshUnlocks(save);
 store.save();
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -253,6 +253,7 @@ function finalize() {
     if (record) d.best = G.score;
     best = d.best;
   }
+  noteRun(save, G.mode, G.score, G.wave.n, G.combo.max); // marcas para desbloquear unidades
   const fresh = refreshUnlocks(save); // desbloqueos persistentes (sin duplicados)
   store.save();
   return {
