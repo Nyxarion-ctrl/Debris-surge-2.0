@@ -682,7 +682,14 @@ function meteorEffect(d) {
 
 // Celular: los proyectiles de una misma rotura se apartan entre sí al salir (no viajan
 // pegados en racimo). Solo los recién lanzados, en parejas cercanas: barato.
+// Tamaño visible de cada proyectil respecto a su radio de daño, por tipo y plataforma
+// (balance.js: vk / gv). Calibrado para que el trozo se vea claramente más pequeño que
+// la roca o el barril que lo suelta (≈ 0,4–0,6 de su radio), nunca menor que su área de daño.
+const pelVis = (p) => SH().vk?.[p.k] ?? SH().vis;
+const globVis = (p) => Math.max(1, G.ES) * (TH().gv?.[p.k] ?? TH().size * hzVis());
+
 function spread(list, vis) {
+  // vis(p): factor de tamaño visible de cada proyectil
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     if (a.t > 0.9) continue;
@@ -691,7 +698,7 @@ function spread(list, vis) {
       if (b.t > 0.9) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const m = (a.r + b.r) * vis * 1.35;
+      const m = (a.r * vis(a) + b.r * vis(b)) * 1.35;
       const d2 = dx * dx + dy * dy;
       if (d2 >= m * m || d2 === 0) continue;
       const d = Math.sqrt(d2);
@@ -773,7 +780,7 @@ function updateMeteorFx(dt) {
       }
     }
   }
-  if (G.touch) spread(PELLETS, SH().vis);
+  if (G.touch) spread(PELLETS, pelVis);
   if (PELLETS.length)
     for (let i = PELLETS.length - 1; i >= 0; i--) {
       const p = PELLETS[i];
@@ -829,11 +836,10 @@ function drawMeteorFx2(ctx, rt, lw) {
   }
   // perdigones: roca facetada con cráteres (o cristal tallado / lava con costra al rojo) que
   // gira, con estela afilada y halo. Diseño horneado (projfx.js): 3 imágenes por perdigón
-  const pv = SH().vis; // tamaño visible (el alcance de daño sigue siendo p.r)
   const M = WM;
   for (const p of PELLETS) {
     const fade = Math.min(1, (p.life - p.t) * 3, p.t * 12 + 0.2);
-    const pr = p.r * pv;
+    const pr = p.r * pelVis(p); // tamaño visible (el alcance de daño sigue siendo p.r)
     const hot = p.k === 'lava' || p.k === 'crystal';
     const harm = p.k !== 'lobe';
     const sp = Math.hypot(p.vx, p.vy);
@@ -899,7 +905,7 @@ const TOX_ACT = 0.38;
 // a la vista y contacto algo más permisivo
 // PC: las ondas del RTG (bomba con púas) llegan hasta 0,14 (antes 0,2: más que el ancho del
 // anillo, imposible de esquivar)
-const TH_DESK = { acid: 1, wave: 0.2, waveR: 0.14, hit: 1, size: 1 };
+const TH_DESK = { acid: 1, wave: 0.2, waveR: 0.14, hit: 1, size: 1, gv: { acid: 1.2, sludge: 0.84 } };
 const TH = () => (G.touch ? B.touch.hazard : TH_DESK);
 const CAP = { zones: 10, globs: 60, pellets: 40, soot: 4 };
 const TOX_SP = {
@@ -1086,7 +1092,7 @@ function updateToxic(dt) {
       impactFx(p.x, p.y, p.vx, p.vy, p.k, true);
     }
   }
-  if (G.touch) spread(GLOBS, TH().size * hzVis());
+  if (G.touch) spread(GLOBS, globVis);
   if (GLOBS.length)
     for (let i = GLOBS.length - 1; i >= 0; i--) {
       const p = GLOBS[i];
@@ -1267,12 +1273,11 @@ function drawToxicHazards(ctx, rt, lw) {
       ctx.stroke();
     }
   }
-  const gk = Math.max(1, G.ES) * TH().size * hzVis(); // tamaño visible de las gotas según la pantalla
   const M = WM;
   for (const p of GLOBS) {
     const fade = Math.min(1, (p.life - p.t) * 3, p.t * 12 + 0.2);
     const acid = p.k === 'acid';
-    const gr = p.r * gk;
+    const gr = p.r * globVis(p); // tamaño visible de la gota según tipo y pantalla
     const sp = Math.hypot(p.vx, p.vy);
     const ang = Math.atan2(p.vy, p.vx);
     // estela afilada y halo ceñido
