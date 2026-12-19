@@ -21,7 +21,7 @@ const DEFAULTS = {
   skinsV3: false, // revisión única de desbloqueos con los requisitos del juego completo
   skinsV4: false, // reinicio único: todas las unidades bloqueadas salvo Recon
   // progreso de desbloqueo desde ese reinicio (config/skins.js · reqValue)
-  lockBase: { expelled: 0, absorbed: 0, games: 0, distance: 0, bosses: 0, dailyDays: 0, clean: 0, xp: 0, achievements: 0 },
+  lockBase: { expelled: 0, absorbed: 0, games: 0, distance: 0, bosses: 0, dailyDays: 0, clean: 0, xp: 0, achievements: 0, abilities: 0, hulk: 0 },
   lockBest: { score: 0, blitz: 0, wave: 0, caosWave: 0, combo: 0, chain: 0 },
   ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
   mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)

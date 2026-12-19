@@ -244,6 +244,8 @@ export default {
   'req.games': 'Jogue {n} partidas',
   'req.distance': 'Percorra {n} km de órbita',
   'req.skins': 'Desbloqueie as outras {n} unidades',
+  'req.abilities': 'Use a habilidade especial {n} vezes',
+  'req.hulk': 'Quebre ou expulse {n} cascos pesados',
   'req.chain': 'Faça {n} pts em Reação em cadeia',
   'req.bosses': 'Derrote ondas chefe ({n} no total)',
   'req.dailyDays': 'Jogue o Sinal do dia em {n} dias diferentes',

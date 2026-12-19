@@ -244,6 +244,8 @@ export default {
   'req.games': '{n}回プレイ',
   'req.distance': '軌道を{n} km移動',
   'req.skins': '他の{n}ユニットを解放',
+  'req.abilities': '特殊能力を{n}回使う',
+  'req.hulk': '重い残骸を{n}個破壊または排出',
   'req.chain': 'チェインリアクションで{n}点獲得',
   'req.bosses': 'ボスウェーブを合計{n}回撃破',
   'req.dailyDays': 'デイリーシグナルを{n}日プレイ',

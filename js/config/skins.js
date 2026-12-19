@@ -29,19 +29,22 @@ export const RARITY = {
   mythic: { color: '#f43f5e', rank: 4 },
 };
 
-// DESBLOQUEO (juego completo, 5 modos): cada unidad pide algo de su propio estilo y la
-// progresión acompaña al jugador. Raras: lo básico de Normal en las primeras partidas.
-// Épicas: probar lo nuevo (Señal del día, primer jefe, Reacción en cadena). Legendarias:
-// dominar Blitz y Caos y tener ya rango de piloto. Mítica: casi todo el juego.
-//   nova     oleada 6
-//   phantom  6 000 pts en Normal y 5 partidas
-//   aurora   400 expulsiones y 3 órbitas limpias
-//   chrono   Señal del día en 3 días distintos y 60 000 km (nave del tiempo)
-//   warden   3 000 absorciones y un jefe derrotado (el guardián)
-//   volt     4 000 pts en Reacción en cadena y combo x30 (descargas en cadena)
-//   quantum  10 000 pts en Blitz y 2 200 XP de piloto (rango Piloto veterano)
-//   titan    oleada 10 en Caos (su jefe) y 3 jefes derrotados
-//   seraph   las otras 9 unidades, 75 logros y 80 partidas
+// DESBLOQUEO (juego completo, 5 modos). Todo cuenta desde el reinicio de desbloqueos
+// (reqValue). Cada unidad se gana haciendo lo que ELLA hace mejor, y la dificultad sube con
+// la rareza (los números se cruzan con los logros: raras ≈ plata, épicas ≈ oro, legendarias
+// ≈ órbita):
+//   nova     colector solar (campo +18 %, plasma que quema): 1 500 absorciones y oleada 8
+//   phantom  caza furtivo rápido: 12 000 pts en Normal y 10 partidas
+//   aurora   cristal que contiene y ordena la órbita: 1 500 expulsiones y 10 órbitas limpias
+//   chrono   estación-reloj (estasis del tiempo): Señal del día en 5 días y 150 000 km
+//   warden   matriarca del enjambre (drones guardianes): 3 jefes y 6 000 absorciones
+//   volt     interceptor de tormenta (EMP que salta en cadena): 8 000 pts en Reacción en
+//            cadena y combo x50
+//   quantum  núcleo de vacío (singularidad): 15 000 pts en Blitz, 150 habilidades y 4 000 XP
+//            de piloto (rango Teniente)
+//   titan    crucero pesado (andanada de misiles, empuje +32 %): oleada 12 en Caos, 6 jefes y
+//            10 cascos pesados rotos o expulsados
+//   seraph   la que solo responde a quien domina todo: las otras 9, 100 logros y 150 partidas
 // Orden del hangar: por rareza y, dentro de cada rareza, de menor a mayor poder (medido en
 // partida: piezas despejadas y puntos con la habilidad y con la carga).
 export const SKINS = [
@@ -65,7 +68,7 @@ export const SKINS = [
     charge: 0.9,
     ability: { id: 'plasma', dur: 5, radius: 0.15, burn: 0.18 },
     death: 'solarflare', voice: 'nova', trail: 'flare',
-    req: [{ kind: 'wave', n: 6 }],
+    req: [{ kind: 'absorbed', n: 1500 }, { kind: 'wave', n: 8 }],
   },
   {
     id: 'phantom', name: 'Phantom Wraith', cls: 'ship', rarity: 'rare', model: 'phantom',
@@ -77,7 +80,7 @@ export const SKINS = [
     charge: 0.95,
     ability: { id: 'phase', dur: 4.5, radius: 0.055 },
     death: 'glitch', voice: 'phantom', trail: 'contrail',
-    req: [{ kind: 'score', n: 6000 }, { kind: 'games', n: 5 }],
+    req: [{ kind: 'score', n: 12000 }, { kind: 'games', n: 10 }],
   },
   {
     id: 'aurora', name: 'Aurora Prism', cls: 'entity', rarity: 'rare', model: 'aurora',
@@ -88,7 +91,7 @@ export const SKINS = [
     charge: 0.92,
     ability: { id: 'contain', dur: 4, radius: 0.3 },
     death: 'shatter', voice: 'aurora', trail: 'prism',
-    req: [{ kind: 'expelled', n: 400 }, { kind: 'clean', n: 3 }],
+    req: [{ kind: 'expelled', n: 1500 }, { kind: 'clean', n: 10 }],
   },
   {
     id: 'chrono', name: 'Chrono Bastion', cls: 'satellite', rarity: 'epic', model: 'chrono',
@@ -99,7 +102,7 @@ export const SKINS = [
     charge: 0.84,
     ability: { id: 'stasis', dur: 5, radius: 0.32, time: 0.45 },
     death: 'rewind', voice: 'chrono', trail: 'ticks',
-    req: [{ kind: 'dailyDays', n: 3 }, { kind: 'distance', n: 60000 }],
+    req: [{ kind: 'dailyDays', n: 5 }, { kind: 'distance', n: 150000 }],
   },
   {
     id: 'warden', name: 'Swarm Matriarch', cls: 'drone', rarity: 'epic', model: 'warden',
@@ -110,7 +113,7 @@ export const SKINS = [
     charge: 0.82,
     ability: { id: 'drones', dur: 7, count: 6, speed: 1.15, range: 0.65 },
     death: 'scatter', voice: 'warden', trail: 'hive',
-    req: [{ kind: 'absorbed', n: 3000 }, { kind: 'bosses', n: 1 }],
+    req: [{ kind: 'bosses', n: 3 }, { kind: 'absorbed', n: 6000 }],
   },
   {
     id: 'volt', name: 'Arc Tempest', cls: 'ship', rarity: 'epic', model: 'volt',
@@ -121,7 +124,7 @@ export const SKINS = [
     charge: 0.88,
     ability: { id: 'emp', dur: 1.1, radius: 0.5, targets: 8, hop: 0.085 },
     death: 'overload', voice: 'volt', trail: 'storm',
-    req: [{ kind: 'chain', n: 4000 }, { kind: 'combo', n: 30 }],
+    req: [{ kind: 'chain', n: 8000 }, { kind: 'combo', n: 50 }],
   },
   {
     id: 'quantum', name: 'Quantum Void', cls: 'entity', rarity: 'legendary', model: 'quantum',
@@ -132,7 +135,7 @@ export const SKINS = [
     charge: 0.75,
     ability: { id: 'singularity', dur: 3.5, radius: 0.5, pull: 2.6, eat: 0.05 },
     death: 'collapse', voice: 'quantum', trail: 'warp',
-    req: [{ kind: 'blitz', n: 10000 }, { kind: 'xp', n: 2200 }],
+    req: [{ kind: 'blitz', n: 15000 }, { kind: 'abilities', n: 150 }, { kind: 'xp', n: 4000 }],
   },
   {
     id: 'titan', name: 'Golden Titan', cls: 'ship', rarity: 'legendary', model: 'titan',
@@ -143,7 +146,7 @@ export const SKINS = [
     charge: 0.8,
     ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.9, life: 1.6, blast: 0.075, force: 0.85 },
     death: 'reactor', voice: 'titan', trail: 'exhaust',
-    req: [{ kind: 'caosWave', n: 10 }, { kind: 'bosses', n: 3 }],
+    req: [{ kind: 'caosWave', n: 12 }, { kind: 'bosses', n: 6 }, { kind: 'hulk', n: 10 }],
   },
   {
     id: 'seraph', name: 'Seraph Ascendant', cls: 'entity', rarity: 'mythic', model: 'seraph',
@@ -154,7 +157,7 @@ export const SKINS = [
     charge: 0.7,
     ability: { id: 'constellation', dur: 6.5, nodes: 7, ring: 0.26, spin: 0.42, rise: 0.6, lift: 1.05 },
     death: 'ascend', voice: 'seraph', trail: 'feathers',
-    req: [{ kind: 'skins', n: 9 }, { kind: 'achievements', n: 75 }, { kind: 'games', n: 80 }],
+    req: [{ kind: 'skins', n: 9 }, { kind: 'achievements', n: 100 }, { kind: 'games', n: 150 }],
   },
 ];
 
@@ -166,7 +169,7 @@ export const getSkin = (id) => SKINS.find((s) => s.id === id) ?? SKINS[0];
 // conseguidas desde entonces (save.lockBest, ver noteRun). Así, tras bloquear todas las
 // unidades, ninguna vuelve a abrirse sola con las estadísticas viejas: hay que ganarlas.
 const BEST_KINDS = ['score', 'blitz', 'wave', 'caosWave', 'combo', 'chain'];
-const SUM_KINDS = ['expelled', 'absorbed', 'games', 'distance', 'bosses', 'dailyDays', 'clean', 'xp', 'achievements'];
+const SUM_KINDS = ['expelled', 'absorbed', 'games', 'distance', 'bosses', 'dailyDays', 'clean', 'xp', 'achievements', 'abilities', 'hulk'];
 export function reqValue(kind, save) {
   if (BEST_KINDS.includes(kind)) return save.lockBest?.[kind] ?? 0;
   const raw = rawValue(kind, save);
@@ -204,6 +207,8 @@ function rawValue(kind, save) {
     case 'clean': return save.ach?.s?.clean ?? 0;
     case 'xp': return save.mis?.xp ?? 0;
     case 'achievements': return save.ach?.done?.length ?? 0;
+    case 'abilities': return save.ach?.s?.abilities ?? 0;
+    case 'hulk': return save.ach?.s?.hulk ?? 0;
     // Unidades ganadas sin contar las que piden esta misma condición (la propia Seraph)
     case 'skins': return SKINS.filter((k) => !k.req?.some((r) => r.kind === 'skins') && (!k.req || save.unlocked.includes(k.id))).length;
     default: return 0;

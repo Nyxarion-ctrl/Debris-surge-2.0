@@ -244,6 +244,8 @@ export default {
   'req.games': 'Play {n} games',
   'req.distance': 'Travel {n} km of orbit',
   'req.skins': 'Unlock the other {n} units',
+  'req.abilities': 'Use your special ability {n} times',
+  'req.hulk': 'Break or expel {n} heavy hulks',
   'req.chain': 'Score {n} pts in Chain Reaction',
   'req.bosses': 'Defeat boss waves ({n} in total)',
   'req.dailyDays': 'Play the Daily Signal on {n} different days',
