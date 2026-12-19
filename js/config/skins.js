@@ -223,3 +223,14 @@ export function migrateUnlocks(save) {
   }
   save.skinsV2 = true;
 }
+// v3 (juego completo): las unidades guardadas antes (de pruebas o con los requisitos viejos)
+// se revisan UNA vez contra los requisitos actuales. Solo quedan desbloqueadas las que de
+// verdad los cumplen; el resto vuelve a bloquearse. Recon siempre está disponible.
+export function relockUnlocks(save) {
+  if (save.skinsV3) return false;
+  save.skinsV2 = true;
+  save.unlocked = [];
+  refreshUnlocks(save);
+  save.skinsV3 = true;
+  return true;
+}

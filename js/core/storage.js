@@ -18,6 +18,7 @@ const DEFAULTS = {
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
   unlocked: [], // unidades del hangar ganadas (persistente)
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
+  skinsV3: false, // revisión única de desbloqueos con los requisitos del juego completo
   ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
   mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
   // perfil: indicativo, fecha de alta, título mostrado (índice de rango; -1 = el actual) y
