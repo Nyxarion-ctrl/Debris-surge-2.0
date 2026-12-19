@@ -153,7 +153,102 @@ export function updateParticles(dt) {
 
 // Esquirla con volumen: cara clara hacia la luz (arriba-izquierda), cara oscura en sombra,
 // arista iluminada y volteo 3D (se aplana al girar y destella cuando se encara a la luz)
+// ─── ESQUIRLAS HORNEADAS ─────────────────────────────────────────────────────────────
+// Cada esquirla era un polígono trazado tres veces por fotograma (relleno, sombra y borde:
+// ~30 llamadas). Su forma en pantalla es SIEMPRE la de su figura unidad estirada, girada y
+// aplastada (el «volteo»): una transformación afín. Así que la figura con su relleno, su
+// mitad en sombra (o con brillo) y su borde se dibuja UNA vez por figura y color, y cada
+// esquirla se pega con su matriz: 2 llamadas (setTransform + drawImage). Misma geometría.
+const SK = 40; // px del dibujo por unidad de la figura (las esquirlas miden 4–12 px)
+const shardTex = new Map();
+function shardSprite(shape, color, mode) {
+  // mode: 0 cara en sombra · 1 cara iluminada · 2 plana (Ligera) · 3 brillante (solo relleno)
+  let byShape = shardTex.get(shape);
+  if (!byShape) shardTex.set(shape, (byShape = new Map()));
+  const key = color + mode;
+  let t = byShape.get(key);
+  if (t) return t;
+  let x0 = 0;
+  let y0 = 0;
+  let x1 = 0;
+  let y1 = 0;
+  for (let i = 0; i < shape.length; i += 2) {
+    x0 = Math.min(x0, shape[i]);
+    x1 = Math.max(x1, shape[i]);
+    y0 = Math.min(y0, shape[i + 1]);
+    y1 = Math.max(y1, shape[i + 1]);
+  }
+  const pad = 0.12;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil((x1 - x0 + pad * 2) * SK);
+  c.height = Math.ceil((y1 - y0 + pad * 2) * SK);
+  const g = c.getContext('2d');
+  g.setTransform(SK, 0, 0, SK, (pad - x0) * SK, (pad - y0) * SK);
+  const path = (n = shape.length / 2) => {
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const j = (i * 2) % shape.length;
+      if (i) g.lineTo(shape[j], shape[j + 1]);
+      else g.moveTo(shape[j], shape[j + 1]);
+    }
+    g.closePath();
+  };
+  path();
+  g.fillStyle = color;
+  g.fill();
+  if (mode < 2) {
+    // sombra en la mitad opuesta a la luz (o brillo si está encarada), y borde oscuro
+    g.fillStyle = mode ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.32)';
+    path(Math.floor(shape.length / 4) + 1);
+    g.fill();
+    path();
+    g.strokeStyle = 'rgba(0,0,0,.35)';
+    g.lineWidth = 0.1;
+    g.stroke();
+  }
+  t = { c, ox: x0 - pad, oy: y0 - pad, w: c.width / SK, h: c.height / SK };
+  byShape.set(key, t);
+  return t;
+}
+let MT = null; // transformación del mundo durante drawParticles
+
 function drawShard(ctx, p) {
+  if (!G?.touch) return drawShardPC(ctx, p); // PC: dibujo original sin cambios
+  const k = p.life / p.max;
+  const s = p.size * (0.55 + 0.45 * k);
+  const flip = Math.cos(p.fl);
+  const sy = 0.3 + 0.7 * Math.abs(flip);
+  const c = Math.cos(p.rot);
+  const n = Math.sin(p.rot);
+  ctx.globalAlpha = Math.min(1, k * 1.6);
+  const t = shardSprite(p.shape, p.color, p.glow ? 3 : fxMul < 1 ? 2 : flip > 0 ? 1 : 0);
+  // matriz de la esquirla (figura unidad → mundo) compuesta con la del mundo
+  const a = c * s;
+  const b = n * s;
+  const cc = -n * s * sy;
+  const d = c * s * sy;
+  const M = MT;
+  ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, M.a * cc + M.c * d, M.b * cc + M.d * d, M.a * p.x + M.c * p.y + M.e, M.b * p.x + M.d * p.y + M.f);
+  ctx.drawImage(t.c, t.ox, t.oy, t.w, t.h);
+  ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+  if (p.glow) {
+    // núcleo caliente/brillante
+    const g = s * 0.9;
+    ctx.drawImage(glowDot('#ffffff'), p.x - g * 0.5, p.y - g * 0.5, g, g);
+    return;
+  }
+  if (fxMul < 1) return; // calidad Ligera: esquirla plana (sin sombra ni destello)
+  // destello breve cuando la cara se encara a la luz
+  if (flip > 0.9) {
+    const g = s * 0.8 * (flip - 0.9) * 10;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(glowDot('#ffffff'), p.x - g, p.y - g, g * 2, g * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+// Versión de PC: el dibujo original, intacto (la optimización es solo para celular)
+function drawShardPC(ctx, p) {
   const k = p.life / p.max;
   const s = p.size * (0.55 + 0.45 * k);
   const flip = Math.cos(p.fl);
@@ -339,6 +434,24 @@ function bake(img, poly, cut, pxU, hot) {
 }
 
 function drawChunks(ctx) {
+  if (!G?.touch) return drawChunksPC(ctx); // PC: dibujo original sin cambios
+  for (const c of chunks) {
+    const k = c.life / c.max;
+    const sc = c.r * (0.7 + 0.3 * Math.min(1, k * 2));
+    const t = c.tex;
+    ctx.globalAlpha = Math.min(1, k * 2.5);
+    // trasladar · girar · escalar en una sola matriz (2 llamadas en vez de 6)
+    const M = MT;
+    const a = Math.cos(c.rot) * sc;
+    const b = Math.sin(c.rot) * sc;
+    ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, -M.a * b + M.c * a, -M.b * b + M.d * a, M.a * c.x + M.c * c.y + M.e, M.b * c.x + M.d * c.y + M.f);
+    ctx.drawImage(t, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
+  }
+  ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
+}
+
+// Versión de PC: el dibujo original, intacto (la optimización es solo para celular)
+function drawChunksPC(ctx) {
   for (const c of chunks) {
     const k = c.life / c.max;
     const sc = c.r * (0.7 + 0.3 * Math.min(1, k * 2));
@@ -365,6 +478,7 @@ export function clearParticles() {
 
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
+  if (G?.touch && (shards.length || chunks.length)) MT = ctx.getTransform(); // una vez por fotograma (celular)
   // Nubes de gas/polvo (mezcla normal) y esquirlas sólidas
   for (const c of clouds) {
     const k = c.life / c.max;

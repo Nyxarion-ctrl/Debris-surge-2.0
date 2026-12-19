@@ -775,6 +775,12 @@ function drawMeteorFx2(ctx, rt, lw) {
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
+    if (G.touch) {
+      // celular: cuerpo horneado (polígono con su degradado y su borde claro): 2 llamadas en vez de ~20
+      placeUnit(ctx, p.x, p.y, p.rot, pr, pr, pelletSprite(p.k, harm));
+      continue;
+    }
+    // PC: dibujo original sin cambios
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
@@ -798,6 +804,7 @@ function drawMeteorFx2(ctx, rt, lw) {
     }
     ctx.restore();
   }
+  if (G.touch && PELLETS.length) ctx.setTransform(WM.a, WM.b, WM.c, WM.d, WM.e, WM.f);
   // escarcha sobre las piezas congeladas
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = '#f0f9ff';
@@ -1211,19 +1218,34 @@ function drawToxicHazards(ctx, rt, lw) {
     ctx.drawImage(glowDot(acid ? '#a3e635' : '#65a30d'), p.x - g, p.y - g, g * 2, g * 2);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
-    ctx.fillStyle = acid ? '#d9f99d' : '#3f5a12';
-    ctx.beginPath();
     const w = acid ? 1 : 1 + 0.12 * Math.sin(rt * 5 + p.ph);
-    ctx.ellipse(p.x, p.y, p.r * gk * w, (p.r * gk) / w, rt + (p.ph ?? 0), 0, TAU);
-    ctx.fill();
-    if (!acid) {
-      ctx.fillStyle = 'rgba(190,220,110,.75)';
+    if (!G.touch) {
+      // PC: dibujo original sin cambios
+      ctx.fillStyle = acid ? '#d9f99d' : '#3f5a12';
       ctx.beginPath();
-      ctx.arc(p.x - p.r * gk * 0.3, p.y - p.r * gk * 0.3, p.r * gk * 0.32, 0, TAU);
+      ctx.ellipse(p.x, p.y, p.r * gk * w, (p.r * gk) / w, rt + (p.ph ?? 0), 0, TAU);
       ctx.fill();
+      if (!acid) {
+        ctx.fillStyle = 'rgba(190,220,110,.75)';
+        ctx.beginPath();
+        ctx.arc(p.x - p.r * gk * 0.3, p.y - p.r * gk * 0.3, p.r * gk * 0.32, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      continue;
+    }
+    const gr = p.r * gk;
+    // celular: gota horneada y estirada/girada como antes (el lodo «respira»); el brillo del lodo va
+    // aparte, sin girar, en su sitio de siempre (arriba a la izquierda)
+    placeUnit(ctx, p.x, p.y, rt + (p.ph ?? 0), gr * w, gr / w, globSprite(acid));
+    if (!acid) {
+      ctx.setTransform(WM.a, WM.b, WM.c, WM.d, WM.e, WM.f);
+      const hr = gr * 0.32;
+      ctx.drawImage(globSprite(2).c, p.x - gr * 0.3 - hr, p.y - gr * 0.3 - hr, hr * 2, hr * 2);
     }
     ctx.globalCompositeOperation = 'lighter';
   }
+  if (G.touch && GLOBS.length) ctx.setTransform(WM.a, WM.b, WM.c, WM.d, WM.e, WM.f);
   // nave congelada: escarcha alrededor mientras dura el frío
   const sat = G.sat;
   if (sat.frz > 0 && G.phase === 'playing') {
@@ -1289,8 +1311,72 @@ const mote = (x, y, q, a) => {
   return MT;
 };
 
+// ─── CUERPOS HORNEADOS (perdigones de meteoro y gotas tóxicas) ────────────────────────
+// Se dibujaban trazo a trazo en cada fotograma (polígono, degradado nuevo, borde: ~20
+// llamadas cada uno). Ahora cada forma se dibuja una vez a tamaño unidad y se coloca con
+// su matriz (girar y estirar es una transformación afín: la misma figura exacta).
+const UK = 48; // px por unidad de radio
+const BODY = new Map();
+function bodyCanvas(key, R, paint) {
+  let t = BODY.get(key);
+  if (t) return t;
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(R * 2 * UK);
+  const g = c.getContext('2d');
+  g.setTransform(UK, 0, 0, UK, R * UK, R * UK);
+  paint(g);
+  t = { c, R };
+  BODY.set(key, t);
+  return t;
+}
+function pelletSprite(k, harm) {
+  return bodyCanvas(`p${k}${harm ? 1 : 0}`, 1.35, (g) => {
+    const [cl, cd] = PEL[k];
+    g.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      const rr = k === 'crystal' ? (i % 2 ? 0.55 : 1.15) : 0.85 + 0.15 * Math.sin(i * 2.7);
+      g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g.closePath();
+    const gr = g.createRadialGradient(-0.35, -0.35, 0, 0, 0, 1.1);
+    gr.addColorStop(0, cl);
+    gr.addColorStop(1, cd);
+    g.fillStyle = gr;
+    g.fill();
+    if (harm) {
+      g.strokeStyle = 'rgba(255,237,213,.75)';
+      g.lineWidth = 0.18;
+      g.stroke();
+    }
+  });
+}
+function globSprite(kind) {
+  // 1: ácido · 0: lodo · 2: brillo del lodo
+  return bodyCanvas(`g${kind}`, 1.02, (g) => {
+    g.fillStyle = kind === 1 ? '#d9f99d' : kind === 0 ? '#3f5a12' : 'rgba(190,220,110,.75)';
+    g.beginPath();
+    g.arc(0, 0, 1, 0, TAU);
+    g.fill();
+  });
+}
+let WM = null; // transformación del mundo (una vez por fotograma)
+// Coloca una forma unidad en (x, y), girada `rot` y escalada (sx, sy) en sus propios ejes
+function placeUnit(ctx, x, y, rot, sx, sy, t) {
+  const c = Math.cos(rot);
+  const n = Math.sin(rot);
+  const a = c * sx;
+  const b = n * sx;
+  const cc = -n * sy;
+  const d = c * sy;
+  const M = WM;
+  ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, M.a * cc + M.c * d, M.b * cc + M.d * d, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
+  ctx.drawImage(t.c, -t.R, -t.R, t.R * 2, t.R * 2);
+}
+
 export function drawHazardFx(ctx, rt, lw) {
   if (!G) return;
+  if (G.touch && (PELLETS.length || GLOBS.length)) WM = ctx.getTransform(); // solo celular
   ctx.globalCompositeOperation = 'lighter';
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing' || !d.type) continue;
