@@ -115,7 +115,7 @@ export const BALANCE = Object.freeze({
     // wave: velocidad de las ondas del RTG · waveR: radio máximo (pantalla pequeña: menos)
     // ondas del RTG (bomba con púas): llegan hasta 0,1 (antes 0,15: casi todo el ancho del
     // anillo en una pantalla chica) y algo más lentas para verlas venir
-    hazard: { acid: 0.85, wave: 0.14, waveR: 0.1, hit: 0.85, size: 1.25 },
+    hazard: { acid: 0.85, wave: 0.14, waveR: 0.1, hit: 0.85, size: 1.25, fan: 1.45, reach: 1.3 }, // fan/reach: gotas más repartidas y con más alcance
   },
   desk: { reach: { meteor: 2.8, other: 2.4 } },
 
@@ -134,7 +134,9 @@ export const BALANCE = Object.freeze({
     // y mucho más grandes, para verlos en una pantalla chica. `life` sube lo justo para que
     // el alcance (velocidad × duración) quede igual: PC ≈ 0,72 · táctil ≈ 0,52.
     desk: { speed: 0.6, life: 1.2, size: 1.15, vis: 1.45, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
-    touch: { speed: 0.36, life: 1.45, size: 1.3, vis: 2.1, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+    // celular: más alcance (≈ +40 %, sin llegar a la velocidad de PC) y abanico más abierto
+    // (fan) con velocidades escalonadas para que no salgan pegados en racimo
+    touch: { speed: 0.46, life: 1.8, size: 1.3, vis: 2.1, fan: 1.7, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
   },
 
   limits: {
