@@ -182,7 +182,7 @@ function updateHazardFx0(dt) {
     p.life -= dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (G.phase === 'playing' && Math.hypot(p.x - s.x, p.y - s.y) < sr + 0.004) {
+    if (G.phase === 'playing' && Math.hypot(p.x - s.x, p.y - s.y) < sr + 0.004 * SH().size) {
       p.life = 0;
       burst(p.x, p.y, '#fde68a', 5, 0.2, 0.005, 0.3);
       damage(G, s.x, s.y);
@@ -574,7 +574,7 @@ function meteorEffect(d) {
     for (let i = 0; i < n; i++) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread : 0) + rand(-0.05, 0.05);
       const sp = v * rand(0.85, 1.15);
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * Math.max(1, G.ES), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra, life });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * Math.max(1, G.ES) * (harm ? S.size : 1), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), ...extra, life });
     }
   };
   switch (id) {
@@ -751,24 +751,27 @@ function drawMeteorFx2(ctx, rt, lw) {
     });
   }
   // perdigones: roca sombreada (o cristal / lava incandescente) que gira, con estela
-  const pv = hzVis(); // tamaño visible (el alcance de daño sigue siendo p.r)
+  const pv = SH().vis; // tamaño visible (el alcance de daño sigue siendo p.r)
   for (const p of PELLETS) {
     const fade = Math.min(1, (p.life - p.t) * 3);
     const [cl, cd] = PEL[p.k];
     const pr = p.r * pv;
     const hot = p.k === 'lava' || p.k === 'crystal';
+    const harm = p.k !== 'lobe';
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = fade * (hot ? 0.6 : 0.25);
+    // estela más larga (se ve hacia dónde va) y halo de peligro en todos los que dañan
+    ctx.globalAlpha = fade * (hot ? 0.6 : 0.4);
     ctx.strokeStyle = cd;
     ctx.lineWidth = pr * 1.1;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(p.x - p.vx * 0.1, p.y - p.vy * 0.1);
+    ctx.moveTo(p.x - p.vx * 0.26, p.y - p.vy * 0.26); // más lentos: estela algo más larga
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
-    if (hot) {
-      const g = pr * 3;
-      ctx.drawImage(glowDot(cd), p.x - g, p.y - g, g * 2, g * 2);
+    if (hot || harm) {
+      const g = pr * (hot ? 3 : 2.4);
+      ctx.globalAlpha = fade * (hot ? 1 : G.touch ? 0.8 : 0.6); // halo de peligro: más fuerte en táctil
+      ctx.drawImage(glowDot(hot ? cd : '#fca5a5'), p.x - g, p.y - g, g * 2, g * 2);
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
@@ -787,6 +790,12 @@ function drawMeteorFx2(ctx, rt, lw) {
     gr.addColorStop(1, cd);
     ctx.fillStyle = gr;
     ctx.fill();
+    if (harm) {
+      // borde claro: se recorta contra el fondo oscuro
+      ctx.strokeStyle = 'rgba(255,237,213,.75)';
+      ctx.lineWidth = pr * 0.18;
+      ctx.stroke();
+    }
     ctx.restore();
   }
   // escarcha sobre las piezas congeladas
@@ -822,7 +831,10 @@ const TOX_ACT = 0.38;
 // En pantallas táctiles los peligros de los tóxicos son más legibles y esquivables
 // (balance.touch.hazard): nanitos más lentos, ácido y ondas más lentos, gotas más grandes
 // a la vista y contacto algo más permisivo
-const TH = () => (G.touch ? B.touch.hazard : { acid: 1, wave: 0.3, hit: 1, size: 1 });
+// PC: las ondas del RTG (bomba con púas) llegan hasta 0,14 (antes 0,2: más que el ancho del
+// anillo, imposible de esquivar)
+const TH_DESK = { acid: 1, wave: 0.2, waveR: 0.14, hit: 1, size: 1 };
+const TH = () => (G.touch ? B.touch.hazard : TH_DESK);
 const CAP = { zones: 10, globs: 60, pellets: 40, soot: 4 };
 const TOX_SP = {
   t_biobag: { col: '#a3b13a', swell: 0.18 },
@@ -920,9 +932,11 @@ function toxicRelease(s) {
       break;
     case 't_rtg': {
       // dos ondas de radiación que se expanden: hay que esquivar el frente
+      // cada onda crece hasta su radio máximo (TH().waveR) y se apaga ahí
       const w = { hit: false };
-      ZONES.push({ k: 'wave', x: s.x, y: s.y, vx: 0, vy: 0, r: 0.01, t: 0, life: 1.15, w, col: '#fbbf24' });
-      ZONES.push({ k: 'wave', x: s.x, y: s.y, vx: 0, vy: 0, r: 0.01, t: -0.4, life: 1.15, w, col: '#f59e0b' });
+      const wl = (TH().waveR - 0.01) / TH().wave;
+      ZONES.push({ k: 'wave', x: s.x, y: s.y, vx: 0, vy: 0, r: 0.01, t: 0, life: wl, w, col: '#fbbf24' });
+      ZONES.push({ k: 'wave', x: s.x, y: s.y, vx: 0, vy: 0, r: 0.01, t: -0.35, life: wl, w, col: '#f59e0b' });
       burst(s.x, s.y, '#fef3c7', 1, 0.001, 0.05, 0.15);
       break;
     }
@@ -949,7 +963,7 @@ function updateToxic(dt) {
     z.y += z.vy * dt;
     const dist = Math.hypot(sat.x - z.x, sat.y - z.y);
     if (z.k === 'wave') {
-      z.r = 0.01 + z.t * TH().wave;
+      z.r = Math.min(TH().waveR, 0.01 + z.t * TH().wave);
       const band = 0.011 + sr * 0.6;
       if (live && !z.w.hit && z.t > 0.05 && Math.abs(dist - z.r) < band) {
         z.w.hit = true;
@@ -1082,6 +1096,15 @@ function drawToxicHazards(ctx, rt, lw) {
     if (z.t < 0) continue;
     const fade = Math.min(1, z.t * 4) * Math.min(1, (z.life - z.t) * 2.5);
     if (z.k === 'wave') {
+      // alcance máximo marcado desde el principio (línea tenue): se ve hasta dónde llega
+      if (z.t > 0) {
+        ctx.strokeStyle = z.col;
+        ctx.globalAlpha = 0.22 * fade * (1 - z.t / z.life);
+        ctx.lineWidth = lw * 1.2;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, TH().waveR, 0, TAU);
+        ctx.stroke();
+      }
       const a = (1 - z.t / z.life) * fade;
       ctx.strokeStyle = z.col;
       ctx.globalAlpha = a * 0.9;
@@ -1286,16 +1309,18 @@ export function drawHazardFx(ctx, rt, lw) {
   ctx.globalCompositeOperation = 'lighter';
   // esquirlas peligrosas: púa incandescente con estela
   ctx.lineCap = 'round';
+  const sv = SH().vis; // mismo tamaño visible que los perdigones (táctil 2,1 · PC 1,45)
   for (const p of SHARDS) {
     const f = Math.min(1, p.life * 2);
     ctx.globalAlpha = f;
     ctx.strokeStyle = '#fde68a';
-    ctx.lineWidth = lw * 1.6;
+    ctx.lineWidth = lw * 1.6 * sv;
     ctx.beginPath();
-    ctx.moveTo(p.x - p.vx * 0.06, p.y - p.vy * 0.06);
+    ctx.moveTo(p.x - p.vx * 0.18, p.y - p.vy * 0.18); // más lentas: estela algo más larga
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
-    ctx.drawImage(glowDot('#fb923c'), p.x - 0.007, p.y - 0.007, 0.014, 0.014);
+    const g = 0.007 * sv;
+    ctx.drawImage(glowDot('#fb923c'), p.x - g, p.y - g, g * 2, g * 2);
   }
   for (const arc of ARCS) {
     ctx.globalAlpha = 1 - arc.t / 0.35;

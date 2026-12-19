@@ -112,7 +112,10 @@ export const BALANCE = Object.freeze({
     pulseSpeed: 1.4, // el impulso extra por moverse al pulsar se alcanza antes con el dedo
     esMin: 1.12,
     bigMax: 1.22,
-    hazard: { acid: 0.85, wave: 0.24, hit: 0.85, size: 1.25 },
+    // wave: velocidad de las ondas del RTG · waveR: radio máximo (pantalla pequeña: menos)
+    // ondas del RTG (bomba con púas): llegan hasta 0,1 (antes 0,15: casi todo el ancho del
+    // anillo en una pantalla chica) y algo más lentas para verlas venir
+    hazard: { acid: 0.85, wave: 0.14, waveR: 0.1, hit: 0.85, size: 1.25 },
   },
   desk: { reach: { meteor: 2.8, other: 2.4 } },
 
@@ -123,8 +126,15 @@ export const BALANCE = Object.freeze({
   // blastHit: radio de daño del VOLÁTIL (fracción de su onda), igual que siempre.
   //   alcance de un perdigón: antes 0,46 u · PC 0,35 u · táctil 0,27 u
   shrapnel: {
-    desk: { speed: 0.85, life: 0.85, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
-    touch: { speed: 0.7, life: 0.75, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+    // Más lentos y algo más grandes para poder verlos y esquivarlos; `life` sube para que el
+    // ALCANCE (velocidad × duración) siga igual (PC ≈ 0,72 · táctil ≈ 0,52). size: tamaño de
+    // golpe (× radio); el dibujo además se agranda con particles.hzVis (táctil 1,6 · PC 1,2).
+    // vis: tamaño del DIBUJO de perdigones, cristales y lava (el golpe sigue siendo `size`).
+    // PC: algo más lentos (0,72 → 0,6) y más grandes; táctil: bastante más lentos (0,5 → 0,36)
+    // y mucho más grandes, para verlos en una pantalla chica. `life` sube lo justo para que
+    // el alcance (velocidad × duración) quede igual: PC ≈ 0,72 · táctil ≈ 0,52.
+    desk: { speed: 0.6, life: 1.2, size: 1.15, vis: 1.45, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+    touch: { speed: 0.36, life: 1.45, size: 1.3, vis: 2.1, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
   },
 
   limits: {
