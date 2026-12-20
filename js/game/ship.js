@@ -295,6 +295,27 @@ const LIVE = {
     const tk = Math.max(0, 1 - (now - reconTakeAt) / 0.3); // pieza recién absorbida
     const full = n >= cap;
     g.globalCompositeOperation = 'lighter';
+    // Anillo colector de proa: en su centro late la membrana del haz (más fuerte al atrapar una
+    // pieza o con la onda activa), dos destellos recorren el marco, un pulso baja por cada brazo
+    // del yugo y, al absorber, un destello baja del centro del aro al núcleo (6 imágenes máx.)
+    g.globalAlpha = Math.min(1, 0.35 + 0.2 * Math.sin(t * 5) + tk * 0.6 + boost * 0.3);
+    g.drawImage(glowDot(c.a), -0.36, -1.66, 0.72, 0.24);
+    for (let k = 0; k < 2; k++) {
+      const a = t * 2.2 + k * Math.PI;
+      g.globalAlpha = 0.55 + 0.35 * Math.sin(a);
+      g.drawImage(glowDot(c.a), Math.cos(a) * 0.52 - 0.06, -1.54 + Math.sin(a) * 0.17 - 0.06, 0.12, 0.12);
+    }
+    for (let k = 0; k < 2; k++) {
+      const p = (t * 0.8 + k * 0.5) % 1;
+      const sx = k ? 1 : -1;
+      g.globalAlpha = 0.6 * Math.sin(p * Math.PI);
+      g.drawImage(glowDot(c.a), sx * (0.5 - 0.1 * p) - 0.045, -1.5 + 0.53 * p - 0.045, 0.09, 0.09);
+    }
+    if (tk > 0) {
+      const y = -1.54 + (1 - tk) * 1.54;
+      g.globalAlpha = 0.9;
+      g.drawImage(glowDot('#e0f2fe'), -0.09, y - 0.09, 0.18, 0.18);
+    }
     // Anillo de celdas de la red
     // Celdas agrupadas por brillo: las encendidas (salvo la última, que destella al entrar
     // una pieza) en un relleno, la última aparte y las apagadas en dos niveles de titileo.

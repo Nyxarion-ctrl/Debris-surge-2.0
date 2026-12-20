@@ -537,17 +537,49 @@ function reconDraw(g, c0, skin) {
     g.fill();
   }
 
-  // ── Módulo de mando tripulado (arriba): cabina con cúpula de vidrio ──
-  // Cuello de acoplamiento
+  // ── Proa en dos escalones ──
+  // 1) Módulo de mando tripulado: el piloto que limpia la órbita, bajo su cúpula de vidrio.
+  // 2) Delante, sobre un yugo de dos brazos, el ANILLO COLECTOR: un aro de captura con el
+  //    centro abierto, así el piloto mira a través de él. Sus emisores crean en el centro el
+  //    haz tractor (absorb.js · recon [0, −1,54]); lo atrapado baja por los brazos al núcleo.
+  // Tecnología de satélite de servicio: aluminio, cobre, lámina dorada; nada de lujo (común).
+  // Lo animado (membrana del haz, destellos del aro, pulsos por los brazos) va en
+  // ship.js · LIVE.recon.
+
+  // Mástil de comunicaciones (izquierda) y antena de telemetría (derecha): salen de las
+  // esquinas del módulo hacia fuera, sin cruzarse con el colector
+  g.strokeStyle = '#94a3b8';
+  g.lineWidth = 0.035;
+  g.beginPath();
+  g.moveTo(-0.46, -0.9);
+  g.lineTo(-0.86, -1.24);
+  // travesaños perpendiculares al mástil
+  for (const [x, y, h] of [[-0.748, -1.145, 0.075], [-0.812, -1.199, 0.05]]) {
+    g.moveTo(x - 0.648 * h, y + 0.762 * h);
+    g.lineTo(x + 0.648 * h, y - 0.762 * h);
+  }
+  g.moveTo(0.46, -0.9);
+  g.lineTo(0.7, -1.16);
+  g.stroke();
+  g.fillStyle = '#e2e8f0';
+  g.beginPath();
+  g.arc(0.71, -1.18, 0.04, 0, TAU);
+  g.fill();
+  g.fillStyle = rgba(c.a, 0.9);
+  g.beginPath();
+  g.arc(0.71, -1.18, 0.018, 0, TAU);
+  g.fill();
+
+  // ─ Escalón 1: módulo de mando ─
   g.fillStyle = '#475569';
-  g.fillRect(-0.3, -0.62, 0.6, 0.14);
+  g.fillRect(-0.3, -0.62, 0.6, 0.14); // cuello de acoplamiento
   roundRect(g, -0.5, -1.0, 1.0, 0.42, 0.14);
   g.fillStyle = metalGrad(g, '#94a3b8', -0.5, -1.0, 0.5, -0.58);
   g.fill();
   g.strokeStyle = 'rgba(15,23,42,.75)';
   g.lineWidth = 0.03;
   g.stroke();
-  // Ventanal frontal con consola encendida
+  // ventanal frontal con consola encendida
   roundRect(g, -0.3, -0.88, 0.6, 0.18, 0.05);
   g.fillStyle = '#061226';
   g.fill();
@@ -560,89 +592,147 @@ function reconDraw(g, c0, skin) {
   g.fillRect(0.04, -0.8, 0.08, 0.04);
   g.fillStyle = '#34d399';
   g.fillRect(0.15, -0.8, 0.08, 0.04);
-  // Luces de posición del módulo
+  // luces de posición del módulo (las luces vivas del modelo van encima, en ±0,42 / −0,79)
   for (const s of [-1, 1]) {
     g.fillStyle = s < 0 ? '#f43f5e' : '#34d399';
     g.beginPath();
     g.arc(s * 0.42, -0.79, 0.035, 0, TAU);
     g.fill();
   }
+
+  // ─ Yugo del colector: dos brazos-conducto que suben por los lados de la cúpula ─
+  const ARM = [[0.4, -0.97], [0.5, -1.5]];
+  for (const s of [-1, 1]) {
+    const x0 = s * ARM[0][0];
+    const x1 = s * ARM[1][0];
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(15,23,42,.8)';
+    g.lineWidth = 0.1;
+    g.beginPath();
+    g.moveTo(x0, ARM[0][1]);
+    g.lineTo(x1, ARM[1][1]);
+    g.stroke();
+    g.strokeStyle = '#7c8ba1';
+    g.lineWidth = 0.075;
+    g.stroke();
+    g.strokeStyle = '#0b1220';
+    g.lineWidth = 0.026; // canal interior (el pulso vivo baja por aquí)
+    g.stroke();
+    g.lineCap = 'butt';
+    // abrazaderas de cobre
+    g.fillStyle = '#d97706';
+    for (const k of [0.3, 0.68]) {
+      const x = x0 + (x1 - x0) * k;
+      const y = ARM[0][1] + (ARM[1][1] - ARM[0][1]) * k;
+      g.fillRect(x - 0.05, y - 0.015, 0.1, 0.03);
+    }
+    // zapata de anclaje sobre el módulo
+    roundRect(g, x0 - 0.07, -1.02, 0.14, 0.06, 0.02);
+    g.fillStyle = '#475569';
+    g.fill();
+  }
+
   // Cúpula de vidrio con el piloto y su asiento
+  const DR = 0.29;
   g.save();
   g.beginPath();
-  g.arc(0, -1.0, 0.34, Math.PI, 0);
+  g.arc(0, -1.0, DR, Math.PI, 0);
   g.closePath();
-  const dome = g.createRadialGradient(-0.1, -1.18, 0.02, 0, -1.0, 0.36);
+  const dome = g.createRadialGradient(-0.09, -1.16, 0.02, 0, -1.0, DR + 0.02);
   dome.addColorStop(0, 'rgba(224,242,254,.75)');
   dome.addColorStop(0.5, rgba(c.a, 0.35));
   dome.addColorStop(1, 'rgba(8,47,73,.85)');
   g.fillStyle = dome;
   g.fill();
   g.clip();
-  // Respaldo del asiento y casco del piloto
   g.fillStyle = '#1e293b';
-  g.fillRect(-0.13, -1.18, 0.26, 0.2);
+  g.fillRect(-0.12, -1.16, 0.24, 0.18); // respaldo
   g.fillStyle = '#e2e8f0';
   g.beginPath();
-  g.arc(0, -1.13, 0.085, 0, TAU);
+  g.arc(0, -1.11, 0.078, 0, TAU); // casco
   g.fill();
   g.fillStyle = rgba(c.a, 0.95);
-  g.fillRect(-0.065, -1.15, 0.13, 0.04); // visor
-  // Reflejo de la cúpula
+  g.fillRect(-0.06, -1.13, 0.12, 0.036); // visor
   g.strokeStyle = 'rgba(255,255,255,.75)';
-  g.lineWidth = 0.035;
+  g.lineWidth = 0.032;
   g.beginPath();
-  g.arc(0, -1.0, 0.26, Math.PI * 1.15, Math.PI * 1.45);
+  g.arc(0, -1.0, DR - 0.07, Math.PI * 1.15, Math.PI * 1.45);
   g.stroke();
   g.restore();
-  // Marco de la cúpula
   g.strokeStyle = '#cbd5e1';
   g.lineWidth = 0.04;
   g.beginPath();
-  g.arc(0, -1.0, 0.34, Math.PI, 0);
-  g.stroke();
-  g.beginPath();
-  g.moveTo(0, -1.34);
-  g.lineTo(0, -1.0);
-  g.strokeStyle = 'rgba(203,213,225,.55)';
-  g.lineWidth = 0.025;
+  g.arc(0, -1.0, DR, Math.PI, 0);
   g.stroke();
 
-  // Antena parabólica y mástil de comunicaciones
-  g.strokeStyle = '#94a3b8';
-  g.lineWidth = 0.05;
+  // ─ Escalón 2: anillo colector (centro abierto: la vista del piloto queda libre) ─
+  // Marco octogonal de vigas, no un aro liso: se lee como estructura de satélite (y no se
+  // confunde con el halo de la Seraph). 4 emisores en los puntos cardinales apuntan al centro;
+  // en las 4 esquinas diagonales, juntas con bobinas de cobre.
+  const RY = -1.54; // centro del aro = punto de absorción
+  const RW = 0.52;
+  const RH = 0.17;
+  const V = [];
+  for (let k = 0; k < 8; k++) V.push([Math.cos((k * Math.PI) / 4) * RW, RY + Math.sin((k * Math.PI) / 4) * RH]);
+  const edges = (back) => {
+    g.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const m = Math.sin(((k + 0.5) * Math.PI) / 4);
+      if (m < 0 !== back) continue;
+      const [x0, y0] = V[k];
+      const [x1, y1] = V[(k + 1) % 8];
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+    }
+  };
+  // membrana tenue del campo en el hueco (la viva late encima)
+  g.fillStyle = rgba(c.a, 0.1);
   g.beginPath();
-  g.moveTo(0.42, -0.95);
-  g.lineTo(0.6, -1.2);
-  g.stroke();
-  g.save();
-  g.translate(0.64, -1.28);
-  g.rotate(-0.5);
-  const dish = g.createLinearGradient(-0.26, 0, 0.26, 0);
-  dish.addColorStop(0, '#64748b');
-  dish.addColorStop(0.5, '#f1f5f9');
-  dish.addColorStop(1, '#475569');
-  g.fillStyle = dish;
-  g.beginPath();
-  g.ellipse(0, 0, 0.27, 0.1, 0, 0, Math.PI);
+  g.ellipse(0, RY, RW * 0.92, RH * 0.85, 0, 0, TAU);
   g.fill();
-  g.strokeStyle = '#cbd5e1';
-  g.lineWidth = 0.025;
-  g.beginPath();
-  g.moveTo(0, 0.02);
-  g.lineTo(0, -0.17);
-  g.stroke();
-  g.restore();
-  g.strokeStyle = '#94a3b8';
-  g.lineWidth = 0.04;
-  g.beginPath();
-  g.moveTo(-0.42, -0.98);
-  g.lineTo(-0.42, -1.5);
-  g.moveTo(-0.52, -1.3);
-  g.lineTo(-0.32, -1.3);
-  g.moveTo(-0.5, -1.42);
-  g.lineTo(-0.34, -1.42);
-  g.stroke();
+  g.lineCap = 'round';
+  for (const back of [true, false]) {
+    edges(back);
+    g.strokeStyle = '#1e293b';
+    g.lineWidth = back ? 0.085 : 0.1;
+    g.stroke();
+    g.strokeStyle = back ? '#64748b' : lin(g, -RW, 0, RW, 0, [[0, '#94a3b8'], [0.45, '#f1f5f9'], [1, '#64748b']]);
+    g.lineWidth = back ? 0.06 : 0.072;
+    g.stroke();
+    g.strokeStyle = back ? 'rgba(15,23,42,.6)' : rgba(c.a, 0.6);
+    g.lineWidth = 0.014; // canal de energía de la viga
+    g.stroke();
+  }
+  g.lineCap = 'butt';
+  // juntas diagonales con bobina de cobre
+  for (const k of [1, 3, 5, 7]) {
+    const [x, y] = V[k];
+    const back = k > 4;
+    roundRect(g, x - 0.05, y - 0.045, 0.1, 0.09, 0.02);
+    g.fillStyle = back ? '#475569' : '#64748b';
+    g.fill();
+    for (let j = 0; j < 3; j++) {
+      g.fillStyle = j % 2 ? (back ? '#78350f' : '#b45309') : back ? '#92400e' : '#f59e0b';
+      g.fillRect(x - 0.042, y - 0.035 + j * 0.025, 0.084, 0.018);
+    }
+  }
+  // emisores cardinales: cabezal cerámico con lente hacia el centro
+  for (const k of [0, 2, 4, 6]) {
+    const [x, y] = V[k];
+    roundRect(g, x - 0.055, y - 0.05, 0.11, 0.1, 0.03);
+    g.fillStyle = metalGrad(g, '#e2e8f0', x - 0.055, y, x + 0.055, y);
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,.6)';
+    g.lineWidth = 0.01;
+    g.stroke();
+    g.fillStyle = '#06101f';
+    g.beginPath();
+    g.arc(x, y, 0.028, 0, TAU);
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.95);
+    g.lineWidth = 0.011;
+    g.stroke();
+  }
 }
 
 
@@ -2537,7 +2627,7 @@ export const MODELS = {
   recon: {
     ext: [3, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
-    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.42, -1.52, 'a', 0.64, 0, 0.6],
+    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.87, -1.26, 'a', 0.64, 0, 0.6],
       [-0.42, -0.79, '#f43f5e', 1.6, 0, 0.3], [0.42, -0.79, '#34d399', 1.6, 0.5, 0.3]],
     core: [0, 0.72, 0.5],
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],

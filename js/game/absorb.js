@@ -20,7 +20,7 @@ import { MODELS } from './art/ships.js';
 // pt: toma en unidades del modelo (proa = -y) · clear: radio que rodea sin tocar el casco
 // trig: a qué distancia (unidades del modelo) empieza a absorber · T: duración
 const STYLE = {
-  recon: { pts: [[0, -1.3]], layer: 'under', clear: 1.2, trig: 1.35, T: 0.34 },
+  recon: { pts: [[0, -1.54]], layer: 'under', clear: 1.2, trig: 1.35, T: 0.34 },
   phantom: { pts: [[0, 0.15]], layer: 'under', direct: true, trig: 1.3, T: 0.3 },
   volt: { pts: [[0, -0.1]], layer: 'under', direct: true, trig: 1.35, T: 0.3, jitter: true },
   nova: { pts: [[0, 0]], layer: 'over', turns: 0.6, trig: 1.4, T: 0.4 },
