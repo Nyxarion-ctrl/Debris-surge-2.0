@@ -93,9 +93,19 @@ const ease = (x) => 1 - (1 - x) ** 3;
 
 // ESCUDO: burbuja de celdas hexagonales, brillo que la recorre y destellos; se despliega
 // creciendo al recogerlo
+// Radio de la burbuja a la medida de cada nave (en radios de nave): lo más lejano de su
+// dibujo (incluidas sus piezas semitransparentes: púas de la Nova, triángulo de la Aurora,
+// aguja del Chrono, anillos de Titan y Quantum), medido en varios instantes de su
+// animación, + 6 % de aire. Antes era 2,89 para todas: varias se salían de la burbuja y el
+// Volt y el Seraph nadaban dentro.
+//   silueta: recon 2,96 · nova 3,08 · phantom 3,02 · aurora 3,42 · chrono 2,99
+//            warden 3,14 · volt 2,46 · quantum 3,52 · titan 4,02 · seraph 2,61
+const SHIELD_U = { recon: 3.14, nova: 3.26, phantom: 3.2, aurora: 3.62, chrono: 3.17, warden: 3.33, volt: 2.61, quantum: 3.73, titan: 4.26, seraph: 2.77 };
+const SHIP_U = 0.9; // la nave se dibuja con 1 radio de nave = 0,9 × B.sat.r
+
 function drawShield(ctx, s, Rs, rt, lw, m) {
   const d = ease(deploy(m));
-  const R = Rs * 2.6 * (0.6 + 0.4 * d);
+  const R = Rs * SHIP_U * (SHIELD_U[G.skin?.id] ?? 2.89) * (0.6 + 0.4 * d);
   const c = COL.shield;
   ctx.globalAlpha = 0.18 * d;
   ctx.drawImage(glowDot(c), s.x - R * 1.15, s.y - R * 1.15, R * 2.3, R * 2.3);
