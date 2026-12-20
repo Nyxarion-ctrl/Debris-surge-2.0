@@ -2138,27 +2138,111 @@ function auroraShard(g, c, x, y, w, h, t) {
     disc(g, x + k * bw * 0.55 - 0.008, by + 0.006, 0.01, '#ffffff');
   }
 }
+// AURORA PRISM: tres cristales unidos en una sola nave. Un engaste de platino (la cuna)
+// sostiene la base del prisma central y es el «casco»: de él salen dos largueros con conducto
+// de luz hasta el engaste de cada cristal lateral; arriba, dos tirantes tensan los laterales
+// contra la cintura del prisma. Lo vivo (luz que recorre largueros y prisma) va en
+// ship.js · LIVE.aurora; aquí todo es estático y se hornea una vez.
+export const AURORA_SPAR = [
+  [0.42, 1.0, 0.62, 0.62, 0.86, 0.1], // cuna → engaste del cristal lateral (×s en x)
+  [0.3, -0.36, 0.62, -0.44, 0.92, -0.42], // tirante: cintura del prisma → cabeza del lateral
+];
 function aurora(g, c) {
+  // tirantes superiores (detrás de todo)
+  g.lineCap = 'round';
+  for (const sx of [-1, 1]) {
+    const [x0, y0, cx, cy, x1, y1] = AURORA_SPAR[1];
+    g.beginPath();
+    g.moveTo(sx * x0, y0);
+    g.quadraticCurveTo(sx * cx, cy, sx * x1, y1);
+    g.strokeStyle = 'rgba(15,23,42,.8)';
+    g.lineWidth = 0.06;
+    g.stroke();
+    g.strokeStyle = metal(g, 'steel', 0, -0.5, 0, -0.3);
+    g.lineWidth = 0.035;
+    g.stroke();
+  }
   auroraShard(g, c, -1.05, 0.15, 0.32, 0.75, 0.7);
   auroraShard(g, c, 1.05, 0.15, 0.32, 0.75, 0.7);
-  // Brazos de platino que sostienen los cristales laterales, con conducto de luz
-  for (const s of [-1, 1]) {
-    g.lineCap = 'round';
-    g.strokeStyle = metal(g, 'steel', 0, -0.05, 0, 0.75);
-    g.lineWidth = 0.1;
-    g.beginPath();
-    g.moveTo(s * 0.75, 0.04);
-    g.quadraticCurveTo(s * 0.45, 0.6, 0, 0.75);
+  // largueros de platino con conducto de luz, de la cuna a los cristales laterales
+  for (const sx of [-1, 1]) {
+    const [x0, y0, cx, cy, x1, y1] = AURORA_SPAR[0];
+    const sp = () => {
+      g.beginPath();
+      g.moveTo(sx * x0, y0);
+      g.quadraticCurveTo(sx * cx, cy, sx * x1, y1);
+    };
+    sp();
+    g.strokeStyle = 'rgba(15,23,42,.85)';
+    g.lineWidth = 0.16;
     g.stroke();
-    g.strokeStyle = rgba(s > 0 ? c.b : c.a, 0.85);
-    g.lineWidth = 0.03;
+    g.strokeStyle = metal(g, 'steel', sx * 0.4, 0, sx * 0.9, 0);
+    g.lineWidth = 0.12;
     g.stroke();
-    g.lineCap = 'butt';
-    leds(g, [s * 0.75, 0.04, s * 0.42, 0.52], s > 0 ? c.b : c.a, 0.035);
+    g.strokeStyle = '#05080a';
+    g.lineWidth = 0.045;
+    g.stroke();
+    g.strokeStyle = rgba(sx > 0 ? c.b : c.a, 0.85);
+    g.lineWidth = 0.022;
+    g.stroke();
+    // abrazaderas del larguero
+    for (const k of [0.35, 0.7]) {
+      const q = 1 - k;
+      const x = q * q * x0 + 2 * q * k * cx + k * k * x1;
+      const y = q * q * y0 + 2 * q * k * cy + k * k * y1;
+      disc(g, sx * x, y, 0.065, metal(g, 'steel', sx * x - 0.06, y, sx * x + 0.06, y));
+      disc(g, sx * x, y, 0.025, sx > 0 ? c.b : c.a);
+    }
   }
+  g.lineCap = 'butt';
   auroraShard(g, c, 0, -0.05, 0.62, 1.45, 1);
-  // Núcleo de luz dentro del prisma
-  disc(g, 0, 0, 0.28, rad(g, 0, 0, 0.3, [[0, '#ffffff'], [0.5, rgba(c.a, 0.8)], [1, 'rgba(52,211,153,0)']]));
+  // Cuna de platino: engaste de la base del prisma (el «casco» de la nave). Cuatro garras
+  // suben abrazando el cristal; debajo, una quilla esbelta de lados cóncavos acaba en punta.
+  for (const sx of [-1, 1]) {
+    for (const [x0, y0, x1, y1] of [[0.42, 0.88, 0.5, 0.5], [0.2, 0.88, 0.24, 0.6]]) {
+      path(g, [sx * (x0 - 0.05), y0, sx * (x0 + 0.04), y0, sx * (x1 + 0.03), y1, sx * (x1 - 0.02), y1 - 0.02]);
+      g.fillStyle = metal(g, 'steel', sx * (x1 - 0.05), 0, sx * (x0 + 0.05), 0);
+      g.fill();
+      g.strokeStyle = 'rgba(15,23,42,.75)';
+      g.lineWidth = 0.012;
+      g.stroke();
+      disc(g, sx * x1, y1 + 0.02, 0.022, sx > 0 ? c.b : c.a);
+    }
+  }
+  const keel = () => {
+    g.beginPath();
+    g.moveTo(-0.46, 0.86);
+    g.lineTo(0.46, 0.86);
+    g.lineTo(0.44, 0.98);
+    g.quadraticCurveTo(0.16, 1.12, 0.07, 1.48);
+    g.lineTo(0, 1.62);
+    g.lineTo(-0.07, 1.48);
+    g.quadraticCurveTo(-0.16, 1.12, -0.44, 0.98);
+    g.closePath();
+  };
+  keel();
+  g.fillStyle = lin(g, -0.46, 0, 0.46, 0, [[0, '#334155'], [0.3, '#e2e8f0'], [0.5, '#f8fafc'], [0.75, '#94a3b8'], [1, '#1e293b']]);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.lineWidth = 0.02;
+  g.stroke();
+  g.save();
+  keel();
+  g.clip();
+  // aro del engaste con filete de luz y nervio central de la quilla
+  g.fillStyle = 'rgba(15,23,42,.3)';
+  g.fillRect(-0.5, 0.97, 1, 0.02);
+  g.fillStyle = rgba(c.a, 0.85);
+  g.fillRect(-0.5, 0.9, 1, 0.028);
+  seam(g, [0, 1.0, 0, 1.6], 'rgba(255,255,255,.5)', 0.014);
+  g.restore();
+  // gemas emisoras del engaste
+  for (const [x, col] of [[-0.28, c.a], [0, '#f9a8d4'], [0.28, c.b]]) {
+    disc(g, x, 1.06 + Math.abs(x) * -0.15, 0.04, 'rgba(15,23,42,.85)');
+    disc(g, x, 1.06 + Math.abs(x) * -0.15, 0.028, col);
+  }
+  // Núcleo de luz dentro del prisma (más contenido: deja ver las facetas)
+  disc(g, 0, 0, 0.24, rad(g, 0, 0, 0.26, [[0, '#ffffff'], [0.45, rgba(c.a, 0.6)], [1, 'rgba(52,211,153,0)']]));
 }
 
 // =====================================================================================
@@ -2492,10 +2576,104 @@ export function torusPoint(t) {
   const sa = Math.sin(t);
   return [ca * rx * Math.cos(rot) - sa * ry * Math.sin(rot), ca * rx * Math.sin(rot) + sa * ry * Math.cos(rot)];
 }
+// Jaula de confinamiento: cuatro vigas curvas unen las barras de los polos con las dos
+// abrazaderas magnéticas de los extremos del toroide (lo vivo recorre estas vigas: QFRAME)
+export const QFRAME = [
+  [0.3, -1.03, 1.15, -1.25, 1.78, -0.66],
+  [0.3, 1.03, 1.35, 0.92, 1.95, -0.02],
+  [-0.3, 1.03, -1.15, 1.25, -1.78, 0.66],
+  [-0.3, -1.03, -1.35, -0.92, -1.95, 0.02],
+];
+function quantumFrame(g, c) {
+  g.lineCap = 'round';
+  for (const [w, col] of [[0.1, '#0b0618'], [0.065, mix('#475569', c.b, 0.35)], [0.022, rgba(c.a, 0.55)]]) {
+    g.beginPath();
+    for (const [x0, y0, cx, cy, x1, y1] of QFRAME) {
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(cx, cy, x1, y1);
+    }
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.stroke();
+  }
+  // nudos de la jaula a mitad de cada viga
+  for (const [x0, y0, cx, cy, x1, y1] of QFRAME) {
+    const x = 0.25 * x0 + 0.5 * cx + 0.25 * x1;
+    const y = 0.25 * y0 + 0.5 * cy + 0.25 * y1;
+    disc(g, x, y, 0.06, metal(g, 'titanium', x - 0.06, y, x + 0.06, y));
+    disc(g, x, y, 0.025, rgba(c.b, 0.9));
+  }
+  g.lineCap = 'butt';
+}
+// Abrazadera magnética en un extremo del toroide: un bobinado de cobre que abraza el tubo
+// entre dos collares de titanio y, hacia fuera, una bocina emisora con su cristal y dos
+// aletas disipadoras
+function quantumClamp(g, c, s) {
+  const [rx, , rot] = TORUS;
+  g.save();
+  g.translate(s * rx * Math.cos(rot), s * rx * Math.sin(rot));
+  g.rotate(rot);
+  g.scale(s, 1);
+  // aletas disipadoras en flecha
+  for (const sy of [-1, 1]) {
+    path(g, [0.16, sy * 0.12, 0.42, sy * 0.3, 0.38, sy * 0.34, 0.12, sy * 0.2]);
+    g.fillStyle = metal(g, 'titanium', 0.12, 0, 0.42, 0);
+    g.fill();
+    g.strokeStyle = 'rgba(10,4,24,.75)';
+    g.lineWidth = 0.012;
+    g.stroke();
+  }
+  // bocina emisora y cristal en la punta
+  path(g, [0.16, -0.1, 0.46, -0.06, 0.46, 0.06, 0.16, 0.1]);
+  g.fillStyle = lin(g, 0, -0.1, 0, 0.1, [[0, '#1e1035'], [0.45, mix('#cbd5e1', c.b, 0.3)], [0.6, '#f8fafc'], [1, '#2e1065']]);
+  g.fill();
+  g.strokeStyle = 'rgba(10,4,24,.8)';
+  g.lineWidth = 0.014;
+  g.stroke();
+  seam(g, [0.2, 0, 0.44, 0], rgba(c.a, 0.8), 0.016);
+  path(g, [0.44, 0, 0.54, -0.08, 0.68, 0, 0.54, 0.08]);
+  g.fillStyle = lin(g, 0.44, 0, 0.68, 0, [[0, '#2e1065'], [0.4, c.b], [0.8, '#f5d0fe'], [1, '#ffffff']]);
+  g.fill();
+  g.strokeStyle = 'rgba(46,16,101,.85)';
+  g.lineWidth = 0.012;
+  g.stroke();
+  // bobinado de cobre que abraza el tubo
+  roundRect(g, -0.23, -0.24, 0.46, 0.48, 0.1);
+  g.fillStyle = lin(g, -0.23, 0, 0.23, 0, [[0, '#451a03'], [0.3, '#b45309'], [0.5, '#fcd34d'], [0.72, '#d97706'], [1, '#451a03']]);
+  g.fill();
+  g.save();
+  roundRect(g, -0.23, -0.24, 0.46, 0.48, 0.1);
+  g.clip();
+  g.strokeStyle = 'rgba(69,26,3,.6)';
+  g.lineWidth = 0.008;
+  g.beginPath();
+  for (let k = 0; k < 13; k++) {
+    const y = -0.22 + k * 0.037;
+    g.moveTo(-0.23, y);
+    g.lineTo(0.23, y + 0.012);
+  }
+  g.stroke();
+  g.restore();
+  // collares de titanio arriba y abajo, con pernos y testigo de estado
+  for (const sy of [-1, 1]) {
+    roundRect(g, -0.27, sy * 0.27 - 0.06, 0.54, 0.12, 0.05);
+    g.fillStyle = lin(g, -0.27, 0, 0.27, 0, [[0, '#1e1035'], [0.35, mix('#cbd5e1', c.b, 0.3)], [0.55, '#f1f5f9'], [1, '#2e1065']]);
+    g.fill();
+    g.strokeStyle = 'rgba(10,4,24,.85)';
+    g.lineWidth = 0.016;
+    g.stroke();
+    for (const x of [-0.17, 0, 0.17]) disc(g, x, sy * 0.27, 0.016, 'rgba(15,23,42,.9)');
+  }
+  disc(g, 0.13, -0.27, 0.022, c.a);
+  g.restore();
+}
 function quantum(g, c) {
+  quantumFrame(g, c);
   torusHalf(g, c, true);
   quantumCore(g, c);
   torusHalf(g, c, false);
+  quantumClamp(g, c, 1);
+  quantumClamp(g, c, -1);
 }
 // Núcleo de vacío con lente y polos: se redibuja en vivo para tapar lo que pasa por detrás
 export function quantumCore(g, c) {
@@ -2519,6 +2697,23 @@ export function quantumCore(g, c) {
     g.fillStyle = metal(g, 'titanium', -0.32, 0, 0.32, 0);
     g.fill();
     leds(g, [-0.2, s * 1.01, 0.2, s * 1.01], c.a, 0.02);
+    // aletas estabilizadoras en flecha desde la barra
+    for (const sx of [-1, 1]) {
+      path(g, [sx * 0.26, s * 0.98, sx * 0.5, s * 1.2, sx * 0.44, s * 1.25, sx * 0.2, s * 1.06]);
+      g.fillStyle = metal(g, 'titanium', 0, s * 1.0, 0, s * 1.25);
+      g.fill();
+      g.strokeStyle = 'rgba(10,4,24,.7)';
+      g.lineWidth = 0.012;
+      g.stroke();
+    }
+    // condensador de antimateria: cristal en la punta del polo
+    path(g, [0, s * 1.3, 0.11, s * 1.46, 0, s * 1.64, -0.11, s * 1.46]);
+    g.fillStyle = lin(g, 0, s * 1.3, 0, s * 1.64, [[0, '#2e1065'], [0.4, c.b], [0.75, '#f5d0fe'], [1, '#ffffff']]);
+    g.fill();
+    g.strokeStyle = 'rgba(46,16,101,.85)';
+    g.lineWidth = 0.014;
+    g.stroke();
+    seam(g, [0, s * 1.32, 0, s * 1.62], 'rgba(255,255,255,.55)', 0.01);
   }
 }
 
@@ -2874,10 +3069,10 @@ export const MODELS = {
     dmg: [[1.2, 0.25], [-1.05, 0.4], [0.05, -1.25]],
   },
   aurora: {
-    ext: [1.55, 1.65], dmgStyle: 'aurora', draw: aurora, scale: 1.12, glowA: 1.1,
+    ext: [1.55, 1.68], dmgStyle: 'aurora', draw: aurora, scale: 1.12, glowA: 1.1,
     engines: [], // entidad: flota sin propulsores
-    lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5]],
-    core: [0, -0.05, 0.9],
+    lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5], [0, 1.06, '#f9a8d4', 0.8, 0.3, 0.26]],
+    core: [0, -0.05, 0.6],
     dmg: [[0.95, 0.3], [-1.0, -0.1], [0.15, 0.55]],
   },
   warden: {
@@ -2897,9 +3092,11 @@ export const MODELS = {
   },
   quantum: {
     noGlint: true,
-    ext: [2.15, 1.45], dmgStyle: 'quantum', draw: quantum, scale: 1.05, glowA: 1.1,
+    ext: [2.6, 1.7], dmgStyle: 'quantum', draw: quantum, scale: 1.05, glowA: 1.1,
     engines: [], // entidad: se desplaza por el vacío
-    lights: [[-1.9, 0.2, 'b', 1.3, 0, 0.55], [1.9, -0.2, 'b', 1.3, 0.5, 0.55]],
+    // cristales de las abrazaderas (extremos del toroide) y condensadores de los polos
+    lights: [[-2.42, 0.44, 'b', 1.3, 0, 0.5], [2.42, -0.44, 'b', 1.3, 0.5, 0.5],
+      [0, -1.47, '#f5d0fe', 0.9, 0.25, 0.36], [0, 1.47, '#f5d0fe', 0.9, 0.75, 0.36]],
     core: [0, 0, 1.1],
     dmg: [[1.82, -0.11], [-1.29, 0.73], [0.45, 0.64]], // sobre la mitad frontal del toroide
   },

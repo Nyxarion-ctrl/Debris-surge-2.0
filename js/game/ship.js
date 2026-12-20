@@ -9,7 +9,7 @@ import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
-import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_SPAR } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -726,6 +726,21 @@ const LIVE = {
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
     };
+    // Jaula de confinamiento: la energía corre por las vigas de los polos a las abrazaderas
+    // (una carga por viga en PC, dos alternas en celular; van detrás de todo)
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 4; k++) {
+      if (!SHIP_PC && k % 2 !== Math.floor(t * 0.7) % 2) continue;
+      const [x0, y0, cx, cy, x1, y1] = QFRAME[k];
+      const p = (t * (0.6 + B * 0.8) + k * 0.25) % 1;
+      const q = 1 - p;
+      const x = q * q * x0 + 2 * q * p * cx + p * p * x1;
+      const y = q * q * y0 + 2 * q * p * cy + p * p * y1;
+      g.globalAlpha = 0.85 * Math.sin(p * Math.PI);
+      g.drawImage(glowDot(k % 2 ? c.b : c.a), x - 0.11, y - 0.11, 0.22, 0.22);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
     pass(false);
     // El núcleo (y el tramo delantero del toroide que lo cruza) tapa lo de atrás
     // núcleo + tramo del toroide recortados al horizonte: no cambian nunca, se hornean una
@@ -820,18 +835,24 @@ const LIVE = {
   // Esquirlas que orbitan el prisma y el núcleo de luz que late con destellos de colores
   aurora(g, c, t) {
     g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 3);
-    g.drawImage(glowDot('#ffffff'), -0.35, -0.4, 0.7, 0.7);
-    for (const [i, col] of [c.a, c.b, '#a5b4fc'].entries()) {
-      const a = t * 0.8 + (i * TAU) / 3;
-      g.globalAlpha = 0.25 + 0.2 * Math.sin(t * 2 + i);
-      g.strokeStyle = col;
-      g.lineWidth = 0.04;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(Math.cos(a) * 1.9, Math.sin(a) * 1.9);
-      g.stroke();
+    // corazón del prisma: late contenido para no tapar las facetas
+    g.globalAlpha = 0.35 + 0.2 * Math.sin(t * 3);
+    g.drawImage(glowDot('#ffffff'), -0.3, -0.35, 0.6, 0.6);
+    // la luz nace en la cuna, sube por los largueros a los cristales laterales y por el
+    // prisma hasta su punta (3 imágenes, sin trazos)
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1;
+      const p = (t * 0.7 + i * 0.5) % 1;
+      const q = 1 - p;
+      const [x0, y0, cx, cy, x1, y1] = AURORA_SPAR[0];
+      const x = sx * (q * q * x0 + 2 * q * p * cx + p * p * x1);
+      const y = q * q * y0 + 2 * q * p * cy + p * p * y1;
+      g.globalAlpha = 0.9 * Math.sin(p * Math.PI);
+      g.drawImage(glowDot(i ? c.b : c.a), x - 0.12, y - 0.12, 0.24, 0.24);
     }
+    const p = (t * 0.45) % 1;
+    g.globalAlpha = 0.8 * Math.sin(p * Math.PI);
+    g.drawImage(glowDot('#f0fdfa'), -0.14, 0.9 - p * 2.3 - 0.14, 0.28, 0.28);
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 3; i++) {
