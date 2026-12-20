@@ -4,6 +4,7 @@
 // Las partes animadas (llamas, luces, auras, rotores…) se dibujan en js/game/ship.js.
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
+import { glowDot } from '../sprites.js';
 
 // =====================================================================================
 //  ORBITAL RECON · satélite clásico (bus con lámina térmica y paneles solares)
@@ -2226,156 +2227,279 @@ export function quantumCore(g, c) {
 // =====================================================================================
 //  SERAPH ASCENDANT · entidad astral: núcleo-gema, armadura, seis alas de plumas y halo
 // =====================================================================================
-// Ala: hoja curva de luz con plumas primarias en abanico que caen desde su borde
-function wingBody(g, c, L) {
-  // Plumas (de la punta hacia dentro, para que las interiores queden encima)
-  const n = 6;
-  for (let k = n - 1; k >= 0; k--) {
-    const x = 0.45 + (L - 0.5) * (k / (n - 1));
-    const len = 0.42 * (1 - k / (n + 2)) + 0.12;
-    const ang = 0.35 + k * 0.08;
-    const ex = x + Math.cos(ang) * len;
-    const ey = 0.05 + Math.sin(ang) * len;
-    g.beginPath();
-    g.moveTo(x - 0.1, 0.02);
-    g.quadraticCurveTo(x - 0.06 + Math.cos(ang) * len * 0.5, ey * 0.6 + 0.08, ex, ey);
-    g.quadraticCurveTo(x + 0.1 + Math.cos(ang) * len * 0.4, ey * 0.4, x + 0.1, 0.0);
-    g.closePath();
-    g.fillStyle = lin(g, x, 0, ex, ey, [[0, '#fef3c7'], [0.6, rgba(c.a, 0.85)], [1, rgba(c.b, 0.75)]]);
-    g.fill();
-    g.strokeStyle = 'rgba(146,64,14,.35)';
-    g.lineWidth = 0.015;
-    g.stroke();
-  }
-  // Hoja principal del ala (borde de ataque curvo)
+// Ala de serafín: un hueso-arco dorado fino (borde de ataque), doce plumas largas y
+// anchas que se solapan en abanico (pálidas en la base, doradas y con la punta teñida de
+// rosa), dos filas de coberteras que cubren sus raíces y un ojo de luz (ofanim) junto al
+// hombro. torn: ala herida (tres plumas arrancadas y la punta chamuscada al rojo).
+// Todo se hornea una vez por ala (wingSprite): el detalle no cuesta nada en vivo.
+const edgeAt = (L, u) => [(1 - u) ** 2 * 0.18 + 2 * (1 - u) * u * L * 0.5 + u * u * L, (1 - u) ** 2 * 0.06 + 2 * (1 - u) * u * -0.34 + u * u * -0.08];
+function feather(g, x, y, ang, len, w, c, tip = 1) {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  const px = -sa; // perpendicular
+  const py = ca;
+  const tx = x + ca * len;
+  const ty = y + sa * len;
   g.beginPath();
-  g.moveTo(0.3, 0.06);
-  g.quadraticCurveTo(L * 0.5, -0.42, L, -0.1);
-  g.quadraticCurveTo(L * 0.55, -0.05, 0.3, 0.12);
+  g.moveTo(x - px * w * 0.35, y - py * w * 0.35);
+  g.bezierCurveTo(x + ca * len * 0.35 - px * w * 0.55, y + sa * len * 0.35 - py * w * 0.55, tx - ca * w * 0.6 - px * w * 0.5, ty - sa * w * 0.6 - py * w * 0.5, tx, ty);
+  g.bezierCurveTo(tx - ca * w * 0.5 + px * w * 0.55, ty - sa * w * 0.5 + py * w * 0.55, x + ca * len * 0.4 + px * w * 0.6, y + sa * len * 0.4 + py * w * 0.6, x + px * w * 0.35, y + py * w * 0.35);
   g.closePath();
-  g.fillStyle = lin(g, 0.3, 0, L, 0, [[0, '#fffbeb'], [0.5, '#fcd34d'], [1, rgba(c.b, 0.9)]]);
+  const gr = g.createLinearGradient(x, y, tx, ty);
+  gr.addColorStop(0, '#fffdf5');
+  gr.addColorStop(0.45, '#fef3c7');
+  gr.addColorStop(0.78, '#fcd34d');
+  gr.addColorStop(1, tip ? rgba(c.b, 0.9) : '#f59e0b');
+  g.fillStyle = gr;
   g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.7)';
-  g.lineWidth = 0.02;
+  g.strokeStyle = 'rgba(161,98,7,.38)';
+  g.lineWidth = 0.012;
+  g.stroke();
+  // raquis: fino, claro, hasta casi la punta
   g.beginPath();
-  g.moveTo(0.35, 0.04);
-  g.quadraticCurveTo(L * 0.5, -0.34, L * 0.97, -0.1);
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + ca * len * 0.5 - px * w * 0.08, y + sa * len * 0.5 - py * w * 0.08, tx - ca * len * 0.08, ty - sa * len * 0.08);
+  g.strokeStyle = 'rgba(255,255,255,.7)';
+  g.lineWidth = 0.011;
   g.stroke();
 }
+function wingBody(g, c, L, torn = 0) {
+  // primarias y secundarias: de la punta hacia el hombro (las de dentro quedan encima)
+  const n = 12;
+  for (let k = n - 1; k >= 0; k--) {
+    if (torn && (k === 8 || k === 9 || k === 6)) continue; // plumas arrancadas
+    const u = k / (n - 1);
+    const [ex, ey] = edgeAt(L, 0.06 + u * 0.92);
+    const ang = Math.PI / 2 - u * 1.25; // de colgar hacia abajo a apuntar hacia fuera
+    const len = (0.55 + 0.5 * Math.sin(u * 2.6)) * (0.75 + L * 0.12);
+    const w = 0.2 - u * 0.05;
+    feather(g, ex - 0.02, ey + 0.05, ang, len, w, c, 1);
+  }
+  // coberteras: dos filas de plumitas que tapan las raíces
+  for (const [row, n2, l0, off] of [[1, 9, 0.36, 0.1], [0, 10, 0.24, 0.03]]) {
+    for (let k = n2 - 1; k >= 0; k--) {
+      const u = k / (n2 - 1);
+      const [ex, ey] = edgeAt(L, 0.05 + u * 0.78);
+      const ang = Math.PI / 2 - u * 0.9;
+      feather(g, ex, ey + off, ang, l0 * (1 - u * 0.25), 0.13 - row * 0.01, c, 0);
+    }
+  }
+  // hueso-arco del ala: dorado, fino, se estrecha hacia la punta, con su brillo
+  g.beginPath();
+  for (let k = 0; k <= 12; k++) {
+    const [x, y] = edgeAt(L, k / 12);
+    if (k) g.lineTo(x, y - 0.045 * (1 - k / 12) - 0.012);
+    else g.moveTo(x, y - 0.057);
+  }
+  for (let k = 12; k >= 0; k--) {
+    const [x, y] = edgeAt(L, k / 12);
+    g.lineTo(x, y + 0.045 * (1 - k / 12) + 0.012);
+  }
+  g.closePath();
+  g.fillStyle = lin(g, 0.2, 0, L, 0, [[0, '#fef3c7'], [0.4, '#f59e0b'], [0.85, '#b45309'], [1, rgba(c.b, 0.95)]]);
+  g.fill();
+  g.beginPath();
+  for (let k = 0; k <= 12; k++) {
+    const [x, y] = edgeAt(L, k / 12);
+    if (k) g.lineTo(x, y - 0.03 * (1 - k / 12) - 0.006);
+    else g.moveTo(x, y - 0.035);
+  }
+  g.strokeStyle = 'rgba(255,255,255,.85)';
+  g.lineWidth = 0.014;
+  g.stroke();
+  // ojo de luz junto al hombro (los serafines están cubiertos de ojos)
+  const [ox, oy0] = edgeAt(L, 0.16);
+  const oy = oy0 + 0.13;
+  g.beginPath();
+  g.moveTo(ox - 0.1, oy);
+  g.quadraticCurveTo(ox, oy - 0.075, ox + 0.1, oy);
+  g.quadraticCurveTo(ox, oy + 0.075, ox - 0.1, oy);
+  g.fillStyle = '#fffbeb';
+  g.fill();
+  g.strokeStyle = '#b45309';
+  g.lineWidth = 0.014;
+  g.stroke();
+  disc(g, ox, oy, 0.042, c.b);
+  disc(g, ox, oy, 0.018, '#ffffff');
+  if (torn) {
+    // punta chamuscada: la luz se apaga hacia el extremo (solo sobre el ala)
+    const [tx, ty] = edgeAt(L, 0.85);
+    g.globalCompositeOperation = 'source-atop';
+    const gr = g.createRadialGradient(tx, ty + 0.35, 0.05, tx, ty + 0.35, 0.85);
+    gr.addColorStop(0, 'rgba(28,14,4,.85)');
+    gr.addColorStop(0.55, 'rgba(60,24,6,.45)');
+    gr.addColorStop(1, 'rgba(60,24,6,0)');
+    g.fillStyle = gr;
+    g.fillRect(tx - 0.9, ty - 0.55, 1.8, 1.8);
+    g.globalCompositeOperation = 'source-over';
+    // borde quemado al rojo donde faltan las plumas
+    g.strokeStyle = 'rgba(251,146,60,.75)';
+    g.lineWidth = 0.018;
+    g.beginPath();
+    for (let k = 0; k <= 5; k++) {
+      const [x, y] = edgeAt(L, 0.55 + k * 0.07);
+      const d = 0.22 + (k % 2) * 0.12;
+      if (k) g.lineTo(x + 0.05, y + d);
+      else g.moveTo(x + 0.05, y + d);
+    }
+    g.stroke();
+  }
+}
 // Alas en vivo horneadas: cada ala (forma fija) se dibuja UNA vez por tamaño en pantalla y
-// se pega girada con el aleteo. Antes eran ~15 órdenes y 7 degradados nuevos por ala y
-// fotograma (6 alas: ~90 órdenes); ahora 1 por ala (+ el destello, que sigue en vivo).
+// se pega girada con el aleteo: 1 orden por ala, y el destello que recorre su borde es un
+// punto de luz ya horneado (antes un degradado nuevo por ala y fotograma).
 const WING = new Map();
 const WX0 = 0;
-const WY0 = -0.55;
-const WY1 = 0.8;
-function wingSprite(c, i, L, u) {
-  const key = `${c.a}${c.b}${i}:${u}`;
+const WY0 = -0.6;
+const WY1 = 1.45;
+function wingSprite(c, i, L, u, torn) {
+  const key = `${c.a}${c.b}${i}:${u}:${torn}`;
   let cv = WING.get(key);
   if (cv) return cv;
-  const x1 = L + 0.7;
+  const x1 = L + 1.05;
   cv = document.createElement('canvas');
   cv.width = Math.ceil((x1 - WX0) * u) + 2;
   cv.height = Math.ceil((WY1 - WY0) * u) + 2;
   const g = cv.getContext('2d');
   g.setTransform(u, 0, 0, u, -WX0 * u + 1, -WY0 * u + 1);
-  wingBody(g, c, L);
-  if (WING.size > 36) WING.clear();
+  wingBody(g, c, L, torn);
+  if (WING.size > 48) WING.clear();
   WING.set(key, cv);
   return cv;
 }
-function wing(g, c, s, i, flap = 0, shine = -1, live = false) {
-  const a = -0.6 + i * 0.48 + flap;
-  const L = 2.2 - i * 0.38;
+// SEIS ALAS como el serafín clásico: un par alzado sobre la cabeza, el par grande abierto
+// para volar y un par bajo que cubre los pies. [hombro x, hombro y, ángulo, largo]
+const WINGS = [
+  [0.22, -0.48, -1.02, 1.75], // superior
+  [0.3, -0.26, -0.2, 2.5], // mayor
+  [0.16, 0.32, 0.58, 1.5], // inferior
+];
+function wing(g, c, s, i, flap = 0, shine = -1, live = false, torn = 0) {
+  const [ax, ay, a0, L] = WINGS[i];
   g.save();
   g.scale(s, 1);
-  g.rotate(a);
+  g.translate(ax, ay);
+  g.rotate(a0 + flap);
   if (live) {
     const m = g.getTransform();
     const u = Math.max(8, Math.round(Math.hypot(m.a, m.b) / 4) * 4); // px por unidad
-    const img = wingSprite(c, i, L, u);
+    const img = wingSprite(c, i, L, u, torn);
     const k = 1 / u;
     g.drawImage(img, WX0 - k, WY0 - k, img.width * k, img.height * k);
-  } else wingBody(g, c, L);
-  // Destello que recorre el borde de ataque (solo en vivo)
+  } else wingBody(g, c, L, torn);
+  // Destello que recorre el arco del ala (solo en vivo)
   if (shine >= 0 && shine <= 1) {
     const u = shine;
-    const x = (1 - u) ** 2 * 0.35 + 2 * (1 - u) * u * L * 0.5 + u * u * L * 0.97;
-    const y = (1 - u) ** 2 * 0.04 + 2 * (1 - u) * u * -0.34 + u * u * -0.1;
-    const gr = g.createRadialGradient(x, y, 0, x, y, 0.28);
-    gr.addColorStop(0, 'rgba(255,255,255,.95)');
-    gr.addColorStop(0.4, rgba(c.b, 0.45));
-    gr.addColorStop(1, rgba(c.b, 0));
+    const [x, y] = edgeAt(L, u);
     g.globalCompositeOperation = 'lighter';
-    g.fillStyle = gr;
-    g.fillRect(x - 0.28, y - 0.28, 0.56, 0.56);
+    g.globalAlpha = Math.sin(u * Math.PI) * (torn ? 0.45 : 0.95);
+    g.drawImage(glowDot('#fff7ed'), x - 0.26, y - 0.26, 0.52, 0.52);
+    g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   }
   g.restore();
 }
-// Alas de Seraph en vivo: aletean despacio, en ola de la interior a la exterior, y un
-// destello de luz recorre el borde de cada una. t = null → pose estática (silueta/catálogo)
-export function seraphWings(g, c, t = null, boost = 0) {
-  for (let i = 0; i < 3; i++) {
+// Alas de Seraph en vivo: aletean despacio en ola (la grande es la que más bate) y un
+// destello de luz recorre el arco de cada una. Con daño, un ala por vida perdida queda
+// herida (plumas arrancadas, punta chamuscada, tiembla). t = null → pose estática.
+const DRAW_ORDER = [2, 0, 1]; // las de arriba y abajo quedan detrás del par grande
+const TORN = [[-1, 2], [1, 1], [-1, 0]]; // [lado, ala] que se hiere en cada vida perdida
+export function seraphWings(g, c, t = null, boost = 0, dmg = 0) {
+  for (const i of DRAW_ORDER) {
     for (const s of [-1, 1]) {
+      let torn = 0;
+      for (let d = 0; d < Math.min(3, dmg); d++) if (TORN[d][0] === s && TORN[d][1] === i) torn = 1;
       if (t === null) {
-        wing(g, c, s, i);
+        wing(g, c, s, i, 0, -1, false, torn);
         continue;
       }
-      const flap = Math.sin(t * (1.6 + boost * 2) - i * 0.55) * (0.05 + i * 0.025) * (1 + boost);
-      const sh = ((t * 0.45 + i * 0.22) % 1.6) - 0.1;
-      wing(g, c, s, i, flap, sh, true);
+      const amp = [0.08, 0.13, 0.06][i] * (1 + boost);
+      let flap = Math.sin(t * (1.5 + boost * 2) - i * 0.7) * amp;
+      if (torn) flap = flap * 0.6 + Math.sin(t * 23 + i) * 0.015; // el ala herida tiembla
+      const sh = ((t * 0.45 + i * 0.3 + (s > 0 ? 0.15 : 0)) % 1.6) - 0.1;
+      wing(g, c, s, i, flap, sh, true, torn);
     }
   }
 }
 function seraph(g, c) {
   // Las alas se dibujan en vivo por debajo del cuerpo (seraphWings, desde ship.js)
-  // Hombreras de cristal donde nacen las alas
-  for (const s of [-1, 1]) {
-    path(g, [s * 0.18, -0.55, s * 0.52, -0.42, s * 0.46, -0.12, s * 0.2, -0.05]);
-    g.fillStyle = lin(g, s * 0.2, -0.55, s * 0.5, -0.1, [[0, '#fffbeb'], [0.5, '#fcd34d'], [1, '#92400e']]);
+  // Gloria: rayos de luz dorada que salen de detrás del pecho
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * TAU;
+    const L = k % 2 ? 0.62 : 0.86;
+    const w = k % 2 ? 0.05 : 0.08;
+    g.beginPath();
+    g.moveTo(Math.cos(a - w) * 0.2, -0.12 + Math.sin(a - w) * 0.2);
+    g.lineTo(Math.cos(a) * L, -0.12 + Math.sin(a) * L);
+    g.lineTo(Math.cos(a + w) * 0.2, -0.12 + Math.sin(a + w) * 0.2);
+    g.closePath();
+    g.fillStyle = k % 2 ? rgba(c.b, 0.35) : 'rgba(253,230,138,.5)';
     g.fill();
-    g.strokeStyle = 'rgba(255,251,235,.8)';
-    g.lineWidth = 0.02;
+  }
+  // Hombreras de cristal donde nacen las alas (más grandes, con filo)
+  for (const s of [-1, 1]) {
+    path(g, [s * 0.16, -0.62, s * 0.58, -0.5, s * 0.52, -0.16, s * 0.26, -0.02, s * 0.18, -0.2]);
+    g.fillStyle = lin(g, s * 0.2, -0.62, s * 0.55, -0.05, [[0, '#fffbeb'], [0.45, '#fcd34d'], [1, '#92400e']]);
+    g.fill();
+    g.strokeStyle = 'rgba(255,251,235,.85)';
+    g.lineWidth = 0.022;
     g.stroke();
+    seam(g, [s * 0.22, -0.5, s * 0.48, -0.36], 'rgba(255,255,255,.55)', 0.018);
+    // caderas: donde nace el par bajo
+    path(g, [s * 0.1, 0.2, s * 0.32, 0.28, s * 0.26, 0.5, s * 0.1, 0.46]);
+    g.fillStyle = lin(g, s * 0.1, 0.2, s * 0.3, 0.5, [[0, '#fde68a'], [1, '#78350f']]);
+    g.fill();
   }
   // Cuerpo: lanza con placas de armadura dorada
   path(g, [0, -1.25, 0.3, -0.2, 0.12, 0.6, 0, 1.25, -0.12, 0.6, -0.3, -0.2]);
   g.fillStyle = lin(g, -0.3, -1.25, 0.3, 1.25, [[0, '#fffbeb'], [0.35, '#d97706'], [0.7, '#78350f'], [1, rgba(c.b, 0.7)]]);
   g.fill();
-  for (const y of [-0.7, -0.35, 0.25]) seam(g, [-0.22, y, 0, y + 0.1, 0.22, y], 'rgba(254,243,199,.75)', 0.03);
+  g.strokeStyle = 'rgba(254,243,199,.6)';
+  g.lineWidth = 0.02;
+  g.stroke();
+  for (const y of [-0.72, 0.25, 0.48]) seam(g, [-0.2, y, 0, y + 0.1, 0.2, y], 'rgba(254,243,199,.75)', 0.03);
   seam(g, [0, -1.25, 0, 1.25], 'rgba(255,251,235,.4)', 0.02);
-  // Corona de púas
-  for (let k = -2; k <= 2; k++) {
+  // Corona de siete púas
+  for (let k = -3; k <= 3; k++) {
     g.save();
     g.translate(0, -1.0);
-    g.rotate(k * 0.28);
-    path(g, [-0.05, 0, 0.05, 0, 0, -0.36 + Math.abs(k) * 0.08]);
+    g.rotate(k * 0.25);
+    path(g, [-0.05, 0, 0.05, 0, 0, -0.42 + Math.abs(k) * 0.08]);
     g.fillStyle = k ? '#fde68a' : '#fff7ed';
     g.fill();
     g.restore();
   }
-  // Gema-núcleo (ojo astral)
-  path(g, [0, -0.42, 0.2, -0.12, 0, 0.18, -0.2, -0.12]);
-  g.fillStyle = lin(g, 0, -0.42, 0, 0.18, [[0, '#fdf4ff'], [0.5, c.b], [1, '#701a75']]);
+  // Gema-corazón (ojo astral): más grande, tallada en facetas
+  const G0 = [0, -0.56, 0.28, -0.13, 0, 0.3, -0.28, -0.13];
+  path(g, G0);
+  g.fillStyle = lin(g, 0, -0.56, 0, 0.3, [[0, '#fdf4ff'], [0.45, c.b], [1, '#701a75']]);
   g.fill();
-  path(g, [0, -0.42, 0.2, -0.12, 0, 0.18, -0.2, -0.12]);
-  g.strokeStyle = '#fef3c7';
-  g.lineWidth = 0.035;
+  g.beginPath();
+  g.moveTo(-0.28, -0.13);
+  g.lineTo(0, -0.02);
+  g.lineTo(0.28, -0.13);
+  g.moveTo(0, -0.56);
+  g.lineTo(0, 0.3);
+  g.strokeStyle = 'rgba(253,244,255,.55)';
+  g.lineWidth = 0.016;
   g.stroke();
-  disc(g, 0, -0.12, 0.05, '#ffffff');
+  path(g, G0);
+  g.strokeStyle = '#fef3c7';
+  g.lineWidth = 0.04;
+  g.stroke();
+  disc(g, 0, -0.13, 0.07, '#ffffff');
   // Filigrana a ambos lados del cuerpo y gemas menores sobre la espina
   for (const s of [-1, 1]) {
     g.strokeStyle = 'rgba(254,243,199,.65)';
     g.lineWidth = 0.018;
     g.beginPath();
-    g.moveTo(s * 0.06, 0.2);
-    g.bezierCurveTo(s * 0.26, 0.28, s * 0.22, 0.5, s * 0.06, 0.62);
-    g.moveTo(s * 0.04, 0.72);
-    g.quadraticCurveTo(s * 0.14, 0.86, s * 0.03, 1.02);
+    g.moveTo(s * 0.06, 0.32);
+    g.bezierCurveTo(s * 0.26, 0.38, s * 0.22, 0.58, s * 0.06, 0.68);
+    g.moveTo(s * 0.04, 0.76);
+    g.quadraticCurveTo(s * 0.14, 0.9, s * 0.03, 1.04);
     g.stroke();
   }
-  for (const [y, r] of [[0.42, 0.06], [0.78, 0.045]]) {
+  for (const [y, r] of [[0.62, 0.06], [0.88, 0.045]]) {
     path(g, [0, y - r * 1.4, r, y, 0, y + r * 1.4, -r, y]);
     g.fillStyle = lin(g, 0, y - r, 0, y + r, [[0, '#fdf4ff'], [1, c.b]]);
     g.fill();
@@ -2460,10 +2584,11 @@ export const MODELS = {
     dmg: [[1.82, -0.11], [-1.29, 0.73], [0.45, 0.64]], // sobre la mitad frontal del toroide
   },
   seraph: {
-    ext: [2.25, 1.75], dmgStyle: 'seraph', draw: seraph, under: seraphWings, scale: 1.1, glowA: 0.45,
+    // ext: solo el cuerpo (las alas van en vivo por debajo) · extFull: con las seis alas
+    ext: [0.95, 1.5], extFull: [3.7, 2.9], dmgStyle: 'seraph', draw: seraph, under: seraphWings, scale: 1.05, glowA: 0.6,
     engines: [], // entidad astral: vuela sin propulsión
-    lights: [[-1.9, -0.75, 'a', 0.7, 0, 0.6], [1.9, -0.75, 'a', 0.7, 0.5, 0.6], [0, -1.4, 'b', 1.4, 0, 0.5]],
-    core: [0, -0.1, 1.2],
-    dmg: [[0.16, -0.55], [-0.12, 0.25], [0.04, 0.85]], // hojas de las alas y lanza central
+    lights: [[-2.9, -0.95, 'a', 0.7, 0, 0.6], [2.9, -0.95, 'a', 0.7, 0.5, 0.6], [-1.15, -2.05, 'b', 1.1, 0.25, 0.5], [1.15, -2.05, 'b', 1.1, 0.75, 0.5], [0, -1.5, '#ffffff', 1.4, 0, 0.5]],
+    core: [0, -0.13, 0.75],
+    dmg: [[0.12, -0.78], [-0.1, 0.42], [0.05, 0.95]], // armadura de la lanza (las alas se hieren aparte)
   },
 };

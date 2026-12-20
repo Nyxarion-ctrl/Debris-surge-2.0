@@ -31,7 +31,8 @@ let W = null; // { skin, spr, ext, u, style, c, t }
 
 // Trozos del modelo: cortes radiales irregulares × anillos → polígonos en unidades del modelo
 function cut(M, st) {
-  const R = Math.max(M.ext[0], M.ext[1]) * 1.15;
+  const E = M.extFull ?? M.ext; // con alas en reposo (Seraph)
+  const R = Math.max(E[0], E[1]) * 1.15;
   const out = [];
   const angs = [];
   const a0 = rand(0, TAU);
@@ -99,8 +100,8 @@ function bake(p) {
     g.closePath();
   };
   const setup = (g) => g.setTransform(PPU, 0, 0, PPU, (-x0 + 2 / PPU) * PPU, (-y0 + 2 / PPU) * PPU);
-  const ex = M.ext[0];
-  const ey = M.ext[1];
+  const ex = (M.extFull ?? M.ext)[0];
+  const ey = (M.extFull ?? M.ext)[1];
   // cuerpo
   const body = mk(w, h);
   let g = body.getContext('2d');

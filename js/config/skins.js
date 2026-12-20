@@ -153,7 +153,9 @@ export const SKINS = [
     colors: { body: '#1a1206', a: '#fde68a', b: '#f0abfc', glow: '#fbbf24', flame: '#fffbeb', leak: '#f0abfc' },
     style: { aura: 'halo' },
     motion: { follow: 1, speed: 0.92, bank: 0.35, idle: 'float' },
-    stats: { field: 1.1, pulse: 0.97, energy: 1.12 },
+    // mítica: la más completa (todo por encima de lo normal), sin ser la mejor en nada suelto
+    // (Quantum manda en campo, Titan en pulso, Chrono en energía)
+    stats: { field: 1.15, pulse: 1.1, energy: 1.14 },
     charge: 0.7,
     ability: { id: 'constellation', dur: 6.5, nodes: 7, ring: 0.26, spin: 0.42, rise: 0.6, lift: 1.05 },
     death: 'ascend', voice: 'seraph', trail: 'feathers',

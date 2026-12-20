@@ -38,8 +38,9 @@ function staticSprite(skin, ppu, full = false) {
   const key = `${skin.id}:${bucket}${full && M.under ? ':full' : ''}`;
   let spr = cache.get(key);
   if (spr) return spr;
-  const w = Math.ceil(M.ext[0] * 2 * bucket);
-  const h = Math.ceil(M.ext[1] * 2 * bucket);
+  const E = full && M.extFull ? M.extFull : M.ext; // con las alas en reposo, la caja completa
+  const w = Math.ceil(E[0] * 2 * bucket);
+  const h = Math.ceil(E[1] * 2 * bucket);
   spr = canvas(w, h);
   const g = spr.getContext('2d');
   g.translate(w / 2, h / 2);
@@ -54,24 +55,76 @@ function staticSprite(skin, ppu, full = false) {
 // -------------------------------------------------------------------------------------
 //  Auras animadas por unidad
 // -------------------------------------------------------------------------------------
+// Anillo del halo de Seraph horneado (visto de frente; se aplasta al pegarlo)
+const HALO = new Map();
+function haloRing(c) {
+  let cv = HALO.get(c.a + c.b);
+  if (cv) return cv;
+  const N = 256;
+  cv = canvas(N, N);
+  const g = cv.getContext('2d');
+  g.setTransform(N / 2.3, 0, 0, N / 2.3, N / 2, N / 2);
+  g.lineCap = 'round';
+  g.strokeStyle = rgba(c.a, 0.75);
+  g.lineWidth = 0.09;
+  g.beginPath();
+  g.arc(0, 0, 0.98, 0, TAU);
+  g.stroke();
+  g.strokeStyle = rgba(c.b, 0.55);
+  g.lineWidth = 0.04;
+  g.beginPath();
+  g.arc(0, 0, 0.8, 0, TAU);
+  g.stroke();
+  // doce runas entre los dos anillos
+  g.strokeStyle = 'rgba(255,251,235,.9)';
+  g.lineWidth = 0.028;
+  g.beginPath();
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * TAU;
+    const cx = Math.cos(a) * 0.89;
+    const cy = Math.sin(a) * 0.89;
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    const vx = -uy;
+    const vy = ux;
+    const r = 0.055;
+    // cada runa: un trazo radial con un gancho o una cruz alterna
+    g.moveTo(cx - ux * r, cy - uy * r);
+    g.lineTo(cx + ux * r, cy + uy * r);
+    if (k % 3 === 0) {
+      g.moveTo(cx - vx * r * 0.8, cy - vy * r * 0.8);
+      g.lineTo(cx + vx * r * 0.8, cy + vy * r * 0.8);
+    } else if (k % 3 === 1) {
+      g.moveTo(cx + ux * r, cy + uy * r);
+      g.lineTo(cx + ux * r * 0.2 + vx * r, cy + uy * r * 0.2 + vy * r);
+    } else {
+      g.moveTo(cx - ux * r, cy - uy * r);
+      g.lineTo(cx - ux * r * 0.2 - vx * r, cy - uy * r * 0.2 - vy * r);
+    }
+  }
+  g.stroke();
+  HALO.set(c.a + c.b, cv);
+  return cv;
+}
+
 const AURAS = {
   // Halo astral de Seraph: anillo elíptico sobre la cabeza con estrellas que lo recorren
+  // Halo de Seraph: corona de luz con doce runas que gira despacio sobre la cabeza, visto en
+  // perspectiva, y cuatro estrellas que lo recorren. El anillo con sus runas está horneado:
+  // 1 imagen girada y aplastada en vez de trazarlo cada fotograma.
   halo(g, c, t) {
-    g.strokeStyle = rgba(c.a, 0.55);
-    g.lineWidth = 0.08;
-    g.beginPath();
-    g.ellipse(0, -1.75, 0.95, 0.24, 0, 0, TAU);
-    g.stroke();
-    g.strokeStyle = rgba(c.b, 0.45);
-    g.lineWidth = 0.05;
-    g.beginPath();
-    g.ellipse(0, -1.75, 0.7, 0.16, 0, 0, TAU);
-    g.stroke();
+    const ring = haloRing(c);
+    g.save();
+    g.translate(0, -1.95);
+    g.scale(1, 0.26);
+    g.rotate(t * 0.35);
+    g.drawImage(ring, -1.15, -1.15, 2.3, 2.3);
+    g.restore();
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 4; i++) {
       const a = t * 1.3 + (i * TAU) / 4;
       g.globalAlpha = 0.6 + 0.4 * Math.sin(a);
-      g.drawImage(glowDot(i % 2 ? c.b : '#ffffff'), Math.cos(a) * 0.95 - 0.25, -1.75 + Math.sin(a) * 0.24 - 0.25, 0.5, 0.5);
+      g.drawImage(glowDot(i % 2 ? c.b : '#ffffff'), Math.cos(a) * 1.02 - 0.25, -1.95 + Math.sin(a) * 0.27 - 0.25, 0.5, 0.5);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -909,8 +962,15 @@ const LIVE = {
       g.globalAlpha = 0.7 * Math.sin(p * Math.PI);
       g.drawImage(glowDot(i % 2 ? c.b : '#fffbeb'), x - 0.07, y - 0.07, 0.14, 0.14);
     }
-    g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4);
-    g.drawImage(glowDot(c.b), -0.2, -0.32, 0.4, 0.4);
+    // gloria que gira despacio detrás de la gema (rayos de luz horneados) y gema que late
+    g.globalAlpha = 0.28 + 0.12 * Math.sin(t * 1.3);
+    g.save();
+    g.translate(0, -0.13);
+    g.rotate(t * 0.12);
+    g.drawImage(gloryRays(c), -1.25, -1.25, 2.5, 2.5);
+    g.restore();
+    g.globalAlpha = 0.45 + 0.35 * Math.sin(t * 4);
+    g.drawImage(glowDot(c.b), -0.26, -0.39, 0.52, 0.52);
     g.globalAlpha = 0.5 * Math.sin(k * Math.PI);
     for (const s of [-1, 1]) g.drawImage(glowDot(c.a), s * (0.4 + k * 1.6) - 0.35, -0.6 - k * 0.3, 0.7, 0.7);
     // Onda de gracia: un anillo de luz nace de la gema cada pocos segundos y se expande
@@ -929,18 +989,45 @@ const LIVE = {
       g.globalAlpha = 0.85;
       g.drawImage(glowDot(i === 1 ? c.b : '#fffbeb'), x - 0.11, y - 0.11, 0.22, 0.22);
     }
-    // Corona: las púas superiores titilan una tras otra
-    for (let k2 = -2; k2 <= 2; k2++) {
+    // Corona: las siete púas titilan una tras otra
+    for (let k2 = -3; k2 <= 3; k2++) {
       const p = Math.max(0, Math.sin(t * 3 - k2 * 0.8));
-      const a = k2 * 0.28;
+      const a = k2 * 0.25;
       g.globalAlpha = p * 0.8;
-      const L = 0.36 - Math.abs(k2) * 0.08;
+      const L = 0.42 - Math.abs(k2) * 0.08;
       g.drawImage(glowDot('#fffbeb'), Math.sin(a) * L - 0.09, -1.0 - Math.cos(a) * L - 0.09, 0.18, 0.18);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
 };
+
+// Rayos de gloria de Seraph (horneados una vez; se pegan girando con 'lighter')
+const GLORY = new Map();
+function gloryRays(c) {
+  let cv = GLORY.get(c.a);
+  if (cv) return cv;
+  const N = 192;
+  cv = canvas(N, N);
+  const g = cv.getContext('2d');
+  g.setTransform(N / 2.5, 0, 0, N / 2.5, N / 2, N / 2);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * TAU;
+    const L = k % 2 ? 0.85 : 1.2;
+    const gr = g.createLinearGradient(0, 0, Math.cos(a) * L, Math.sin(a) * L);
+    gr.addColorStop(0, rgba(c.a, 0.7));
+    gr.addColorStop(1, rgba(c.a, 0));
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(Math.cos(a - 0.09) * 0.15, Math.sin(a - 0.09) * 0.15);
+    g.lineTo(Math.cos(a) * L, Math.sin(a) * L);
+    g.lineTo(Math.cos(a + 0.09) * 0.15, Math.sin(a + 0.09) * 0.15);
+    g.closePath();
+    g.fill();
+  }
+  GLORY.set(c.a, cv);
+  return cv;
+}
 
 // Rayo en zigzag (arcos eléctricos)
 // Cañón de ala del Golden Titan: cofre blindado octogonal de oro y acero, dos cañones con
@@ -1434,6 +1521,12 @@ function woundRnd(cr) {
   return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 // Boquete con canto de varias capas (metal exterior, capa intermedia y fondo)
+function lin2(g, x0, y0, x1, y1, c0, c1) {
+  const gr = g.createLinearGradient(x0, y0, x1, y1);
+  gr.addColorStop(0, c0);
+  gr.addColorStop(1, c1);
+  return gr;
+}
 function breach(g, x, y, cr, r0, n, layers) {
   layers.forEach(([grow, col], k) => {
     jagged(g, x, y, cr, r0 * grow, n + k);
@@ -1474,8 +1567,9 @@ function wires2(g, x, y, rnd, n, len, cols, t, i) {
 // Clave: las grietas `cr` de cada nave y herida (únicas por nave y vida) + la parte.
 const STAMPS = new WeakMap();
 const STAMP_OS = 2; // sobremuestreo: la imagen guardada nunca se ve más blanda que en vivo
-function stamp(g, cr, part, x, y, r, paint) {
-  if (!TOUCH_DMG) {
+// any: hornear también en PC (heridas rediseñadas que no tienen que coincidir con las de antes)
+function stamp(g, cr, part, x, y, r, paint, any = false) {
+  if (!TOUCH_DMG && !any) {
     paint(g);
     return;
   }
@@ -2055,8 +2149,11 @@ const WOUNDS = {
     leakGlow(g, '#f97316', x, y, 0.24, t, i);
   },
 
-  // SERAPH ASCENDANT (luz astral): fractura dorada en forma de pluma, la zona pierde su
-  // brillo y de ella ascienden brasas de luz; la herida «sangra» luz rosada
+  // SERAPH ASCENDANT (luz astral): la armadura dorada se raja en escalones (oro, bronce y
+  // un fondo violeta de luz astral), por la raja asoman cristales rosados, una fractura en
+  // forma de pluma recorre la placa y la herida «sangra» luz: un corazón de luz late en el
+  // fondo y el borde de la raja brilla a pulsos. (Además, cada vida perdida hiere un ala:
+  // art/ships.js · seraphWings.)
   seraph(g, x, y, i, c, t, cr) {
     const rnd = woundRnd(cr);
     // fractura en pluma: raquis central y barbas a los lados
@@ -2066,6 +2163,8 @@ const WOUNDS = {
     const ey = y + Math.sin(a) * L;
     const bx = x - Math.cos(a) * L * 0.4;
     const by = y - Math.sin(a) * L * 0.4;
+    const shards = [];
+    for (let k = 0; k < 3; k++) shards.push([rnd() * TAU, 0.025 + rnd() * 0.04, 0.035 + rnd() * 0.025]);
     const feather = (g, w, col) => {
       g.lineCap = 'round';
       g.strokeStyle = col;
@@ -2085,17 +2184,39 @@ const WOUNDS = {
       }
       g.stroke();
     };
-    // sombra y trazo oscuro de la pluma (fijos)
-    stamp(g, cr, 'seraph0', x, y, 0.38, (g) => {
+    // parte fija: sombra, placa rajada en escalones, cristales y trazo oscuro de la pluma
+    stamp(g, cr, 'seraph0', x, y, 0.4, (g) => {
       g.fillStyle = rad(g, x, y, 0.36, [[0, 'rgba(30,18,4,.75)'], [1, 'rgba(30,18,4,0)']]);
       g.fillRect(x - 0.36, y - 0.36, 0.72, 0.72);
+      breach(g, x, y, cr, 0.075, 8, [[1.5, '#b45309'], [1.2, '#5b2a07'], [0.95, '#2e1065'], [0.62, '#12031f']]);
+      // cristales rosados que asoman por la raja
+      for (const [sa, sd, sl] of shards) {
+        const cx = x + Math.cos(sa) * sd;
+        const cy = y + Math.sin(sa) * sd;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(sa) * sl, cy + Math.sin(sa) * sl);
+        g.lineTo(cx + Math.cos(sa + 2.2) * sl * 0.45, cy + Math.sin(sa + 2.2) * sl * 0.45);
+        g.lineTo(cx + Math.cos(sa - 2.2) * sl * 0.45, cy + Math.sin(sa - 2.2) * sl * 0.45);
+        g.closePath();
+        g.fillStyle = lin2(g, cx, cy - sl, cx, cy + sl, '#fdf4ff', c.b);
+        g.fill();
+      }
       feather(g, 0.05, 'rgba(92,40,10,.85)');
-    });
+    }, true);
+    // corazón de luz que late en el fondo de la raja
+    const k1 = 0.55 + 0.45 * Math.sin(t * 3.2 + i);
+    g.fillStyle = rad(g, x, y, 0.09, [[0, `rgba(255,255,255,${0.85 * k1})`], [0.45, rgba(c.leak, 0.6 * k1)], [1, rgba(c.leak, 0)]]);
+    g.fillRect(x - 0.09, y - 0.09, 0.18, 0.18);
+    // borde de la raja brillando a pulsos
+    g.strokeStyle = rgba(c.a, 0.35 + 0.4 * pulse(t, i, 4));
+    g.lineWidth = 0.014;
+    jagged(g, x, y, cr, 0.075 * 1.5, 8);
+    g.stroke();
     g.lineCap = 'round';
     // luz que late en la pluma: es un único trazo, así que se hornea opaco y se pega con
     // la transparencia del momento (idéntico a trazarlo con ese color)
     g.globalAlpha = Math.min(1, pulse(t, i, 5) + 0.2);
-    stamp(g, cr, 'seraph1', x, y, 0.38, (g) => feather(g, 0.02, c.leak));
+    stamp(g, cr, 'seraph1', x, y, 0.38, (g) => feather(g, 0.02, c.leak), true);
     g.globalAlpha = 1;
     leakGlow(g, c.leak, x, y, 0.22, t, i);
   },
@@ -2473,6 +2594,12 @@ const WOUND_FX = {
       g.globalAlpha = 1 - u;
       g.drawImage(glowDot(m % 2 ? '#fffbeb' : c.a), Math.sin(u * 6 + m) * 0.07 - 0.045, -u * 0.55 - 0.045, 0.09, 0.09);
     }
+    // dos chispas de luz rosada que orbitan la herida, como si la luz quisiera volver
+    for (let m = 0; m < 2; m++) {
+      const a = t * 2.2 + m * Math.PI + i;
+      g.globalAlpha = 0.55 + 0.35 * Math.sin(a * 2);
+      g.drawImage(glowDot(c.leak), Math.cos(a) * 0.13 - 0.04, Math.sin(a) * 0.07 - 0.04, 0.08, 0.08);
+    }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
@@ -2613,7 +2740,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   const spin = skin.motion?.idle === 'spin';
   g.save();
   if (spin) g.rotate(t * 0.25);
-  M.under?.(g, c, t, boost);
+  M.under?.(g, c, t, boost, dmg);
   g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
   if (dmg) {
     g.drawImage(damageLayer(skin, M, spr, t, dmg, o.repair), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
@@ -3532,8 +3659,9 @@ export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,18
   tg.fillStyle = rim;
   tg.fillRect(0, 0, tmp.width, tmp.height);
   const sc = M.scale ?? 1;
-  const W = M.ext[0] * sc;
-  const H = M.ext[1] * sc;
+  const E = M.extFull ?? M.ext;
+  const W = E[0] * sc;
+  const H = E[1] * sc;
   g.drawImage(tmp, -W, -H, W * 2, H * 2);
   tg.globalCompositeOperation = 'source-over';
   tg.clearRect(0, 0, tmp.width, tmp.height);
