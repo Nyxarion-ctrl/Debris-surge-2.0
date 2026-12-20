@@ -129,6 +129,26 @@ const AURAS = {
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   },
+  // Arc Tempest: va envuelta en su propia tormenta: un campo eléctrico azul que vibra y
+  // chispazos que saltan aquí y allá alrededor del casco (celular: 2 a la vez, PC: 3)
+  storm(g, c, t) {
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.16 + 0.06 * Math.sin(t * 7) + 0.04 * Math.sin(t * 23);
+    g.drawImage(glowDot(c.a), -2.5, -2.5, 5, 5);
+    const f = Math.floor(t * 12);
+    const n = TOUCH_DMG ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const h = (((f + i * 5) * 2654435761) >>> 0) / 4294967296;
+      if (h < 0.35) continue;
+      const a = h * TAU * 7 + i * 2.1;
+      const r = 1.55 + (h % 0.1) * 3;
+      const a2 = a + 0.35 + h * 0.3;
+      g.globalAlpha = 0.85;
+      zigzag(g, Math.cos(a) * r, Math.sin(a) * r * 0.9, Math.cos(a2) * r * 1.08, Math.sin(a2) * r * 0.95, i % 2 ? c.b : '#e0f2fe', 0.022, f * 3 + i, 4, 0.14);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  },
   ghost(g, c, t) {
     for (let i = 0; i < 2; i++) {
       const k = (t * 0.6 + i * 0.5) % 1;

@@ -76,7 +76,7 @@ export const SKINS = [
     style: { aura: 'ghost' },
     // touchTurn: con el dedo gira algo más suave (11 → 8): la proa temblaba ~8° con el arrastre
     motion: { follow: 1.3, speed: 1.14, bank: 1.4, idle: 'sway', steer: true, turn: 11, touchTurn: 8 },
-    stats: { field: 0.9, pulse: 0.93, energy: 1 },
+    stats: { field: 0.9, pulse: 1.05, energy: 1.13 }, // rara: 3,08 (campo corto, su estilo furtivo)
     charge: 0.95,
     ability: { id: 'phase', dur: 4.5, radius: 0.055 },
     death: 'glitch', voice: 'phantom', trail: 'contrail',
@@ -118,9 +118,9 @@ export const SKINS = [
   {
     id: 'volt', name: 'Arc Tempest', cls: 'ship', rarity: 'epic', model: 'volt',
     colors: { body: '#0c1630', a: '#60a5fa', b: '#facc15', glow: '#93c5fd', flame: '#bfdbfe', leak: '#facc15' },
-    style: { aura: 'none' },
+    style: { aura: 'storm' },
     motion: { follow: 1.2, speed: 1.08, bank: 1.2, idle: 'sway', steer: true, turn: 9.5 },
-    stats: { field: 0.9, pulse: 1.12, energy: 0.92 },
+    stats: { field: 0.9, pulse: 1.2, energy: 1.08 }, // épica: 3,18 (el pulso es su fuerte)
     charge: 0.88,
     ability: { id: 'emp', dur: 1.1, radius: 0.5, targets: 8, hop: 0.085 },
     death: 'overload', voice: 'volt', trail: 'storm',
@@ -131,7 +131,7 @@ export const SKINS = [
     colors: { body: '#0d0420', a: '#a78bfa', b: '#ec4899', glow: '#8b5cf6', flame: '#c4b5fd', leak: '#ec4899' },
     style: { aura: 'orbitals' },
     motion: { follow: 0.98, speed: 0.92, bank: 0.2, idle: 'pulse' },
-    stats: { field: 1.2, pulse: 1.05, energy: 0.9 },
+    stats: { field: 1.2, pulse: 1.08, energy: 1 }, // legendaria: 3,28 (reina del campo)
     charge: 0.75,
     ability: { id: 'singularity', dur: 3.5, radius: 0.5, pull: 2.6, eat: 0.05 },
     death: 'collapse', voice: 'quantum', trail: 'warp',
@@ -142,7 +142,7 @@ export const SKINS = [
     colors: { body: '#1c1408', a: '#facc15', b: '#d97706', glow: '#fde047', flame: '#fb923c', leak: '#f97316' },
     style: { aura: 'ring' },
     motion: { follow: 0.78, speed: 0.86, bank: 0.7, idle: 'pulse', steer: true, turn: 6.2 },
-    stats: { field: 0.9, pulse: 1.32, energy: 0.98 },
+    stats: { field: 0.9, pulse: 1.32, energy: 1.06 }, // legendaria: 3,28 (rey del pulso)
     charge: 0.8,
     ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.9, life: 1.6, blast: 0.075, force: 0.85 },
     death: 'reactor', voice: 'titan', trail: 'exhaust',

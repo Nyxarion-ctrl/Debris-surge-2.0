@@ -189,7 +189,23 @@ const STYLES = {
     const o = SPREAD || w * 0.8;
     for (const s of [-1, 1]) {
       ribbon(ctx, () => o * s, (i) => w * (0.32 * T[i] + 0.05), (i) => rgba(i < 3 ? '#ffffff' : c.a, T[i] * (0.3 + F[i] * 0.6)));
-      ribbon(ctx, () => o * s, (i) => w * 0.08 * T[i], (i) => rgba('#e0f2fe', T[i] * 0.7 * F[i]), 1, M * 0.55);
+      if (!TOUCH) ribbon(ctx, () => o * s, (i) => w * 0.08 * T[i], (i) => rgba('#e0f2fe', T[i] * 0.7 * F[i]), 1, M * 0.55);
+      else {
+        // celular: el hilo caliente del centro es una sola línea (antes otra cinta entera)
+        ctx.beginPath();
+        for (let i = 0; i < M * 0.55; i++) {
+          const x = PX[i] + LX[i] * o * s;
+          const y = PY[i] + LY[i] * o * s;
+          if (i) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        ctx.globalAlpha = 0.55 * F[1];
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = w * 0.1;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
     const f = Math.floor(rt * 18);
     ctx.lineCap = 'round';

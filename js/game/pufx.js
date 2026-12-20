@@ -99,8 +99,8 @@ const ease = (x) => 1 - (1 - x) ** 3;
 // animación, + 6 % de aire. Antes era 2,89 para todas: varias se salían de la burbuja y el
 // Volt y el Seraph nadaban dentro.
 //   silueta: recon 2,96 · nova 3,08 · phantom 3,02 · aurora 3,42 · chrono 2,99
-//            warden 3,14 · volt 2,46 · quantum 3,52 · titan 4,02 · seraph 3,77 (seis alas)
-const SHIELD_U = { recon: 3.14, nova: 3.26, phantom: 3.2, aurora: 3.62, chrono: 3.17, warden: 3.33, volt: 2.61, quantum: 3.73, titan: 4.26, seraph: 4.0 };
+//            warden 3,14 · volt 2,93 (escala nueva) · quantum 3,52 · titan 4,02 · seraph 3,77 (seis alas)
+const SHIELD_U = { recon: 3.14, nova: 3.26, phantom: 3.2, aurora: 3.62, chrono: 3.17, warden: 3.33, volt: 3.2, quantum: 3.73, titan: 4.26, seraph: 4.0 };
 const SHIP_U = 0.9; // la nave se dibuja con 1 radio de nave = 0,9 × B.sat.r
 
 function drawShield(ctx, s, Rs, rt, lw, m) {

@@ -2551,7 +2551,8 @@ export const MODELS = {
     dmg: [[1.1, 0.45], [-0.7, 0.25], [0.22, 0.42]],
   },
   volt: {
-    ext: [1.85, 1.95], dmgStyle: 'volt', draw: volt, scale: 1.05, glowA: 0.6,
+    // épica: antes era la más pequeña y apagada del juego (1,05 · 0,6); ahora con presencia
+    ext: [1.85, 1.95], dmgStyle: 'volt', draw: volt, scale: 1.25, glowA: 1,
     engines: [[-0.31, 1.17, 0.11, 0.75], [0.31, 1.17, 0.11, 0.75]],
     lights: [[-1.68, 0.69, 'a', 2.2, 0, 0.5], [1.68, 0.69, 'a', 2.2, 0.5, 0.5], [0, -1.5, 'b', 1.4, 0.2, 0.35]],
     core: [0, 0.14, 0.45],
