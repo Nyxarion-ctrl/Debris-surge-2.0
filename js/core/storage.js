@@ -17,6 +17,8 @@ const DEFAULTS = {
   daily: { key: '', best: 0, tries: 0 }, // Señal del día: mejor puntaje e intentos de la señal `key` (día UTC)
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
   unlocked: [], // unidades del hangar ganadas (persistente)
+  owned: [], // compras y ediciones: 'founder' (Pack Fundador)
+  fins: [], // acabados elegidos: 'unidad:acabado'
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
   skinsV3: false, // revisión única de desbloqueos con los requisitos del juego completo
   skinsV4: false, // reinicio único: todas las unidades bloqueadas salvo Recon

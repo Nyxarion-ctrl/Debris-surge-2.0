@@ -58,7 +58,15 @@ function reverb(ctx, secs, decay, out, wet) {
 // reanuda (instantáneo, sin tirón al tocar «Comenzar»).
 export function unlock() {
   if (!A.ctx) prepareAudio();
-  if (A.ctx && A.ctx.state === 'suspended' && !document.hidden) A.ctx.resume();
+  if (A.ctx && A.ctx.state === 'suspended' && !document.hidden && !A.adHold) A.ctx.resume();
+}
+
+// Anuncios: todo el audio se detiene mientras dura (lo exigen CrazyGames y Poki)
+export function adHold(on) {
+  A.adHold = on;
+  if (!A.ctx) return;
+  if (on) A.ctx.suspend();
+  else if (!document.hidden) A.ctx.resume();
 }
 
 // Crea el contexto y todo el grafo (reverbs incluidas, que son lo más costoso) durante la
@@ -149,7 +157,7 @@ export function prepareAudio() {
   // Pestaña oculta: el audio se detiene del todo (el juego ya se pausa solo)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) ctx.suspend();
-    else ctx.resume();
+    else if (!A.adHold) ctx.resume(); // durante un anuncio sigue en silencio
   });
   for (const fn of readyFns.splice(0)) fn();
 }

@@ -35,7 +35,7 @@ function disc(g, x, y, r, fill) {
 function staticSprite(skin, ppu, full = false) {
   const M = modelOf(skin);
   const bucket = Math.max(6, Math.ceil(ppu / 4) * 4);
-  const key = `${skin.id}:${bucket}${full && M.under ? ':full' : ''}`;
+  const key = `${skin.id}${skin.fin ? `@${skin.fin}` : ''}:${bucket}${full && M.under ? ':full' : ''}`;
   let spr = cache.get(key);
   if (spr) return spr;
   const E = full && M.extFull ? M.extFull : M.ext; // con las alas en reposo, la caja completa
@@ -3123,7 +3123,7 @@ function damageLayer(skin, M, spr, t, level, rep = null) {
     layers.set(key, L);
   }
   if (TOUCH_DMG) {
-    const sig = `${skin.id}|${level}|${rep ? `${rep.i}:${Math.round(rep.k * 20)}` : ''}`;
+    const sig = `${skin.id}${skin.fin ?? ''}|${level}|${rep ? `${rep.i}:${Math.round(rep.k * 20)}` : ''}`;
     if (L.sig === sig && Math.abs(t - L.t) < 1 / 30) return L;
     L.sig = sig;
     L.t = t;

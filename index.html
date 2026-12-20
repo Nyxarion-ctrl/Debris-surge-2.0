@@ -998,6 +998,9 @@
           <dl class="stats" data-hangar="stats"></dl>
           <div class="req" data-hangar="req"></div>
           <button class="btn btn--primary" data-action="equip" data-hangar="equip"></button>
+          <button class="btn btn--ad" data-action="trial" data-hangar="trial" hidden><svg class="i"><use href="#i-play"/></svg><span><b data-i18n="hangar.trial"></b><small data-i18n="hangar.trialAd"></small></span></button>
+          <p class="hangar__trialHint" data-hangar="trialHint" hidden data-i18n="hangar.trialHint"></p>
+          <div class="shop" data-hangar="shop" hidden></div>
         </div>
       </div>
       <ul class="hangar__grid" data-hangar="grid"></ul>
@@ -1378,6 +1381,8 @@
       <div class="over__side">
       <p class="over__unlock" data-over="unlocked" hidden></p>
       <p class="over__xp mono" data-over="xp" hidden></p>
+      <button class="btn btn--ad" data-action="doubleXp" data-over="dxp" hidden><svg class="i"><use href="#i-play"/></svg><span data-i18n="over.doubleXp"></span></button>
+      <p class="over__trial" data-over="trial" hidden></p>
       <div class="over__ach" data-over="ach" hidden></div>
       <p class="over__ch" data-over="challenge" hidden></p>
       <button class="btn btn--primary btn--xl" data-action="restart"><svg class="i"><use href="#i-retry"/></svg><span data-i18n="over.retry"></span></button>

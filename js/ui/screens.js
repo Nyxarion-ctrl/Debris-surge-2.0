@@ -20,10 +20,30 @@ export function createScreens(cb, G) {
   const screens = {};
   document.querySelectorAll('[data-screen]').forEach((el) => { screens[el.dataset.screen] = el; });
   const $ = (s) => document.querySelector(s);
+  // Aviso breve (anuncio no disponible, compra no completada…)
+  let toastT = 0;
+  function toast(msg) {
+    let el = $('.toast');
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('is-on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove('is-on'), 2600);
+  }
   const hangar = createHangar(screens.hangar, {
     equip: cb.equip,
     getSave: cb.getSave,
     getEquipped: () => G.skin.id,
+    trial: cb.trial,
+    toast: (k) => toast(t(k)),
+    canRewarded: cb.canRewarded,
+    buyFounder: cb.buyFounder,
+    setFinish: cb.setFinish,
   });
   const ach = createAchievementsScreen(screens.achievements);
   const howto = createHowto(screens.howto, () => G.skin);
@@ -188,6 +208,24 @@ export function createScreens(cb, G) {
     pick: (b) => hangar.select(b.dataset.id),
     hview: (b) => hangar.view(b.dataset.view),
     equip: () => hangar.equip(),
+    trial: () => hangar.trial(),
+    buyFounder: () => hangar.buy(),
+    finish: (b) => hangar.finish(b.dataset.fin),
+    // Informe: anuncio con recompensa para duplicar la XP de la partida (una vez)
+    doubleXp: async (b) => {
+      const r = lastRun;
+      if (!r?.xp || r.xpDoubled) return;
+      b.disabled = true;
+      if (await cb.doubleXp(r.xp)) {
+        r.xpDoubled = true;
+        b.hidden = true;
+        const xp = screens.over.querySelector('[data-over="xp"]');
+        xp.textContent = `${t('mis.xpRun', { n: r.xp })} · ${t('over.doubleDone', { n: r.xp })}`;
+      } else {
+        b.disabled = false;
+        toast(t('ad.none'));
+      }
+    },
   };
 
   document.addEventListener('click', (e) => {
@@ -315,6 +353,14 @@ export function createScreens(cb, G) {
     const xp = o.querySelector('[data-over="xp"]');
     xp.hidden = !r.xp;
     xp.textContent = t('mis.xpRun', { n: r.xp });
+    // anuncio con recompensa: solo si la plataforma lo permite y hubo XP que duplicar
+    const dx = o.querySelector('[data-over="dxp"]');
+    dx.hidden = !(r.xp > 0 && cb.canRewarded());
+    dx.disabled = false;
+    // fin de la prueba de una unidad bloqueada
+    const tr = o.querySelector('[data-over="trial"]');
+    tr.hidden = !r.trial;
+    if (r.trial) tr.textContent = t('over.trialEnd', { name: r.trial });
     show('over');
   }
 

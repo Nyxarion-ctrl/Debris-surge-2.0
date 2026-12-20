@@ -1,7 +1,9 @@
 // Hangar · Estación orbital: bahía central con la unidad en su plataforma (o su demostración),
 // expediente técnico (clase, rareza, descripción, habilidad, características, requisitos) y
 // la rejilla con las 10 unidades. Todo sale de js/config/skins.js (fuente única).
-import { SKINS, RARITY, getSkin, isUnlocked, reqValue } from '../config/skins.js';
+import { SKINS, RARITY, getSkin, isUnlocked, reqValue, dressed, hasFounder, finishOf } from '../config/skins.js';
+import { canBuy, priceOf, canLink } from '../core/platform.js';
+import { SUPPORT_URL } from '../config/edition.js';
 import { t } from '../core/i18n.js';
 import { drawSatellite, drawSilhouette } from '../game/ship.js';
 import { createDemo } from './demo.js';
@@ -155,7 +157,7 @@ export function abilityChips(sk) {
   ];
 }
 
-export function createHangar(root, { equip, getSave, getEquipped }) {
+export function createHangar(root, { equip, getSave, getEquipped, trial, canRewarded, buyFounder, setFinish, toast }) {
   const q = (k) => root.querySelector(`[data-hangar="${k}"]`);
   const grid = q('grid');
   // Barras de características: se crean una vez y luego solo cambian de valor, así la
@@ -203,7 +205,7 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     }));
     // Las miniaturas se dibujan una vez, ya con el layout calculado.
     grid.querySelectorAll('.skin-card').forEach((b) => {
-      const sk = getSkin(b.dataset.id);
+      const sk = dressed(getSkin(b.dataset.id), getSave());
       drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25, b.classList.contains('is-locked'));
     });
   }
@@ -218,7 +220,7 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     demoCanvas.hidden = !showDemo;
     q('lock').hidden = !(v === 'demo' && locked);
     q('demoCap').hidden = !showDemo;
-    if (showDemo) demo.start(sk);
+    if (showDemo) demo.start(dressed(sk, getSave()));
     else demo.stop();
   }
 
@@ -257,6 +259,12 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     const btn = q('equip');
     btn.disabled = locked || equipped;
     btn.textContent = t(locked ? 'hangar.locked' : equipped ? 'hangar.equipped' : 'hangar.equip');
+    // Prueba con anuncio (solo unidades bloqueadas y donde la plataforma lo permite)
+    const tb = q('trial');
+    tb.hidden = !(locked && canRewarded());
+    tb.disabled = false;
+    q('trialHint').hidden = tb.hidden;
+    renderShop(sk, locked);
     grid.querySelectorAll('.skin-card').forEach((b) => {
       b.classList.toggle('is-selected', b.dataset.id === id);
       b.classList.toggle('is-equipped', b.dataset.id === getEquipped());
@@ -267,6 +275,36 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
     void dossier.offsetWidth;
     dossier.classList.add('is-in');
     setView(view);
+  }
+
+  // Pack Fundador y acabados: compra (CrazyGames), apoyo (itch/web) o selector si ya lo tiene
+  function renderShop(sk, locked) {
+    const box = q('shop');
+    const save = getSave();
+    const owned = hasFounder(save);
+    if (owned) {
+      const fin = finishOf(sk.id, save);
+      box.hidden = locked;
+      box.innerHTML = `<p class="shop__own mono">★ ${t('shop.owned')}</p><p>${t('shop.ownedD')}</p>
+        <div class="shop__fin"><span class="mono">${t('shop.finish')}</span>
+        <div class="seg">${['', 'fundador'].map((f) => `<button class="seg__btn" data-action="finish" data-fin="${f}" aria-pressed="${fin === f}">${t(`shop.fin.${f || 'orig'}`)}</button>`).join('')}</div></div>`;
+      return;
+    }
+    if (canBuy()) {
+      box.hidden = false;
+      const price = priceOf();
+      box.innerHTML = `<h4>${t('shop.founder')}</h4><p>${t('shop.founderD')}</p>
+        <button class="btn btn--gold" data-action="buyFounder">${t('shop.buy')}${price ? ` · ${price}` : ''}</button>`;
+      return;
+    }
+    if (canLink() && SUPPORT_URL) {
+      box.hidden = false;
+      box.innerHTML = `<h4>${t('shop.founder')}</h4><p>${t('shop.founderD')} ${t('shop.supportD')}</p>
+        <a class="btn btn--gold" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${t('shop.support')}</a>`;
+      return;
+    }
+    box.hidden = true;
+    box.innerHTML = '';
   }
 
   return {
@@ -282,13 +320,37 @@ export function createHangar(root, { equip, getSave, getEquipped }) {
       equip(sel);
       select(sel);
     },
+    async trial() {
+      const b = q('trial');
+      b.disabled = true;
+      if (!(await trial(sel))) {
+        b.disabled = false;
+        toast?.('ad.none');
+      }
+    },
+    async buy() {
+      const b = root.querySelector('[data-action="buyFounder"]');
+      if (b) b.disabled = true;
+      if (await buyFounder()) {
+        build();
+        select(sel);
+      } else {
+        if (b) b.disabled = false;
+        toast?.('shop.fail');
+      }
+    },
+    finish(fin) {
+      setFinish(sel, fin);
+      build();
+      select(sel);
+    },
     tick(rt) {
       const dt = lastRt ? Math.min(0.05, rt - lastRt) : 0;
       lastRt = rt;
       intro += dt;
       const sk = getSkin(sel);
       if (!demoCanvas.hidden) demo.tick(rt);
-      else drawBay(stage, sk, rt, !isUnlocked(sk, getSave()), intro);
+      else drawBay(stage, dressed(sk, getSave()), rt, !isUnlocked(sk, getSave()), intro);
     },
   };
 }

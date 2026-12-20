@@ -248,6 +248,16 @@ export function endRunMissions(result) {
   return runXp;
 }
 
+// XP extra (anuncio con recompensa «Duplicar XP» en el informe): misma XP de la partida otra vez
+export function bonusXp(n) {
+  if (!(n > 0)) return 0;
+  const before = rankOf(save.mis.xp).i;
+  save.mis.xp += n;
+  if (rankOf(save.mis.xp).i > before) emit('rankUp', rankOf(save.mis.xp).cur);
+  persist();
+  return n;
+}
+
 function recordRun(mode, score, wave, combo, skin) {
   if (score <= 0) return;
   save.runs.push(`${mode}|${score}|${wave}|${combo}|${skin}|${Date.now()}`);

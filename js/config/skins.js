@@ -225,7 +225,43 @@ const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind
 // Ponerlo en false para publicar el juego con los requisitos de desbloqueo.
 export const TEST_UNLOCK_ALL = false;
 
-export const isUnlocked = (skin, save) => TEST_UNLOCK_ALL || !skin.req || save.unlocked.includes(skin.id);
+// Pack Fundador (compra en CrazyGames o «Edición de apoyo» de itch.io): adelanta la Seraph
+// (también se puede ganar jugando) y da el acabado Fundador a todas las unidades
+export const hasFounder = (save) => !!save.owned?.includes('founder');
+export const isUnlocked = (skin, save) => TEST_UNLOCK_ALL || !skin.req || save.unlocked.includes(skin.id) || (skin.id === 'seraph' && hasFounder(save));
+
+// ─── Acabados (solo color: no cambian características) ───
+// Fundador: oro y platino sobre un casco más oscuro. La Seraph, que ya es dorada, invierte
+// el orden (platino de acento y oro de apoyo) para que el cambio se note.
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toHex = (v) => `#${v.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+const mixHex = (a, b, k) => toHex(hex(a).map((v, i) => v + (hex(b)[i] - v) * k));
+export const FINISHES = {
+  fundador: (sk) => ({
+    body: mixHex(sk.colors.body, '#05060a', 0.45),
+    a: sk.id === 'seraph' ? '#f1f5f9' : '#fcd34d',
+    b: sk.id === 'seraph' ? '#fbbf24' : '#e5e7eb',
+    glow: '#f59e0b',
+    flame: '#fde68a',
+    leak: '#fbbf24',
+  }),
+};
+const FIN_CACHE = new Map();
+export const finishOf = (id, save) => (hasFounder(save) && save.fins?.includes(`${id}:fundador`) ? 'fundador' : '');
+// La unidad tal como se ve (con su acabado). Misma id: el juego la trata igual.
+export function dressed(sk, save) {
+  const fin = finishOf(sk.id, save);
+  if (!fin) return sk;
+  const key = `${sk.id}:${fin}`;
+  let d = FIN_CACHE.get(key);
+  if (!d) FIN_CACHE.set(key, (d = { ...sk, fin, colors: FINISHES[fin](sk) }));
+  return d;
+}
+// Cambia el acabado de una unidad ('' = original)
+export function setFinish(save, id, fin) {
+  save.fins = save.fins.filter((f) => !f.startsWith(`${id}:`));
+  if (fin) save.fins.push(`${id}:${fin}`);
+}
 
 // Revisa todas las condiciones y guarda las nuevas unidades. Devuelve las recién ganadas.
 // Varias pasadas: desbloquear una puede cumplir la condición "skins" de otra.

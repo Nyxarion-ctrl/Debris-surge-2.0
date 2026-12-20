@@ -1,7 +1,9 @@
 // Arranque: conecta módulos, gestiona el ciclo de partida y corre el loop.
 import { BALANCE as B } from './config/balance.js';
 import { liveVoices } from './audio/mix.js';
-import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks, relockUnlocks, noteRun } from './config/skins.js';
+import { getSkin, isUnlocked, refreshUnlocks, migrateUnlocks, relockUnlocks, noteRun, dressed, setFinish } from './config/skins.js';
+import { EDITION, STORE } from './config/edition.js';
+import { initPlatform, loadingDone, gameplay, midgame, rewarded, canRewarded, buy, ownsItem, happy } from './core/platform.js';
 import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
@@ -12,7 +14,7 @@ import { detectTier } from './core/device.js';
 import { initInput, poll, press, flush, releaseHold, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
 import { on, emit } from './core/events.js';
-import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine } from './core/audio.js';
+import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine, holdAudio } from './core/audio.js';
 import { setLang, detectLang } from './core/i18n.js';
 import { updatePlayer, stopAbility } from './game/player.js';
 import { updateOrbits } from './game/orbital.js';
@@ -31,7 +33,7 @@ import { resetTrail } from './game/trail.js';
 import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
-import { initMissions, beginRunMissions, tickMissions, endRunMissions } from './game/missions.js';
+import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
@@ -58,11 +60,72 @@ const renderer = createRenderer(canvas, G);
 const hud = createHud(document.getElementById('hud'), G);
 let rt = 0;
 
+// Partida nueva: entre partidas la plataforma puede poner un anuncio (ella decide cuándo:
+// CrazyGames y Poki controlan la frecuencia). Nunca antes de la primera ni en el tutorial.
+let played = false;
+let busy = false;
+async function playRun(mode) {
+  if (busy) return;
+  busy = true;
+  try {
+    if (played && mode !== 'tutorial') await midgame();
+  } finally {
+    busy = false;
+  }
+  startRun(mode);
+}
+// Prueba de una unidad bloqueada: el jugador elige ver un anuncio y la vuela UNA partida
+let trialId = null;
+async function trialRun(id) {
+  if (busy || !canRewarded()) return false;
+  busy = true;
+  let ok = false;
+  try {
+    ok = await rewarded();
+  } finally {
+    busy = false;
+  }
+  if (!ok) return false;
+  trialId = id;
+  startRun('normal');
+  return true;
+}
+
 const ui = createScreens({
-  play: startRun,
+  play: playRun,
   pause,
   resume,
-  restart: () => startRun(G.mode),
+  restart: () => playRun(G.mode),
+  trial: trialRun,
+  canRewarded,
+  // Informe: «Duplicar XP» con un anuncio (la misma XP de la partida otra vez)
+  doubleXp: async (n) => {
+    if (busy || !(n > 0) || !(await rewarded())) return false;
+    bonusXp(n);
+    if (refreshUnlocks(save).length) syncUnits();
+    store.save();
+    return true;
+  },
+  // Pack Fundador (tienda de CrazyGames)
+  buyFounder: async () => {
+    if (busy) return false;
+    busy = true;
+    let ok = false;
+    try {
+      ok = await buy(STORE.founder);
+    } finally {
+      busy = false;
+    }
+    if (!ok) return false;
+    grantFounder();
+    happy();
+    return true;
+  },
+  setFinish: (id, fin) => {
+    setFinish(save, id, fin);
+    store.save();
+    if (G.skin?.id === id) wear(getSkin(id));
+  },
   quit: toMenu,
   equip,
   getSave: () => save,
@@ -134,6 +197,13 @@ function applyQuality() {
   redraw = true; // cambiar la calidad vacía el lienzo: repintar aunque haya una pantalla encima
 }
 
+// Pack Fundador: compra en CrazyGames o «Edición de apoyo» (itch.io). Persistente.
+function grantFounder() {
+  if (!save.owned.includes('founder')) save.owned.push('founder');
+  refreshUnlocks(save);
+  store.save();
+}
+
 function equip(id) {
   const sk = getSkin(id);
   if (!isUnlocked(sk, save)) return;
@@ -142,7 +212,8 @@ function equip(id) {
 }
 // Pone una nave en uso (colores del HUD incluidos) SIN guardarla como elegida: la Señal del
 // día presta su nave aunque no esté desbloqueada, y al salir se vuelve a la del jugador
-function wear(sk) {
+function wear(base) {
+  const sk = dressed(base, save); // con su acabado (solo color)
   G.skin = sk;
   const root = document.documentElement.style;
   root.setProperty('--accent', sk.colors.a);
@@ -163,10 +234,15 @@ function startRun(mode) {
   clearPulseWave();
   // Señal del día: la nave y la anomalía de hoy (misma partida para todos)
   const sig = mode === 'daily' ? dailySignal() : null;
+  // prueba con anuncio: solo esta partida (nunca en la Señal del día ni en el tutorial)
+  const trial = !sig && mode !== 'tutorial' && trialId ? getSkin(trialId) : null;
+  trialId = null;
   if (sig) wear(getSkin(sig.ship));
+  else if (trial) wear(trial);
   else ownShip();
   resetRun(mode, sig ? dailyCfg(sig) : undefined);
   G.signal = sig;
+  G.trial = trial?.id ?? null;
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
@@ -190,11 +266,13 @@ function startRun(mode) {
   if (save.engine) startEngine(G.skin);
   if (mode === 'tutorial') startTutorial();
   if (sig) emit('dailyStart', sig);
+  gameplay(true);
 }
 
 function pause() {
   if (G.phase !== 'playing') return;
   G.phase = 'paused';
+  gameplay(false);
   loop.setPaused(true);
   ui.show('pause');
   muffleMusic(true);
@@ -204,6 +282,7 @@ function pause() {
 function resume() {
   if (G.phase !== 'paused') return;
   G.phase = 'playing';
+  gameplay(true);
   flush();
   releaseHold();
   loop.setPaused(false);
@@ -213,6 +292,7 @@ function resume() {
 }
 
 function toMenu() {
+  gameplay(false);
   stopTutorial();
   stopAbility(G);
   stopEngine();
@@ -261,12 +341,15 @@ function finalize() {
     expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
     noPulses: !!G.modeCfg.pulses && G.pulses <= 0, // Reacción en cadena: terminó por quedarse sin pulsos
     unlocked: fresh,
+    trial: G.trial ? G.skin.name : null, // prueba con anuncio: el informe lo recuerda
     // para compartir la partida (tarjeta y enlace de reto)
     mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,
   };
 }
 
 on('gameover', () => {
+  gameplay(false);
+  played = true;
   stopAbility(G);
   const result = finalize();
   achEndRun(result);
@@ -280,6 +363,7 @@ on('gameover', () => {
     syncUnits(); // logros de «unidades desbloqueadas»
     store.save();
   }
+  if (result.record || result.unlocked.length) happy();
   // Si la nave se destruye, el informe final espera a que termine su secuencia
   setTimeout(() => {
     hud.show(false);
@@ -402,7 +486,15 @@ if (BENCH) {
 window.__ds2Alive = true; // arranque seguro (index.html): los módulos llegaron y se ejecutan
 const boot = window.__boot;
 const step = (v, k) => boot?.step(v, k) ?? Promise.resolve();
+// Anuncios: silencio total y el juego quieto mientras duran
+on('adStart', () => {
+  holdAudio(true);
+  if (G.phase === 'playing') pause();
+});
+on('adEnd', () => holdAudio(false));
+
 async function start() {
+  const plat = initPlatform(); // SDK de la plataforma en paralelo a la carga
   await step(0.6, 's2');
   document.body.classList.toggle('is-touch', isTouch);
   setLang(save.lang || detectLang());
@@ -440,7 +532,10 @@ async function start() {
   applyOpts();
   initMilestones(document.getElementById('hud'));
   initInput(canvas);
+  await plat; // como mucho unos segundos; sin SDK el juego sigue igual
+  if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();
   ui.refresh();
+  loadingDone();
   try {
     sessionStorage.removeItem('ds2:bootTry'); // cargó bien: se reinicia el contador de reintentos
   } catch {

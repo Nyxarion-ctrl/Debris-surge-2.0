@@ -3,7 +3,7 @@
 // primer gesto del jugador (los navegadores no permiten sonido antes).
 import { on } from './events.js';
 import { G } from './state.js';
-import { unlock, prepareAudio, setSfxOn, setMusicOn, muffle } from '../audio/engine.js';
+import { unlock, prepareAudio, setSfxOn, setMusicOn, muffle, adHold } from '../audio/engine.js';
 import { SFX } from '../audio/sfx.js';
 import { playMusic, stopMusic, setIntensity } from '../audio/music.js';
 import { SHIP_SFX, startEngine, stopEngine, tickEngine } from '../audio/shipsfx.js';
@@ -12,6 +12,7 @@ export { playMusic, stopMusic, startEngine, stopEngine };
 export const setSound = setSfxOn;
 export const setMusic = setMusicOn;
 export const muffleMusic = muffle;
+export const holdAudio = adHold;
 
 // Intensidad: base por fase de oleada + "caliente" con combo alto + final de Blitz
 const I = { wave: 0, hot: 0, hotT: 0 };
