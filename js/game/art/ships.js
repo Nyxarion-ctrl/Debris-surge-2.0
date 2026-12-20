@@ -3073,7 +3073,7 @@ export const MODELS = {
     engines: [], // entidad: flota sin propulsores
     lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5], [0, 1.06, '#f9a8d4', 0.8, 0.3, 0.26]],
     core: [0, -0.05, 0.6],
-    dmg: [[0.95, 0.3], [-1.0, -0.1], [0.15, 0.55]],
+    dmg: [[0.95, 0.3], [-0.63, 0.585], [0.15, 0.55]], // cristal derecho · larguero izquierdo · prisma
   },
   warden: {
     ext: [1.8, 1.96], dmgStyle: 'warden', draw: warden, scale: 1.12, glowA: 1.1,
@@ -3098,7 +3098,7 @@ export const MODELS = {
     lights: [[-2.42, 0.44, 'b', 1.3, 0, 0.5], [2.42, -0.44, 'b', 1.3, 0.5, 0.5],
       [0, -1.47, '#f5d0fe', 0.9, 0.25, 0.36], [0, 1.47, '#f5d0fe', 0.9, 0.75, 0.36]],
     core: [0, 0, 1.1],
-    dmg: [[1.82, -0.11], [-1.29, 0.73], [0.45, 0.64]], // sobre la mitad frontal del toroide
+    dmg: [[1.87, -0.34], [-1.29, 0.73], [0.45, 0.64]], // abrazadera derecha · mitad frontal del toroide
   },
   seraph: {
     // ext: solo el cuerpo (las alas van en vivo por debajo) · extFull: con las seis alas

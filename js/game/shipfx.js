@@ -119,6 +119,8 @@ export const DEATHS = {
     at: [
       [0.9, (x, y, c) => {
         spray(x, y, 10, 0.32, 0.008, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 1.2, true);
+        // trozos de la cuna y los largueros de platino
+        spray(x, y, 5, 0.22, 0.008, ['#f8fafc', '#cbd5e1', '#94a3b8'], 'quad', 1.3);
         ring(x, y, c.a, 0.01, 0.4, 0.5, 0.006);
         ring(x, y, c.b, 0.01, 0.28, 0.6, 0.004);
         burst(x, y, '#ffffff', 10, 0.3, 0.008, 0.4);
@@ -156,6 +158,11 @@ export const DEATHS = {
     look: (k) => ({ a: 1, s: Math.max(0.02, 1 - k ** 2), j: 0 }),
     at: [
       [0.0, (x, y, c) => ring(x, y, c.a, 0.12, -0.11, 0.9, 0.006)],
+      // las abrazaderas saltan antes del colapso: cobre y titanio despedidos, chispa de cristal
+      [0.3, (x, y, c) => {
+        spray(x, y, 6, 0.26, 0.009, ['#d97706', '#fbbf24', '#e2e8f0', '#7c3aed'], 'quad', 1.2);
+        burst(x, y, c.b, 6, 0.22, 0.006, 0.4);
+      }],
       [1.0, (x, y, c) => {
         ring(x, y, c.b, 0.005, 0.9, 0.6, 0.01);
         ring(x, y, c.a, 0.005, 0.55, 0.5, 0.006);

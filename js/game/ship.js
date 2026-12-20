@@ -1958,6 +1958,7 @@ const WOUNDS = {
   // AURORA PRISM (cristal): una faceta saltada deja ver la luz interior descompuesta en
   // arcoíris; fracturas blancas ramificadas con brillo prismático que recorre las grietas
   aurora(g, x, y, i, c, t, cr) {
+    if (i === 1) return auroraSpar(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
     // faceta desprendida: hueco triangular con refracción interna
     const a0 = rnd() * TAU;
@@ -2293,6 +2294,7 @@ const WOUNDS = {
   // QUANTUM VOID (campo de vacío): una fisura negra que respira con lente gravitatoria
   // (anillos que se curvan) y motas de luz que caen en espiral hacia dentro
   quantum(g, x, y, i, c, t, cr) {
+    if (i === 0) return quantumClampWound(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
     const stars = [];
     for (let k = 0; k < 7; k++) stars.push([rnd() * TAU, rnd() * 0.11, 0.006 + rnd() * 0.009]);
@@ -2713,6 +2715,139 @@ function wardenCore(g, x, y, i, c, t, cr) {
 // GOLDEN TITAN · alas: un cañonazo de refilón abre un tajo largo en el blindaje; las
 // placas de oro se levantan en tiras, asoman las costillas de la estructura y por dentro
 // arde una línea de combustible con lenguas de fuego que bailan
+// AURORA PRISM · larguero roto: el platino partido de lado a lado, el conducto de luz cortado
+// con sus dos extremos chisporroteando y astillas de cristal alrededor. Lo fijo (corte,
+// chamuscado, astillas) se hornea; en vivo solo laten los dos extremos y salta alguna chispa.
+function auroraSpar(g, x, y, i, c, t, cr) {
+  // la herida se dibuja en su propio espacio (origen en el punto de daño, ×1,7): Q pasa las
+  // medidas del modelo a ese espacio para que el corte tenga el ancho real del larguero
+  const Q = 1 / 1.7;
+  const sx = (MODELS.aurora.dmg[i]?.[0] ?? -1) < 0 ? -1 : 1;
+  const tx = sx * 0.439; // tangente del larguero en la herida
+  const ty = -0.898;
+  const nx = ty; // normal
+  const ny = -tx;
+  const rnd = woundRnd(cr);
+  const spl = [];
+  for (let k = 0; k < 4; k++) spl.push([rnd() * TAU, 0.12 + rnd() * 0.1, rnd() * TAU]);
+  stamp(g, cr, 'auroraSpar', x, y, 0.34 * Q, (h) => {
+    h.save();
+    h.translate(x, y);
+    h.scale(Q, Q);
+    scorch(h, 0, 0, 0.24, 0.55);
+    // corte del platino: hueco dentado que atraviesa el larguero
+    const P = (n, u) => [nx * n + tx * u, ny * n + ty * u];
+    h.beginPath();
+    [[-0.11, 0.05], [-0.05, 0.02], [0, 0.06], [0.05, 0.01], [0.11, 0.05], [0.11, -0.05], [0.04, -0.03], [0, -0.06], [-0.06, -0.02], [-0.11, -0.05]].forEach(([n, u], k) => {
+      const [px, py] = P(n, u);
+      if (k) h.lineTo(px, py);
+      else h.moveTo(px, py);
+    });
+    h.closePath();
+    h.fillStyle = '#05060f';
+    h.fill();
+    h.strokeStyle = 'rgba(251,191,36,.75)'; // filo del platino fundido
+    h.lineWidth = 0.012;
+    h.stroke();
+    // extremos del conducto de luz a la vista
+    for (const k of [-1, 1]) {
+      h.beginPath();
+      h.arc(tx * 0.075 * k, ty * 0.075 * k, 0.024, 0, TAU);
+      h.fillStyle = k > 0 ? c.a : c.b;
+      h.fill();
+    }
+    // astillas de cristal alrededor
+    for (const [a, d, r] of spl) {
+      h.save();
+      h.translate(Math.cos(a) * d, Math.sin(a) * d);
+      h.rotate(r);
+      h.beginPath();
+      h.moveTo(0, -0.045);
+      h.lineTo(0.016, 0);
+      h.lineTo(0, 0.045);
+      h.lineTo(-0.016, 0);
+      h.closePath();
+      h.fillStyle = 'rgba(240,253,250,.9)';
+      h.fill();
+      h.restore();
+    }
+    h.restore();
+  });
+  // los dos extremos del conducto chisporrotean (a destiempo)
+  leakGlow(g, c.a, x + tx * 0.075 * Q, y + ty * 0.075 * Q, 0.07, t, i);
+  leakGlow(g, c.b, x - tx * 0.075 * Q, y - ty * 0.075 * Q, 0.07, t + 0.4, i + 1);
+  // chispa que salta el hueco de vez en cuando
+  const k = (t * 1.3 + i * 0.3) % 1;
+  if (k < 0.15) {
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 1 - k / 0.15;
+    g.drawImage(glowDot('#ffffff'), x - 0.04, y - 0.04, 0.08, 0.08);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+// QUANTUM VOID · abrazadera magnética rota: el bobinado de cobre quemado y abierto, un collar
+// partido y el cristal emisor apagado. Lo fijo se hornea; en vivo late el cobre al rojo.
+// (los arcos que saltan y el cristal que falla van sin recorte en WOUND_FX.quantum)
+const QCLAMP_ROT = -0.18; // giro del toroide (la herida 0 cae justo en el centro de la abrazadera)
+const QW = 1 / 1.7; // medidas del modelo → espacio de la herida
+function quantumClampWound(g, x, y, i, c, t, cr) {
+  stamp(g, cr, 'qClamp', x, y, 0.72 * QW, (h) => {
+    h.save();
+    h.translate(x, y);
+    h.scale(QW, QW);
+    h.rotate(QCLAMP_ROT);
+    scorch(h, 0, 0, 0.34, 0.6);
+    // bobinado abierto: hueco dentado con espiras quemadas y cobre fundido al borde
+    h.beginPath();
+    h.moveTo(-0.24, -0.02);
+    h.lineTo(-0.12, -0.08);
+    h.lineTo(-0.02, -0.03);
+    h.lineTo(0.09, -0.1);
+    h.lineTo(0.24, -0.05);
+    h.lineTo(0.24, 0.08);
+    h.lineTo(0.1, 0.04);
+    h.lineTo(0, 0.1);
+    h.lineTo(-0.13, 0.05);
+    h.lineTo(-0.24, 0.09);
+    h.closePath();
+    h.fillStyle = '#0a0410';
+    h.fill();
+    h.strokeStyle = '#ea580c';
+    h.lineWidth = 0.016;
+    h.stroke();
+    h.strokeStyle = 'rgba(69,26,3,.9)';
+    h.lineWidth = 0.012;
+    h.beginPath();
+    for (const yy of [-0.18, -0.14, 0.16, 0.2]) {
+      h.moveTo(-0.2, yy);
+      h.lineTo(0.2, yy + 0.02);
+    }
+    h.stroke();
+    // collar superior partido
+    h.beginPath();
+    h.moveTo(0.02, -0.33);
+    h.lineTo(0.06, -0.27);
+    h.lineTo(0.01, -0.22);
+    h.strokeStyle = '#05010d';
+    h.lineWidth = 0.024;
+    h.stroke();
+    // cristal emisor apagado
+    h.beginPath();
+    h.moveTo(0.44, 0);
+    h.lineTo(0.54, -0.08);
+    h.lineTo(0.68, 0);
+    h.lineTo(0.54, 0.08);
+    h.closePath();
+    h.fillStyle = 'rgba(10,4,20,.72)';
+    h.fill();
+    h.restore();
+  }, true);
+  // cobre al rojo que late en el corte
+  leakGlow(g, '#f97316', x, y, 0.1, t, i);
+}
+
 function titanWing(g, x, y, i, c, t, cr) {
   const rnd = woundRnd(cr);
   const ang = (i ? -0.5 : 0.5) + (rnd() - 0.5) * 0.3;
@@ -2831,6 +2966,45 @@ const WOUND_FX = {
   // que se deforma, materia que cae en espiral y a ratos una descarga hacia el toroide.
   // Celular: 5 motas y 1 anillo de lente (PC: 8 y 2).
   quantum(g, i, c, t, M = g.getTransform()) {
+    if (i === 0) {
+      // abrazadera rota: arcos que saltan entre los collares por el hueco del bobinado y el
+      // cristal emisor que falla a destellos (sin recorte: sobresalen de la silueta)
+      // espacio de la herida: origen en el centro de la abrazadera, ×1,7
+      const cs = Math.cos(QCLAMP_ROT) * QW;
+      const sn = Math.sin(QCLAMP_ROT) * QW;
+      const P = (lx, ly) => [lx * cs - ly * sn, lx * sn + ly * cs];
+      g.globalCompositeOperation = 'lighter';
+      const f = Math.floor(t * 18);
+      if (Math.sin(t * 7.3) > -0.2) {
+        const [ax, ay] = P(-0.1, -0.26);
+        const [bx, by] = P(0.05, 0.26);
+        g.globalAlpha = 0.8;
+        zigzag(g, ax, ay, bx, by, '#fed7aa', 0.012, f, 5, 0.07);
+      }
+      if (!TOUCH_DMG && Math.sin(t * 5.1 + 1) > 0.3) {
+        const [ax, ay] = P(0.12, -0.26);
+        const [bx, by] = P(-0.08, 0.26);
+        g.globalAlpha = 0.6;
+        zigzag(g, ax, ay, bx, by, c.b, 0.009, f + 3, 4, 0.06);
+      }
+      // cristal que falla: destellos irregulares
+      const [ex, ey] = P(0.56, 0);
+      const flick = Math.sin(t * 23) * Math.sin(t * 7.7);
+      if (flick > 0.35) {
+        g.globalAlpha = flick;
+        g.drawImage(glowDot(c.b), ex - 0.09, ey - 0.09, 0.18, 0.18);
+      }
+      // chispas de cobre que saltan hacia fuera
+      for (let m = 0; m < (TOUCH_DMG ? 2 : 3); m++) {
+        const q = (t * 1.4 + m / 3) % 1;
+        const [sx, sy] = P(0.1 + q * 0.4, -0.12 + m * 0.12 + q * q * 0.25);
+        g.globalAlpha = 1 - q;
+        g.drawImage(glowDot('#fb923c'), sx - 0.025, sy - 0.025, 0.05, 0.05);
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
+      return;
+    }
     // la singularidad flota justo FUERA del toroide (hacia fuera de la nave), así el
     // desgarro del blindaje se sigue viendo, y un chorro de materia los une.
     // Todo lo que tiene forma fija (disco, anillo de lente, chorro, horizonte) está horneado:
