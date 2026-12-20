@@ -1056,6 +1056,47 @@ function quantumVortex(c) {
   QV.set(c.a + c.b, cv);
   return cv;
 }
+// Chorro de materia del desgarro a la singularidad (forma fija por herida)
+const QS = new Map();
+function qStream(c, i, ox, oy, u) {
+  const key = `${c.b}${i}:${u}`;
+  let cv = QS.get(key);
+  if (cv) return cv;
+  const R = 0.36;
+  const N = Math.ceil(R * 2 * u);
+  cv = canvas(N, N);
+  const g = cv.getContext('2d');
+  g.setTransform(N / (R * 2), 0, 0, N / (R * 2), N / 2, N / 2);
+  g.lineCap = 'round';
+  g.strokeStyle = c.b;
+  g.lineWidth = 0.03;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.quadraticCurveTo(ox * 0.5 - oy * 0.35, oy * 0.5 + ox * 0.35, ox, oy);
+  g.stroke();
+  if (QS.size > 24) QS.clear();
+  QS.set(key, cv);
+  return cv;
+}
+// Anillo de lente (círculo unidad: se escala a elipse y se gira al pegarlo)
+const QL = new Map();
+function qLens(col, u) {
+  const key = `${col}:${u}`;
+  let cv = QL.get(key);
+  if (cv) return cv;
+  const N = Math.max(32, Math.min(256, Math.ceil(u * 0.8)));
+  cv = canvas(N, N);
+  const g = cv.getContext('2d');
+  g.setTransform(N / 2.2, 0, 0, N / 2.2, N / 2, N / 2);
+  g.strokeStyle = col;
+  g.lineWidth = 0.05;
+  g.beginPath();
+  g.arc(0, 0, 1, 0, TAU);
+  g.stroke();
+  if (QL.size > 16) QL.clear();
+  QL.set(key, cv);
+  return cv;
+}
 const QH = new Map();
 function quantumHorizon(c) {
   let cv = QH.get(c.b);
@@ -2100,18 +2141,53 @@ const WOUNDS = {
       g.fillStyle = '#0a0604';
       g.fill();
     });
-    jagged(g, x, y, cr, 0.11, 7);
-    g.save();
-    g.clip();
-    // espiras de cobre de la bobina (algunas al rojo)
-    for (let k = -4; k <= 4; k++) {
-      g.beginPath();
-      g.ellipse(x, y + k * 0.035, 0.16, 0.022, 0, 0, TAU);
-      g.strokeStyle = k % 3 === 0 ? rgba('#fb923c', 0.6 + 0.4 * Math.sin(t * 6 + k)) : '#b45309';
-      g.lineWidth = 0.016;
-      g.stroke();
+    if (TOUCH_DMG) {
+      // celular: las seis espiras frías horneadas en una imagen y cada espira al rojo
+      // horneada aparte (opaca) y pegada con su brillo del momento: 5 imágenes en vez de
+      // rehacer el recorte y las 9 elipses en cada repintado
+      stamp(g, cr, 'voltC', x, y, 0.3, (g) => {
+        jagged(g, x, y, cr, 0.11, 7);
+        g.save();
+        g.clip();
+        g.strokeStyle = '#b45309';
+        g.lineWidth = 0.016;
+        for (let k = -4; k <= 4; k++) {
+          if (k % 3 === 0) continue;
+          g.beginPath();
+          g.ellipse(x, y + k * 0.035, 0.16, 0.022, 0, 0, TAU);
+          g.stroke();
+        }
+        g.restore();
+      });
+      for (const k of [-3, 0, 3]) {
+        g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6 + k);
+        stamp(g, cr, `voltH${k}`, x, y, 0.3, (g) => {
+          jagged(g, x, y, cr, 0.11, 7);
+          g.save();
+          g.clip();
+          g.strokeStyle = '#fb923c';
+          g.lineWidth = 0.016;
+          g.beginPath();
+          g.ellipse(x, y + k * 0.035, 0.16, 0.022, 0, 0, TAU);
+          g.stroke();
+          g.restore();
+        });
+      }
+      g.globalAlpha = 1;
+    } else {
+      jagged(g, x, y, cr, 0.11, 7);
+      g.save();
+      g.clip();
+      // espiras de cobre de la bobina (algunas al rojo)
+      for (let k = -4; k <= 4; k++) {
+        g.beginPath();
+        g.ellipse(x, y + k * 0.035, 0.16, 0.022, 0, 0, TAU);
+        g.strokeStyle = k % 3 === 0 ? rgba('#fb923c', 0.6 + 0.4 * Math.sin(t * 6 + k)) : '#b45309';
+        g.lineWidth = 0.016;
+        g.stroke();
+      }
+      g.restore();
     }
-    g.restore();
     // aislante derretido (gotas oscuras) y grietas: fijos
     g.lineCap = 'round';
     stamp(g, cr, 'volt1', x, y, 0.55, (g) => {
@@ -2193,11 +2269,16 @@ const WOUNDS = {
       g.lineWidth = 0.014;
       crackPaths(g, x, y, cr, 1.5);
     }, true);
-    // borde del desgarro ardiendo en magenta a pulsos
-    g.strokeStyle = rgba(c.b, 0.45 + 0.45 * pulse(t, i, 6));
-    g.lineWidth = 0.022;
-    jagged(g, x, y, cr, 0.1 * 1.65, 9);
-    g.stroke();
+    // borde del desgarro ardiendo en magenta a pulsos: un único trazo, así que se hornea
+    // opaco y se pega con la transparencia del momento (idéntico, sin rehacer el contorno)
+    g.globalAlpha = 0.45 + 0.45 * pulse(t, i, 6);
+    stamp(g, cr, 'q1', x, y, 0.3, (g) => {
+      g.strokeStyle = c.b;
+      g.lineWidth = 0.022;
+      jagged(g, x, y, cr, 0.1 * 1.65, 9);
+      g.stroke();
+    }, true);
+    g.globalAlpha = 1;
     leakGlow(g, c.leak, x, y, 0.16, t, i);
   },
 
@@ -2669,6 +2750,8 @@ function titanWing(g, x, y, i, c, t, cr) {
   leakGlow(g, '#f97316', x, y, 0.2, t, i);
 }
 
+// matriz de la herida en curso (se reutiliza: sin objetos nuevos por fotograma)
+const FXM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
 // Efectos de herida que SALEN de la silueta (no se recortan): energía que escapa
 const WOUND_FX = {
   // Quantum: motas de luz que caen en espiral hacia la fisura y lente gravitatoria visible
@@ -2676,59 +2759,67 @@ const WOUND_FX = {
   // gira (horneado: 1 imagen girada), horizonte negro con su borde de luz, anillo de lente
   // que se deforma, materia que cae en espiral y a ratos una descarga hacia el toroide.
   // Celular: 5 motas y 1 anillo de lente (PC: 8 y 2).
-  quantum(g, i, c, t) {
-    const v = quantumVortex(c);
+  quantum(g, i, c, t, M = g.getTransform()) {
     // la singularidad flota justo FUERA del toroide (hacia fuera de la nave), así el
-    // desgarro del blindaje se sigue viendo, y un chorro de materia los une
+    // desgarro del blindaje se sigue viendo, y un chorro de materia los une.
+    // Todo lo que tiene forma fija (disco, anillo de lente, chorro, horizonte) está horneado:
+    // aquí solo se colocan con su giro, escala y brillo del momento.
     const [dx, dy] = MODELS.quantum.dmg[i] ?? [1, 0];
     const dl = Math.hypot(dx, dy) || 1;
     const ox = (dx / dl) * 0.24;
     const oy = (dy / dl) * 0.2;
+    const u = Math.max(16, Math.round(Math.hypot(M.a, M.b) / 8) * 8); // px por unidad
+    const put = (img, x, y, rot, sx, sy, r) => {
+      const cs = Math.cos(rot);
+      const sn = Math.sin(rot);
+      g.setTransform((M.a * cs + M.c * sn) * sx, (M.b * cs + M.d * sn) * sx, (-M.a * sn + M.c * cs) * sy, (-M.b * sn + M.d * cs) * sy, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
+      g.drawImage(img, -r, -r, r * 2, r * 2);
+    };
     g.globalCompositeOperation = 'lighter';
-    g.lineCap = 'round';
-    g.strokeStyle = rgba(c.b, 0.5 + 0.3 * Math.sin(t * 6 + i));
-    g.lineWidth = 0.03;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.quadraticCurveTo(ox * 0.5 - oy * 0.35, oy * 0.5 + ox * 0.35, ox, oy);
-    g.stroke();
-    g.translate(ox, oy);
-    g.save();
-    g.rotate(-t * 1.6 - i);
-    g.scale(1, 0.72);
+    // chorro de materia del desgarro a la singularidad
+    g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 6 + i);
+    put(qStream(c, i, ox, oy, u), 0, 0, 0, 1, 1, 0.36);
+    // disco de acreción girando (aplastado en perspectiva): giro y aplastado en una matriz
     g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 4 + i);
-    g.drawImage(v, -0.36, -0.36, 0.72, 0.72);
-    g.restore();
+    {
+      const a = -t * 1.6 - i;
+      const cs = Math.cos(a) * 0.36;
+      const sn = Math.sin(a) * 0.36;
+      // matriz = M · trasladar(ox, oy) · escalar(1, 0,72) · girar(a)
+      const a1 = cs;
+      const b1 = sn * 0.72;
+      const c1 = -sn;
+      const d1 = cs * 0.72;
+      g.setTransform(M.a * a1 + M.c * b1, M.b * a1 + M.d * b1, M.a * c1 + M.c * d1, M.b * c1 + M.d * d1, M.a * ox + M.c * oy + M.e, M.b * ox + M.d * oy + M.f);
+      g.drawImage(quantumVortex(c), -1, -1, 2, 2);
+    }
+    // anillos de lente que se deforman (horneados: se giran y escalan)
     const lens = TOUCH_DMG ? 1 : 2;
     for (let r = 0; r < lens; r++) {
       const R = 0.24 + r * 0.09 + 0.025 * Math.sin(t * 3 + r + i);
       g.globalAlpha = 0.55 - r * 0.2;
-      g.strokeStyle = r ? c.a : c.b;
-      g.lineWidth = 0.014;
-      g.beginPath();
-      g.ellipse(0, 0, R * 1.3, R * 0.75, t * 0.5 + r, 0, TAU);
-      g.stroke();
+      put(qLens(r ? c.a : c.b, u), ox, oy, t * 0.5 + r, R * 1.3, R * 0.75, 1.1);
     }
-    const motes = TOUCH_DMG ? 5 : 8;
+    g.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+    const motes = TOUCH_DMG ? 4 : 8;
     for (let m = 0; m < motes; m++) {
-      const u = (t * 0.7 + m / motes + i * 0.2) % 1;
-      const a = m * 0.9 + u * 6;
-      const R = 0.46 * (1 - u);
-      g.globalAlpha = Math.sin(u * Math.PI);
-      g.drawImage(glowDot(m % 2 ? c.a : '#ffffff'), Math.cos(a) * R - 0.035, Math.sin(a) * R * 0.75 - 0.035, 0.07, 0.07);
+      const q = (t * 0.7 + m / motes + i * 0.2) % 1;
+      const a = m * 0.9 + q * 6;
+      const R = 0.46 * (1 - q);
+      g.globalAlpha = Math.sin(q * Math.PI);
+      g.drawImage(glowDot(m % 2 ? c.a : '#ffffff'), ox + Math.cos(a) * R - 0.035, oy + Math.sin(a) * R * 0.75 - 0.035, 0.07, 0.07);
     }
     // descarga ocasional del horizonte hacia el blindaje
     const k = (t * 0.8 + i * 0.37) % 1;
     if (k < 0.12) {
       g.globalAlpha = 1 - k / 0.12;
       const a = Math.floor(t * 0.8 + i) * 2.3;
-      zigzag(g, 0, 0, Math.cos(a) * 0.42, Math.sin(a) * 0.3, '#f5d0fe', 0.016, Math.floor(t * 30), 5, 0.25);
+      zigzag(g, ox, oy, ox + Math.cos(a) * 0.42, oy + Math.sin(a) * 0.3, '#f5d0fe', 0.016, Math.floor(t * 30), 5, 0.25);
     }
     // horizonte de sucesos: negro absoluto con su borde de luz (encima del disco)
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    g.drawImage(quantumHorizon(c), -0.1, -0.1, 0.2, 0.2);
-    g.translate(-ox, -oy);
+    g.drawImage(quantumHorizon(c), ox - 0.1, oy - 0.1, 0.2, 0.2);
   },
   // Seraph: brasas de luz que ascienden desde la fractura
   seraph(g, i, c, t) {
@@ -2890,15 +2981,23 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
     g.drawImage(damageLayer(skin, M, spr, t, dmg, o.repair), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
     const fx = WOUND_FX[M.dmgStyle];
     if (fx) {
+      // cada efecto se coloca con UNA matriz (antes guardar/trasladar/escalar/restaurar:
+      // 4 órdenes por herida); el estado lo devuelve el restore de más abajo
       const S = M.dmgScale ?? 1.7;
+      const m0 = g.getTransform();
       for (let i = 0; i < Math.min(dmg, M.dmg.length); i++) {
         if (o.repair && i === o.repair.i && healA(o.repair.k) < 0.5) continue;
-        g.save();
-        g.translate(M.dmg[i][0], M.dmg[i][1]);
-        g.scale(S, S);
-        fx(g, i, c, t);
-        g.restore();
+        const [wx, wy] = M.dmg[i];
+        FXM.a = m0.a * S;
+        FXM.b = m0.b * S;
+        FXM.c = m0.c * S;
+        FXM.d = m0.d * S;
+        FXM.e = m0.a * wx + m0.c * wy + m0.e;
+        FXM.f = m0.b * wx + m0.d * wy + m0.f;
+        g.setTransform(FXM.a, FXM.b, FXM.c, FXM.d, FXM.e, FXM.f);
+        fx(g, i, c, t, FXM);
       }
+      g.setTransform(m0.a, m0.b, m0.c, m0.d, m0.e, m0.f);
     }
   }
   g.restore();
