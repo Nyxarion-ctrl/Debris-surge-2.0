@@ -157,10 +157,12 @@ function interact(G, dt) {
   // `nose` es hacia dónde mira la proa; en las que no giran la forma es pareja y da igual.
   const nose = noseOf(s);
   const id = G.skin.id;
-  // CAMPO AMPLIO: el power-up (×1,8) además ABRE la forma hasta volverla redonda, así que
-  // una nave de cono pierde su punto ciego mientras dura. La apertura entra y sale suave
-  // (0,12 s) para que no dé un salto al recogerlo ni al caducar.
-  const wTarget = Math.min(1, Math.max(0, (mod(G, 'field') - 1) / 0.8));
+  // CAMPO AMPLIO: el power-up (×1,8) además ABRE la forma A MEDIAS: se sigue reconociendo
+  // el diseño del campo de cada nave (el cono de Recon, las puertas de Warden…) y a la vez
+  // cubre parte de su punto ciego. La apertura entra y sale suave (0,12 s) para que no dé
+  // un salto al recogerlo ni al caducar.
+  const WIDE_OPEN = 0.5;
+  const wTarget = WIDE_OPEN * Math.min(1, Math.max(0, (mod(G, 'field') - 1) / 0.8));
   const wide = (G.fieldWide = (G.fieldWide ?? 0) + (wTarget - (G.fieldWide ?? 0)) * (1 - Math.exp(-dt / 0.12)));
   const fieldMax = (G.fieldMax = fieldR * fieldMaxK(id, wide));
   let danger = false;

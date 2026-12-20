@@ -18,6 +18,7 @@
 // en otro sitio. Así el cambio es de carácter, no de potencia, y el balance se mantiene.
 import { TAU } from './physics.js';
 import { rgba } from './color.js';
+import { glowDot } from './sprites.js';
 
 // lobes: [ángulo° desde la proa, alcance, cierre] — cuanto mayor el cierre, más estrecho
 // base: alcance mínimo en cualquier dirección (nunca hay un punto ciego total)
@@ -140,15 +141,18 @@ export const noseOf = (s) => s.rot - Math.PI / 2;
 // trazo de borde y el motivo). Nada de un trazado por pétalo: el coste por fotograma en
 // celular está medido y no se puede regalar.
 const STEPS = 48;
+// Celular: el Campo amplio lleva el MISMO dibujo con menos órdenes (el borde de energía
+// reutiliza el trazado del campo, menos motas y contornos secundarios con menos puntos)
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const DASH = [0.01, 0.014];
 const EMPTY = [];
 let grad = null;
 let gradKey = '';
 
-function shapePath(ctx, id, nose, r, t, k = 1, w = 0) {
+function shapePath(ctx, id, nose, r, t, k = 1, w = 0, steps = STEPS) {
   ctx.beginPath();
-  for (let i = 0; i <= STEPS; i++) {
-    const a = (i / STEPS) * TAU;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * TAU;
     const m = fieldShape(id, a, t, w) * r * k;
     const ang = a + nose;
     const x = Math.cos(ang) * m;
@@ -185,12 +189,191 @@ export function drawField(ctx, G, rt, col, lw) {
   ctx.lineWidth = lw * 1.15;
   ctx.stroke();
   ctx.setLineDash(EMPTY);
+  if (TOUCH && w > 0.01) {
+    // celular: el borde de energía del Campo amplio usa este mismo trazado (0 puntos extra)
+    const prev = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba(col, (0.3 + 0.12 * Math.sin(rt * 4)) * Math.min(1, w / 0.5));
+    ctx.lineWidth = lw * 2.2;
+    ctx.stroke();
+    ctx.globalCompositeOperation = prev;
+  }
   motif(ctx, G, rt, col, lw, r, id);
+  if (w > 0.01) boost(ctx, G, rt, col, lw, r, id, Math.min(1, w / 0.5));
+}
+
+// ─── CAMPO AMPLIO (power-up) ─────────────────────────────────────────────────
+// Sobre el campo de cada nave, en SU color y siguiendo SU forma exacta: un borde de energía
+// pegado al contorno, tres nodos que lo recorren, motas que caen hacia la toma desde el
+// borde y su animación propia reforzada (más barridos, más raíles, más hexágonos…).
+// `d` = cuánto está desplegado (entra y sale con la apertura de la forma).
+const hash = (n) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+function boost(ctx, G, rt, col, lw, r, id, d) {
+  const nose = noseOf(G.sat);
+  const w = G.fieldWide ?? 0;
+  const at = (a, k = 1) => {
+    const m = fieldShape(id, a, rt, w) * r * k;
+    return [Math.cos(a + nose) * m, Math.sin(a + nose) * m];
+  };
+  const prevOp = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  // borde de energía pegado al contorno (late suave; en celular ya se trazó sobre el campo)
+  if (!TOUCH) {
+    ctx.strokeStyle = rgba(col, (0.3 + 0.12 * Math.sin(rt * 4)) * d);
+    ctx.lineWidth = lw * 1.6;
+    shapePath(ctx, id, nose, r, rt, 1.035, w);
+    ctx.stroke();
+  }
+  // su animación propia, reforzada
+  ctx.strokeStyle = rgba(col, 0.42 * d);
+  ctx.lineWidth = lw;
+  motifBoost(ctx, G, rt, r, id, nose, w, at);
+  // tres nodos que recorren el contorno
+  const dot = glowDot(col);
+  for (let i = 0; i < 3; i++) {
+    const [x, y] = at(rt * 0.9 + (i * TAU) / 3);
+    const g = lw * 6;
+    ctx.globalAlpha = 0.85 * d;
+    ctx.drawImage(dot, x - g, y - g, g * 2, g * 2);
+  }
+  // motas atraídas: salen del borde (de su forma) y caen hacia la nave
+  const motes = TOUCH ? 6 : 10;
+  for (let i = 0; i < motes; i++) {
+    const p = (rt * 0.55 + hash(i)) % 1;
+    const a = hash(i * 3.7) * TAU + p * 1.6;
+    const [x, y] = at(a, 1 - p * 0.8);
+    const g = lw * (2.5 + 3 * (1 - p));
+    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.75 * d;
+    ctx.drawImage(dot, x - g, y - g, g * 2, g * 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = prevOp;
+}
+
+// La animación de cada nave, ampliada (un solo trazo)
+function motifBoost(ctx, G, rt, r, id, nose, w, at) {
+  const m = fieldMotif(id);
+  ctx.beginPath();
+  if (m === 'scan') {
+    // Recon: un segundo barrido, más abierto, que cubre los lados recién abiertos
+    const a = Math.sin(rt * 0.9 + 1.7) * 1.35;
+    const [x, y] = at(a);
+    const [x2, y2] = at(a + 0.07, 0.97);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x2, y2);
+  } else if (m === 'rails') {
+    // Titan: un par de raíles exteriores con su galón corriendo a la bahía
+    const p = (rt * 0.5 + 0.5) % 1;
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 0.8;
+      const [fx, fy] = at(a);
+      ctx.moveTo(fx * 0.3, fy * 0.3);
+      ctx.lineTo(fx, fy);
+      const [qx, qy] = at(a, 1 - p);
+      const [nx, ny] = at(sgn * 0.34, (1 - p) * 0.85);
+      ctx.moveTo(qx, qy);
+      ctx.lineTo(nx, ny);
+    }
+  } else if (m === 'veil') {
+    // Phantom: un segundo velo que gira al revés
+    ctx.stroke();
+    shapePath(ctx, id, nose - rt * 0.4, r, rt, 0.88, w, TOUCH ? 32 : STEPS);
+  } else if (m === 'arcs') {
+    // Volt: chispazos también hacia los costados delanteros
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 60 * RAD;
+      for (let i = 0; i <= 4; i++) {
+        const u = i / 4;
+        const j = Math.sin(rt * 19 + i * 2.1 - sgn) * 0.12 * (1 - u);
+        const [x, y] = at(a + j, 0.3 + u * 0.7);
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+    }
+  } else if (m === 'hive') {
+    // Warden: dos hexágonos más, en las puertas traseras
+    const pulse = 0.82 + 0.1 * Math.sin(rt * 2.4 + 1.2);
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 129 * RAD;
+      const [cx, cy] = at(a, 0.62 * pulse);
+      const hr = fieldShape(id, a, rt, w) * r * pulse * 0.26;
+      for (let i = 0; i <= 6; i++) {
+        const h = a + nose + (i / 6) * TAU;
+        const x = cx + Math.cos(h) * hr;
+        const y = cy + Math.sin(h) * hr;
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+    }
+  } else if (m === 'forge') {
+    // Nova: el doble de radios de calor, intercalados
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * TAU + rt * 0.22;
+      const far = r * (0.6 + 0.1 * Math.sin(rt * 3.4 + i));
+      ctx.moveTo(Math.cos(a) * far, Math.sin(a) * far);
+      ctx.lineTo(Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97);
+    }
+  } else if (m === 'prism') {
+    // Aurora: un segundo prisma que gira al revés
+    ctx.stroke();
+    shapePath(ctx, id, nose - rt * 0.24, r, rt, 0.9, w, TOUCH ? 32 : STEPS);
+  } else if (m === 'clock') {
+    // Chrono: el minutero (rápido) y los 60 minutos marcados en el borde
+    const a = -Math.PI / 2 + ((rt % 1.5) / 1.5) * TAU;
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7);
+    ctx.stroke();
+    // las 60 marcas son un anillo a trazos (cada trazo = una marca): 1 orden en vez de 120
+    const R = r * 0.95;
+    const per = (TAU * R) / 60;
+    const lw0 = ctx.lineWidth;
+    ctx.setLineDash([lw0, per - lw0]);
+    ctx.lineDashOffset = lw0 / 2;
+    ctx.lineWidth = r * 0.04;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash(EMPTY);
+    ctx.lineWidth = lw0;
+    ctx.beginPath();
+  } else if (m === 'void') {
+    // Quantum: otras cinco espirales de materia, intercaladas
+    const br = fieldShape(id, 0, rt, w) * r;
+    for (let i = 0; i < 5; i++) {
+      const a0 = ((i + 0.5) / 5) * TAU - rt * 0.65;
+      for (let j = 0; j <= 6; j++) {
+        const u = j / 6;
+        const a = a0 + u * 1.5;
+        const rr = br * (1 - u * 0.78);
+        if (j) ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+    }
+  } else {
+    // Seraph: otras seis plumas, intercaladas
+    for (let i = 0; i < 6; i++) {
+      const a0 = ((i + 0.5) / 6) * TAU + rt * 0.12;
+      const sw = 0.42 + 0.1 * Math.sin(rt * 1.6 + i + 2);
+      for (let j = 0; j <= 5; j++) {
+        const u = j / 5;
+        const a = a0 + Math.sin(u * Math.PI) * sw * 0.5;
+        const rr = r * (0.5 + u * 0.47);
+        if (j) ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+    }
+  }
+  ctx.stroke();
 }
 
 // Una animación propia por unidad, siempre en una sola orden de dibujo.
 function motif(ctx, G, rt, col, lw, r, id) {
   const nose = noseOf(G.sat);
+  const w = G.fieldWide ?? 0; // las animaciones siguen la forma abierta por el Campo amplio
   const m = fieldMotif(id);
   ctx.strokeStyle = rgba(col, 0.52);
   ctx.lineWidth = lw;
@@ -198,7 +381,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
   if (m === 'scan') {
     // Recon: el plato barre el cono de lado a lado, como un radar
     const a = Math.sin(rt * 1.15) * 0.62;
-    const far = fieldShape(id, a, rt) * r;
+    const far = fieldShape(id, a, rt, w) * r;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(Math.cos(a + nose) * far, Math.sin(a + nose) * far);
@@ -213,7 +396,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
     ctx.beginPath();
     for (const sgn of [-1, 1]) {
       const a = sgn * 0.34;
-      const far = fieldShape(id, a, rt) * r;
+      const far = fieldShape(id, a, rt, w) * r;
       ctx.moveTo(Math.cos(a + nose) * far * 0.25, Math.sin(a + nose) * far * 0.25);
       ctx.lineTo(Math.cos(a + nose) * far, Math.sin(a + nose) * far);
       const q = (1 - p) * far;
@@ -225,7 +408,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
   }
   if (m === 'veil') {
     // Phantom: el velo gira despacio bajo el casco, en el sentido de su remolino
-    shapePath(ctx, id, nose + rt * 0.55, r, rt, 0.72, G.fieldWide ?? 0);
+    shapePath(ctx, id, nose + rt * 0.55, r, rt, 0.72, w);
     ctx.stroke();
     return;
   }
@@ -234,7 +417,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
     ctx.beginPath();
     for (const sgn of [-1, 1]) {
       const a = sgn * 112 * RAD;
-      const far = fieldShape(id, a, rt) * r;
+      const far = fieldShape(id, a, rt, w) * r;
       let px = Math.cos(a + nose) * far * 0.3;
       let py = Math.sin(a + nose) * far * 0.3;
       ctx.moveTo(px, py);
@@ -256,7 +439,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
     ctx.beginPath();
     for (const sgn of [-1, 1]) {
       const a = sgn * 51 * RAD + nose;
-      const far = fieldShape(id, sgn * 51 * RAD, rt) * r * pulse;
+      const far = fieldShape(id, sgn * 51 * RAD, rt, w) * r * pulse;
       const cx = Math.cos(a) * far * 0.62;
       const cy = Math.sin(a) * far * 0.62;
       const hr = far * 0.3;
@@ -285,7 +468,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
   }
   if (m === 'prism') {
     // Aurora: el prisma gira muy despacio y marca sus seis caras
-    shapePath(ctx, id, nose + rt * 0.18, r, rt, 0.8, G.fieldWide ?? 0);
+    shapePath(ctx, id, nose + rt * 0.18, r, rt, 0.8, w);
     ctx.stroke();
     return;
   }
@@ -305,7 +488,7 @@ function motif(ctx, G, rt, col, lw, r, id) {
   }
   if (m === 'void') {
     // Quantum: el horizonte late y la materia cae en espiral hacia dentro
-    const br = fieldShape(id, 0, rt) * r;
+    const br = fieldShape(id, 0, rt, w) * r;
     ctx.beginPath();
     for (let i = 0; i < 5; i++) {
       const a0 = (i / 5) * TAU - rt * 0.5;

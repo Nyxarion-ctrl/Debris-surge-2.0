@@ -1,7 +1,7 @@
 // Animaciones de las MEJORAS ACTIVAS (power-ups), cada una acorde a lo que hace.
 // Se dibujan en coordenadas de mundo alrededor de la nave (renderer → drawPowerFx).
-//   field       campo amplio  · bobinas que giran en el borde del campo y motas que caen en
-//                               espiral hacia la nave (el campo atrae más lejos)
+//   field       campo amplio  · se dibuja con el campo de cada nave, en su color y su forma
+//                               (field.js → boost); aquí solo su cuenta atrás
 //   shield      escudo        · burbuja de celdas hexagonales con un brillo que la recorre;
 //                               no caduca: dura hasta el próximo golpe
 //   overcharge  pulso infinito· el anillo de energía arde dorado y crepitan rayos alrededor
@@ -35,8 +35,9 @@ export function initPowerFx(game) {
     const id = typeof src === 'string' && src.startsWith('pu:') ? src.slice(3) : null;
     if (!id || !COL[id] || !G?.sat) return;
     const s = G.sat;
-    ring(s.x, s.y, COL[id], B.sat.r * G.ES * 2, 0.12, 0.45, 0.004);
-    burst(s.x, s.y, COL[id], 8, 0.12, 0.005, 0.45);
+    const c = id === 'field' ? G.skin.colors.a : COL[id];
+    ring(s.x, s.y, c, B.sat.r * G.ES * 2, 0.12, 0.45, 0.004);
+    burst(s.x, s.y, c, 8, 0.12, 0.005, 0.45);
   });
 }
 
@@ -51,7 +52,7 @@ export function drawPowerFx(ctx, game, rt, lw) {
   ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
   let m;
-  if ((m = active('field'))) drawField(ctx, s, rt, lw, m);
+  // (el Campo amplio se dibuja con el propio campo de cada nave: field.js → boost)
   if ((m = active('slow'))) drawSlow(ctx, s, Rs, rt, lw, m);
   if ((m = active('overcharge'))) drawOver(ctx, s, Rs, rt, lw, m);
   if ((m = active('double'))) drawDouble(ctx, s, Rs, rt, lw, m);
@@ -65,8 +66,10 @@ export function drawPowerFx(ctx, game, rt, lw) {
     k++;
     const f = Math.max(0, mm.t / mm.dur);
     const blink = mm.t < 2 ? 0.45 + 0.55 * Math.abs(Math.sin(rt * 9)) : 1;
+    // el Campo amplio lleva el color del campo de la nave (su diseño lo dibuja field.js)
+    const cc = id === 'field' ? G.skin.colors.a : COL[id];
     ctx.globalAlpha = 0.22 * blink;
-    ctx.strokeStyle = COL[id];
+    ctx.strokeStyle = cc;
     ctx.lineWidth = lw * 2;
     ctx.beginPath();
     ctx.arc(s.x, s.y, R, 0, TAU);
@@ -80,56 +83,13 @@ export function drawPowerFx(ctx, game, rt, lw) {
     const a = -Math.PI / 2 + f * TAU;
     const g = lw * 7;
     ctx.globalAlpha = blink;
-    ctx.drawImage(glowDot(COL[id]), s.x + Math.cos(a) * R - g, s.y + Math.sin(a) * R - g, g * 2, g * 2);
+    ctx.drawImage(glowDot(cc), s.x + Math.cos(a) * R - g, s.y + Math.sin(a) * R - g, g * 2, g * 2);
   }
   ctx.restore();
 }
 
 const deploy = (m) => Math.min(1, (m.age ?? 1) / 0.4);
 const ease = (x) => 1 - (1 - x) ** 3;
-
-// CAMPO AMPLIO: tres bobinas que giran en el borde del campo y motas que caen en espiral
-function drawField(ctx, s, rt, lw, m) {
-  const fr = G.fieldR;
-  const d = ease(deploy(m));
-  const c = COL.field;
-  ctx.strokeStyle = c;
-  // las tres bobinas exteriores en un trazo y las tres interiores en otro (antes 6 trazos)
-  ctx.globalAlpha = 0.55 * d;
-  ctx.lineWidth = lw * 3;
-  ctx.beginPath();
-  for (let i = 0; i < 3; i++) {
-    const a = rt * 1.2 + (i * TAU) / 3;
-    ctx.moveTo(s.x + Math.cos(a) * fr * d, s.y + Math.sin(a) * fr * d);
-    ctx.arc(s.x, s.y, fr * d, a, a + 0.5);
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 0.25 * d;
-  ctx.lineWidth = lw * 1.2;
-  ctx.beginPath();
-  for (let i = 0; i < 3; i++) {
-    const a = rt * 1.2 + (i * TAU) / 3;
-    ctx.moveTo(s.x + Math.cos(-a) * fr * 0.9 * d, s.y + Math.sin(-a) * fr * 0.9 * d);
-    ctx.arc(s.x, s.y, fr * 0.9 * d, -a, -a + 0.35);
-  }
-  ctx.stroke();
-  // motas atraídas: entran desde el borde girando hacia la nave
-  for (let i = 0; i < 12; i++) {
-    const p = (rt * 0.55 + hash(i)) % 1;
-    const a = hash(i * 3.7) * TAU + p * 2.2;
-    const r = fr * (1 - p * 0.75) * d;
-    const g = lw * (3 + 3 * (1 - p));
-    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8;
-    ctx.drawImage(glowDot(c), s.x + Math.cos(a) * r - g, s.y + Math.sin(a) * r - g, g * 2, g * 2);
-  }
-  // pulso suave del borde
-  const k = (rt * 0.8) % 1;
-  ctx.globalAlpha = (1 - k) * 0.3 * d;
-  ctx.lineWidth = lw * 1.5;
-  ctx.beginPath();
-  ctx.arc(s.x, s.y, fr * (0.85 + k * 0.2), 0, TAU);
-  ctx.stroke();
-}
 
 // ESCUDO: burbuja de celdas hexagonales, brillo que la recorre y destellos; se despliega
 // creciendo al recogerlo
