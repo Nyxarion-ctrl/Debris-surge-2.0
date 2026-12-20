@@ -295,24 +295,33 @@ const LIVE = {
     const tk = Math.max(0, 1 - (now - reconTakeAt) / 0.3); // pieza recién absorbida
     const full = n >= cap;
     g.globalCompositeOperation = 'lighter';
-    // Anillo colector de proa: en su centro late la membrana del haz (más fuerte al atrapar una
-    // pieza o con la onda activa), dos destellos recorren el marco, un pulso baja por cada brazo
-    // del yugo y, al absorber, un destello baja del centro del aro al núcleo (6 imágenes máx.)
-    g.globalAlpha = Math.min(1, 0.35 + 0.2 * Math.sin(t * 5) + tk * 0.6 + boost * 0.3);
-    g.drawImage(glowDot(c.a), -0.36, -1.66, 0.72, 0.24);
-    for (let k = 0; k < 2; k++) {
-      const a = t * 2.2 + k * Math.PI;
-      g.globalAlpha = 0.55 + 0.35 * Math.sin(a);
-      g.drawImage(glowDot(c.a), Math.cos(a) * 0.52 - 0.06, -1.54 + Math.sin(a) * 0.17 - 0.06, 0.12, 0.12);
-    }
+    // Horquilla colectora: los dos emisores de las puntas laten (más al atrapar una pieza o con
+    // la onda activa) y entre ellos respira el campo del haz; un pulso baja por cada púa y, al
+    // absorber, un destello baja del campo al núcleo (6 imágenes como mucho, sin trazos)
+    const ea = Math.min(1, 0.45 + 0.25 * Math.sin(t * 5) + tk * 0.6 + boost * 0.3);
+    g.globalAlpha = ea;
+    g.drawImage(glowDot(c.a), -0.53, -1.56, 0.26, 0.26);
+    g.drawImage(glowDot(c.a), 0.27, -1.56, 0.26, 0.26);
+    g.globalAlpha = ea * (0.55 + 0.25 * Math.sin(t * 3.1));
+    g.drawImage(glowDot(c.a), -0.36, -1.56, 0.72, 0.2);
     for (let k = 0; k < 2; k++) {
       const p = (t * 0.8 + k * 0.5) % 1;
       const sx = k ? 1 : -1;
+      // de la punta al codo y del codo al hombro del bus
+      const x = p < 0.35 ? 0.43 + (0.6 - 0.43) * (p / 0.35) : 0.6 - 0.03 * ((p - 0.35) / 0.65);
+      const y = p < 0.35 ? -1.4 + 0.28 * (p / 0.35) : -1.12 + 0.56 * ((p - 0.35) / 0.65);
       g.globalAlpha = 0.6 * Math.sin(p * Math.PI);
-      g.drawImage(glowDot(c.a), sx * (0.5 - 0.1 * p) - 0.045, -1.5 + 0.53 * p - 0.045, 0.09, 0.09);
+      g.drawImage(glowDot(c.a), sx * x - 0.045, y - 0.045, 0.09, 0.09);
+    }
+    // propulsores de maniobra de la cabina: un soplo corto cada ~3 s, alternando lado (1 imagen)
+    const rp = (t / 3.2) % 1;
+    if (rp < 0.06) {
+      const sx = Math.floor(t / 3.2) % 2 ? 1 : -1;
+      g.globalAlpha = 0.7 * (1 - rp / 0.06);
+      g.drawImage(glowDot('#e0f2fe'), sx * 0.56 - 0.06, -0.77, 0.12, 0.12);
     }
     if (tk > 0) {
-      const y = -1.54 + (1 - tk) * 1.54;
+      const y = -1.46 + (1 - tk) * 1.46;
       g.globalAlpha = 0.9;
       g.drawImage(glowDot('#e0f2fe'), -0.09, y - 0.09, 0.18, 0.18);
     }

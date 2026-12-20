@@ -18,6 +18,7 @@
 // en otro sitio. Así el cambio es de carácter, no de potencia, y el balance se mantiene.
 import { TAU } from './physics.js';
 import { rgba } from './color.js';
+import { BALANCE as B } from '../config/balance.js';
 import { glowDot } from './sprites.js';
 
 // lobes: [ángulo° desde la proa, alcance, cierre] — cuanto mayor el cierre, más estrecho
@@ -56,6 +57,9 @@ export const FIELD = {
 };
 
 const RAD = Math.PI / 180;
+// Recon: el barrido nace en el campo de la horquilla colectora (absorb.js · recon [0, −1,46]),
+// no en el centro del casco
+const reconTip = (G) => B.sat.r * G.ES * 0.9 * 1.46;
 
 // Forma cruda antes de normalizar
 function raw(f, a, t) {
@@ -262,7 +266,8 @@ function motifBoost(ctx, G, rt, r, id, nose, w, at) {
     const a = Math.sin(rt * 0.9 + 1.7) * 1.35;
     const [x, y] = at(a);
     const [x2, y2] = at(a + 0.07, 0.97);
-    ctx.moveTo(0, 0);
+    const o = reconTip(G);
+    ctx.moveTo(Math.cos(nose) * o, Math.sin(nose) * o);
     ctx.lineTo(x, y);
     ctx.lineTo(x2, y2);
   } else if (m === 'rails') {
@@ -392,11 +397,12 @@ function motif(ctx, G, rt, col, lw, r, id) {
   ctx.lineWidth = lw;
 
   if (m === 'scan') {
-    // Recon: el plato barre el cono de lado a lado, como un radar
+    // Recon: el campo de la horquilla barre el cono de lado a lado, como un radar
     const a = Math.sin(rt * 1.15) * 0.62;
     const far = fieldShape(id, a, rt, w) * r;
+    const o = reconTip(G);
     ctx.beginPath();
-    ctx.moveTo(0, 0);
+    ctx.moveTo(Math.cos(nose) * o, Math.sin(nose) * o);
     ctx.lineTo(Math.cos(a + nose) * far, Math.sin(a + nose) * far);
     const a2 = a + 0.09;
     ctx.lineTo(Math.cos(a2 + nose) * far * 0.97, Math.sin(a2 + nose) * far * 0.97);

@@ -169,23 +169,95 @@ function solarWing(g, color, side) {
   g.fill();
 }
 
-function truss(g, xa, xb) {
-  // Brazo de armazón: dos largueros con arriostrado en zigzag
-  g.strokeStyle = '#7b8798';
-  g.lineWidth = 0.07;
+// Brazo de los paneles del Recon: del costado del bus sale el MOTOR DE ORIENTACIÓN (el giro
+// que apunta los paneles al Sol), luego una viga de caja con arriostrado en X, el arnés de
+// cables dorado y, en la raíz del panel, una horquilla con dos bisagras. Encima de la viga, a
+// media luz, el soporte donde van las antenas.
+function reconBoom(g, s, c) {
+  const xa = s * 0.62;
+  const xm = s * 0.76;
+  const xe = s * 0.97;
+  const lo = Math.min(xm, xe);
+  const W = Math.abs(xe - xm);
+  // placa de fondo de la viga (sombra del interior)
+  g.fillStyle = 'rgba(15,23,42,.55)';
+  g.fillRect(lo, -0.1, W, 0.2);
+  // arriostrado en X (dos vanos)
+  g.strokeStyle = '#64748b';
+  g.lineWidth = 0.022;
   g.beginPath();
-  g.moveTo(xa, -0.09);
-  g.lineTo(xb, -0.09);
-  g.moveTo(xa, 0.09);
-  g.lineTo(xb, 0.09);
-  const n = 4;
-  for (let i = 0; i < n; i++) {
-    const a = xa + ((xb - xa) * i) / n;
-    const b = xa + ((xb - xa) * (i + 1)) / n;
-    g.moveTo(a, i % 2 ? 0.09 : -0.09);
-    g.lineTo(b, i % 2 ? -0.09 : 0.09);
+  for (let k = 0; k < 2; k++) {
+    const x0 = lo + (W * k) / 2;
+    const x1 = lo + (W * (k + 1)) / 2;
+    g.moveTo(x0, -0.08);
+    g.lineTo(x1, 0.08);
+    g.moveTo(x0, 0.08);
+    g.lineTo(x1, -0.08);
   }
   g.stroke();
+  // largueros superior e inferior
+  for (const y of [-0.1, 0.07]) {
+    g.fillStyle = metalGrad(g, '#cbd5e1', lo, y, lo, y + 0.035);
+    g.fillRect(lo, y, W, 0.035);
+  }
+  // montantes
+  g.fillStyle = '#94a3b8';
+  for (let k = 0; k <= 2; k++) g.fillRect(lo + (W * k) / 2 - 0.012, -0.1, 0.024, 0.2);
+  // arnés de cables dorado con dos abrazaderas
+  g.strokeStyle = '#d4a017';
+  g.lineWidth = 0.018;
+  g.beginPath();
+  g.moveTo(xm, 0.045);
+  g.lineTo(xe, 0.045);
+  g.stroke();
+  g.fillStyle = '#475569';
+  for (const k of [0.3, 0.75]) g.fillRect(lo + W * k - 0.012, 0.03, 0.024, 0.03);
+  // horquilla de la raíz del panel: dos brazos a las bisagras (±0,3)
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(xe, -0.06);
+  g.lineTo(s * 1.03, -0.3);
+  g.moveTo(xe, 0.06);
+  g.lineTo(s * 1.03, 0.3);
+  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.lineWidth = 0.06;
+  g.stroke();
+  g.strokeStyle = '#a8b5c6';
+  g.lineWidth = 0.04;
+  g.stroke();
+  g.lineCap = 'butt';
+  for (const y of [-0.3, 0.3]) {
+    g.fillStyle = '#e2e8f0';
+    g.beginPath();
+    g.arc(s * 1.03, y, 0.03, 0, TAU);
+    g.fill();
+    g.fillStyle = '#475569';
+    g.beginPath();
+    g.arc(s * 1.03, y, 0.012, 0, TAU);
+    g.fill();
+  }
+  // nudo de la horquilla
+  roundRect(g, xe - 0.04, -0.09, 0.08, 0.18, 0.025);
+  g.fillStyle = metalGrad(g, '#64748b', xe - 0.04, 0, xe + 0.04, 0);
+  g.fill();
+  // motor de orientación junto al bus: tambor con estrías y anillo del color de la unidad
+  const dl = Math.min(xa, xm);
+  roundRect(g, dl, -0.17, 0.14, 0.34, 0.05);
+  g.fillStyle = metalGrad(g, '#94a3b8', dl, -0.17, dl + 0.14, 0.17);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.lineWidth = 0.014;
+  g.stroke();
+  g.strokeStyle = 'rgba(15,23,42,.4)';
+  g.lineWidth = 0.01;
+  g.beginPath();
+  for (const k of [0.3, 0.55, 0.8]) {
+    g.moveTo(dl + 0.14 * k, -0.15);
+    g.lineTo(dl + 0.14 * k, 0.15);
+  }
+  g.stroke();
+  g.fillStyle = rgba(c.a, 0.9);
+  g.fillRect(s > 0 ? xm - 0.02 : xm, -0.13, 0.02, 0.26);
 }
 
 function roundRect(g, x, y, w, h, r) {
@@ -226,8 +298,6 @@ function reconDraw(g, c0, skin) {
   }
 
   // Brazos y paneles
-  truss(g, -0.62, -1.04);
-  truss(g, 0.62, 1.04);
   const shapes = PANEL_SHAPES[style];
   if (shapes) {
     const cols = style === 'heavy' ? 7 : style === 'split' ? 5 : 6;
@@ -268,6 +338,10 @@ function reconDraw(g, c0, skin) {
       g.restore();
     }
   }
+
+  // Brazos de los paneles (encima de las raíces de las alas)
+  reconBoom(g, -1, c);
+  reconBoom(g, 1, c);
 
   // ── Módulo de propulsión (abajo): rejillas, toberas y patines ──
   const nz = g.createLinearGradient(-0.26, 0, 0.26, 0);
@@ -537,202 +611,336 @@ function reconDraw(g, c0, skin) {
     g.fill();
   }
 
-  // ── Proa en dos escalones ──
-  // 1) Módulo de mando tripulado: el piloto que limpia la órbita, bajo su cúpula de vidrio.
-  // 2) Delante, sobre un yugo de dos brazos, el ANILLO COLECTOR: un aro de captura con el
-  //    centro abierto, así el piloto mira a través de él. Sus emisores crean en el centro el
-  //    haz tractor (absorb.js · recon [0, −1,54]); lo atrapado baja por los brazos al núcleo.
-  // Tecnología de satélite de servicio: aluminio, cobre, lámina dorada; nada de lujo (común).
-  // Lo animado (membrana del haz, destellos del aro, pulsos por los brazos) va en
-  // ship.js · LIVE.recon.
-
-  // Mástil de comunicaciones (izquierda) y antena de telemetría (derecha): salen de las
-  // esquinas del módulo hacia fuera, sin cruzarse con el colector
-  g.strokeStyle = '#94a3b8';
-  g.lineWidth = 0.035;
-  g.beginPath();
-  g.moveTo(-0.46, -0.9);
-  g.lineTo(-0.86, -1.24);
-  // travesaños perpendiculares al mástil
-  for (const [x, y, h] of [[-0.748, -1.145, 0.075], [-0.812, -1.199, 0.05]]) {
-    g.moveTo(x - 0.648 * h, y + 0.762 * h);
-    g.lineTo(x + 0.648 * h, y - 0.762 * h);
-  }
-  g.moveTo(0.46, -0.9);
-  g.lineTo(0.7, -1.16);
-  g.stroke();
-  g.fillStyle = '#e2e8f0';
-  g.beginPath();
-  g.arc(0.71, -1.18, 0.04, 0, TAU);
-  g.fill();
-  g.fillStyle = rgba(c.a, 0.9);
-  g.beginPath();
-  g.arc(0.71, -1.18, 0.018, 0, TAU);
-  g.fill();
-
-  // ─ Escalón 1: módulo de mando ─
-  g.fillStyle = '#475569';
-  g.fillRect(-0.3, -0.62, 0.6, 0.14); // cuello de acoplamiento
-  roundRect(g, -0.5, -1.0, 1.0, 0.42, 0.14);
-  g.fillStyle = metalGrad(g, '#94a3b8', -0.5, -1.0, 0.5, -0.58);
-  g.fill();
-  g.strokeStyle = 'rgba(15,23,42,.75)';
-  g.lineWidth = 0.03;
-  g.stroke();
-  // ventanal frontal con consola encendida
-  roundRect(g, -0.3, -0.88, 0.6, 0.18, 0.05);
-  g.fillStyle = '#061226';
-  g.fill();
-  g.strokeStyle = rgba(c.a, 0.9);
-  g.lineWidth = 0.025;
-  g.stroke();
-  g.fillStyle = rgba(c.a, 0.8);
-  g.fillRect(-0.24, -0.8, 0.22, 0.04);
-  g.fillStyle = '#facc15';
-  g.fillRect(0.04, -0.8, 0.08, 0.04);
-  g.fillStyle = '#34d399';
-  g.fillRect(0.15, -0.8, 0.08, 0.04);
-  // luces de posición del módulo (las luces vivas del modelo van encima, en ±0,42 / −0,79)
-  for (const s of [-1, 1]) {
-    g.fillStyle = s < 0 ? '#f43f5e' : '#34d399';
+  // ── Proa: cabina del piloto + HORQUILLA COLECTORA ──
+  // Todo de frente y plano, como el resto del satélite. Sobre el bus, la cabina compacta del
+  // piloto que limpia la órbita, con su cúpula. Desde los hombros del bus suben las dos púas
+  // de la horquilla colectora; en sus puntas, dos emisores enfrentados crean entre ellos el haz
+  // tractor (absorb.js · recon [0, −1,46]). El hueco entre las púas deja libre la vista del
+  // piloto. Lo atrapado baja por el canal de cada púa hasta el núcleo.
+  // Las antenas van en las raíces de los brazos de los paneles, como en un satélite real.
+  // Lo animado (emisores, campo, pulsos, luces) va en ship.js · LIVE.recon y en las luces del
+  // modelo: en el sprite todo es estático, sin coste por cuadro.
+  const steel = (x0, y0, x1, y1) => metalGrad(g, '#94a3b8', x0, y0, x1, y1);
+  const rod = (pts, w, chan) => {
     g.beginPath();
-    g.arc(s * 0.42, -0.79, 0.035, 0, TAU);
-    g.fill();
-  }
-
-  // ─ Yugo del colector: dos brazos-conducto que suben por los lados de la cúpula ─
-  const ARM = [[0.4, -0.97], [0.5, -1.5]];
-  for (const s of [-1, 1]) {
-    const x0 = s * ARM[0][0];
-    const x1 = s * ARM[1][0];
-    g.lineCap = 'round';
+    g.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
     g.strokeStyle = 'rgba(15,23,42,.8)';
-    g.lineWidth = 0.1;
-    g.beginPath();
-    g.moveTo(x0, ARM[0][1]);
-    g.lineTo(x1, ARM[1][1]);
+    g.lineWidth = w + 0.022;
     g.stroke();
-    g.strokeStyle = '#7c8ba1';
-    g.lineWidth = 0.075;
+    g.strokeStyle = '#a8b5c6';
+    g.lineWidth = w;
     g.stroke();
-    g.strokeStyle = '#0b1220';
-    g.lineWidth = 0.026; // canal interior (el pulso vivo baja por aquí)
-    g.stroke();
-    g.lineCap = 'butt';
-    // abrazaderas de cobre
-    g.fillStyle = '#d97706';
-    for (const k of [0.3, 0.68]) {
-      const x = x0 + (x1 - x0) * k;
-      const y = ARM[0][1] + (ARM[1][1] - ARM[0][1]) * k;
-      g.fillRect(x - 0.05, y - 0.015, 0.1, 0.03);
-    }
-    // zapata de anclaje sobre el módulo
-    roundRect(g, x0 - 0.07, -1.02, 0.14, 0.06, 0.02);
-    g.fillStyle = '#475569';
-    g.fill();
-  }
-
-  // Cúpula de vidrio con el piloto y su asiento
-  const DR = 0.29;
-  g.save();
-  g.beginPath();
-  g.arc(0, -1.0, DR, Math.PI, 0);
-  g.closePath();
-  const dome = g.createRadialGradient(-0.09, -1.16, 0.02, 0, -1.0, DR + 0.02);
-  dome.addColorStop(0, 'rgba(224,242,254,.75)');
-  dome.addColorStop(0.5, rgba(c.a, 0.35));
-  dome.addColorStop(1, 'rgba(8,47,73,.85)');
-  g.fillStyle = dome;
-  g.fill();
-  g.clip();
-  g.fillStyle = '#1e293b';
-  g.fillRect(-0.12, -1.16, 0.24, 0.18); // respaldo
-  g.fillStyle = '#e2e8f0';
-  g.beginPath();
-  g.arc(0, -1.11, 0.078, 0, TAU); // casco
-  g.fill();
-  g.fillStyle = rgba(c.a, 0.95);
-  g.fillRect(-0.06, -1.13, 0.12, 0.036); // visor
-  g.strokeStyle = 'rgba(255,255,255,.75)';
-  g.lineWidth = 0.032;
-  g.beginPath();
-  g.arc(0, -1.0, DR - 0.07, Math.PI * 1.15, Math.PI * 1.45);
-  g.stroke();
-  g.restore();
-  g.strokeStyle = '#cbd5e1';
-  g.lineWidth = 0.04;
-  g.beginPath();
-  g.arc(0, -1.0, DR, Math.PI, 0);
-  g.stroke();
-
-  // ─ Escalón 2: anillo colector (centro abierto: la vista del piloto queda libre) ─
-  // Marco octogonal de vigas, no un aro liso: se lee como estructura de satélite (y no se
-  // confunde con el halo de la Seraph). 4 emisores en los puntos cardinales apuntan al centro;
-  // en las 4 esquinas diagonales, juntas con bobinas de cobre.
-  const RY = -1.54; // centro del aro = punto de absorción
-  const RW = 0.52;
-  const RH = 0.17;
-  const V = [];
-  for (let k = 0; k < 8; k++) V.push([Math.cos((k * Math.PI) / 4) * RW, RY + Math.sin((k * Math.PI) / 4) * RH]);
-  const edges = (back) => {
-    g.beginPath();
-    for (let k = 0; k < 8; k++) {
-      const m = Math.sin(((k + 0.5) * Math.PI) / 4);
-      if (m < 0 !== back) continue;
-      const [x0, y0] = V[k];
-      const [x1, y1] = V[(k + 1) % 8];
-      g.moveTo(x0, y0);
-      g.lineTo(x1, y1);
+    if (chan) {
+      g.strokeStyle = '#0b1220';
+      g.lineWidth = chan;
+      g.stroke();
     }
   };
-  // membrana tenue del campo en el hueco (la viva late encima)
-  g.fillStyle = rgba(c.a, 0.1);
-  g.beginPath();
-  g.ellipse(0, RY, RW * 0.92, RH * 0.85, 0, 0, TAU);
-  g.fill();
   g.lineCap = 'round';
-  for (const back of [true, false]) {
-    edges(back);
-    g.strokeStyle = '#1e293b';
-    g.lineWidth = back ? 0.085 : 0.1;
-    g.stroke();
-    g.strokeStyle = back ? '#64748b' : lin(g, -RW, 0, RW, 0, [[0, '#94a3b8'], [0.45, '#f1f5f9'], [1, '#64748b']]);
-    g.lineWidth = back ? 0.06 : 0.072;
-    g.stroke();
-    g.strokeStyle = back ? 'rgba(15,23,42,.6)' : rgba(c.a, 0.6);
-    g.lineWidth = 0.014; // canal de energía de la viga
-    g.stroke();
-  }
+  g.lineJoin = 'round';
+
+  // · Antenas en la raíz de los brazos de los paneles
+  // izquierda: mástil de comunicaciones con travesaños y baliza
+  rod([-0.84, -0.14, -0.84, -0.74], 0.028);
+  g.beginPath();
+  g.moveTo(-0.91, -0.5);
+  g.lineTo(-0.77, -0.5);
+  g.moveTo(-0.89, -0.62);
+  g.lineTo(-0.79, -0.62);
+  g.strokeStyle = '#a8b5c6';
+  g.lineWidth = 0.02;
+  g.stroke();
+  // derecha: poste corto con mini plato de telemetría y su alimentador
+  rod([0.84, -0.14, 0.84, -0.44], 0.028);
   g.lineCap = 'butt';
-  // juntas diagonales con bobina de cobre
-  for (const k of [1, 3, 5, 7]) {
-    const [x, y] = V[k];
-    const back = k > 4;
-    roundRect(g, x - 0.05, y - 0.045, 0.1, 0.09, 0.02);
-    g.fillStyle = back ? '#475569' : '#64748b';
+  g.save();
+  g.translate(0.86, -0.5);
+  g.rotate(0.45);
+  g.fillStyle = 'rgba(15,23,42,.7)';
+  g.beginPath();
+  g.ellipse(0, 0.012, 0.13, 0.055, 0, 0, Math.PI);
+  g.fill();
+  g.fillStyle = lin(g, -0.12, 0, 0.12, 0, [[0, '#64748b'], [0.5, '#f1f5f9'], [1, '#475569']]);
+  g.beginPath();
+  g.ellipse(0, 0, 0.12, 0.05, 0, 0, Math.PI);
+  g.fill();
+  g.fillStyle = mix('#334155', c.a, 0.35);
+  g.beginPath();
+  g.ellipse(0, 0, 0.12, 0.024, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#e2e8f0';
+  g.lineWidth = 0.012;
+  g.stroke();
+  g.strokeStyle = '#cbd5e1';
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(0, -0.09);
+  g.stroke();
+  g.restore();
+  // collares de cobre y zapatas de montaje sobre el armazón
+  for (const s of [-1, 1]) {
+    g.fillStyle = '#d97706';
+    g.fillRect(s * 0.84 - 0.026, -0.3, 0.052, 0.024);
+    roundRect(g, s * 0.84 - 0.06, -0.165, 0.12, 0.07, 0.02);
+    g.fillStyle = steel(s * 0.84 - 0.06, 0, s * 0.84 + 0.06, 0);
     g.fill();
-    for (let j = 0; j < 3; j++) {
-      g.fillStyle = j % 2 ? (back ? '#78350f' : '#b45309') : back ? '#92400e' : '#f59e0b';
-      g.fillRect(x - 0.042, y - 0.035 + j * 0.025, 0.084, 0.018);
-    }
+    g.strokeStyle = 'rgba(15,23,42,.7)';
+    g.lineWidth = 0.01;
+    g.stroke();
   }
-  // emisores cardinales: cabezal cerámico con lente hacia el centro
-  for (const k of [0, 2, 4, 6]) {
-    const [x, y] = V[k];
-    roundRect(g, x - 0.055, y - 0.05, 0.11, 0.1, 0.03);
-    g.fillStyle = metalGrad(g, '#e2e8f0', x - 0.055, y, x + 0.055, y);
+  // baliza del mástil (la luz que parpadea va encima)
+  g.fillStyle = '#e2e8f0';
+  g.beginPath();
+  g.arc(-0.84, -0.78, 0.034, 0, TAU);
+  g.fill();
+  g.fillStyle = rgba(c.a, 0.95);
+  g.beginPath();
+  g.arc(-0.84, -0.78, 0.017, 0, TAU);
+  g.fill();
+
+  // · Horquilla colectora: púas desde los hombros del bus, emisores enfrentados en las puntas
+  for (const s of [-1, 1]) {
+    // zapata en el hombro del bus
+    roundRect(g, s * 0.57 - 0.09, -0.6, 0.18, 0.12, 0.04);
+    g.fillStyle = steel(s * 0.57 - 0.09, -0.6, s * 0.57 + 0.09, -0.48);
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,.75)';
+    g.lineWidth = 0.012;
+    g.stroke();
+    // púa con su canal de transferencia
+    rod([s * 0.57, -0.56, s * 0.6, -1.12, s * 0.43, -1.4], 0.075, 0.022);
+    // bobina de captura en el tramo recto
+    for (let k = 0; k < 3; k++) {
+      g.fillStyle = k % 2 ? '#b45309' : '#f59e0b';
+      g.fillRect(s * 0.585 - 0.055, -0.92 + k * 0.034, 0.11, 0.022);
+    }
+    // codo con la luz de navegación (la luz viva del modelo va encima)
+    g.fillStyle = steel(s * 0.6 - 0.05, -1.12, s * 0.6 + 0.05, -1.12);
+    g.beginPath();
+    g.arc(s * 0.6, -1.12, 0.05, 0, TAU);
+    g.fill();
+    g.fillStyle = s < 0 ? '#f43f5e' : '#34d399';
+    g.beginPath();
+    g.arc(s * 0.6, -1.12, 0.024, 0, TAU);
+    g.fill();
+    // emisor de la punta: cabezal cerámico con la lente mirando al centro
+    g.save();
+    g.translate(s * 0.4, -1.43);
+    roundRect(g, -0.075, -0.055, 0.15, 0.11, 0.04);
+    g.fillStyle = metalGrad(g, '#f1f5f9', -0.075, 0, 0.075, 0);
     g.fill();
     g.strokeStyle = 'rgba(15,23,42,.6)';
     g.lineWidth = 0.01;
     g.stroke();
     g.fillStyle = '#06101f';
     g.beginPath();
-    g.arc(x, y, 0.028, 0, TAU);
+    g.arc(-s * 0.035, 0, 0.034, 0, TAU);
     g.fill();
     g.strokeStyle = rgba(c.a, 0.95);
-    g.lineWidth = 0.011;
+    g.lineWidth = 0.012;
     g.stroke();
+    g.restore();
   }
+  // traza tenue del campo entre los emisores (el campo vivo late encima)
+  g.strokeStyle = rgba(c.a, 0.28);
+  g.lineWidth = 0.012;
+  g.setLineDash([0.035, 0.03]);
+  g.beginPath();
+  g.moveTo(-0.33, -1.43);
+  g.quadraticCurveTo(0, -1.52, 0.33, -1.43);
+  g.stroke();
+  g.setLineDash([]);
+
+  // · Cabina del piloto: módulo presurizado de mando, apoyado sobre el bus
+  // collar de acoplamiento con sus pernos
+  roundRect(g, -0.3, -0.61, 0.6, 0.12, 0.03);
+  g.fillStyle = metalGrad(g, '#475569', -0.3, -0.61, 0.3, -0.49);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.lineWidth = 0.012;
+  g.stroke();
+  g.fillStyle = '#cbd5e1';
+  for (const x of [-0.22, -0.08, 0.08, 0.22]) {
+    g.beginPath();
+    g.arc(x, -0.55, 0.014, 0, TAU);
+    g.fill();
+  }
+  // propulsores de maniobra (RCS) a los lados: bloque con dos toberas hacia fuera
+  for (const sx of [-1, 1]) {
+    roundRect(g, sx * 0.44 - (sx > 0 ? 0 : 0.06), -0.76, 0.06, 0.12, 0.02);
+    g.fillStyle = metalGrad(g, '#64748b', sx * 0.44, -0.76, sx * 0.5, -0.64);
+    g.fill();
+    g.fillStyle = '#334155';
+    for (const y of [-0.735, -0.685]) {
+      g.beginPath();
+      g.moveTo(sx * 0.5, y - 0.012);
+      g.lineTo(sx * 0.535, y - 0.022);
+      g.lineTo(sx * 0.535, y + 0.022);
+      g.lineTo(sx * 0.5, y + 0.012);
+      g.closePath();
+      g.fill();
+    }
+  }
+  // casco del módulo: chaflanado hacia la cúpula
+  const hull = () => {
+    g.beginPath();
+    g.moveTo(-0.44, -0.58);
+    g.lineTo(0.44, -0.58);
+    g.lineTo(0.44, -0.8);
+    g.lineTo(0.33, -0.95);
+    g.lineTo(-0.33, -0.95);
+    g.lineTo(-0.44, -0.8);
+    g.closePath();
+  };
+  hull();
+  g.fillStyle = metalGrad(g, '#a3b1c2', -0.44, -0.95, 0.44, -0.58);
+  g.fill();
+  g.save();
+  hull();
+  g.clip();
+  // placas del casco: costura horizontal, dos verticales y sombra inferior
+  g.strokeStyle = 'rgba(15,23,42,.35)';
+  g.lineWidth = 0.01;
+  g.beginPath();
+  g.moveTo(-0.44, -0.79);
+  g.lineTo(0.44, -0.79);
+  g.moveTo(-0.3, -0.79);
+  g.lineTo(-0.3, -0.58);
+  g.moveTo(0.3, -0.79);
+  g.lineTo(0.3, -0.58);
+  g.stroke();
+  g.fillStyle = 'rgba(15,23,42,.22)';
+  g.fillRect(-0.44, -0.62, 0.88, 0.04);
+  // franja de identificación con el color de la unidad
+  g.fillStyle = rgba(c.a, 0.85);
+  g.fillRect(-0.44, -0.83, 0.1, 0.025);
+  g.fillRect(0.34, -0.83, 0.1, 0.025);
+  g.restore();
+  hull();
+  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.lineWidth = 0.026;
+  g.stroke();
+  // remaches de las placas laterales
+  g.fillStyle = '#e2e8f0';
+  for (const x of [-0.37, 0.37]) {
+    for (const y of [-0.74, -0.65]) {
+      g.beginPath();
+      g.arc(x, y, 0.012, 0, TAU);
+      g.fill();
+    }
+  }
+  // bahía de instrumentos: barras de sistemas, dial y testigos (los vivos parpadean encima)
+  roundRect(g, -0.25, -0.76, 0.5, 0.14, 0.035);
+  g.fillStyle = '#061226';
+  g.fill();
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.018;
+  g.stroke();
+  g.fillStyle = rgba(c.a, 0.85);
+  for (const [x, h] of [[-0.2, 0.07], [-0.165, 0.1], [-0.13, 0.05], [-0.095, 0.085]]) g.fillRect(x, -0.64 - h, 0.022, h);
+  g.strokeStyle = rgba(c.a, 0.8);
+  g.lineWidth = 0.01;
+  g.beginPath();
+  g.arc(0.02, -0.69, 0.038, Math.PI * 0.8, Math.PI * 2.2);
+  g.moveTo(0.02, -0.69);
+  g.lineTo(0.045, -0.715);
+  g.stroke();
+  for (const [x, col] of [[0.12, '#facc15'], [0.165, '#34d399'], [0.21, '#f43f5e']]) {
+    g.fillStyle = mix(col, '#061226', 0.45);
+    g.beginPath();
+    g.arc(x, -0.69, 0.016, 0, TAU);
+    g.fill();
+  }
+  // escotilla de acceso sobre la bahía con su asa
+  g.strokeStyle = 'rgba(15,23,42,.45)';
+  g.lineWidth = 0.01;
+  roundRect(g, -0.16, -0.925, 0.32, 0.11, 0.03);
+  g.stroke();
+  g.strokeStyle = '#e2e8f0';
+  g.lineWidth = 0.014;
+  g.beginPath();
+  g.moveTo(-0.05, -0.87);
+  g.lineTo(0.05, -0.87);
+  g.stroke();
+
+  // anillo de sellado de la cúpula, con pernos
+  roundRect(g, -0.31, -0.985, 0.62, 0.05, 0.02);
+  g.fillStyle = metalGrad(g, '#cbd5e1', -0.31, -0.985, 0.31, -0.935);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.7)';
+  g.lineWidth = 0.01;
+  g.stroke();
+  g.fillStyle = '#475569';
+  for (let i = 0; i < 7; i++) {
+    g.beginPath();
+    g.arc(-0.27 + i * 0.09, -0.96, 0.01, 0, TAU);
+    g.fill();
+  }
+  // cúpula de vidrio con el piloto
+  const DY0 = -0.985;
+  const DR = 0.26;
+  g.save();
+  g.beginPath();
+  g.arc(0, DY0, DR, Math.PI, 0);
+  g.closePath();
+  const dome = g.createRadialGradient(-0.08, DY0 - 0.15, 0.02, 0, DY0, DR + 0.02);
+  dome.addColorStop(0, 'rgba(224,242,254,.7)');
+  dome.addColorStop(0.5, rgba(c.a, 0.3));
+  dome.addColorStop(1, 'rgba(8,47,73,.9)');
+  g.fillStyle = dome;
+  g.fill();
+  g.clip();
+  // asiento: respaldo y reposacabezas
+  g.fillStyle = '#1e293b';
+  roundRect(g, -0.13, DY0 - 0.15, 0.26, 0.17, 0.04);
+  g.fill();
+  // traje: hombros blancos con franja del color de la unidad
+  g.fillStyle = '#e2e8f0';
+  g.beginPath();
+  g.ellipse(0, DY0, 0.12, 0.06, 0, Math.PI, 0);
+  g.fill();
+  g.fillStyle = rgba(c.a, 0.9);
+  g.fillRect(-0.12, DY0 - 0.025, 0.24, 0.016);
+  // casco con visor
+  g.fillStyle = '#f1f5f9';
+  g.beginPath();
+  g.arc(0, DY0 - 0.1, 0.075, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.5)';
+  g.lineWidth = 0.008;
+  g.stroke();
+  const vis = g.createLinearGradient(0, DY0 - 0.13, 0, DY0 - 0.08);
+  vis.addColorStop(0, mix(c.a, '#ffffff', 0.35));
+  vis.addColorStop(1, mix(c.a, '#061226', 0.5));
+  g.fillStyle = vis;
+  roundRect(g, -0.055, DY0 - 0.13, 0.11, 0.045, 0.02);
+  g.fill();
+  // costillas del marco de la cúpula (meridianos) y reflejo
+  g.strokeStyle = 'rgba(203,213,225,.55)';
+  g.lineWidth = 0.012;
+  g.beginPath();
+  g.ellipse(0, DY0, DR * 0.5, DR, 0, Math.PI, 0);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.75)';
+  g.lineWidth = 0.028;
+  g.beginPath();
+  g.arc(0, DY0, DR - 0.06, Math.PI * 1.15, Math.PI * 1.42);
+  g.stroke();
+  g.restore();
+  g.strokeStyle = '#cbd5e1';
+  g.lineWidth = 0.032;
+  g.beginPath();
+  g.arc(0, DY0, DR, Math.PI, 0);
+  g.stroke();
+  // sensor de proa en lo alto de la cúpula
+  g.fillStyle = '#e2e8f0';
+  roundRect(g, -0.03, DY0 - DR - 0.035, 0.06, 0.04, 0.012);
+  g.fill();
+  g.fillStyle = rgba(c.a, 0.95);
+  g.fillRect(-0.015, DY0 - DR - 0.025, 0.03, 0.014);
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
 }
 
 
@@ -2627,8 +2835,9 @@ export const MODELS = {
   recon: {
     ext: [3, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
-    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.87, -1.26, 'a', 0.64, 0, 0.6],
-      [-0.42, -0.79, '#f43f5e', 1.6, 0, 0.3], [0.42, -0.79, '#34d399', 1.6, 0.5, 0.3]],
+    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.84, -0.78, 'a', 0.8, 0, 0.24],
+      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3], [0.9, -0.62, 'a', 1.3, 0.3, 0.14],
+      [0.12, -0.69, '#facc15', 0.9, 0.1, 0.07], [0.165, -0.69, '#34d399', 1.4, 0.6, 0.07], [0.21, -0.69, '#f43f5e', 0.7, 0.35, 0.07]],
     core: [0, 0.72, 0.5],
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
   },
