@@ -291,8 +291,8 @@ const LIVE = {
     const n = o.net ? Math.min(cap, o.net.n) : Math.floor((t * 1.6) % (cap + 4)) % (cap + 1);
     const energy = o.energy ?? 0.55 + 0.45 * Math.sin(t * 0.9);
     const boost = o.boost ?? 0;
-    const pk = Math.max(0, 1 - (now - reconPulseAt) / 0.4); // destello del pulso 0..1
-    const tk = Math.max(0, 1 - (now - reconTakeAt) / 0.3); // pieza recién absorbida
+    const pk = Math.min(1, Math.max(0, 1 - (now - reconPulseAt) / 0.4)); // destello del pulso 0..1
+    const tk = Math.min(1, Math.max(0, 1 - (now - reconTakeAt) / 0.3)); // pieza recién absorbida
     const full = n >= cap;
     g.globalCompositeOperation = 'lighter';
     // Horquilla colectora: los dos emisores de las puntas laten (más al atrapar una pieza o con
@@ -320,10 +320,29 @@ const LIVE = {
       g.globalAlpha = 0.7 * (1 - rp / 0.06);
       g.drawImage(glowDot('#e0f2fe'), sx * 0.56 - 0.06, -0.77, 0.12, 0.12);
     }
-    if (tk > 0) {
-      const y = -1.46 + (1 - tk) * 1.46;
-      g.globalAlpha = 0.9;
-      g.drawImage(glowDot('#e0f2fe'), -0.09, y - 0.09, 0.18, 0.18);
+    // traslado: al absorber, la carga baja como dos destellos por los canales de las púas
+    // (punta → codo → hombro) y se junta en el núcleo, donde se enciende su celda (2 imágenes)
+    const tr = (now - reconTakeAt - 0.34) / 0.55; // empieza al llegar la pieza (absorb.js · T)
+    if (tr >= 0 && tr < 1) {
+      let x;
+      let y;
+      if (tr < 0.25) {
+        const f = tr / 0.25;
+        x = 0.43 + 0.17 * f;
+        y = -1.4 + 0.28 * f;
+      } else if (tr < 0.65) {
+        const f = (tr - 0.25) / 0.4;
+        x = 0.6 - 0.03 * f;
+        y = -1.12 + 0.56 * f;
+      } else {
+        const f = (tr - 0.65) / 0.35;
+        x = 0.57 * (1 - f);
+        y = -0.56 * (1 - f);
+      }
+      g.globalAlpha = 0.95 - tr * 0.3;
+      const sz = 0.16 + (tr > 0.65 ? (tr - 0.65) * 0.4 : 0);
+      g.drawImage(glowDot('#e0f2fe'), -x - sz / 2, y - sz / 2, sz, sz);
+      g.drawImage(glowDot('#e0f2fe'), x - sz / 2, y - sz / 2, sz, sz);
     }
     // Anillo de celdas de la red
     // Celdas agrupadas por brillo: las encendidas (salvo la última, que destella al entrar

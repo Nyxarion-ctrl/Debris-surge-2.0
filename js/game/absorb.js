@@ -1,6 +1,6 @@
 // ABSORCIÓN PROPIA DE CADA NAVE
 // Cada unidad recoge el debris a su manera, por su propia toma y con su propio efecto:
-//   recon   Rayo tractor     el plato de la antena lo atrae con un haz cian que lo "rebobina"
+//   recon   Pinza de luz     los dos emisores de la horquilla lo atrapan y lo comprimen
 //   phantom Succión furtiva  se lo traga por debajo del casco, en un remolino violeta oscuro
 //   volt    Arco magnético   dos arcos desde las puntas de las alas lo sujetan y lo arrastran
 //   nova    Horno solar      la pieza se pone al rojo y cae en espiral al núcleo
@@ -174,35 +174,46 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
     // efectos que van por debajo de la nave aunque la pieza vaya por encima
     if (layer === 'under') {
       if (m === 'recon') {
-        // haz tractor desde el plato: cono de líneas que se cierra sobre la pieza
+        // pinza de luz: cada emisor de la horquilla lanza su haz y los dos se cierran sobre la
+        // pieza. Un relleno para los dos haces, un trazo para sus núcleos (una sola ruta cada uno)
         ctx.globalCompositeOperation = 'lighter';
-        const L = Math.hypot(d.x - I.x, d.y - I.y) || 1;
-        const nx = -(d.y - I.y) / L;
-        const ny = (d.x - I.x) / L;
-        const w = d.r * 1.3;
-        ctx.globalAlpha = 0.22;
+        const w = d.r * (1.25 - t * 0.6);
+        ctx.beginPath();
+        for (const sx of [-1, 1]) {
+          const E = toWorld(sx * 0.365 * u, -1.43 * u);
+          const L = Math.hypot(d.x - E.x, d.y - E.y) || 1;
+          const nx = (-(d.y - E.y) / L) * w;
+          const ny = ((d.x - E.x) / L) * w;
+          ctx.moveTo(E.x - nx * 0.15, E.y - ny * 0.15);
+          ctx.lineTo(d.x + nx, d.y + ny);
+          ctx.lineTo(d.x - nx, d.y - ny);
+          ctx.lineTo(E.x + nx * 0.15, E.y + ny * 0.15);
+          ctx.closePath();
+        }
+        ctx.globalAlpha = 0.2 + t * 0.15;
         ctx.fillStyle = c.a;
-        ctx.beginPath();
-        ctx.moveTo(I.x, I.y);
-        ctx.lineTo(d.x + nx * w, d.y + ny * w);
-        ctx.lineTo(d.x - nx * w, d.y - ny * w);
-        ctx.closePath();
         ctx.fill();
-        ctx.globalAlpha = 0.8;
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 0.9;
-        ctx.setLineDash([lw * 3, lw * 3]);
-        ctx.lineDashOffset = rt * 0.06;
         ctx.beginPath();
-        ctx.moveTo(I.x, I.y);
-        ctx.lineTo(d.x, d.y);
+        for (const sx of [-1, 1]) {
+          const E = toWorld(sx * 0.365 * u, -1.43 * u);
+          ctx.moveTo(E.x, E.y);
+          ctx.lineTo(d.x, d.y);
+        }
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = c.a;
+        ctx.lineWidth = lw * 0.8;
         ctx.stroke();
-        ctx.setLineDash([]);
+        // anillo de captura que gira y se cierra sobre la pieza
         ctx.globalAlpha = 0.9 * (1 - t);
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r * (1.8 - t * 0.6), rt * 6, rt * 6 + 4.2);
         ctx.stroke();
-        glow(ctx, c.a, I.x, I.y, u * 0.35, 0.8);
+        // emisores encendidos y, al final, la compresión entre las puntas
+        const E1 = toWorld(-0.365 * u, -1.43 * u);
+        const E2 = toWorld(0.365 * u, -1.43 * u);
+        glow(ctx, c.a, E1.x, E1.y, u * 0.2, 0.85);
+        glow(ctx, c.a, E2.x, E2.y, u * 0.2, 0.85);
+        if (t > 0.8) glow(ctx, '#e0f2fe', I.x, I.y, u * (0.18 + (t - 0.8) * 1.2), (t - 0.8) * 4);
       } else if (m === 'phantom') {
         // remolino oscuro: estela de humo violeta y borde del casco que se ilumina
         const h = d.hist;
@@ -387,6 +398,10 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
       ctx.globalCompositeOperation = 'lighter';
       glow(ctx, '#fde68a', d.x, d.y, d.r * (1 + t * 2.5), t);
       ctx.restore();
+    } else if (m === 'recon') {
+      // se comprime entre las puntas de la horquilla antes de bajar al núcleo
+      const q = t * t;
+      sprite(ctx, d, k, 1 - q * 0.85, d.rot + t * 3, 1, 1, t > 0.85 ? (1 - t) / 0.15 : 1);
     } else {
       sprite(ctx, d, k, scale, d.rot + t * (m === 'chrono' ? -6 : 3), 1, 1, 1);
     }
