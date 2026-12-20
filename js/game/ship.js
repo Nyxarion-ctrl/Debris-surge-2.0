@@ -1022,6 +1022,64 @@ const LIVE = {
   },
 };
 
+// Disco de acreción y horizonte de la herida del Quantum (horneados una vez por color)
+const QV = new Map();
+function quantumVortex(c) {
+  let cv = QV.get(c.a + c.b);
+  if (cv) return cv;
+  const N = 160;
+  cv = canvas(N, N);
+  const g = cv.getContext('2d');
+  g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
+  const gr = g.createRadialGradient(0, 0, 0.12, 0, 0, 1);
+  gr.addColorStop(0, rgba('#ffffff', 0.9));
+  gr.addColorStop(0.25, rgba(c.b, 0.75));
+  gr.addColorStop(0.6, rgba(c.a, 0.3));
+  gr.addColorStop(1, rgba(c.a, 0));
+  g.fillStyle = gr;
+  g.fillRect(-1, -1, 2, 2);
+  // brazos espirales de materia que cae
+  g.lineCap = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    g.beginPath();
+    for (let k = 0; k <= 24; k++) {
+      const u = k / 24;
+      const a = (arm / 3) * TAU + u * 4.2;
+      const r = 0.18 + u * 0.78;
+      if (k) g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.strokeStyle = rgba(arm % 2 ? c.a : '#f5d0fe', 0.65);
+    g.lineWidth = 0.07;
+    g.stroke();
+  }
+  QV.set(c.a + c.b, cv);
+  return cv;
+}
+const QH = new Map();
+function quantumHorizon(c) {
+  let cv = QH.get(c.b);
+  if (cv) return cv;
+  const N = 64;
+  cv = canvas(N, N);
+  const g = cv.getContext('2d');
+  g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
+  g.beginPath();
+  g.arc(0, 0, 0.78, 0, TAU);
+  g.fillStyle = '#000000';
+  g.fill();
+  g.strokeStyle = rgba('#f5d0fe', 0.95);
+  g.lineWidth = 0.12;
+  g.stroke();
+  g.strokeStyle = rgba(c.b, 0.7);
+  g.lineWidth = 0.08;
+  g.beginPath();
+  g.arc(0, 0, 0.92, 0, TAU);
+  g.stroke();
+  QH.set(c.b, cv);
+  return cv;
+}
+
 // Rayos de gloria de Seraph (horneados una vez; se pegan girando con 'lighter')
 const GLORY = new Map();
 function gloryRays(c) {
@@ -2088,30 +2146,59 @@ const WOUNDS = {
   // QUANTUM VOID (campo de vacío): una fisura negra que respira con lente gravitatoria
   // (anillos que se curvan) y motas de luz que caen en espiral hacia dentro
   quantum(g, x, y, i, c, t, cr) {
-    const p = cr[0];
-    const q = cr[2];
-    const k = 2.2;
-    const w = 0.08 + 0.03 * Math.sin(t * 5 + i);
-    // anillos de lente (deformados)
-    for (let r = 0; r < 3; r++) {
-      const R = 0.14 + r * 0.07 + 0.02 * Math.sin(t * 3 + r + i);
-      g.beginPath();
-      g.ellipse(x, y, R * 1.25, R * 0.8, t * 0.4 + r, 0, TAU);
-      g.strokeStyle = rgba(r % 2 ? c.a : c.b, 0.35 - r * 0.08);
+    const rnd = woundRnd(cr);
+    const stars = [];
+    for (let k = 0; k < 7; k++) stars.push([rnd() * TAU, rnd() * 0.11, 0.006 + rnd() * 0.009]);
+    const shards = [];
+    for (let k = 0; k < 3; k++) shards.push([rnd() * TAU, 0.2 + rnd() * 0.06, rnd() * TAU]);
+    // parte fija: el blindaje del toroide desgarrado en capas (violeta, índigo, negro), el
+    // vacío lleno de estrellas que asoma por el agujero, placas arrancadas y grietas
+    stamp(g, cr, 'q0', x, y, 0.5, (g) => {
+      g.fillStyle = rad(g, x, y, 0.46, [[0, 'rgba(24,4,48,.85)'], [0.6, 'rgba(24,4,48,.45)'], [1, 'rgba(24,4,48,0)']]);
+      g.fillRect(x - 0.46, y - 0.46, 0.92, 0.92);
+      breach(g, x, y, cr, 0.1, 9, [[1.65, '#c026d3'], [1.4, '#6b21a8'], [1.15, '#2e1065'], [0.9, '#000000']]);
+      for (const [a, d, r] of stars) {
+        g.beginPath();
+        g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, r, 0, TAU);
+        g.fillStyle = r > 0.011 ? '#f5d0fe' : '#ffffff';
+        g.fill();
+      }
+      for (const [a, d, rot] of shards) {
+        const sx = x + Math.cos(a) * d;
+        const sy = y + Math.sin(a) * d;
+        g.save();
+        g.translate(sx, sy);
+        g.rotate(rot);
+        g.beginPath();
+        g.moveTo(-0.05, -0.02);
+        g.lineTo(0.045, -0.035);
+        g.lineTo(0.055, 0.02);
+        g.lineTo(-0.035, 0.03);
+        g.closePath();
+        const gr = g.createLinearGradient(0, -0.035, 0, 0.03);
+        gr.addColorStop(0, '#f3e8ff');
+        gr.addColorStop(1, '#581c87');
+        g.fillStyle = gr;
+        g.fill();
+        g.strokeStyle = 'rgba(15,4,30,.8)';
+        g.lineWidth = 0.008;
+        g.stroke();
+        g.restore();
+      }
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(0,0,0,.75)';
+      g.lineWidth = 0.04;
+      crackPaths(g, x, y, cr, 1.5);
+      g.strokeStyle = rgba(c.b, 0.85);
       g.lineWidth = 0.014;
-      g.stroke();
-    }
-    // fisura
-    g.beginPath();
-    g.moveTo(x + q[6] * k, y + q[7] * k);
-    g.quadraticCurveTo(x + w, y - w, x + p[6] * k, y + p[7] * k);
-    g.quadraticCurveTo(x - w, y + w, x + q[6] * k, y + q[7] * k);
-    g.fillStyle = '#000';
-    g.fill();
-    g.strokeStyle = rgba(c.b, 0.75 + 0.25 * Math.sin(t * 7 + i));
+      crackPaths(g, x, y, cr, 1.5);
+    }, true);
+    // borde del desgarro ardiendo en magenta a pulsos
+    g.strokeStyle = rgba(c.b, 0.45 + 0.45 * pulse(t, i, 6));
     g.lineWidth = 0.022;
+    jagged(g, x, y, cr, 0.1 * 1.65, 9);
     g.stroke();
-    leakGlow(g, c.leak, x, y, 0.26, t, i);
+    leakGlow(g, c.leak, x, y, 0.16, t, i);
   },
 
   // GOLDEN TITAN (crucero acorazado): cráter en el blindaje de oro con capas a la vista
@@ -2585,26 +2672,63 @@ function titanWing(g, x, y, i, c, t, cr) {
 // Efectos de herida que SALEN de la silueta (no se recortan): energía que escapa
 const WOUND_FX = {
   // Quantum: motas de luz que caen en espiral hacia la fisura y lente gravitatoria visible
+  // Quantum: la herida abre una MINI SINGULARIDAD fuera del casco: disco de acreción que
+  // gira (horneado: 1 imagen girada), horizonte negro con su borde de luz, anillo de lente
+  // que se deforma, materia que cae en espiral y a ratos una descarga hacia el toroide.
+  // Celular: 5 motas y 1 anillo de lente (PC: 8 y 2).
   quantum(g, i, c, t) {
+    const v = quantumVortex(c);
+    // la singularidad flota justo FUERA del toroide (hacia fuera de la nave), así el
+    // desgarro del blindaje se sigue viendo, y un chorro de materia los une
+    const [dx, dy] = MODELS.quantum.dmg[i] ?? [1, 0];
+    const dl = Math.hypot(dx, dy) || 1;
+    const ox = (dx / dl) * 0.24;
+    const oy = (dy / dl) * 0.2;
     g.globalCompositeOperation = 'lighter';
-    for (let r = 0; r < 2; r++) {
-      const R = 0.2 + r * 0.1 + 0.02 * Math.sin(t * 3 + r + i);
-      g.globalAlpha = 0.45 - r * 0.15;
+    g.lineCap = 'round';
+    g.strokeStyle = rgba(c.b, 0.5 + 0.3 * Math.sin(t * 6 + i));
+    g.lineWidth = 0.03;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(ox * 0.5 - oy * 0.35, oy * 0.5 + ox * 0.35, ox, oy);
+    g.stroke();
+    g.translate(ox, oy);
+    g.save();
+    g.rotate(-t * 1.6 - i);
+    g.scale(1, 0.72);
+    g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 4 + i);
+    g.drawImage(v, -0.36, -0.36, 0.72, 0.72);
+    g.restore();
+    const lens = TOUCH_DMG ? 1 : 2;
+    for (let r = 0; r < lens; r++) {
+      const R = 0.24 + r * 0.09 + 0.025 * Math.sin(t * 3 + r + i);
+      g.globalAlpha = 0.55 - r * 0.2;
       g.strokeStyle = r ? c.a : c.b;
-      g.lineWidth = 0.016;
+      g.lineWidth = 0.014;
       g.beginPath();
       g.ellipse(0, 0, R * 1.3, R * 0.75, t * 0.5 + r, 0, TAU);
       g.stroke();
     }
-    for (let m = 0; m < 7; m++) {
-      const u = (t * 0.7 + m / 7 + i * 0.2) % 1;
-      const a = m * 0.9 + u * 5;
-      const R = 0.42 * (1 - u);
-      g.globalAlpha = u;
+    const motes = TOUCH_DMG ? 5 : 8;
+    for (let m = 0; m < motes; m++) {
+      const u = (t * 0.7 + m / motes + i * 0.2) % 1;
+      const a = m * 0.9 + u * 6;
+      const R = 0.46 * (1 - u);
+      g.globalAlpha = Math.sin(u * Math.PI);
       g.drawImage(glowDot(m % 2 ? c.a : '#ffffff'), Math.cos(a) * R - 0.035, Math.sin(a) * R * 0.75 - 0.035, 0.07, 0.07);
     }
-    g.globalAlpha = 1;
+    // descarga ocasional del horizonte hacia el blindaje
+    const k = (t * 0.8 + i * 0.37) % 1;
+    if (k < 0.12) {
+      g.globalAlpha = 1 - k / 0.12;
+      const a = Math.floor(t * 0.8 + i) * 2.3;
+      zigzag(g, 0, 0, Math.cos(a) * 0.42, Math.sin(a) * 0.3, '#f5d0fe', 0.016, Math.floor(t * 30), 5, 0.25);
+    }
+    // horizonte de sucesos: negro absoluto con su borde de luz (encima del disco)
     g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+    g.drawImage(quantumHorizon(c), -0.1, -0.1, 0.2, 0.2);
+    g.translate(-ox, -oy);
   },
   // Seraph: brasas de luz que ascienden desde la fractura
   seraph(g, i, c, t) {
