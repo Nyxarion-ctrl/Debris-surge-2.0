@@ -2263,6 +2263,26 @@ function feather(g, x, y, ang, len, w, c, tip = 1) {
   g.lineWidth = 0.011;
   g.stroke();
 }
+// Pluma suelta de Seraph horneada (estela, habilidad): mismo dibujo que las del ala.
+// Unidad: la pluma va de x=0 (cañón) a x=1 (punta); caja [-0.08, -0.22, 1.16, 0.44].
+const FEATHER = new Map();
+export const FEATHER_BOX = [-0.08, -0.22, 1.16, 0.44];
+export function featherSprite(c, px) {
+  const u = Math.max(16, Math.min(160, Math.ceil(px / 16) * 16));
+  const key = `${c.a}${c.b}:${u}`;
+  let cv = FEATHER.get(key);
+  if (cv) return cv;
+  const [x0, y0, w, h] = FEATHER_BOX;
+  cv = document.createElement('canvas');
+  cv.width = Math.ceil(w * u);
+  cv.height = Math.ceil(h * u);
+  const g = cv.getContext('2d');
+  g.setTransform(u, 0, 0, u, -x0 * u, -y0 * u);
+  feather(g, 0, 0, 0, 1, 0.34, c, 1);
+  if (FEATHER.size > 24) FEATHER.clear();
+  FEATHER.set(key, cv);
+  return cv;
+}
 function wingBody(g, c, L, torn = 0) {
   // primarias y secundarias: de la punta hacia el hombro (las de dentro quedan encima)
   const n = 12;

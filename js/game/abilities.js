@@ -10,6 +10,7 @@
 // Cada habilidad: start(W, ab) → estado · update(W, st, ab, dt) → false al terminar
 //                 end?(W, st, ab) · draw(ctx, W, st, ab, rt, lw, c) en coordenadas de mundo
 import { glowDot } from './sprites.js';
+import { ring, burst, shard } from './particles.js';
 import { rgba } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
 import { zigzag, hiveDrone } from './ship.js';
@@ -45,6 +46,52 @@ function shipPoint(W, model, px, py) {
   return { x: W.sat.x + (px * c - py * s) * u, y: W.sat.y + (px * s + py * c) * u, rot: r };
 }
 
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+// Estrella-ojo de la Constelación (horneada una vez por color): cuatro puntas largas,
+// cuatro cortas, anillo fino y gema rosada con su brillo
+const STAR = new Map();
+function starEye(c) {
+  let cv = STAR.get(c.a + c.b);
+  if (cv) return cv;
+  const N = 96;
+  cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
+  const spike = (a, L, w, col) => {
+    g.beginPath();
+    g.moveTo(Math.cos(a) * L, Math.sin(a) * L);
+    g.lineTo(Math.cos(a + Math.PI / 2) * w, Math.sin(a + Math.PI / 2) * w);
+    g.lineTo(Math.cos(a + Math.PI) * L, Math.sin(a + Math.PI) * L);
+    g.lineTo(Math.cos(a - Math.PI / 2) * w, Math.sin(a - Math.PI / 2) * w);
+    g.closePath();
+    g.fillStyle = col;
+    g.fill();
+  };
+  spike(Math.PI / 4, 0.62, 0.07, rgba(c.b, 0.85));
+  spike(-Math.PI / 4, 0.62, 0.07, rgba(c.b, 0.85));
+  spike(0, 1, 0.11, '#fffbeb');
+  spike(Math.PI / 2, 1, 0.11, '#fffbeb');
+  g.beginPath();
+  g.arc(0, 0, 0.42, 0, TAU);
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.05;
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0, -0.24);
+  g.lineTo(0.15, 0);
+  g.lineTo(0, 0.24);
+  g.lineTo(-0.15, 0);
+  g.closePath();
+  g.fillStyle = c.b;
+  g.fill();
+  g.beginPath();
+  g.arc(0, -0.03, 0.06, 0, TAU);
+  g.fillStyle = '#ffffff';
+  g.fill();
+  STAR.set(c.a + c.b, cv);
+  return cv;
+}
 function glow(ctx, color, x, y, r, a = 1) {
   ctx.globalAlpha = a;
   ctx.drawImage(glowDot(color), x - r, y - r, r * 2, r * 2);
@@ -810,31 +857,75 @@ export const ABILITIES = {
         }
       }
       W.fx('ascend', 0, 0);
+      // Ascensión: dos anillos de luz (oro y rosa) que suben desde el planeta y una lluvia
+      // de plumas doradas que sale despedida con ellos
+      const c = W.G?.skin?.colors;
+      if (c) {
+        ring(0, 0, c.a, 0.04, R * 1.05, 0.75, 0.009);
+        ring(0, 0, c.b, 0.03, R * 0.75, 0.6, 0.005);
+        burst(0, 0, '#fffbeb', 10, 0.35, 0.006, 0.7);
+        const n = TOUCH ? 10 : 16;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * TAU + Math.random() * 0.3;
+          const v = 0.18 + Math.random() * 0.18;
+          shard(Math.cos(a) * 0.06, Math.sin(a) * 0.06, Math.cos(a) * v, Math.sin(a) * v, 0.009 + Math.random() * 0.005, i % 3 ? (i % 3 === 1 ? '#fbbf24' : '#fde68a') : c.b, 'feather', 1.6, false);
+        }
+      }
     },
+    // Constelación de Seraph: siete estrellas-ojo (estrella de cuatro puntas con su gema y
+    // su anillo, horneada) unidas por un hilo de luz de dos capas (halo rosado y hebra
+    // dorada: 2 trazos para todo el anillo, antes un degradado nuevo y un trazo por tramo),
+    // dos destellos que recorren el anillo; al terminar, la Ascensión suelta una lluvia de
+    // plumas (end).
     draw(ctx, W, st, ab, rt, lw, c) {
       const n = ab.nodes;
       const on = Math.min(1, st.t * 2.5);
+      const N = st.nodes;
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        const [x0, y0, x1, y1] = [st.nodes[i * 2], st.nodes[i * 2 + 1], st.nodes[j * 2], st.nodes[j * 2 + 1]];
-        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
-        gr.addColorStop(0, c.a);
-        gr.addColorStop(0.5, c.b);
-        gr.addColorStop(1, c.a);
-        ctx.globalAlpha = (st.t < 0.4 ? 0.3 : 0.75 + 0.25 * Math.sin(rt * 9 + i)) * on;
-        ctx.strokeStyle = gr;
-        ctx.lineWidth = lw * 2.4;
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const arm = st.t < 0.4 ? 0.35 : 1;
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const j = i % n;
+        if (i) ctx.lineTo(N[j * 2], N[j * 2 + 1]);
+        else ctx.moveTo(N[0], N[1]);
       }
+      ctx.globalAlpha = 0.35 * on * arm;
+      ctx.strokeStyle = c.b;
+      ctx.lineWidth = lw * 7;
+      ctx.stroke();
+      ctx.globalAlpha = (0.75 + 0.25 * Math.sin(rt * 9)) * on * arm;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw * 2;
+      ctx.stroke();
+      // destellos que recorren el anillo
+      for (let q = 0; q < 2; q++) {
+        const u = (rt * 0.9 + q * 0.5) % 1;
+        const f = u * n;
+        const i = Math.floor(f);
+        const j = (i + 1) % n;
+        const k = f - i;
+        const x = N[i * 2] + (N[j * 2] - N[i * 2]) * k;
+        const y = N[i * 2 + 1] + (N[j * 2 + 1] - N[i * 2 + 1]) * k;
+        glow(ctx, '#ffffff', x, y, 0.03, on * arm);
+      }
+      const star = starEye(c);
+      const M = ctx.getTransform();
       for (let i = 0; i < n; i++) {
-        const x = st.nodes[i * 2];
-        const y = st.nodes[i * 2 + 1];
-        glow(ctx, c.a, x, y, 0.04, on);
-        glow(ctx, '#ffffff', x, y, 0.014, on);
+        const x = N[i * 2];
+        const y = N[i * 2 + 1];
+        const tw = 0.8 + 0.2 * Math.sin(rt * 5 + i * 1.7);
+        glow(ctx, c.a, x, y, 0.045, on * tw);
+        ctx.globalAlpha = on;
+        // estrella girando: una sola matriz (sin guardar/restaurar el contexto)
+        const r = 0.032 * (0.9 + 0.15 * tw);
+        const ang = rt * 0.8 + i;
+        const cs = Math.cos(ang) * r;
+        const sn = Math.sin(ang) * r;
+        ctx.setTransform(M.a * cs + M.c * sn, M.b * cs + M.d * sn, -M.a * sn + M.c * cs, -M.b * sn + M.d * cs, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
+        ctx.drawImage(star, -1, -1, 2, 2);
+        ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
       }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';

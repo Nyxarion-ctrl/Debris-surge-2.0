@@ -2,6 +2,9 @@
 // propio estilo (js/config/skins.js → trail), acorde a su diseño. Sin objetos nuevos por frame.
 import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
+import { featherSprite, FEATHER_BOX } from './art/ships.js';
+
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 const N = 28; // puntos guardados
 const STEP = 1 / 60; // muestreo fijo: la estela no depende de los FPS
@@ -281,14 +284,43 @@ const STYLES = {
       for (const s of [-1, 1]) dot(ctx, c.b, PX[i] + LX[i] * o * s, PY[i] + LY[i] * o * s, w * 0.55, a);
     }
   },
-  // Seraph Ascendant: estela de luz dorada suave con plumas de luz que flotan
+  // Seraph Ascendant: cinta de luz dorada que se afina hacia atrás y PLUMAS
+  // de verdad (el mismo dibujo que las de sus alas, horneado) que se desprenden, caen
+  // girando despacio y se apagan, con una chispa de luz en cada una. Celular: una pluma
+  // de cada cuatro puntos en vez de una de cada tres; el dibujo es el mismo.
   feathers(ctx, c, w, rt) {
-    ribbon(ctx, ZERO, (i) => w * T[i], (i) => rgba(c.glow, T[i] * (0.15 + F[i] * 0.35)));
-    for (let i = 4; i < M; i += 4) {
+    // cinta de luz dorada que se afina hacia atrás
+    ribbon(ctx, ZERO, (i) => w * 0.85 * T[i], (i) => rgba(c.glow, T[i] * (0.16 + F[i] * 0.4)));
+    const M0 = ctx.getTransform();
+    const L = w * 5.2; // largo de la pluma
+    const img = featherSprite(c, L * Math.hypot(M0.a, M0.b));
+    const [bx, by, bw, bh] = FEATHER_BOX;
+    const step = TOUCH ? 4 : 3;
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 3; i < M; i += step) {
+      const a = T[i] * Math.min(1, F[i] * 1.6);
+      if (a < 0.05) continue;
+      const h = hash(i * 7.3);
+      const drift = (1 - T[i]) * w * 4; // caen hacia abajo al envejecer
+      const sway = Math.sin(rt * 1.7 + i * 1.3) * w * 1.8;
+      const x = PX[i] + NX[i] * sway;
+      const y = PY[i] + NY[i] * sway + drift;
+      const rot = h * 6.28 + rt * (0.6 + h * 0.8) * (i % 2 ? 1 : -1);
+      const k = L * (0.55 + 0.45 * T[i]);
+      const cs = Math.cos(rot) * k;
+      const sn = Math.sin(rot) * k;
+      ctx.globalAlpha = Math.min(1, a ** 0.7 * 1.1);
+      ctx.setTransform(M0.a * cs + M0.c * sn, M0.b * cs + M0.d * sn, -M0.a * sn + M0.c * cs, -M0.b * sn + M0.d * cs, M0.a * x + M0.c * y + M0.e, M0.b * x + M0.d * y + M0.f);
+      ctx.drawImage(img, bx, by, bw, bh);
+    }
+    ctx.setTransform(M0.a, M0.b, M0.c, M0.d, M0.e, M0.f);
+    ctx.globalCompositeOperation = 'lighter';
+    // chispas de luz que acompañan a las plumas
+    for (let i = 3; i < M; i += step * 2) {
       if (F[i] < 0.2) continue;
-      const drift = (1 - T[i]) * w * 3;
-      const o = Math.sin(rt * 2 + i) * w * 1.5;
-      dot(ctx, i % 8 ? '#fffbeb' : c.b, PX[i] + NX[i] * o, PY[i] + NY[i] * o - drift, w * 0.9 * T[i] + w * 0.3, T[i]);
+      const drift = (1 - T[i]) * w * 4;
+      const sway = Math.sin(rt * 1.7 + i * 1.3) * w * 1.8;
+      dot(ctx, i % 2 ? c.b : '#fffbeb', PX[i] + NX[i] * sway, PY[i] + NY[i] * sway + drift, w * (0.5 + 0.6 * T[i]), T[i] * 0.8);
     }
   },
 };

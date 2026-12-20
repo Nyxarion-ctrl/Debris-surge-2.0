@@ -61,6 +61,8 @@ export const SHAPES = {
   hexp: [1, 0, 0.5, 0.87, -0.5, 0.87, -1, 0, -0.5, -0.87, 0.5, -0.87],
   // gota de fluido / plasma (daño de naves)
   drop: [0, -1.3, 0.55, -0.1, 0.6, 0.5, 0, 0.95, -0.6, 0.5, -0.55, -0.1],
+  // pluma (Seraph): hoja larga con la punta redondeada y el cañón fino
+  feather: [0, -1.45, 0.2, -1.2, 0.3, -0.6, 0.28, 0.1, 0.18, 0.7, 0.05, 1.05, 0, 1.35, -0.05, 1.05, -0.18, 0.7, -0.28, 0.1, -0.3, -0.6, -0.2, -1.2],
 };
 
 export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false) {

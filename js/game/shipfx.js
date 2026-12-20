@@ -163,15 +163,30 @@ export const DEATHS = {
       }],
     ],
   },
-  // Seraph Ascendant: se eleva en un pilar de luz y se disuelve en plumas doradas
+  // Seraph Ascendant: suelta plumas mientras se eleva en un pilar de luz, las seis alas se
+  // abren en un destello y se disuelve en una lluvia de plumas doradas que sube
   ascend: {
     gone: 1.3,
     look: (k) => ({ a: 1 - k * 0.3, s: 1 + k * 0.25, j: 0, rise: k * 0.05, pillar: k }),
     at: [
+      [0.15, (x, y, c) => spray(x, y - 0.01, 4, 0.05, 0.008, ['#fffbeb', c.a], 'feather', 1.6, false)],
+      [0.55, (x, y, c) => {
+        spray(x, y - 0.02, 5, 0.06, 0.009, ['#fde68a', c.b, '#fffbeb'], 'feather', 1.6, false);
+        ring(x, y, c.b, 0.01, 0.22, 0.5, 0.004);
+      }],
+      [0.95, (x, y, c) => spray(x, y - 0.03, 5, 0.07, 0.009, ['#fffbeb', c.a], 'feather', 1.6, true)],
       [1.3, (x, y, c) => {
         burst(x, y, '#ffffff', 1, 0.001, 0.16, 0.3);
-        spray(x, y, 10, 0.12, 0.01, [c.a, '#fffbeb', c.b], 'sliver', 2.4, true);
+        // seis haces de luz donde estaban las alas
+        for (const a of [-2.4, -1.85, -1.3, -0.74, -0.18, 0.37]) {
+          const aa = a - 0.6;
+          shard(x, y, Math.cos(aa) * 0.04, Math.sin(aa) * 0.04, 0.03, '#fffbeb', 'ray', 0.6, true);
+          shard(x, y, Math.cos(Math.PI - aa) * 0.04, Math.sin(Math.PI - aa) * 0.04, 0.03, '#fffbeb', 'ray', 0.6, true);
+        }
+        spray(x, y, 14, 0.14, 0.012, [c.a, '#fffbeb', c.b, '#fde68a'], 'feather', 2.6, true);
+        spray(x, y, 8, 0.12, 0.008, [c.a, '#fffbeb', c.b], 'sliver', 2.0, true);
         ring(x, y, c.a, 0.01, 0.7, 0.8, 0.01);
+        ring(x, y, c.b, 0.01, 0.5, 0.65, 0.006);
         ring(x, y, '#ffffff', 0.01, 0.35, 0.5, 0.005);
       }],
     ],

@@ -356,18 +356,31 @@ function motifBoost(ctx, G, rt, r, id, nose, w, at) {
   } else {
     // Seraph: otras seis plumas, intercaladas
     for (let i = 0; i < 6; i++) {
-      const a0 = ((i + 0.5) / 6) * TAU + rt * 0.12;
-      const sw = 0.42 + 0.1 * Math.sin(rt * 1.6 + i + 2);
-      for (let j = 0; j <= 5; j++) {
-        const u = j / 5;
-        const a = a0 + Math.sin(u * Math.PI) * sw * 0.5;
-        const rr = r * (0.5 + u * 0.47);
-        if (j) ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        else ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      }
+      const a = ((i + 0.5) / 6) * TAU + rt * 0.12 + Math.sin(rt * 1.6 + i + 2) * 0.08;
+      featherPath(ctx, a, r * 0.9, r * 0.5, r * 0.075);
     }
   }
   ctx.stroke();
+}
+
+// Contorno de una pluma (para el campo de Seraph): de la punta (radio r0) al cañón
+// (radio r1) en el ángulo a, con su raquis. Solo añade trazados al camino actual.
+function featherPath(ctx, a, r0, r1, w) {
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const px = -sa * w;
+  const py = ca * w;
+  const tx = ca * r0;
+  const ty = sa * r0;
+  const bx = ca * r1;
+  const by = sa * r1;
+  const mx = ca * (r0 * 0.4 + r1 * 0.6);
+  const my = sa * (r0 * 0.4 + r1 * 0.6);
+  ctx.moveTo(bx, by);
+  ctx.quadraticCurveTo(mx + px * 1.6, my + py * 1.6, tx, ty);
+  ctx.quadraticCurveTo(mx - px * 1.6, my - py * 1.6, bx, by);
+  ctx.moveTo(bx - ca * w * 0.6, by - sa * w * 0.6);
+  ctx.lineTo(tx - ca * w * 0.4, ty - sa * w * 0.4);
 }
 
 // Una animación propia por unidad, siempre en una sola orden de dibujo.
@@ -505,20 +518,12 @@ function motif(ctx, G, rt, col, lw, r, id) {
     ctx.stroke();
     return;
   }
-  // Seraph: plumas suaves que suben hacia el corazón
+  // Seraph: seis plumas (contorno con su cañón, como las de sus alas) que apuntan al
+  // corazón y se mecen; todas en un solo trazo
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
-    const a0 = (i / 6) * TAU + rt * 0.12;
-    const sw = 0.42 + 0.1 * Math.sin(rt * 1.6 + i);
-    for (let j = 0; j <= 5; j++) {
-      const u = j / 5;
-      const a = a0 + Math.sin(u * Math.PI) * sw * 0.5;
-      const rr = r * (0.45 + u * 0.52);
-      const x = Math.cos(a) * rr;
-      const y = Math.sin(a) * rr;
-      if (j) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
+    const a = (i / 6) * TAU + rt * 0.12 + Math.sin(rt * 1.6 + i) * 0.08;
+    featherPath(ctx, a, r * 0.95, r * 0.45, r * 0.09);
   }
   ctx.stroke();
 }
