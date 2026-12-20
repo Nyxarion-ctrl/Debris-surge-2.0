@@ -339,8 +339,9 @@ const LIVE = {
         x = 0.57 * (1 - f);
         y = -0.56 * (1 - f);
       }
-      g.globalAlpha = 0.95 - tr * 0.3;
-      const sz = 0.16 + (tr > 0.65 ? (tr - 0.65) * 0.4 : 0);
+      // en celular la nave ocupa poco en pantalla: destello más grande y sin atenuar
+      g.globalAlpha = SHIP_PC ? 0.95 - tr * 0.3 : 1;
+      const sz = (SHIP_PC ? 0.16 : 0.3) + (tr > 0.65 ? (tr - 0.65) * (SHIP_PC ? 0.4 : 0.7) : 0);
       g.drawImage(glowDot('#e0f2fe'), -x - sz / 2, y - sz / 2, sz, sz);
       g.drawImage(glowDot('#e0f2fe'), x - sz / 2, y - sz / 2, sz, sz);
     }
