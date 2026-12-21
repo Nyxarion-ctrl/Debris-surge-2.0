@@ -2000,6 +2000,20 @@ export function buildPlanets(G) {
   wanted.clear();
 }
 
+// ¿Ya se puede dibujar este planeta? (el arranque espera solo al planeta hogar; el resto
+// de los planetas del fondo terminan de montarse mientras se ve la pantalla de inicio)
+export function planetReady(id, maxMs = 6000) {
+  const t0 = performance.now();
+  return new Promise((res) => {
+    const chk = () => {
+      const b = bodies.get(id);
+      if (b?.lut || b?.remote || performance.now() - t0 > maxMs) res();
+      else setTimeout(chk, 40);
+    };
+    chk();
+  });
+}
+
 // Arranque: genera la cola de planetas cediendo un frame entre textura y esfera
 export async function drainPlanets(G, onProgress) {
   const total = queue.length || 1;

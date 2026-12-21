@@ -43,7 +43,7 @@ import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
 import { initPowerFx } from './game/pufx.js';
 import { initPulseWave, updatePulseWave, clearPulseWave } from './game/pulsewave.js';
-import { drainPlanets } from './game/space/planets.js';
+import { drainPlanets, planetReady } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { setJuiceOpts } from './game/juice.js';
 import { dailySignal, dailyCfg } from './game/daily.js';
@@ -522,7 +522,10 @@ async function start() {
   G.lazyPlanets = true; // los planetas se generan por partes (sin congelar la carga)
   applyQuality();
   G.lazyPlanets = false;
-  await drainPlanets(G, (p) => boot?.set?.(0.6 + p * 0.22));
+  // Solo se espera al planeta hogar: los del fondo se terminan de montar en segundo plano
+  // (aparecen solos en cuanto están; antes la carga esperaba a todos)
+  const planets = drainPlanets(G, (p) => boot?.set?.(0.6 + p * 0.22));
+  await Promise.race([planets, planetReady('home')]);
   await step(0.8, 's4');
   warmBackdrop(G);
   await step(0.82, 's4');
