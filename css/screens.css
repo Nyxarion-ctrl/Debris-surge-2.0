@@ -1704,3 +1704,12 @@ body:not(.is-touch) .reg { backdrop-filter: blur(6px); background: rgba(3, 5, 14
 @media (prefers-reduced-motion: reduce) {
   .reg, .reg__card, .reg__id::after, .reg.is-done .reg__stamp { animation-duration: .01s !important; }
 }
+
+/* Manual: meteoros especiales (borde del color de su habilidad) y nota del pulso */
+.ht-sp { border-color: color-mix(in srgb, var(--spc) 45%, transparent) !important; }
+.ht-sp b { color: var(--spc) !important; }
+.ht-sp--volatile { --spc: #f87171; }
+.ht-sp--shrapnel { --spc: #e2e8f0; }
+.ht-sp--splitter { --spc: #fb923c; }
+.ht-sp--energy { --spc: #67e8f9; }
+.ht-note--pulse { padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(103, 232, 249, .35); background: rgba(103, 232, 249, .06); color: #cffafe; }

@@ -12,7 +12,11 @@ const HAZ = [['toxic', 't_drum', '#a3e635'], ['meteor', 'h_magma', '#fb923c'], [
 const TOX = ['t_biobag', 't_canister', 't_drum', 't_nano', 't_coolant', 't_sludge', 't_rtg', 't_rod'];
 const MET = ['h_pebble', 'h_iron', 'h_pallasite', 'h_carbon', 'h_comet', 'h_magma', 'h_binary', 'h_bolide'];
 // Química de los choques: par de piezas y clave del texto (chemistry.js)
-const CHEM = [['h_iron', 'h_pebble', 'mm'], ['h_magma', 't_drum', 'mt'], ['h_iron', 'hulk', 'mh'], ['h_carbon', 'unstable', 'mu'], ['t_drum', 't_rtg', 'tt'], ['t_sludge', 'hulk', 'th'], ['t_nano', 'unstable', 'tu'], ['hulk', 'hulk', 'hh'], ['hulk', 'unstable', 'hu'], ['unstable', 'unstable', 'uu']];
+const CHEM = [['h_iron', 'h_pebble', 'mm'], ['h_magma', 't_drum', 'mt'], ['h_iron', 'hulk', 'mh'], ['h_carbon', 'unstable', 'mu'], ['t_drum', 't_rtg', 'tt'], ['t_sludge', 'hulk', 'th'], ['t_nano', 'unstable', 'tu'], ['hulk', 'hulk', 'hh'], ['hulk', 'unstable', 'hu'], ['unstable', 'unstable', 'uu'],
+  // lo que sueltan los peligros contra otras piezas (hazardfx.js) y fuego contra hielo
+  ['h_magma', 'h_comet', 'mc'], ['h_pebble', 't_canister', 'ft'], ['t_drum', 'n_hull', 'an'], ['t_sludge', 'n_hull', 'sn'], ['h_magma', 't_coolant', 'lc'], ['t_drum', 't_coolant', 'ac'], ['t_rtg', 'unstable', 'ru']];
+// Meteoros especiales: habilidad y roca en la que suele salir
+const SP = [['volatile', 'h_magma'], ['shrapnel', 'h_iron'], ['splitter', 'h_pebble'], ['energy', 'h_comet']];
 const PU = [['field', 'pu_field', '#22d3ee'], ['shield', 'pu_shield', '#34d399'], ['overcharge', 'pu_over', '#fde047'], ['slow', 'pu_slow', '#c084fc'], ['double', 'pu_double', '#f59e0b'], ['planet', 'pu_planet', '#60a5fa']];
 
 function paint(cv, id, S = 76) {
@@ -63,9 +67,11 @@ export function createHowto(root, getSkin) {
       const mini = (ids, k) => ids.map((id) => `<li><canvas></canvas><b>${t(`ht.n.${id}`)}</b><p>${t(`ht.${k}.${id}`)}</p></li>`).join('');
       $('[data-ht="tox"]').innerHTML = mini(TOX, 'tox');
       $('[data-ht="met"]').innerHTML = mini(MET, 'met');
+      $('[data-ht="sp"]').innerHTML = SP.map(([k]) => `<li class="ht-sp ht-sp--${k}"><canvas></canvas><b>${t(`ht.spn.${k}`)}</b><p>${t(`ht.sp.${k}`)}</p></li>`).join('');
       $('[data-ht="chem"]').innerHTML = CHEM.map(([, , k]) => `<li><span class="ht-chem__pair"><canvas></canvas><i>+</i><canvas></canvas></span><p>${t(`ht.chem.${k}`)}</p></li>`).join('');
       root.querySelectorAll('[data-ht="tox"] canvas').forEach((cv, i) => paint(cv, TOX[i], 44));
       root.querySelectorAll('[data-ht="met"] canvas').forEach((cv, i) => paint(cv, MET[i], 44));
+      root.querySelectorAll('[data-ht="sp"] canvas').forEach((cv, i) => paint(cv, SP[i][1], 44));
       root.querySelectorAll('[data-ht="chem"] li').forEach((li, i) => li.querySelectorAll('canvas').forEach((cv, j) => paint(cv, CHEM[i][j], 36)));
     }
     anim.start();

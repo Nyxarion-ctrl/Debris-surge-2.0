@@ -156,6 +156,19 @@ function deflect(e) {
   popup(e.x, e.y - 0.07, t('hz.deflect'), '#a5f3fc', 15);
 }
 
+// ¿Viene algo dañino hacia la nave? (tarjeta de novedad del desvío: game/coach.js)
+export function threatsNear(sat, R) {
+  const near = (p) => {
+    const dx = sat.x - p.x;
+    const dy = sat.y - p.y;
+    return dx * dx + dy * dy < R * R && p.vx * dx + p.vy * dy > 0;
+  };
+  for (const p of PELLETS) if (p.k !== 'lobe' && !p.cold && !(p.safe > 0) && near(p)) return true;
+  for (const p of SHARDS) if (!(p.safe > 0) && near(p)) return true;
+  for (const p of GLOBS) if (!p.cold && !(p.safe > 0) && near(p)) return true;
+  return false;
+}
+
 // Barra de energía del HUD: brillo al recargar (meteoro de energía) o parpadeo mientras
 // la radiación la drena. Solo se toca el DOM al cambiar de estado.
 let drainOn = false;

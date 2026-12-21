@@ -109,7 +109,7 @@ export function createHud(root, G) {
     }
     put('energy', Math.round(G.sat.energy * 50), (v) => {
       el.energy.style.transform = `scaleX(${v / 50})`;
-      el.energy.parentElement.classList.toggle('is-low', v < 17);
+      el.energy.closest('.energy')?.classList.toggle('is-low', v < 17); // el estilo está en .energy (antes se ponía en la barra y no se veía)
     });
     put('cbar', Math.round((G.combo.n ? G.combo.t / B.combo.window : 0) * 60), (v) => {
       el.comboBar.style.transform = `scaleX(${v / 60})`;

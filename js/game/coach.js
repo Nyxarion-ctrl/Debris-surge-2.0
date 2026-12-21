@@ -15,6 +15,7 @@ import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { spawn, pickOf } from './entities.js';
 import { cargoFill } from './cargo.js';
+import { threatsNear } from './hazardfx.js';
 
 const GEO = B.geo;
 const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, outT: 0, gap: 0 };
@@ -35,6 +36,8 @@ const NEWS = [
   { id: 'hulk', when: () => ring((d) => d.type.id === 'hulk') },
   { id: 'boss', when: () => C.G.wave?.boss && C.G.wave.phase === 'calm' },
   { id: 'cargo', when: () => cargoFill() >= 0.5 },
+  // trozos, púas o gotas que vienen hacia la nave: el pulso los desvía
+  { id: 'deflect', when: () => threatsNear(C.G.sat, 0.24) },
 ];
 
 // Solo lo que no se descubre solo: moverse, el pulso (el «¡wow!» de la cadena) y la
