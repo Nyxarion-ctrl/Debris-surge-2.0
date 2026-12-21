@@ -5,13 +5,19 @@
 // informe final ofrece «Guardar clip». El vídeo lleva el nombre del juego y el tamaño de la
 // cadena sobreimpresos.
 //
-// Coste: solo mientras graba (unos segundos por cadena), una copia reducida del lienzo y un
-// rótulo por fotograma; el resto del tiempo, nada. Se desactiva en calidad baja y donde el
+// Coste: solo mientras graba (unos segundos por cadena) y solo 30 copias por segundo (las
+// que guarda el vídeo, aunque la pantalla vaya a 60/120 Hz): la copia reducida del lienzo,
+// la franja del título ya horneada (1 drawImage) y los textos con sus cadenas en caché (sin
+// basura por fotograma). El resto del tiempo, nada. Se desactiva en calidad baja y donde el
 // navegador no sabe grabar un lienzo (sin captureStream o sin MediaRecorder).
 import { on } from '../core/events.js';
 
 const DUR = 6000; // ms por grabación
-const C = { G: null, src: null, comp: null, g: null, rec: null, chunks: [], n: 0, best: null, mime: '', stopT: 0 };
+const FRAME = 1000 / 30 - 3; // ms entre copias: 30 por segundo, con margen para el vsync
+const C = {
+  G: null, src: null, comp: null, g: null, rec: null, chunks: [], n: 0, best: null, mime: '', stopT: 0,
+  lastT: 0, band: null, bandY: 0, fs: 0, fScore: '', sc: -1, scS: '', live: 0, liveT: 0, liveS: '', big: 0, fBig: '',
+};
 
 function pickMime() {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -34,6 +40,7 @@ export function initClip(G, canvas) {
     if (!C.rec) return;
     C.n = Math.max(C.n, e.n);
     C.live = e.n;
+    C.liveS = `×${e.n}`;
     C.liveT = performance.now();
   });
   on('gameover', () => {
@@ -61,7 +68,9 @@ function start() {
   if (!C.comp) C.comp = document.createElement('canvas');
   C.comp.width = w;
   C.comp.height = h;
-  C.g = C.comp.getContext('2d');
+  // opaco: el vídeo no tiene transparencia y así componer y codificar cuesta menos
+  C.g = C.comp.getContext('2d', { alpha: false });
+  bake(w, h);
   try {
     const stream = C.comp.captureStream(30);
     C.rec = new MediaRecorder(stream, { mimeType: C.mime, videoBitsPerSecond: 3_000_000 });
@@ -73,6 +82,8 @@ function start() {
   C.chunks = [];
   C.n = 0;
   C.live = 0;
+  C.lastT = 0;
+  C.sc = -1;
   C.rec.ondataavailable = (e) => e.data.size && C.chunks.push(e.data);
   C.rec.onstop = () => {
     const n = C.n;
@@ -99,34 +110,63 @@ function stop(discard = false) {
   C.rec = null;
 }
 
-// Tras dibujar cada fotograma: copia reducida + rótulo (solo mientras graba)
+// Lo que no cambia en toda la grabación se prepara una vez: la franja con el título y las
+// fuentes. Se rehace solo si cambia el tamaño del vídeo.
+function bake(w, h) {
+  const fs = Math.round(Math.min(w, h) * 0.05);
+  C.fs = fs;
+  C.fScore = `700 ${Math.round(fs * 0.9)}px "JetBrains Mono", monospace`;
+  const bh = Math.ceil(fs * 2.1);
+  if (!C.band) C.band = document.createElement('canvas');
+  if (C.band.width === w && C.band.height === bh) return;
+  C.band.width = w;
+  C.band.height = bh;
+  C.bandY = h - bh;
+  const b = C.band.getContext('2d');
+  b.fillStyle = 'rgba(2,6,23,.55)';
+  b.fillRect(0, 0, w, bh);
+  b.font = `700 ${fs}px "Space Grotesk", system-ui, sans-serif`;
+  b.textAlign = 'center';
+  b.fillStyle = '#ffffff';
+  b.fillText('DEBRIS SURGE 2.0', w / 2, bh - fs * 0.7);
+}
+
+// Tras dibujar cada fotograma: copia reducida + rótulos (solo mientras graba, 30 por segundo)
 export function tickClip() {
   if (!C.rec) return;
+  const now = performance.now();
+  if (now - C.lastT < FRAME) return;
+  C.lastT = now;
   const g = C.g;
   const w = C.comp.width;
   const h = C.comp.height;
+  const fs = C.fs;
   g.drawImage(C.src, 0, 0, w, h);
-  const fs = Math.round(Math.min(w, h) * 0.05);
-  g.font = `700 ${fs}px "Space Grotesk", system-ui, sans-serif`;
-  g.textAlign = 'center';
-  g.fillStyle = 'rgba(2,6,23,.55)';
-  g.fillRect(0, h - fs * 2.1, w, fs * 2.1);
-  g.fillStyle = '#ffffff';
-  g.fillText('DEBRIS SURGE 2.0', w / 2, h - fs * 0.7);
+  g.drawImage(C.band, 0, C.bandY);
   // puntaje arriba y el contador de la cadena mientras crece (el HUD no sale en el vídeo)
+  const sc = C.G.score;
+  if (sc !== C.sc) {
+    C.sc = sc;
+    C.scS = sc.toLocaleString();
+  }
+  g.fillStyle = '#ffffff';
   g.textAlign = 'left';
-  g.font = `700 ${Math.round(fs * 0.9)}px "JetBrains Mono", monospace`;
-  g.fillText(C.G.score.toLocaleString(), fs * 0.6, fs * 1.4);
-  const age = (performance.now() - C.liveT) / 1000;
+  g.font = C.fScore;
+  g.fillText(C.scS, fs * 0.6, fs * 1.4);
+  const age = (now - C.liveT) / 1000;
   if (C.live >= 2 && age < 1.1) {
     const big = Math.round(fs * (2.2 + Math.min(C.live, 20) * 0.06) * (age < 0.12 ? 1 + (0.12 - age) * 3 : 1));
+    if (big !== C.big) {
+      C.big = big;
+      C.fBig = `800 ${big}px "Space Grotesk", system-ui, sans-serif`;
+    }
     g.globalAlpha = Math.min(1, (1.1 - age) * 3);
     g.textAlign = 'center';
-    g.font = `800 ${big}px "Space Grotesk", system-ui, sans-serif`;
+    g.font = C.fBig;
     g.lineWidth = Math.max(2, big * 0.08);
     g.strokeStyle = C.live >= 12 ? '#e879f9' : C.live >= 8 ? '#f43f5e' : C.live >= 5 ? '#fb923c' : '#fde68a';
-    g.strokeText(`×${C.live}`, w / 2, h * 0.3);
-    g.fillText(`×${C.live}`, w / 2, h * 0.3);
+    g.strokeText(C.liveS, w / 2, h * 0.3);
+    g.fillText(C.liveS, w / 2, h * 0.3);
     g.globalAlpha = 1;
   }
 }
