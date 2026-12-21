@@ -1076,7 +1076,8 @@ function bolts(g, n, r, size = 0.035, rot = 0, col = 'rgba(226,232,240,.8)') {
   }
 }
 // Cabina tripulada: cúpula de vidrio (rx, ry) con marco, asiento, piloto con casco y visor,
-// HUD encendido y reflejo. La usan las unidades con tripulación (Recon, Phantom, Titan).
+// HUD encendido y reflejo. La usan las unidades con tripulación (Phantom, Volt, Titan, Nova,
+// Chrono, Aurora y Quantum; el Recon lleva la suya propia).
 function cockpit(g, c, x, y, rx, ry, crew = 1) {
   g.save();
   g.beginPath();
@@ -1609,8 +1610,8 @@ function volt(g, c) {
 //  SOLAR NOVA · colector solar: esfera de fusión y 8 pétalos-espejo desplegados
 // =====================================================================================
 function nova(g, c) {
-  // Radiadores térmicos entre pétalos
-  for (let i = 0; i < 8; i++) {
+  // Radiadores térmicos entre pétalos (el de proa deja sitio a la cápsula del piloto)
+  for (let i = 1; i < 8; i++) {
     g.save();
     g.rotate((i / 8) * TAU);
     path(g, [-0.07, -0.8, 0.07, -0.8, 0.05, -1.35, -0.05, -1.35]);
@@ -1702,6 +1703,22 @@ function nova(g, c) {
   g.bezierCurveTo(-0.1, -0.45, 0.2, 0.1, 0.45, -0.1);
   g.stroke();
   g.restore();
+  // Cápsula del piloto en la proa, sobre el anillo de montaje (lejos del calor de la esfera):
+  // cuello de titanio, casco de latón con escudo térmico y cúpula tripulada
+  path(g, [-0.07, -0.86, 0.07, -0.86, 0.09, -0.98, -0.09, -0.98]);
+  g.fillStyle = metal(g, 'titanium', -0.09, 0, 0.09, 0);
+  g.fill();
+  roundRect(g, -0.19, -1.4, 0.38, 0.46, 0.15);
+  g.fillStyle = metal(g, 'brass', -0.19, -1.4, 0.19, -0.94);
+  g.fill();
+  g.strokeStyle = 'rgba(69,26,3,.85)';
+  g.lineWidth = 0.02;
+  g.stroke();
+  // escudo térmico (lamas) en la base de la cápsula, mirando a la esfera
+  g.fillStyle = 'rgba(69,26,3,.55)';
+  for (let k = 0; k < 3; k++) g.fillRect(-0.15, -1.04 + k * 0.035, 0.3, 0.016);
+  cockpit(g, c, 0, -1.2, 0.12, 0.15, 1);
+  leds(g, [-0.15, -1.33, 0.15, -1.33], c.a, 0.018);
 }
 
 // =====================================================================================
@@ -2243,6 +2260,16 @@ function aurora(g, c) {
   }
   // Núcleo de luz dentro del prisma (más contenido: deja ver las facetas)
   disc(g, 0, 0, 0.24, rad(g, 0, 0, 0.26, [[0, '#ffffff'], [0.45, rgba(c.a, 0.6)], [1, 'rgba(52,211,153,0)']]));
+  // Cápsula del piloto engastada en la base del prisma: se ve a través del cristal (un velo
+  // del color del prisma la cubre) y apoyada en la cuna de platino
+  cockpit(g, c, 0, 0.5, 0.15, 0.2, 1);
+  g.beginPath();
+  g.ellipse(0, 0.5, 0.17, 0.22, 0, 0, TAU);
+  g.fillStyle = rgba(c.a, 0.16);
+  g.fill();
+  g.strokeStyle = rgba(c.a, 0.7);
+  g.lineWidth = 0.014;
+  g.stroke();
 }
 
 // =====================================================================================
@@ -2514,8 +2541,8 @@ function chrono(g, c) {
   g.beginPath();
   g.arc(0, 0, 0.64, 0, TAU);
   gloss(g, -0.6, -0.6, 0.2, 0.2, 0.28);
-  // Módulos en el anillo con ventanas
-  for (let i = 0; i < 4; i++) {
+  // Módulos en el anillo con ventanas (el de proa es el módulo de mando con el piloto)
+  for (let i = 1; i < 4; i++) {
     g.save();
     g.rotate(i * (TAU / 4));
     roundRect(g, -0.24, -1.54, 0.48, 0.36, 0.05);
@@ -2531,6 +2558,22 @@ function chrono(g, c) {
     for (const sx of [-1, 1]) disc(g, sx * 0.2, -1.5, 0.014, 'rgba(15,23,42,.9)');
     g.restore();
   }
+  // Módulo de mando: algo mayor que los otros, con la cúpula del piloto, mástil y luces de
+  // posición (como en el Recon: roja a babor, verde a estribor)
+  roundRect(g, -0.3, -1.66, 0.6, 0.5, 0.08);
+  g.fillStyle = metal(g, 'steel', -0.3, -1.66, 0.3, -1.16);
+  g.fill();
+  g.strokeStyle = 'rgba(2,6,23,.7)';
+  g.lineWidth = 0.02;
+  g.stroke();
+  roundRect(g, -0.3, -1.66, 0.6, 0.05, 0.02);
+  g.fillStyle = rgba(c.a, 0.6);
+  g.fill();
+  seam(g, [0, -1.66, 0, -1.84], '#9ca3af', 0.022);
+  disc(g, 0, -1.86, 0.025, '#e0f2fe');
+  cockpit(g, c, 0, -1.4, 0.18, 0.17, 1);
+  disc(g, -0.26, -1.22, 0.022, '#ef4444');
+  disc(g, 0.26, -1.22, 0.022, '#22c55e');
 }
 
 // =====================================================================================
@@ -2697,6 +2740,8 @@ export function quantumCore(g, c) {
     g.fillStyle = metal(g, 'titanium', -0.32, 0, 0.32, 0);
     g.fill();
     leds(g, [-0.2, s * 1.01, 0.2, s * 1.01], c.a, 0.02);
+    // polo de proa: cabina del piloto en la barra (se vuelve a pintar con el núcleo en vivo)
+    if (s < 0) cockpit(g, c, 0, -1.17, 0.1, 0.12, 1);
     // aletas estabilizadoras en flecha desde la barra
     for (const sx of [-1, 1]) {
       path(g, [sx * 0.26, s * 0.98, sx * 0.5, s * 1.2, sx * 0.44, s * 1.25, sx * 0.2, s * 1.06]);

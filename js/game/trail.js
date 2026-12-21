@@ -130,11 +130,10 @@ function build() {
     }
   }
 }
-// Tramo de cinta entre el punto i-1 e i, desplazado `off` sobre la normal, con anchos w0 → w1
-function band(ctx, i, off, w0, w1, col) {
-  const j = i - 1;
-  const ax = PX[j] + LX[j] * off;
-  const ay = PY[j] + LY[j] * off;
+// Tramo de cinta entre el punto j e i, desplazado `off` sobre la normal, con anchos w0 → w1
+function band(ctx, i, off, w0, w1, col, j = i - 1, offj = off) {
+  const ax = PX[j] + LX[j] * offj;
+  const ay = PY[j] + LY[j] * offj;
   const bx = PX[i] + LX[i] * off;
   const by = PY[i] + LY[i] * off;
   ctx.fillStyle = col;
@@ -146,9 +145,18 @@ function band(ctx, i, off, w0, w1, col) {
   ctx.closePath();
   ctx.fill();
 }
-// Cinta completa: width(i) → semiancho, color(i) → color del tramo que termina en i
+// Cinta completa: width(i) → semiancho, color(i) → color del tramo que termina en i.
+// Celular: tramos de 2 puntos (mitad de rellenos). Los puntos están tan juntos que la cinta
+// se ve igual: mismo ancho, mismo color y la misma curva
+const RSTEP = TOUCH ? 2 : 1;
 function ribbon(ctx, off, width, color, from = 1, to = M) {
-  for (let i = Math.max(1, from); i < to; i++) band(ctx, i, off(i), width(i - 1), width(i), color(i));
+  const a = Math.max(1, from);
+  for (let i = a; i < to; i += RSTEP) {
+    const k = Math.min(i + RSTEP - 1, to - 1);
+    // en celular cada extremo lleva su propio desplazamiento: los haces que se abren
+    // (Aurora) no hacen escalones aunque los tramos sean más largos
+    band(ctx, k, off(k), width(i - 1), width(k), color(k), i - 1, TOUCH ? off(i - 1) : off(k));
+  }
 }
 function dot(ctx, col, x, y, r, a) {
   if (a <= 0.01) return;
@@ -269,7 +277,9 @@ const STYLES = {
     ribbon(ctx, ZERO, (i) => w * 0.14 * T[i], (i) => rgba('#ffffff', T[i] * 0.5 * F[i]), 1, M * 0.45);
     // estela de panal: celdas alineadas con la trayectoria, en filas alternas
     ctx.lineJoin = 'round';
-    for (let i = 7, row = 0; i < M; i += 4, row++) {
+    if (TOUCH) {
+      hiveBatched(ctx, c, w);
+    } else for (let i = 7, row = 0; i < M; i += 4, row++) {
       const age = 1 - T[i];
       const a = T[i] * (0.35 + F[i] * 0.6);
       if (a < 0.03) continue;
@@ -300,6 +310,7 @@ const STYLES = {
       for (const s of [-1, 1]) dot(ctx, c.b, PX[i] + LX[i] * o * s, PY[i] + LY[i] * o * s, w * 0.55, a);
     }
   },
+  // (ver hiveBatched: la versión de celular de las celdas de panal)
   // Seraph Ascendant: cinta de luz dorada que se afina hacia atrás y PLUMAS
   // de verdad (el mismo dibujo que las de sus alas, horneado) que se desprenden, caen
   // girando despacio y se apagan, con una chispa de luz en cada una. Celular: una pluma
@@ -340,6 +351,51 @@ const STYLES = {
     }
   },
 };
+
+// Celdas de panal del Swarm Matriarch en celular: el mismo dibujo, pero agrupadas por nivel
+// de brillo (3) y color (2): unas pocas órdenes en vez de un relleno y un trazo por celda
+const HB = [[], [], [], [], [], []]; // [nivel*2 + color] → x, y, r, ángulo
+function hiveBatched(ctx, c, w) {
+  for (const b of HB) b.length = 0;
+  for (let i = 7, row = 0; i < M; i += 4, row++) {
+    const age = 1 - T[i];
+    const a = T[i] * (0.35 + F[i] * 0.6);
+    if (a < 0.03) continue;
+    const r = w * (0.45 + age * 0.55);
+    const ang = Math.atan2(NY[i], NX[i]);
+    const lv = Math.min(2, Math.floor(a * 3));
+    const ci = row % 3 ? 0 : 1;
+    for (const k of row % 2 ? [-0.5, 0.5] : [0]) {
+      const off = k * r * 1.8 * (1 + age * 0.6);
+      HB[lv * 2 + ci].push(PX[i] + NX[i] * off, PY[i] + NY[i] * off, r, ang);
+    }
+  }
+  ctx.lineWidth = w * 0.09;
+  for (let lv = 0; lv < 3; lv++) {
+    const a = (lv + 0.5) / 3;
+    for (let ci = 0; ci < 2; ci++) {
+      const b = HB[lv * 2 + ci];
+      if (!b.length) continue;
+      ctx.beginPath();
+      for (let q0 = 0; q0 < b.length; q0 += 4) {
+        const x = b[q0];
+        const y = b[q0 + 1];
+        const r = b[q0 + 2];
+        const ang = b[q0 + 3];
+        ctx.moveTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r);
+        for (let q = 1; q < 6; q++) {
+          const qa = ang + (q / 6) * Math.PI * 2;
+          ctx.lineTo(x + Math.cos(qa) * r, y + Math.sin(qa) * r);
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle = rgba(c.a, a * 0.18);
+      ctx.fill();
+      ctx.strokeStyle = rgba(ci ? c.glow : c.a, a);
+      ctx.stroke();
+    }
+  }
+}
 
 // ax, ay: punto de salida actual · spread: separación de los motores gemelos (0 = uno solo)
 export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head], spread = 0, rot = null) {
