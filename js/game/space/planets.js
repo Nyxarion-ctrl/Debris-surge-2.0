@@ -13,6 +13,7 @@
 // luces nocturnas o emisivas (ciudades, lava, ácido) · brillo de borde + especular + halo · anillo.
 import { BALANCE as B } from '../../config/balance.js';
 import { createNoise, ramp, smooth } from './noise.js';
+import { texGet, texKey, texSaved, texMark } from '../../core/texcache.js';
 
 const TAU = Math.PI * 2;
 
@@ -1446,19 +1447,36 @@ function workers() {
   try {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !new OffscreenCanvas(1, 1).getContext('2d')) return pool;
     const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
-    for (let i = 0; i < n; i++) pool.push(new Worker(new URL('./texWorker.js', import.meta.url), { type: 'module' }));
+    for (let i = 0; i < n; i++) {
+      const w = new Worker(new URL('./texWorker.js', import.meta.url), { type: 'module' });
+      w.addEventListener('message', (e) => e.data?.stored && texMark(e.data.stored)); // ya en la caché
+      pool.push(w);
+    }
   } catch {
     pool = [];
   }
   return pool;
 }
 const pending = new Map(); // clave → promesa de textura
-function requestTexture(type, seed, quality, slot) {
+// persist: el planeta hogar se guarda entre visitas (core/texcache.js): la segunda vez la
+// pantalla de carga no espera a generarlo
+function requestTexture(type, seed, quality, slot, persist = false) {
   const key = `${type}:${seed}`;
   if (textures.has(key)) return Promise.resolve(textures.get(key));
   if (pending.has(key)) return pending.get(key);
+  const store = persist ? texKey(type, seed, quality) : null;
+  const p = (store && texSaved(store) ? texGet(store) : Promise.resolve(null)).then((hit) => hit ?? fromWorkers(key, type, seed, quality, slot, store));
+  const done = p.then((out) => {
+    pending.delete(key);
+    if (out) textures.set(key, out);
+    return out; // null → se generará en el hilo principal al montar el planeta
+  });
+  pending.set(key, done);
+  return done;
+}
+function fromWorkers(key, type, seed, quality, slot, store) {
   const list = workers();
-  const p = !list.length
+  return !list.length
     ? Promise.resolve(null)
     : new Promise((res) => {
         const w = list[slot % list.length];
@@ -1469,20 +1487,14 @@ function requestTexture(type, seed, quality, slot) {
         };
         w.addEventListener('message', onMsg);
         w.addEventListener('error', () => res(null), { once: true });
-        w.postMessage({ key, type, seed, quality });
+        w.postMessage({ key, type, seed, quality, store });
       });
-  const done = p.then((out) => {
-    pending.delete(key);
-    if (out) textures.set(key, out);
-    return out; // null → se generará en el hilo principal al montar el planeta
-  });
-  pending.set(key, done);
-  return done;
 }
 // Cierra los Workers cuando ya no hacen falta (tras la carga)
+// (cada uno se cierra solo al terminar de guardar en la caché entre visitas, si guardaba algo)
 function closeWorkers() {
   if (!pool?.length || pending.size) return;
-  for (const w of pool) w.terminate();
+  for (const w of pool) w.postMessage({ close: true });
   pool = null;
 }
 
@@ -2021,7 +2033,7 @@ export async function drainPlanets(G, onProgress) {
   const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   // Todas las texturas se piden a la vez a los Workers; mientras tanto el hilo principal
   // solo monta cada esfera cuando su textura llega
-  const jobs = queue.map(({ id }, i) => requestTexture(DEFS[id].type, DEFS[id].seed, G.quality, i));
+  const jobs = queue.map(({ id }, i) => requestTexture(DEFS[id].type, DEFS[id].seed, G.quality, i, id === 'home'));
   let k = 0;
   if (renderWorker()) {
     // Hilo de planetas: recibe cada textura y monta la esfera allí (el principal no espera)
