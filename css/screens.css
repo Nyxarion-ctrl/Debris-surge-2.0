@@ -1589,3 +1589,6 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .shop__fin .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 .shop__fin .seg__btn { padding: 0 10px; min-width: 0; }
 .shop .shop__own { color: #fcd34d; }
+/* Modos aún cerrados (se abren jugando) */
+.mode.is-locked { --edge: var(--line); opacity: .55; filter: saturate(.3); }
+.mode.is-locked .mode__tag { font-size: 9px; letter-spacing: .06em; }

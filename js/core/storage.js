@@ -19,6 +19,9 @@ const DEFAULTS = {
   unlocked: [], // unidades del hangar ganadas (persistente)
   owned: [], // compras y ediciones: 'founder' (Pack Fundador)
   fins: [], // acabados elegidos: 'unidad:acabado'
+  seen: [], // novedades ya presentadas (avisos de una sola vez: game/coach.js)
+  modesAll: false, // todos los modos abiertos (jugadores de antes de los modos progresivos)
+  modesV1: false, // migración de modos progresivos ya aplicada
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
   skinsV3: false, // revisión única de desbloqueos con los requisitos del juego completo
   skinsV4: false, // reinicio único: todas las unidades bloqueadas salvo Recon

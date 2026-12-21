@@ -14,6 +14,7 @@ import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
 import { dailySignal } from '../game/daily.js';
 import { getSkin } from '../config/skins.js';
+import { modeOpen, modeReq } from '../config/unlocks.js';
 import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 
 export function createScreens(cb, G) {
@@ -160,16 +161,20 @@ export function createScreens(cb, G) {
     shareCopyLink: async () => shareCtx && hint((await copy(shareCtx.url)) ? 'share.copied' : 'share.fail'),
     chAccept: () => {
       if (!challenge) return;
-      setMode(challenge.mode);
+      setMode(challenge.mode, true);
       $('[data-challenge]').hidden = true;
-      cb.play(challenge.mode);
+      cb.play(challenge.mode, true);
     },
     chDismiss: () => {
       challenge = null;
       challengeBanner();
     },
     play: () => cb.play(mode),
-    mode: (b) => setMode(b.dataset.mode),
+    mode: (b) => {
+      // modo aún cerrado: dice cómo abrirlo y no cambia la selección
+      if (!modeOpen(b.dataset.mode, cb.getSave())) return toast(reqText(b.dataset.mode, true));
+      setMode(b.dataset.mode);
+    },
     open: (b) => {
       if (current && current !== b.dataset.target) stack.push(current);
       show(b.dataset.target);
@@ -191,7 +196,11 @@ export function createScreens(cb, G) {
       cb.setOpt(k, b.dataset.val ?? !cb.getSave()[k]);
       refresh();
     },
-    playMode: (b) => { setMode(b.dataset.mode); cb.play(mode); },
+    playMode: (b) => {
+      if (!modeOpen(b.dataset.mode, cb.getSave())) return toast(reqText(b.dataset.mode, true));
+      setMode(b.dataset.mode);
+      cb.play(mode);
+    },
     wipe: (b) => {
       // Dos toques: el primero arma, el segundo (antes de 4 s) borra
       if (Date.now() - wipeArmed < 4000) return cb.wipe();
@@ -235,7 +244,27 @@ export function createScreens(cb, G) {
     actions[b.dataset.action]?.(b);
   });
 
-  function setMode(m) {
+  // Requisito de un modo cerrado: corto (botón) o largo (aviso)
+  function reqText(m, long) {
+    const r = modeReq(m) ?? {};
+    const k = r.wave ? 'wave' : 'games';
+    return t(`mode.lock.${k}${long ? '.long' : ''}`, { n: r.wave ?? r.games, mode: t(`mode.${m}`) });
+  }
+  function lockModes() {
+    const save = cb.getSave();
+    document.querySelectorAll('[data-action="mode"]').forEach((b) => {
+      const open = modeOpen(b.dataset.mode, save);
+      b.classList.toggle('is-locked', !open);
+      b.setAttribute('aria-disabled', !open);
+      const tag = b.querySelector('.mode__tag');
+      if (tag.dataset.orig === undefined) tag.dataset.orig = tag.textContent;
+      if (!open) tag.textContent = `🔒 ${reqText(b.dataset.mode)}`;
+      else if (b.dataset.mode !== 'daily') tag.textContent = tag.dataset.orig;
+    });
+  }
+
+  function setMode(m, force = false) {
+    if (!force && !modeOpen(m, cb.getSave())) m = 'normal';
     mode = m;
     document.body.dataset.mode = m;
     document.querySelectorAll('[data-action="mode"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === m));
@@ -244,7 +273,7 @@ export function createScreens(cb, G) {
     // de hoy, y el récord es el MEJOR DE HOY (cada día empieza de cero)
     const sig = dailySignal();
     const tag = $('[data-daily-tag]');
-    if (tag) tag.textContent = `#${sig.n} · ${sig.hoursLeft}h`; // número y horas hasta la próxima señal
+    if (tag && modeOpen('daily', save)) tag.textContent = `#${sig.n} · ${sig.hoursLeft}h`; // número y horas hasta la próxima señal
     if (m === 'daily') {
       $('[data-mode-desc]').textContent = t('mode.daily.d', { n: sig.n, ship: getSkin(sig.ship).name, anom: t(`daily.${sig.anomaly.id}`) });
       $('[data-best]').textContent = (save.daily.key === sig.key ? save.daily.best : 0).toLocaleString();
@@ -256,6 +285,7 @@ export function createScreens(cb, G) {
 
   function refresh() {
     const save = cb.getSave();
+    lockModes();
     setMode(mode);
     pilotChip();
     const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b.dataset[attr] === val));
@@ -332,7 +362,8 @@ export function createScreens(cb, G) {
     o.querySelector('[data-over="record"]').hidden = !r.record;
     const un = o.querySelector('[data-over="unlocked"]');
     un.hidden = !r.unlocked.length;
-    un.textContent = r.unlocked.map((s) => t('over.unlocked', { name: s.name })).join(' · ');
+    un.textContent = [...r.unlocked.map((s) => t('over.unlocked', { name: s.name })), ...(r.modes ?? []).map((m) => t('over.modeOpen', { mode: t(`mode.${m}`) }))].join(' · ');
+    un.hidden = !un.textContent;
     // Logros conseguidos en esta partida
     const ac = o.querySelector('[data-over="ach"]');
     ac.hidden = !r.ach?.length;

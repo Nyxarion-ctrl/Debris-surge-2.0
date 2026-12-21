@@ -35,6 +35,7 @@ import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
+import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
@@ -53,6 +54,7 @@ initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/
 const save = store.load();
 migrateUnlocks(save);
 relockUnlocks(save); // una vez: bloquea todas las unidades salvo Recon (se vuelven a ganar)
+migrateModes(save); // modos progresivos (quien ya jugaba los conserva todos)
 refreshUnlocks(save);
 store.save();
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -65,8 +67,9 @@ let rt = 0;
 // CrazyGames y Poki controlan la frecuencia). Nunca antes de la primera ni en el tutorial.
 let played = false;
 let busy = false;
-async function playRun(mode) {
+async function playRun(mode, invited = false) {
   if (busy) return;
+  if (!invited && !modeOpen(mode, save)) return; // modo aún cerrado (reto recibido: sí se juega)
   busy = true;
   try {
     if (played && mode !== 'tutorial') await midgame();
@@ -317,6 +320,7 @@ function toMenu() {
 }
 
 function finalize() {
+  const before = openModes(save);
   const s = save.stats;
   s.games++;
   s.expelled += G.stats.expelled;
@@ -345,6 +349,7 @@ function finalize() {
     expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
     noPulses: !!G.modeCfg.pulses && G.pulses <= 0, // Reacción en cadena: terminó por quedarse sin pulsos
     unlocked: fresh,
+    modes: openModes(save).filter((m) => !before.includes(m)), // modos que se abren ahora
     trial: G.trial ? G.skin.name : null, // prueba con anuncio: el informe lo recuerda
     // para compartir la partida (tarjeta y enlace de reto)
     mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,
@@ -537,7 +542,7 @@ async function start() {
   });
   applyOpts();
   initMilestones(document.getElementById('hud'));
-  initCoach(G, document.getElementById('hud'));
+  initCoach(G, document.getElementById('hud'), save, () => store.save());
   initInput(canvas);
   await plat; // como mucho unos segundos; sin SDK el juego sigue igual
   if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();

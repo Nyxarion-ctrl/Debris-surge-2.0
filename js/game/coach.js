@@ -14,9 +14,22 @@ import { BALANCE as B } from '../config/balance.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { spawn, pickOf } from './entities.js';
+import { cargoFill } from './cargo.js';
 
 const GEO = B.geo;
-const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set() };
+const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null };
+
+// NOVEDADES: cada mecánica nueva se presenta UNA vez en la vida del jugador, en el momento
+// en que aparece por primera vez (en cualquier partida). Así nada llega todo de golpe.
+const ring = (pred) => C.G.debris.some((d) => !d.dead && d.state === 'orbit' && pred(d));
+const NEWS = [
+  { id: 'pu', when: () => ring((d) => d.type.pu) },
+  { id: 'special', when: () => ring((d) => d.special) },
+  { id: 'toxic', when: () => ring((d) => d.type.group === 'toxic') },
+  { id: 'hulk', when: () => ring((d) => d.type.id === 'hulk') },
+  { id: 'boss', when: () => C.G.wave?.boss && C.G.wave.phase === 'calm' },
+  { id: 'cargo', when: () => cargoFill() >= 0.5 },
+];
 
 // Orden y condición de cada aviso. show: cuándo aparece · done: cuándo se da por aprendido
 const STEPS = [
@@ -27,8 +40,10 @@ const STEPS = [
   { id: 'ability', show: () => C.ready, max: 8 },
 ];
 
-export function initCoach(G, root) {
+export function initCoach(G, root, save, persist) {
   C.G = G;
+  C.save = save;
+  C.persist = persist;
   C.el = root.querySelector('[data-coach]');
   on('pulse', (e) => e.hits > 0 && learn('pulse'));
   on('absorb', () => learn('absorb'));
@@ -82,6 +97,14 @@ export function stopCoach() {
   hide();
 }
 
+function card(key) {
+  C.el.querySelector('[data-coach-text]').textContent = t(key);
+  C.el.hidden = false;
+  C.el.classList.remove('is-on');
+  void C.el.offsetWidth;
+  C.el.classList.add('is-on');
+}
+
 function show(i) {
   C.step = i;
   C.shown = 0;
@@ -102,10 +125,34 @@ function hide() {
   C.el.hidden = true;
   if (C.step >= 0) C.done.add(STEPS[C.step].id);
   C.step = -1;
+  C.news = null;
+}
+
+// Novedades (cualquier partida salvo el tutorial): una tarjeta a la vez, 6 s
+function tickNews(dt) {
+  if (C.news) {
+    if ((C.shown += dt) > 6) hide();
+    return;
+  }
+  if (C.step >= 0 || (C.newsT -= dt) > 0) return;
+  C.newsT = 0.5;
+  const seen = C.save.seen;
+  for (const n of NEWS) {
+    if (seen.includes(n.id) || !n.when()) continue;
+    seen.push(n.id);
+    C.persist();
+    C.news = n.id;
+    C.shown = 0;
+    C.el.dataset.step = `news-${n.id}`;
+    card(`news.${n.id}`);
+    return;
+  }
 }
 
 export function tickCoach(dt) {
-  if (!C.on || C.G.phase !== 'playing') return;
+  if (C.G.phase !== 'playing' || C.G.modeCfg?.tutorial) return;
+  tickNews(dt);
+  if (!C.on || C.news) return;
   C.t += dt;
   const s = C.G.sat;
   if (!C.done.has('move') && Math.hypot(s.x - C.start.x, s.y - C.start.y) > 0.12) learn('move');
