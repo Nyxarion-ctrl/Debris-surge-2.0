@@ -206,8 +206,6 @@ export default {
   "coach.move.touch": "Arrastra el dedo: tu nave lo sigue.",
   "coach.pulse": "Acércate al grupo de chatarra y lanza un PULSO (clic derecho). ¡Todo choca con todo!",
   "coach.pulse.touch": "Acércate al grupo de chatarra y toca para lanzar un PULSO. ¡Todo choca con todo!",
-  "coach.absorb": "Pasa cerca de la chatarra suelta: tu campo la recoge y suma puntos.",
-  "coach.hazard": "¡Peligro! Saca los meteoros y tóxicos con el pulso antes de que te toquen.",
   "coach.ability": "¡Habilidad lista! Pulsa E para usarla.",
   "coach.ability.touch": "¡Habilidad lista! Toca el botón ⚡ para usarla.",
   "hangar.trial": "Probar 1 partida",

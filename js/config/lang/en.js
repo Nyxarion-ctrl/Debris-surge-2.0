@@ -206,8 +206,6 @@ export default {
   "coach.move.touch": "Drag your finger: your ship follows it.",
   "coach.pulse": "Get close to the junk cluster and fire a PULSE (right click). Everything collides!",
   "coach.pulse.touch": "Get close to the junk cluster and tap to fire a PULSE. Everything collides!",
-  "coach.absorb": "Fly near loose junk: your field collects it for points.",
-  "coach.hazard": "Danger! Push meteors and toxics out with the pulse before they hit you.",
   "coach.ability": "Ability ready! Press E to use it.",
   "coach.ability.touch": "Ability ready! Tap the ⚡ button to use it.",
   "hangar.trial": "Try for 1 run",

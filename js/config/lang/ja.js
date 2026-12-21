@@ -206,8 +206,6 @@ export default {
   "coach.move.touch": "指をドラッグすると、船がついてきます。",
   "coach.pulse": "ガラクタの群れに近づいてパルスを撃とう（右クリック）。全部ぶつかり合う！",
   "coach.pulse.touch": "ガラクタの群れに近づいてタップでパルス。全部ぶつかり合う！",
-  "coach.absorb": "散らばったガラクタの近くを飛ぶと、フィールドが回収して得点に。",
-  "coach.hazard": "危険！隕石や有毒物はぶつかる前にパルスで外へ。",
   "coach.ability": "アビリティ準備完了！Eで使用。",
   "coach.ability.touch": "アビリティ準備完了！⚡ボタンで使用。",
   "hangar.trial": "1回お試し",

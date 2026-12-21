@@ -2,8 +2,8 @@
 //
 // La primera vez que alguien abre el juego no pasa por el manual ni por el menú: entra
 // directo a una partida Normal. Aquí, unos avisos cortos aparecen SOLO cuando hacen falta
-// (y una sola vez cada uno): moverse, el pulso junto al grupo de chatarra, recoger, el
-// primer peligro y la habilidad lista. No para el juego ni bloquea nada.
+// (y una sola vez cada uno): moverse, el pulso junto al grupo de chatarra y la habilidad
+// lista. No para el juego ni bloquea nada.
 //
 // El «¡wow!» del principio: al empezar esa primera partida aparece un grupo apretado de
 // chatarra cerca de la nave. Un pulso junto a él desata una reacción en cadena grande en
@@ -37,12 +37,13 @@ const NEWS = [
   { id: 'cargo', when: () => cargoFill() >= 0.5 },
 ];
 
+// Solo lo que no se descubre solo: moverse, el pulso (el «¡wow!» de la cadena) y la
+// habilidad. Recoger pasa sin explicarlo, y los peligros ya los presenta su tarjeta de
+// novedad (NEWS) la primera vez que aparecen.
 // Orden y condición de cada aviso. show: cuándo aparece · done: cuándo se da por aprendido
 const STEPS = [
   { id: 'move', show: () => C.t > 0.6, max: 7 },
   { id: 'pulse', show: () => C.done.has('move'), max: 14 },
-  { id: 'absorb', show: () => C.done.has('pulse'), max: 10 },
-  { id: 'hazard', show: () => C.G.debris.some((d) => !d.dead && (d.type.group === 'meteor' || d.type.group === 'toxic') && d.state === 'orbit'), max: 7 },
   { id: 'ability', show: () => C.ready, max: 8 },
 ];
 
@@ -52,8 +53,6 @@ export function initCoach(G, root, save, persist) {
   C.persist = persist;
   C.el = root.querySelector('[data-coach]');
   on('pulse', (e) => e.hits > 0 && learn('pulse'));
-  on('absorb', () => learn('absorb'));
-  on('expel', (e) => (e.kind === 'meteor' || e.kind === 'toxic') && learn('hazard'));
   on('surgeReady', () => { C.ready = true; });
   on('ability', () => learn('ability'));
   on('gameover', stopCoach);

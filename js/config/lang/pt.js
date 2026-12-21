@@ -206,8 +206,6 @@ export default {
   "coach.move.touch": "Arraste o dedo: sua nave o segue.",
   "coach.pulse": "Chegue perto do grupo de sucata e dispare um PULSO (clique direito). Tudo colide com tudo!",
   "coach.pulse.touch": "Chegue perto do grupo de sucata e toque para disparar um PULSO. Tudo colide com tudo!",
-  "coach.absorb": "Passe perto da sucata solta: seu campo a recolhe e soma pontos.",
-  "coach.hazard": "Perigo! Tire meteoros e tóxicos com o pulso antes que atinjam você.",
   "coach.ability": "Habilidade pronta! Aperte E para usar.",
   "coach.ability.touch": "Habilidade pronta! Toque no botão ⚡ para usar.",
   "hangar.trial": "Testar 1 partida",
