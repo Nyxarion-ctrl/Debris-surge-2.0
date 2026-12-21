@@ -198,6 +198,10 @@ const HZ = {
     else if (e.sub === 'pierce') { voice(DRY, t, { wave: 'noise', flt: ['bandpass', 2200, 0, 0, 2], a: 0.005, d: 0.35, vol: 0.08, pan: p }); }
     else if (e.sub === 'acid') { hiss(t, 2400, 0.6, 0.08 * s, p, WET); boom(t, 80, 0.25, 0.2 * s, p); }
     else if (e.sub === 'zap') { voice(DRY, t, { wave: 'square', f: 900, f2: 200, pt: 0.2, d: 0.22, vol: 0.04, pan: p, flt: ['lowpass', 3000] }); }
+    // fuego contra hielo: siseo largo de vapor (agudo que baja) y un golpe sordo
+    else if (e.sub === 'steam') { hiss(t, 5200, 0.9, 0.09 * s, p, WET); hiss(t + 0.05, 1800, 0.6, 0.05 * s, p, WET); boom(t, 70, 0.2, 0.12 * s, p); }
+    // gota corrosiva que se come una pieza / brasa que se apaga: siseo corto
+    else if (e.sub === 'fizz') { hiss(t, 3400, 0.3, 0.05, p, WET); }
   },
   // la niebla criogénica atrapa a la nave: crujido de hielo
   freeze: (t, p) => {

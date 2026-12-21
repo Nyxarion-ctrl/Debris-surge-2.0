@@ -32,7 +32,9 @@ export function updateOrbits(G, dt) {
     if (d.frozen) continue; // detenido por la cronostasis (Chrono Bastion)
     // escarcha (cometa / refrigerante): la pieza va a cámara lenta mientras dura (×0,15) y
     // recupera su ritmo en el último medio segundo, conservando su rumbo
-    const tl = d.iceT > 0 ? ts * (1 - 0.85 * Math.min(1, d.iceT * 2)) : ts;
+    // lodo pegado (gota de t_sludge, hazardfx.js): también la frena, algo menos (×0,45)
+    const slow = Math.max(d.iceT > 0 ? 0.85 * Math.min(1, d.iceT * 2) : 0, d.mudT > 0 ? 0.55 * Math.min(1, d.mudT * 2) : 0);
+    const tl = slow ? ts * (1 - slow) : ts;
     step(d, tl);
     d.rot += d.vr * tl;
     const r = (d.dist = Math.hypot(d.x, d.y));

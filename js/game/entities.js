@@ -115,7 +115,7 @@ function reset(d) {
   d.ramAt = d.joltT = d.shoveAt = d.hitAt = -9;
   d.tutId = 0;
   d.gift = false;
-  d.crit = d.tickT = d.joltK = d.iceT = 0;
+  d.crit = d.tickT = d.joltK = d.iceT = d.mudT = d.radT = d.pelHits = 0;
   d.shattered = d.exploded = false;
   d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
   d.traj = '';

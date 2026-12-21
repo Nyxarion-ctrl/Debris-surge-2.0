@@ -33,7 +33,8 @@ const fam = (d) => {
 };
 
 // Rompe una pieza por un choque. scored: lo provocó el jugador (puntúa)
-function breakPiece(G, d, scored) {
+// (también la usa hazardfx.js cuando un perdigón, una púa o una gota rompe una pieza)
+export function breakPiece(G, d, scored) {
   if (d.dead) return;
   if (scored && G.phase === 'playing') {
     onDestroy(G, d);
@@ -68,6 +69,16 @@ export function react(G, a, b, j, explode) {
       const ratio = Math.max(p.mass, q.mass) / Math.min(p.mass, q.mass);
       burst(mx, my, '#fde68a', 10, 0.3, 0.006, 0.4);
       ring(mx, my, '#fdba74', 0.008, 0.25, 0.3, 0.004);
+      // fuego contra hielo: magma o bólido contra el cometa → estallido de vapor
+      const hot = (d) => d.type.id === 'h_magma' || d.type.id === 'h_bolide';
+      if ((hot(p) && q.type.id === 'h_comet') || (hot(q) && p.type.id === 'h_comet')) {
+        burst(mx, my, '#ffffff', 1, 0.001, 0.07, 0.2);
+        cloud(mx, my, 0, 0, 0.01, 0.11, '#e2e8f0', 1.6, 0.42);
+        cloud(mx, my, 0, 0, 0.01, 0.07, '#f8fafc', 1.1, 0.35);
+        burst(mx, my, '#bae6fd', 12, 0.3, 0.006, 0.5);
+        ring(mx, my, '#f1f5f9', 0.01, 0.4, 0.35, 0.005);
+        emit('chem', { k: 'steam', x: mx, j });
+      }
       if (ratio < 1.3) {
         breakPiece(G, p, scored);
         breakPiece(G, q, scored);
