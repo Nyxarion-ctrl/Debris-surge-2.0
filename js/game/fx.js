@@ -343,7 +343,7 @@ export function initFx() {
   // Absorber: chispa breve del color de la pieza (la recoge el campo, no se rompe)
   on('absorb', (e) => {
     burst(e.x, e.y, e.color, 6, 0.14, 0.011, 0.4);
-    if (e.kind === 'legendary' || e.kind === 'ancient') ring(e.x, e.y, e.color, 0.008, 0.18, 0.5, 0.004);
+    if (e.kind === 'legendary' || e.kind === 'ancient' || e.kind === 'oddity') ring(e.x, e.y, e.color, 0.008, 0.18, 0.5, 0.004);
   });
   // Expulsar: la pieza se destruye al cruzar el borde de la órbita. Un meteoro especial no:
   // la roca se queda un instante activando su habilidad (hazardfx.js) y su efecto la remata

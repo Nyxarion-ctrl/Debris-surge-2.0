@@ -731,3 +731,22 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
   100% { opacity: 0; transform: translate(-50%, -54%) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) { .kessler.is-on, .hud .kessler-veil, .kessler-tag { animation-duration: .01s !important; } }
+
+/* ---------- Rareza: rótulo con el nombre del objeto insólito ---------- */
+.oddpop {
+  position: absolute; top: 33%; left: 50%; display: grid; justify-items: center; gap: 4px;
+  transform: translate(-50%, -50%); pointer-events: none; opacity: 0;
+  padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(244, 114, 182, .55); background: rgba(40, 6, 30, .72);
+}
+.oddpop__k { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #f9a8d4; }
+.oddpop b { font: 700 clamp(18px, 4.4vw, 30px)/1.1 var(--font-ui); color: #fff; text-shadow: 0 0 14px #f472b6; white-space: nowrap; }
+.oddpop__p { font-size: 15px; font-weight: 700; color: #fde68a; }
+.oddpop.is-on { animation: odd-pop 1.8s var(--ease) both; }
+@keyframes odd-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.7) rotate(-3deg); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(1deg); }
+  22% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .oddpop.is-on { animation-duration: .01s; } }

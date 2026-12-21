@@ -38,9 +38,27 @@ export function initMilestones(root) {
     chTimer = setTimeout(() => ch.classList.remove('is-on'), 1100);
   });
 
+  // Rareza atrapada o expulsada: rótulo propio con su nombre y los puntos
+  const od = root.querySelector('[data-odd]');
+  let odTimer = 0;
+  const odd = (e) => {
+    if (e.kind !== 'oddity') return;
+    clearTimeout(odTimer);
+    od.querySelector('[data-odd-name]').textContent = t(`odd.${e.id}`);
+    od.querySelector('[data-odd-pts]').textContent = e.pts ? `+${e.pts.toLocaleString()}` : '';
+    od.classList.remove('is-on');
+    void od.offsetWidth;
+    od.classList.add('is-on');
+    odTimer = setTimeout(() => od.classList.remove('is-on'), 1800);
+  };
+  on('absorb', odd);
+  on('expel', odd);
+
   const hide = () => {
     clearTimeout(timer);
     clearTimeout(chTimer);
+    clearTimeout(odTimer);
+    od.classList.remove('is-on');
     el.classList.remove('is-on');
     ch.classList.remove('is-on');
   };

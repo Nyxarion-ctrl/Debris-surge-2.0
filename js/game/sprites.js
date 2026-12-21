@@ -17,13 +17,14 @@ import { MILITARY } from './art/military.js';
 import { SPECIAL } from './art/special.js';
 import { ANCIENT } from './art/ancient.js';
 import { LEGENDARY } from './art/legendary.js';
+import { ODDITY } from './art/oddity.js';
 import { TOXIC } from './art/toxic.js';
 import { METEOR } from './art/meteor.js';
 import { HULKS, CORES } from './art/heavy.js';
 import { PU_ART } from './art/powerups.js';
 import { drawDamaged, drawFragment, FRAG_N } from './art/hulkfrag.js';
 
-const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...TOXIC, ...METEOR };
+const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...ODDITY, ...TOXIC, ...METEOR };
 
 const PAD = 1.9; // margen alrededor del radio para el glow
 const glows = new Map();

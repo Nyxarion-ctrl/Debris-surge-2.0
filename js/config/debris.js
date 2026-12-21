@@ -27,6 +27,8 @@ export const CATEGORIES = {
   special: { debut: true, name: 'Especial', color: '#22d3ee', share: 0.1, minWave: 2, cap: 3, cooldown: 3 },
   ancient: { debut: true, name: 'Ancestral', color: '#c084fc', share: 0.045, minWave: 3, cap: 2, cooldown: 10 },
   legendary: { name: 'Legendario', color: '#fbbf24', share: 0.015, minWave: 5, cap: 1, cooldown: 35 },
+  // rarezas: basura insólita (guante, inodoro, patito…), muy poco frecuente y con su rótulo
+  oddity: { name: 'Rareza', color: '#f472b6', share: 0.012, minWave: 2, cap: 1, cooldown: 45 },
 };
 
 // Debut (categorías con debut: true): al desbloquearse, cada tirada tiene esta
@@ -100,6 +102,13 @@ export const DESIGNS = [
   { id: 'l_magnetar', cat: 'legendary', r: 0.02, pts: 90, w: 0.9, anim: { spin: [0.2, 0.35], pulse: ['#7dd3fc', 1.4, 0.5, 1.1], flick: [0, 0, '#e0f2fe', 0.42], lights: [[0.69, 0.40, '#bae6fd', 0.9, 0.00, 0.2], [0.00, 0.80, '#bae6fd', 0.9, 0.17, 0.2], [-0.69, 0.40, '#bae6fd', 0.9, 0.33, 0.2], [-0.69, -0.40, '#bae6fd', 0.9, 0.50, 0.2], [-0.00, -0.80, '#bae6fd', 0.9, 0.67, 0.2], [0.69, -0.40, '#bae6fd', 0.9, 0.83, 0.2]] } },
   { id: 'l_dyson', cat: 'legendary', r: 0.0185, pts: 86, w: 1, anim: { spin: [0.2, 0.4], pulse: ['#fbbf24', 0.9, 0.5, 0.75], lights: [[-0.84, -0.09, '#7dd3fc', 0.7, 0.00, 0.22], [-0.00, -0.84, '#7dd3fc', 0.7, 0.33, 0.22], [0.84, -0.09, '#7dd3fc', 0.7, 0.67, 0.22]] } },
   { id: 'l_quasar', cat: 'legendary', r: 0.019, pts: 88, w: 0.95, anim: { spin: [0.25, 0.45], pulse: ['#c4b5fd', 1.2, 0.55, 0.7], flick: [0, 0, '#ffffff', 0.3] } },
+
+  // ─── RAREZA · basura espacial insólita (rosa) ────────────────────────────
+  { id: 'o_glove', cat: 'oddity', r: 0.015, pts: 60, w: 1, anim: { spin: [0.4, 0.8], sweep: ['#ffffff', 0.4] } },
+  { id: 'o_toolbag', cat: 'oddity', r: 0.016, pts: 62, w: 1, anim: { spin: [0.3, 0.6] } },
+  { id: 'o_toilet', cat: 'oddity', r: 0.017, pts: 66, w: 0.9, anim: { spin: [0.2, 0.5], lights: [[-0.28, -0.68, '#22d3ee', 1.1, 0, 0.25]] } },
+  { id: 'o_duck', cat: 'oddity', r: 0.015, pts: 64, w: 1, anim: { spin: [0.5, 1], sweep: ['#ffffff', 0.5] } },
+  { id: 'o_car', cat: 'oddity', r: 0.019, pts: 70, w: 0.8, anim: { spin: [0.15, 0.35], lights: [[0.9, -0.02, '#fef9c3', 0.8, 0, 0.35]] } },
 ];
 
 // Masa: más grande y más rara → más pesada (atrae más lento con el campo)

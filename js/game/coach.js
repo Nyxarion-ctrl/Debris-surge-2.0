@@ -24,6 +24,7 @@ const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null,
 const ring = (pred) => C.G.debris.some((d) => !d.dead && d.state === 'orbit' && pred(d));
 const NEWS = [
   { id: 'pu', when: () => ring((d) => d.type.pu) },
+  { id: 'oddity', when: () => ring((d) => d.type.cat === 'oddity') },
   { id: 'special', when: () => ring((d) => d.special) },
   { id: 'toxic', when: () => ring((d) => d.type.group === 'toxic') },
   { id: 'hulk', when: () => ring((d) => d.type.id === 'hulk') },

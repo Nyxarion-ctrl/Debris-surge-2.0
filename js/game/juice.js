@@ -39,6 +39,7 @@ export function initJuice(reduced = false) {
     const big = { legendary: 0.3, military: 0.15, meteor: 0.14, ancient: 0.12, toxic: 0.1 }[e.kind] ?? 0.07;
     add(big);
     if (e.kind === 'legendary') { flash(0.3, '#fbbf24'); freeze(0.06); J.kick = Math.max(J.kick, 0.02); }
+    if (e.kind === 'oddity') { flash(0.22, '#f472b6'); freeze(0.05); J.kick = Math.max(J.kick, 0.018); }
   });
   on('carom', (e) => {
     add(0.16 + e.n * 0.04);
