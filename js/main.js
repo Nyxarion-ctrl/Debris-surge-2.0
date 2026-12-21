@@ -36,6 +36,7 @@ import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runU
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
+import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
 import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
@@ -126,6 +127,7 @@ const ui = createScreens({
     happy();
     return true;
   },
+  getClip: () => bestClip(),
   setFinish: (id, fin) => {
     setFinish(save, id, fin);
     store.save();
@@ -249,6 +251,7 @@ function startRun(mode) {
   G.signal = sig;
   G.trial = trial?.id ?? null;
   G.kessler = false;
+  resetClip();
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
@@ -462,6 +465,7 @@ function render(dt) {
   else gov.tick(performance.now(), false);
   if (!frozen) {
     renderer.draw(rt, dt);
+    tickClip(); // grabando el mejor momento: copia del fotograma
     if (G.phase === 'playing') hud.update();
     ui.tick(rt);
   }
@@ -548,6 +552,7 @@ async function start() {
   initMilestones(document.getElementById('hud'));
   initCoach(G, document.getElementById('hud'), save, () => store.save());
   initKessler(G, document.getElementById('hud'));
+  initClip(G, canvas);
   initInput(canvas);
   await plat; // como mucho unos segundos; sin SDK el juego sigue igual
   if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();

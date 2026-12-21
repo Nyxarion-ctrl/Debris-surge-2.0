@@ -23,6 +23,7 @@ export function createScreens(cb, G) {
   const $ = (s) => document.querySelector(s);
   // Aviso breve (anuncio no disponible, compra no completada…)
   let toastT = 0;
+  let clipT = 0;
   function toast(msg) {
     let el = $('.toast');
     if (!el) {
@@ -218,6 +219,28 @@ export function createScreens(cb, G) {
     hview: (b) => hangar.view(b.dataset.view),
     equip: () => hangar.equip(),
     trial: () => hangar.trial(),
+    // Guardar el clip: hoja de compartir del móvil (TikTok, etc.) o descarga
+    saveClip: async (b) => {
+      const c = cb.getClip?.();
+      if (!c) return;
+      b.disabled = true;
+      const file = `debris-surge-cadena-${c.n}.${c.ext}`;
+      let done = false;
+      if (navigator.share && navigator.canShare) {
+        const f = new File([c.blob], file, { type: c.blob.type });
+        if (navigator.canShare({ files: [f] })) {
+          try {
+            await navigator.share({ files: [f] });
+            done = true;
+          } catch (e) {
+            done = e?.name === 'AbortError';
+          }
+        }
+      }
+      if (!done) download(c.blob, file);
+      toast(t('over.clipDone'));
+      b.disabled = false;
+    },
     buyFounder: () => hangar.buy(),
     finish: (b) => hangar.finish(b.dataset.fin),
     // Informe: anuncio con recompensa para duplicar la XP de la partida (una vez)
@@ -381,6 +404,18 @@ export function createScreens(cb, G) {
       ch.textContent = t(cr.won ? 'ch.won' : 'ch.lost', { name: cr.name, diff: cr.diff.toLocaleString() });
       ch.classList.toggle('is-lost', !cr.won);
     }
+    // clip del mejor momento (llega un poco después: la grabación se cierra tras la derrota)
+    const cl = o.querySelector('[data-over="clip"]');
+    cl.hidden = true;
+    clearTimeout(clipT);
+    const showClip = () => {
+      const c = cb.getClip?.();
+      if (!c || lastRun !== r) return;
+      cl.hidden = false;
+      cl.disabled = false;
+      cl.querySelector('span').textContent = t('over.clip', { n: c.n });
+    };
+    clipT = setTimeout(showClip, 1600);
     const xp = o.querySelector('[data-over="xp"]');
     xp.hidden = !r.xp;
     xp.textContent = t('mis.xpRun', { n: r.xp });

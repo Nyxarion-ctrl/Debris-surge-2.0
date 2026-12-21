@@ -177,6 +177,8 @@ export default {
   'hangar.demo': 'Demostración',
   'hangar.demoLocked': 'Demostración bloqueada',
   'hangar.demoHint': 'Simulación real de la habilidad sobre debris',
+  "over.clip": "Guardar clip · cadena ×{n}",
+  "over.clipDone": "Clip listo para compartir",
   "kessler.title": "¡Colapso de Kessler!",
   "kessler.sub": "La órbita se derrumba · −1 vida",
   "kessler.risk": "⚠ Riesgo Kessler",

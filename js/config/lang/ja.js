@@ -177,6 +177,8 @@ export default {
   'hangar.demo': 'デモ',
   'hangar.demoLocked': 'デモはロック中',
   'hangar.demoHint': 'デブリに対するアビリティの実演',
+  "over.clip": "クリップ保存 · チェーン×{n}",
+  "over.clipDone": "共有用クリップ完成",
   "kessler.title": "ケスラー崩壊！",
   "kessler.sub": "軌道が崩壊 · ライフ−1",
   "kessler.risk": "⚠ ケスラー危険",

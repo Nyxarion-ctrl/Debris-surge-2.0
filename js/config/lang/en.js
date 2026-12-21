@@ -177,6 +177,8 @@ export default {
   'hangar.demo': 'Demo',
   'hangar.demoLocked': 'Demo locked',
   'hangar.demoHint': 'Live simulation of the ability on debris',
+  "over.clip": "Save clip · chain ×{n}",
+  "over.clipDone": "Clip ready to share",
   "kessler.title": "Kessler collapse!",
   "kessler.sub": "The orbit caves in · −1 life",
   "kessler.risk": "⚠ Kessler risk",
