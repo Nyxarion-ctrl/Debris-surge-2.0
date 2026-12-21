@@ -913,7 +913,7 @@ function updateMeteorFx(dt) {
       p.vy *= 0.45;
       p.life = Math.min(p.life, p.t + 0.9);
       cloud(p.x, p.y, 0, 0, 0.004, 0.03, '#f1f5f9', 0.9, 0.4);
-      burst(p.x, p.y, '#e0f2fe', 4, 0.12, 0.004, 0.35);
+      burst(p.x, p.y, '#e0f2fe', G.touch ? 2 : 4, 0.12, 0.004, 0.35);
       steam(p.x);
     }
     // brasas que caen detrás de la lava mientras vuela (menos en celular: la estela horneada
@@ -1100,23 +1100,28 @@ function drawMeteorFx2(ctx, rt, lw) {
     }
     ctx.stroke();
   }
-  // lodo pegado: manchas oscuras sobre la pieza (mezcla normal: la ensucia, no brilla)
+  // lodo pegado: manchas oscuras sobre la pieza (mezcla normal: la ensucia, no brilla).
+  // Todas las piezas embarradas en UN solo relleno: al secarse, las manchas encogen en vez
+  // de transparentarse (así no hace falta un alfa distinto por pieza)
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#3f5212';
+  ctx.globalAlpha = 0.75;
+  let mud = false;
   for (const o of G.debris) {
     if (!(o.mudT > 0) || o.dead) continue;
-    ctx.globalAlpha = Math.min(1, o.mudT * 2) * 0.75;
-    ctx.beginPath();
+    if (!mud) ctx.beginPath();
+    mud = true;
+    const k = Math.min(1, o.mudT * 2);
     for (let i = 0; i < 3; i++) {
       const a = o.rot * 0.5 + i * 2.1;
       const cx = o.x + Math.cos(a) * o.r * 0.45;
       const cy = o.y + Math.sin(a) * o.r * 0.45;
-      const rr = o.r * (0.32 - i * 0.05);
+      const rr = o.r * (0.32 - i * 0.05) * k;
       ctx.moveTo(cx + rr, cy);
       ctx.arc(cx, cy, rr, 0, TAU);
     }
-    ctx.fill();
   }
+  if (mud) ctx.fill();
   ctx.globalAlpha = 1;
 }
 
@@ -1347,7 +1352,7 @@ function updateToxic(dt) {
       p.vx *= 0.35;
       p.vy *= 0.35;
       p.life = Math.min(p.life, p.t + 0.7);
-      burst(p.x, p.y, '#e0f2fe', 3, 0.08, 0.004, 0.3);
+      burst(p.x, p.y, '#e0f2fe', G.touch ? 2 : 3, 0.08, 0.004, 0.3);
     }
     if (live && p.t > 0.12 && !(p.safe > 0) && !p.cold && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r * Math.max(1, G.ES) * 0.85) {
       p.life = 0;
@@ -1388,7 +1393,7 @@ function globHit(p) {
         const cat = o.type.cat;
         if (cat === 'normal' || cat === 'satellite') {
           cloud(o.x, o.y, 0, 0, 0.004, o.r * 2.2, '#4d5a24', 1, 0.35);
-          burst(o.x, o.y, '#d9f99d', 6, 0.12, 0.005, 0.4);
+          burst(o.x, o.y, '#d9f99d', G.touch ? 3 : 6, 0.12, 0.005, 0.4);
           breakPiece(G, o, !!p.player && G.phase === 'playing');
         } else burst(p.x, p.y, '#d9f99d', 4, 0.1, 0.004, 0.3);
         fizz(p.x);
@@ -1400,7 +1405,7 @@ function globHit(p) {
         o.vx += p.vx * 0.15;
         o.vy += p.vy * 0.15;
       }
-      burst(p.x, p.y, '#65a30d', 5, 0.08, 0.006, 0.4);
+      burst(p.x, p.y, '#65a30d', G.touch ? 3 : 5, 0.08, 0.006, 0.4);
     }
     impactFx(p.x, p.y, p.vx, p.vy, p.k, false);
     p.life = 0;
@@ -1419,14 +1424,14 @@ function irradiate(z, dt) {
       if (z.t > 0.05 && Math.abs(d - z.r) < 0.012 + o.r && !(z.w.cores ??= new Set()).has(o)) {
         z.w.cores.add(o);
         jolt(o, CRIT.t, o.x, o.y);
-        burst(o.x, o.y, '#fde68a', 5, 0.15, 0.005, 0.35);
+        burst(o.x, o.y, '#fde68a', G.touch ? 3 : 5, 0.15, 0.005, 0.35);
       }
     } else if (z.t > z.arm && d < z.r + o.r) {
       o.radT = (o.radT || 0) + dt;
       if (o.radT > 0.6 && o.radT < 1) {
         o.radT = 9; // una vez
         jolt(o, CRIT.t, o.x, o.y);
-        burst(o.x, o.y, '#7dd3fc', 6, 0.15, 0.005, 0.35);
+        burst(o.x, o.y, '#7dd3fc', G.touch ? 3 : 6, 0.15, 0.005, 0.35);
       }
     }
   }
