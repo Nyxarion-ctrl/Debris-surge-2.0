@@ -17,7 +17,12 @@ import { spawn, pickOf } from './entities.js';
 import { cargoFill } from './cargo.js';
 
 const GEO = B.geo;
-const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null };
+const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, outT: 0, gap: 0 };
+
+// CELULAR: cada aviso dura lo que se tarda en leerlo (por caracteres, vale también para
+// japonés) y no más: 2,6 s los cortos, 4,5 s los largos. En PC se mantienen los tiempos de
+// siempre (max de cada paso, 6 s las novedades).
+const readTime = (txt) => Math.min(4.5, Math.max(2.6, 1.4 + txt.length * 0.042));
 
 // NOVEDADES: cada mecánica nueva se presenta UNA vez en la vida del jugador, en el momento
 // en que aparece por primera vez (en cualquier partida). Así nada llega todo de golpe.
@@ -98,12 +103,19 @@ export function stopCoach() {
   hide();
 }
 
-function card(key) {
-  C.el.querySelector('[data-coach-text]').textContent = t(key);
+function put(txt) {
+  clearTimeout(C.outT);
+  C.el.querySelector('[data-coach-text]').textContent = txt;
   C.el.hidden = false;
-  C.el.classList.remove('is-on');
+  C.el.classList.remove('is-on', 'is-out');
   void C.el.offsetWidth;
   C.el.classList.add('is-on');
+}
+
+function card(key) {
+  const txt = t(key);
+  C.life = C.G.touch ? readTime(txt) : 6;
+  put(txt);
 }
 
 function show(i) {
@@ -112,18 +124,23 @@ function show(i) {
   const id = STEPS[i].id;
   const touch = C.G.touch;
   const key = touch && t(`coach.${id}.touch`) !== `coach.${id}.touch` ? `coach.${id}.touch` : `coach.${id}`;
-  C.el.querySelector('[data-coach-text]').textContent = t(key);
+  const txt = t(key);
   C.el.dataset.step = id;
-  C.el.hidden = false;
-  C.el.classList.remove('is-on');
-  void C.el.offsetWidth;
-  C.el.classList.add('is-on');
+  C.life = touch ? Math.min(STEPS[i].max, readTime(txt)) : STEPS[i].max;
+  put(txt);
 }
 
 function hide() {
   if (!C.el) return;
-  C.el.classList.remove('is-on');
-  C.el.hidden = true;
+  if (!C.el.hidden && C.el.classList.contains('is-on')) {
+    // salida suave (0,3 s) en vez de cortarse de golpe
+    C.el.classList.remove('is-on');
+    C.el.classList.add('is-out');
+    clearTimeout(C.outT);
+    C.outT = setTimeout(() => { C.el.hidden = true; C.el.classList.remove('is-out'); }, 300);
+  }
+  // celular: pausa con la pantalla libre antes del siguiente aviso (sin encadenarlos)
+  if (C.G?.touch) C.gap = 0.9;
   if (C.step >= 0) C.done.add(STEPS[C.step].id);
   C.step = -1;
   C.news = null;
@@ -132,10 +149,10 @@ function hide() {
 // Novedades (cualquier partida salvo el tutorial): una tarjeta a la vez, 6 s
 function tickNews(dt) {
   if (C.news) {
-    if ((C.shown += dt) > 6) hide();
+    if ((C.shown += dt) > C.life) hide();
     return;
   }
-  if (C.step >= 0 || (C.newsT -= dt) > 0) return;
+  if (C.step >= 0 || C.gap > 0 || (C.newsT -= dt) > 0) return;
   C.newsT = 0.5;
   const seen = C.save.seen;
   for (const n of NEWS) {
@@ -152,6 +169,7 @@ function tickNews(dt) {
 
 export function tickCoach(dt) {
   if (C.G.phase !== 'playing' || C.G.modeCfg?.tutorial) return;
+  if (C.gap > 0) C.gap -= dt;
   tickNews(dt);
   if (!C.on || C.news) return;
   C.t += dt;
@@ -159,9 +177,10 @@ export function tickCoach(dt) {
   if (!C.done.has('move') && Math.hypot(s.x - C.start.x, s.y - C.start.y) > 0.12) learn('move');
   if (C.step >= 0) {
     C.shown += dt;
-    if (C.shown > STEPS[C.step].max) hide();
+    if (C.shown > C.life) hide();
     return;
   }
+  if (C.gap > 0) return;
   for (let i = 0; i < STEPS.length; i++) {
     if (!C.done.has(STEPS[i].id) && STEPS[i].show()) return show(i);
   }

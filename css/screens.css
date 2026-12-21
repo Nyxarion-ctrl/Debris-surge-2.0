@@ -1577,11 +1577,12 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .btn--gold { border: 0; color: #1c1206; font-weight: 700; text-decoration: none;
   background: linear-gradient(100deg, #fcd34d, #e5e7eb); box-shadow: 0 14px 32px -16px rgba(251, 191, 36, .7); }
 .btn--gold:hover:not(:disabled) { color: #000; }
-/* Aviso breve */
-.toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 90; padding: 10px 16px; border-radius: 12px;
+/* Aviso breve de menús (clase propia: .toast es la de la partida, hud.css) */
+.ui-toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 90; padding: 10px 16px; border-radius: 12px;
   background: rgba(2, 6, 23, .92); border: 1px solid var(--line-2); color: var(--ink); font-size: 13px;
   transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: transform .25s var(--ease), opacity .25s; }
-.toast.is-on { transform: translate(-50%, 0); opacity: 1; }
+
+.ui-toast.is-on { transform: translate(-50%, 0); opacity: 1; }
 /* ?adtest=1: anuncio simulado para probar los flujos sin SDK */
 .adtest { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; color: #facc15;
   font: 700 28px var(--font-mono); letter-spacing: .3em; }

@@ -25,10 +25,10 @@ export function createScreens(cb, G) {
   let toastT = 0;
   let clipT = 0;
   function toast(msg) {
-    let el = $('.toast');
+    let el = $('.ui-toast');
     if (!el) {
       el = document.createElement('p');
-      el.className = 'toast';
+      el.className = 'ui-toast';
       el.setAttribute('role', 'status');
       document.body.appendChild(el);
     }
