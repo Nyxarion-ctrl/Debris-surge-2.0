@@ -377,6 +377,41 @@ export function projTrail(col) {
   return c;
 }
 
+// Estela de fuego de la lava (horneada una vez): llama roja por fuera, naranja y un núcleo
+// amarillo-blanco, con brasas sueltas a lo largo de la cola. Una sola imagen por trozo:
+// el mismo coste que la estela simple.
+let FIRE = null;
+export function projFireTrail() {
+  if (FIRE) return FIRE;
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 40;
+  const g = c.getContext('2d');
+  for (const [hw, col, al, x0] of [[17, '#dc2626', '38', 0], [12, '#f97316', '70', 0.1], [7, '#fbbf24', 'b0', 0.3], [3, '#fff7ed', 'ee', 0.55]]) {
+    const gr = g.createLinearGradient(0, 0, 160, 0);
+    gr.addColorStop(0, `${col}00`);
+    gr.addColorStop(x0, `${col}00`);
+    gr.addColorStop(0.7, `${col}${al}`);
+    gr.addColorStop(1, `${col}${al}`);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(0, 20);
+    g.quadraticCurveTo(92, 20 - hw * 0.7, 140, 20 - hw);
+    g.arc(140, 20, hw, -Math.PI / 2, Math.PI / 2);
+    g.quadraticCurveTo(92, 20 + hw * 0.7, 0, 20);
+    g.fill();
+  }
+  // brasas que se desprenden de la cola
+  for (const [x, y, r, col] of [[24, 13, 1.6, '#fbbf24'], [44, 27, 2, '#fb923c'], [62, 15, 1.4, '#fde68a'], [80, 26, 1.8, '#f97316'], [98, 12, 1.5, '#fbbf24'], [36, 22, 1.2, '#fff7ed']]) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  FIRE = c;
+  return c;
+}
+
 // Coloca la imagen unidad: centro (x, y), giro `rot`, escala (sx, sy), con la matriz del mundo M
 export function placeImg(ctx, M, img, x, y, rot, sx, sy, ix, iy, iw, ih) {
   const c = Math.cos(rot);
@@ -397,6 +432,7 @@ export function warmProj(touch) {
   const jobs = [];
   for (const k of Object.keys(PAINT)) for (let v = 0; v < (k === 'spike' ? 1 : 3); v++) jobs.push(() => projBody(k, v));
   for (const c of ['#fdba74', '#d9f99d', '#fb923c', '#a8a29e', '#a3e635', '#65a30d']) jobs.push(() => projTrail(c));
+  jobs.push(projFireTrail);
   const idle = self.requestIdleCallback ?? ((f) => setTimeout(f, 50));
   const next = () => {
     const j = jobs.shift();

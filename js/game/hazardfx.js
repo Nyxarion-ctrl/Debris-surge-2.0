@@ -20,7 +20,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { emit, on } from '../core/events.js';
 import { burst, ring, cloud, shard, chunkify, setFxSize, hzVis } from './particles.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
-import { projBody, projTrail, placeImg, setProjRes, warmProj, BODY_R } from './projfx.js';
+import { projBody, projTrail, projFireTrail, placeImg, setProjRes, warmProj, BODY_R } from './projfx.js';
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
 import { onDestroy, damage, newChain } from './scoring.js';
@@ -664,7 +664,8 @@ function meteorEffect(d) {
       break;
     }
     case 'h_magma':
-      pel(5, 0.3, 0.26, 0.0065, 'lava', { life: 1.9 });
+      // goterones pesados pero con impulso, como los trozos de los demás meteoros
+      pel(5, 0.3, 0.42, 0.0065, 'lava', { life: 1.9 });
       break;
     case 'h_binary':
       pel(2, 0.55, 0.32, 0.011, 'lobe', { pierce: 2, life: 1.8 });
@@ -723,11 +724,15 @@ function updateMeteorFx(dt) {
     p.t += dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    const f = Math.exp(-(p.k === 'lava' ? 0.9 : 0.5) * dt);
+    const f = Math.exp(-(p.k === 'lava' ? 0.65 : 0.5) * dt); // la lava se frena algo antes
     p.vx *= f;
     p.vy *= f;
     p.rot += p.vr * dt;
-    if (p.k === 'lava' && Math.random() < dt * 10) burst(p.x, p.y, '#fb923c', 1, 0.03, 0.006, 0.35);
+    // brasas que caen detrás de la lava mientras vuela (menos en celular: la estela horneada
+    // ya lleva las suyas)
+    if (p.k === 'lava' && Math.random() < dt * (G.touch ? 6 : 12) * Math.min(1, Math.hypot(p.vx, p.vy) * 8 + 0.3)) {
+      burst(p.x - p.vx * 0.03, p.y - p.vy * 0.03, Math.random() < 0.5 ? '#fb923c' : '#fde68a', 1, 0.025, 0.005, 0.4);
+    }
     // contra la nave: perdigones, cristales y lava hacen daño; los lóbulos del binario la
     // empujan (una vez cada uno). Margen de tolerancia en táctil (TH().hit)
     if (p.t > 0.08 && G.phase === 'playing' && !p.shipHit) {
@@ -851,7 +856,12 @@ function drawMeteorFx2(ctx, rt, lw) {
     ctx.globalCompositeOperation = 'lighter';
     // estela: más larga cuanto más rápido va (se ve hacia dónde va)
     ctx.globalAlpha = fade * (hot ? 0.8 : 0.55);
-    placeImg(ctx, M, projTrail(TRAIL_COL[p.k]), p.x, p.y, Math.atan2(p.vy, p.vx), pr * 1.4 + sp * 0.32, pr * 1.5, -0.97, -0.5, 1, 1);
+    if (p.k === 'lava') {
+      // lava: estela de fuego más larga (llama, núcleo al rojo y brasas), misma única imagen
+      placeImg(ctx, M, projFireTrail(), p.x, p.y, Math.atan2(p.vy, p.vx), pr * 1.8 + sp * 0.55, pr * 1.9, -0.9, -0.5, 1, 1);
+    } else {
+      placeImg(ctx, M, projTrail(TRAIL_COL[p.k]), p.x, p.y, Math.atan2(p.vy, p.vx), pr * 1.4 + sp * 0.32, pr * 1.5, -0.97, -0.5, 1, 1);
+    }
     ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
     if (hot || harm) {
       // halo de peligro ceñido (antes se fundían en una mancha cuando iban juntos)
