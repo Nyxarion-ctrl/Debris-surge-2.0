@@ -201,6 +201,16 @@ export const FILES = [
     },
   },
   {
+    id: 'e14', code: 'XA-ODD', unlock: { stat: 'oddityAll', n: 3 }, author: 'hara', date: '—', cls: 'sci',
+    title: { es: 'Objetos perdidos', en: 'Lost and found', pt: 'Achados e perdidos', ja: '遺失物' },
+    text: {
+      es: 'INFORME DRA. NOOR HARA. Hoy el Sector 7 nos devolvió un guante de astronauta, una bolsa de herramientas y un patito de goma con casco. Revisé los registros: un guante así se perdió en el primer paseo espacial de un astronauta en 1965, y la bolsa se le escapó a una ingeniera reparando una estación en 2008. Nada de eso debería seguir en órbita dos siglos después. Y aquí está, intacto, como si alguien lo hubiera guardado para devolvérnoslo. Vell pagó el triple por el patito y no preguntó por qué. Falta el descapotable rojo que alguien lanzó al espacio en 2018. Si aparece, no lo toquéis: quiero verlo yo.',
+      en: 'REPORT · DR. NOOR HARA. Today Sector 7 gave us back an astronaut\'s glove, a tool bag and a rubber duck wearing a helmet. I checked the records: a glove like that was lost on an astronaut\'s first spacewalk in 1965, and the bag slipped away from an engineer repairing a station in 2008. None of it should still be in orbit two centuries later. Yet here it is, intact, as if someone had kept it to hand it back. Vell paid triple for the duck and didn\'t ask why. Still missing: the red convertible someone launched into space in 2018. If it shows up, don\'t touch it. I want to see it myself.',
+      pt: 'RELATÓRIO · DRA. NOOR HARA. Hoje o Setor 7 nos devolveu uma luva de astronauta, uma bolsa de ferramentas e um patinho de borracha de capacete. Conferi os registros: uma luva assim se perdeu na primeira caminhada espacial de um astronauta, em 1965, e a bolsa escapou de uma engenheira consertando uma estação em 2008. Nada disso deveria continuar em órbita dois séculos depois. E aqui está, intacto, como se alguém o tivesse guardado para nos devolver. Vell pagou o triplo pelo patinho e não perguntou por quê. Falta o conversível vermelho que alguém lançou ao espaço em 2018. Se aparecer, não toquem nele: quero vê-lo eu mesma.',
+      ja: 'ヌール・ハラ博士 報告書。今日セクター7は、宇宙飛行士の手袋、工具バッグ、そしてヘルメットをかぶったゴムのアヒルを返してきた。記録を調べた。同じ手袋は1965年、ある宇宙飛行士の初めての船外活動で失われ、バッグは2008年、ステーションを修理していた技術者の手から離れたものだ。どれも2世紀後まで軌道に残っているはずがない。それなのに、まるで誰かが返すために保管していたかのように、無傷でここにある。ヴェルはアヒルに3倍の値をつけ、理由は聞かなかった。まだ見つかっていないのは、2018年に誰かが宇宙へ打ち上げた赤いオープンカーだ。もし現れたら触らないで。自分の目で見たい。',
+    },
+  },
+  {
     id: 'e13', code: 'S7-013', sealed: true, author: 'classified', date: '—', cls: 'top',
     title: { es: 'Expediente 13', en: 'File 13', pt: 'Arquivo 13', ja: 'ファイル13' },
     text: {

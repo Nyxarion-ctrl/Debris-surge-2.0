@@ -48,7 +48,11 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Encadena {n} piezas con un pulso en Reacción en cadena', en: 'Chain {n} pieces from one pulse in Chain Reaction', pt: 'Encadeie {n} peças com um pulso em Reação em cadeia', ja: 'チェインリアクションで1回のパルスから{n}個つなげる' } },
   { id: 'bigpulse', group: 'combat', stat: 'bigPulse', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
     d: { es: 'Lanza {n} pulsos que golpeen 3 piezas o más', en: 'Fire {n} pulses that hit 3+ pieces', pt: 'Dispare {n} pulsos que atinjam 3+ peças', ja: '3個以上に当たるパルスを{n}回撃つ' } },
+  { id: 'oddity', group: 'collect', stat: 'oddity', type: 'sum', icon: 'collection', goals: [1, 1, 1], slots: [], week: 2,
+    d: { es: 'Encuentra {n} rarezas (atrápalas o expúlsalas)', en: 'Find {n} oddities (catch or expel them)', pt: 'Encontre {n} raridades (pegue ou expulse)', ja: 'レア物を{n}個見つける（回収または排出）' } },
   // ─── TÉCNICA ───────────────────────────────────────────────────────────────────
+  { id: 'deflect', group: 'skill', stat: 'deflect', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
+    d: { es: 'Desvía {n} trozos, púas o gotas con el pulso', en: 'Deflect {n} chunks, spikes or drops with the pulse', pt: 'Desvie {n} pedaços, espinhos ou gotas com o pulso', ja: 'パルスで破片・トゲ・しずくを{n}個はじく' } },
   { id: 'combo', group: 'skill', stat: 'combo', type: 'max', icon: 'combo', goals: [10, 20, 30], week: 40,
     d: { es: 'Alcanza un combo de x{n} en una partida', en: 'Reach a x{n} combo in one run', pt: 'Alcance um combo x{n} em uma partida', ja: '1回のプレイでx{n}コンボに到達する' } },
   { id: 'mult', group: 'skill', stat: 'mult', type: 'max', icon: 'mult', goals: [2, 3, 4], week: 4,

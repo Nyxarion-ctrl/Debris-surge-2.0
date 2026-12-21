@@ -98,6 +98,7 @@ export default {
   'lore.req.bosses': 'ボスウェーブを合計{n}回撃破する',
   'lore.req.best_rBosses': '1回のプレイでボスを{n}体撃破する',
   'lore.req.units': 'ユニットを{n}機解放する',
+  'lore.req.oddityAll': "異なるレア物を{n}種見つける",
   'lore.src.archive': 'O.R.B.I.T.歴史アーカイブ',
   'lore.src.corp': '流出した企業文書',
   'lore.src.classified': '機密アーカイブ',

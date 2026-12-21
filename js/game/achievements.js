@@ -9,6 +9,7 @@ import { ANOMALIES } from './daily.js';
 
 const CATS6 = ['normal', 'satellite', 'military', 'special', 'ancient', 'legendary'];
 const LEGENDS = ['l_heart', 'l_antimatter', 'l_magnetar', 'l_dyson', 'l_quasar'];
+const ODDS = ['o_glove', 'o_toolbag', 'o_toilet', 'o_duck', 'o_car']; // rarezas (config/debris.js)
 const MODES = ['normal', 'caos', 'blitz', 'chain', 'daily'];
 const DAY = 86400000;
 const HAZARDS = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
@@ -114,10 +115,28 @@ export function initAchievements(game, saveData, saveFn) {
       life.legendMask = (life.legendMask ?? 0) | (1 << li);
       setL('legendAll', bits(life.legendMask));
     }
+    oddity(e);
   });
+  // rareza atrapada o expulsada: colección de las 5
+  const oddity = (e) => {
+    const oi = ODDS.indexOf(e.id);
+    if (oi < 0) return;
+    life.oddMask = (life.oddMask ?? 0) | (1 << oi);
+    setL('oddityAll', bits(life.oddMask));
+  };
+  // el pulso desvió trozos, púas o gotas (hazardfx.js)
+  on('deflect', (e) => {
+    if (!playing()) return;
+    addL('deflects', e.n);
+    maxR('deflectMax', e.n);
+  });
+  // fuego contra hielo (vapor) y meteoro de energía roto por ti (recarga)
+  on('chem', (e) => playing() && e.k === 'steam' && addL('quench'));
+  on('hz', (e) => playing() && e.k === 'energy' && e.gain && addL('energyCatch'));
   on('expel', (e) => {
     if (!playing()) return;
     addL('expelled');
+    oddity(e);
     maxR('rExpelled', run.rExpelled + 1);
     if (HAZARDS.has(e.kind)) {
       addL(e.kind);

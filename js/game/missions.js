@@ -155,12 +155,15 @@ export function initMissions(game, saveData, saveFn) {
     if (!playing()) return;
     add('absorb');
     if (KINDS.has(e.kind)) add(e.kind);
+    if (e.kind === 'oddity') add('oddity');
   });
+  on('deflect', (e) => playing() && add('deflect', e.n));
   on('expel', (e) => {
     if (!playing()) return;
     // piezas destruidas por la habilidad en curso (mejor marca de una sola activación)
     if (G.ability) best('abilityKills', ++abKills);
     add('expel');
+    if (e.kind === 'oddity') add('oddity');
     if (HAZ.has(e.kind)) add('hazard');
     if (e.kind === 'meteor' || e.kind === 'toxic' || e.kind === 'unstable' || e.kind === 'hulk') add(e.kind);
   });

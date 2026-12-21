@@ -98,6 +98,7 @@ export default {
   'lore.req.bosses': 'Derrota {n} oleadas jefe en total',
   'lore.req.best_rBosses': 'Derrota {n} jefes en una sola partida',
   'lore.req.units': 'Desbloquea {n} unidades',
+  'lore.req.oddityAll': "Encuentra {n} rarezas distintas",
   'lore.src.archive': 'Archivo histórico de O.R.B.I.T.',
   'lore.src.corp': 'Documento corporativo filtrado',
   'lore.src.classified': 'Archivo clasificado',

@@ -98,6 +98,7 @@ export default {
   'lore.req.bosses': 'Defeat {n} boss waves in total',
   'lore.req.best_rBosses': 'Defeat {n} bosses in a single run',
   'lore.req.units': 'Unlock {n} units',
+  'lore.req.oddityAll': "Find {n} different oddities",
   'lore.src.archive': 'O.R.B.I.T. historical archive',
   'lore.src.corp': 'Leaked corporate document',
   'lore.src.classified': 'Classified archive',
