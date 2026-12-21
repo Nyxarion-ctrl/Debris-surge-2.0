@@ -34,6 +34,7 @@ import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
+import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
@@ -246,6 +247,9 @@ function startRun(mode) {
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
+  // primera partida de la vida del jugador: avisos cortos y el grupo de chatarra del «¡wow!»
+  if (mode === 'normal' && !sig && !trial && save.stats.games === 0) startCoach();
+  else stopCoach();
   resetCargo();
   clearHazardFx();
   clearPlanetHits();
@@ -349,6 +353,7 @@ function finalize() {
 
 on('gameover', () => {
   gameplay(false);
+  if (!save.tutorial) store.set('tutorial', true); // ya jugó: la próxima vez, al menú
   played = true;
   stopAbility(G);
   const result = finalize();
@@ -368,7 +373,7 @@ on('gameover', () => {
   setTimeout(() => {
     hud.show(false);
     ui.showOver(result);
-  }, 900 + deathTime(G) * 1000);
+  }, 600 + deathTime(G) * 1000); // de la derrota al informe: rápido (reintentar en 1 toque)
   // Tras el estribillo de fin de partida vuelve el ambiente del menú
   setTimeout(() => G.phase === 'over' && playMusic('menu'), 3200);
 });
@@ -405,6 +410,7 @@ function update(rawDt) {
     tickRepair(G, dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
+    tickCoach(rawDt);
   } else if (G.phase === 'over') {
     updateOrbits(G, dt); // el campo sigue moviéndose detrás del informe final
   }
@@ -531,6 +537,7 @@ async function start() {
   });
   applyOpts();
   initMilestones(document.getElementById('hud'));
+  initCoach(G, document.getElementById('hud'));
   initInput(canvas);
   await plat; // como mucho unos segundos; sin SDK el juego sigue igual
   if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();
@@ -541,10 +548,13 @@ async function start() {
   } catch {
     // sin sessionStorage (modo privado estricto): no pasa nada
   }
-  ui.show(save.tutorial ? 'menu' : 'howto');
+  // Primera visita: el toque de «Comenzar» lleva directo a una partida (sin manual ni menú)
+  const firstVisit = !save.tutorial && save.stats.games === 0;
+  ui.show(save.tutorial || firstVisit ? 'menu' : 'howto');
   loop.start();
   // Bienvenida: el toque/tecla desbloquea el audio y arranca la música del menú
-  if (boot) boot.ready(() => playMusic('menu'));
-  else playMusic('menu');
+  const go = () => (firstVisit ? playRun('normal') : playMusic('menu'));
+  if (boot) boot.ready(go);
+  else go();
 }
 start();

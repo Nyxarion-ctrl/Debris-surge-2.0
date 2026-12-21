@@ -9,6 +9,7 @@ const J = {
   flash: 0, // 0..1
   flashColor: '#ffffff',
   kick: 0, // pulso de zoom (positivo = acerca)
+  slow: 0, // s restantes de cámara lenta (cadenas grandes)
   enabled: true,
   shakeK: 1, // ajuste del jugador: 0 · 0.5 · 1
   flashOn: true,
@@ -39,7 +40,16 @@ export function initJuice(reduced = false) {
     add(big);
     if (e.kind === 'legendary') { flash(0.3, '#fbbf24'); freeze(0.06); J.kick = Math.max(J.kick, 0.02); }
   });
-  on('carom', (e) => { add(0.16 + e.n * 0.04); freeze(0.035); J.kick = Math.max(J.kick, 0.012); });
+  on('carom', (e) => {
+    add(0.16 + e.n * 0.04);
+    freeze(0.035);
+    J.kick = Math.max(J.kick, 0.012 + Math.min(e.n, 15) * 0.0012);
+    // cadenas grandes: un instante de cámara lenta en los eslabones clave (5, 8, 12, 15, 20…)
+    if (J.enabled && (e.n === 5 || e.n === 8 || e.n === 12 || (e.n >= 15 && e.n % 5 === 0))) {
+      J.slow = Math.max(J.slow, 0.42);
+      flash(0.12 + Math.min(e.n, 20) * 0.008, '#fde68a');
+    }
+  });
   on('pulse', (e) => { add(e.hits ? 0.14 : 0.06); J.kick = Math.max(J.kick, 0.008); });
   on('ability', (e) => { add(0.32); flash(0.38, e.color); J.kick = 0.03; });
   on('overload', () => { add(0.75); flash(0.4, '#f43f5e'); });
@@ -59,10 +69,11 @@ export function tickJuice(dt) {
   J.freeze = Math.max(0, J.freeze - dt);
   J.flash = Math.max(0, J.flash - dt * 2.6);
   J.kick *= Math.exp(-dt * 7);
+  J.slow = Math.max(0, J.slow - dt);
 }
 
 // Escala de tiempo de la simulación (casi congelada durante el hit-stop).
-export const timeScale = () => (J.freeze > 0 ? 0.06 : 1);
+export const timeScale = () => (J.freeze > 0 ? 0.06 : J.slow > 0 ? 0.35 : 1);
 
 // Desplazamiento de cámara en px CSS y giro en rad. Ruido suave con senos de distinta frecuencia.
 export function shake(rt, out) {
@@ -86,5 +97,5 @@ export function drawFlash(ctx, w, h) {
 }
 
 export function resetJuice() {
-  J.trauma = J.freeze = J.flash = J.kick = 0;
+  J.trauma = J.freeze = J.flash = J.kick = J.slow = 0;
 }

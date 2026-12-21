@@ -23,9 +23,26 @@ export function initMilestones(root) {
     timer = setTimeout(() => el.classList.remove('is-on'), SHOW_MS[tier]);
   });
 
+  // Contador de reacción en cadena: «×n CADENA», más grande y caliente cuanto más larga
+  const ch = root.querySelector('[data-chain]');
+  const chN = ch.querySelector('[data-chain-n]');
+  let chTimer = 0;
+  on('carom', ({ n }) => {
+    if (n < 3) return;
+    clearTimeout(chTimer);
+    chN.textContent = `×${n}`;
+    ch.dataset.tier = n >= 12 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0;
+    ch.classList.remove('is-on');
+    void ch.offsetWidth;
+    ch.classList.add('is-on');
+    chTimer = setTimeout(() => ch.classList.remove('is-on'), 1100);
+  });
+
   const hide = () => {
     clearTimeout(timer);
+    clearTimeout(chTimer);
     el.classList.remove('is-on');
+    ch.classList.remove('is-on');
   };
   on('hit', hide);
   on('gameover', hide);

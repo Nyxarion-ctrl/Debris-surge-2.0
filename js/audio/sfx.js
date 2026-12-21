@@ -269,7 +269,7 @@ export const SFX = {
   carom(n, x) {
     if (!ok() || !gate('carom', 0.04)) return;
     const t = now();
-    const b = 76 + Math.min(n, 8) * 2;
+    const b = 76 + Math.min(n, 24) * 1.6; // cada eslabón suena más agudo
     ping(t, hz(b), 0.45, 0.16, panOf(x));
     ping(t + 0.06, hz(b + 7), 0.4, 0.11, panOf(x));
   },

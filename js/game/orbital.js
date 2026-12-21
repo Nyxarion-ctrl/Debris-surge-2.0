@@ -100,7 +100,8 @@ export function updateOrbits(G, dt) {
         emit('coreTick', { x: d.x, y: d.y, p });
       }
     }
-    if (r < GEO.ringOut && !d.type.pu) ringMass += d.mass;
+    // (el grupo de la primera partida no satura el anillo: es un regalo para aprender)
+    if (r < GEO.ringOut && !d.type.pu && !d.gift) ringMass += d.mass;
   }
 
   collide(G);
