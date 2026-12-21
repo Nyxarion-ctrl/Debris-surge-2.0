@@ -239,8 +239,8 @@ const TOXIC_BREAK = {
   },
   t_coolant(e, s) {
     // niebla criogénica y esquirlas de hielo
-    cloud(e.x, e.y, 0, 0, 0.01, 0.1 * s, '#99f6e4', 1.4, 0.35);
-    spray(e, 7, 0.22, 0.005 * s, ['#ccfbf1', '#f0fdfa', '#5eead4'], 'sliver', 0.9, true, 0.1);
+    cloud(e.x, e.y, 0, 0, 0.01, 0.1 * s, '#bae6fd', 1.4, 0.35); // azul hielo (antes turquesa: se leía como gas tóxico)
+    spray(e, 7, 0.22, 0.005 * s, ['#e0f2fe', '#f0f9ff', '#7dd3fc'], 'sliver', 0.9, true, 0.1);
   },
   t_sludge(e, s) {
     // goterones de lodo que se alejan despacio

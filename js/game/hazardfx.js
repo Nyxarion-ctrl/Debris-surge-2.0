@@ -18,7 +18,8 @@
 //   sludge goterones de lodo pesado · rtg ondas de radiación · rod campo radiactivo
 import { BALANCE as B } from '../config/balance.js';
 import { emit, on } from '../core/events.js';
-import { burst, ring, cloud, shard, chunkify, setFxSize, hzVis } from './particles.js';
+import { t } from '../core/i18n.js';
+import { burst, ring, cloud, shard, chunkify, setFxSize, hzVis, popup } from './particles.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { projBody, projTrail, projFireTrail, placeImg, setProjRes, warmProj, BODY_R } from './projfx.js';
 import { rand, TAU, radialImpulse } from './physics.js';
@@ -74,7 +75,100 @@ export function initHazardFx(game) {
   on('shatter', (e) => e.d && destroyed(e.d));
   // un meteoro especial que choca contra el planeta también suelta su habilidad (hacia fuera)
   on('impact', (e) => e.d && destroyed(e.d, true));
+  // el pulso también desvía lo que sueltan los peligros (ver deflect)
+  on('pulse', deflect);
   warmProj(!!G.touch);
+}
+
+// ─── EL PULSO DESVÍA LO QUE SUELTAN LOS PELIGROS ─────────────────────────────────────
+// La onda de choque empuja todo lo que es materia: trozos y brasas de meteoro, púas de
+// metralla, gotas de ácido y lodo (el lodo pesa y se mueve menos) y las nubes de esporas,
+// nanitos y niebla criogénica (se apartan y se dispersan antes). La radiación no es materia:
+// sus ondas y su campo no se mueven (hay que esquivarlos).
+// Lo desviado no daña a la nave durante SAFE s (va teñido de cian) y, si choca con piezas
+// del anillo, las lanza en una cadena del jugador.
+const SAFE = 0.6;
+const ENERGY_PTS = 40; // puntos por oleada si el meteoro de energía te encuentra con la energía llena
+const DEFL_COL = '#a5f3fc';
+const DEFL = { pellet: 0.5, shard: 0.6, acid: 0.42, sludge: 0.22, zone: 0.12 };
+let energyBar = null;
+const bar = () => (energyBar ??= document.querySelector('[data-hud="energy"]')?.parentElement ?? null);
+function deflect(e) {
+  if (!G || G.phase !== 'playing') return;
+  const R = e.r * 1.1;
+  const kc = Math.min(1.25, 0.6 + 0.45 * (e.charge ?? 1)); // más carga, más desvío
+  let id = 0;
+  let n = 0;
+  let sparks = G.touch ? 4 : 7;
+  const push = (p, k, extra = 0) => {
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= R + extra) return false;
+    const nx = d > 1e-6 ? dx / d : 1;
+    const ny = d > 1e-6 ? dy / d : 0;
+    // rebote: se invierte lo que venía hacia la nave y se suma el empuje hacia fuera
+    const vn = p.vx * nx + p.vy * ny;
+    if (vn < 0) {
+      p.vx -= 1.8 * vn * nx;
+      p.vy -= 1.8 * vn * ny;
+    }
+    const f = k * kc * (1 - 0.55 * Math.min(1, d / (R + extra)));
+    p.vx += nx * f;
+    p.vy += ny * f;
+    if (sparks-- > 0) burst(p.x, p.y, '#a5f3fc', 3, 0.16, 0.004, 0.3, nx * 0.1, ny * 0.1);
+    n++;
+    return true;
+  };
+  for (const p of PELLETS) {
+    if (!push(p, DEFL.pellet)) continue;
+    p.safe = SAFE;
+    p.chain = id ||= newChain(G); // lo que golpee ahora es cadena del jugador
+    p.life = Math.max(p.life, p.t + 0.9);
+    p.shipHit = false;
+  }
+  for (const p of SHARDS) {
+    if (!push(p, DEFL.shard)) continue;
+    p.safe = SAFE;
+    p.defl = id ||= newChain(G);
+    p.life = Math.max(p.life, 0.9);
+  }
+  for (const p of GLOBS) {
+    if (!push(p, p.k === 'sludge' ? DEFL.sludge : DEFL.acid)) continue;
+    p.safe = SAFE;
+    p.life = Math.max(p.life, p.t + 0.8);
+  }
+  for (const z of ZONES) {
+    if (z.k !== 'spore' && z.k !== 'nano' && z.k !== 'cryo') continue;
+    if (!push(z, DEFL.zone, z.r)) continue;
+    // la onda la dispersa: más pequeña y se disipa antes
+    z.R *= 0.65;
+    z.r = Math.min(z.r, z.R);
+    z.life = Math.min(z.life, z.t + Math.max(0.7, (z.life - z.t) * 0.55));
+  }
+  if (!n) return;
+  emit('clank', { x: e.x, y: e.y });
+  emit('deflect', { n });
+  popup(e.x, e.y - 0.07, t('hz.deflect'), '#a5f3fc', 15);
+}
+
+// Barra de energía del HUD: brillo al recargar (meteoro de energía) o parpadeo mientras
+// la radiación la drena. Solo se toca el DOM al cambiar de estado.
+let drainOn = false;
+let chargeT = 0;
+function barDrain(on) {
+  if (on === drainOn) return;
+  drainOn = on;
+  bar()?.classList.toggle('is-drain', on);
+}
+function barCharge() {
+  const b = bar();
+  if (!b) return;
+  b.classList.remove('is-charge');
+  void b.offsetWidth;
+  b.classList.add('is-charge');
+  clearTimeout(chargeT);
+  chargeT = setTimeout(() => b.classList.remove('is-charge'), 800);
 }
 export function clearHazardFx() {
   SHARDS.length = 0;
@@ -84,7 +178,11 @@ export function clearHazardFx() {
   GLOBS.length = 0;
   PELLETS.length = 0;
   SOOT.length = 0;
-  if (G?.sat) G.sat.frz = 0;
+  if (G?.sat) {
+    G.sat.frz = 0;
+    G.sat.radK = 0;
+  }
+  barDrain(false);
 }
 
 function pick(list) {
@@ -184,7 +282,27 @@ function updateHazardFx0(dt) {
     p.life -= dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (G.phase === 'playing' && Math.hypot(p.x - s.x, p.y - s.y) < sr + 0.004 * SH().size * (p.sc ?? 1)) {
+    if (p.safe > 0) p.safe -= dt;
+    // púa desviada por el pulso: lanza la primera pieza del anillo que toque
+    if (p.defl) {
+      for (const o of G.debris) {
+        if (o.dead || o.state !== 'orbit' || o.type.id === 'hulk') continue;
+        const ox = o.x - p.x;
+        const oy = o.y - p.y;
+        if (ox * ox + oy * oy > (o.r + 0.004) ** 2) continue;
+        const L = Math.hypot(p.vx, p.vy) || 1;
+        const k = 0.16 / o.mass;
+        o.vx += (p.vx / L) * k;
+        o.vy += (p.vy / L) * k;
+        launch(o, p.defl, 'meteor');
+        impactFx(p.x, p.y, p.vx, p.vy, 'spike', false);
+        p.fx = true;
+        p.life = 0;
+        break;
+      }
+      if (p.life <= 0) continue;
+    }
+    if (G.phase === 'playing' && !(p.safe > 0) && Math.hypot(p.x - s.x, p.y - s.y) < sr + 0.004 * SH().size * (p.sc ?? 1)) {
       p.life = 0;
       p.fx = true;
       impactFx(p.x, p.y, p.vx, p.vy, 'spike', true);
@@ -363,20 +481,39 @@ function shrapnelFx(s) {
 // ENERGÍA: descarga eléctrica. Con pulso o embestida recarga a la nave; si no, arcos a
 // las dos piezas más cercanas, que salen lanzadas.
 function energyFx(s) {
+  const sat = G.sat;
   if (s.by === 'pulse' || s.by === 'ram') {
-    G.sat.energy = Math.min(1, (G.sat.energy ?? 0) + 0.35);
-    ARCS.push({ pts: zig(s.x, s.y, G.sat.x, G.sat.y), t: 0, c: '#67e8f9' });
-    ring(G.sat.x, G.sat.y, '#67e8f9', 0.01, 0.12, 0.4, 0.005);
+    // lo rompiste tú: el rayo es una RECARGA para la nave (no un ataque)
+    ARCS.push({ pts: zig(s.x, s.y, sat.x, sat.y), t: 0, c: '#67e8f9' });
+    ring(sat.x, sat.y, '#67e8f9', 0.01, 0.12, 0.4, 0.005);
+    ring(sat.x, sat.y, '#ecfeff', 0.01, 0.2, 0.3, 0.003);
+    burst(sat.x, sat.y, '#a5f3fc', G.touch ? 6 : 10, 0.14, 0.005, 0.4);
+    if ((sat.energy ?? 0) >= 0.95) {
+      // con la energía ya llena no se pierde: se convierte en puntos
+      const pts = ENERGY_PTS * Math.max(1, G.wave?.n ?? 1);
+      G.score += pts;
+      popup(sat.x, sat.y - 0.06, `+${pts.toLocaleString()}`, '#67e8f9', 17);
+    } else {
+      sat.energy = Math.min(1, (sat.energy ?? 0) + 0.35);
+      popup(sat.x, sat.y - 0.06, t('hz.energy'), '#67e8f9', 15);
+    }
+    if (G.phase === 'playing') barCharge();
     emit('hz', { k: 'energy', x: s.x, gain: true });
   } else {
-    const near = G.debris.filter((o) => o !== s.live && !o.dead && o.state === 'orbit').sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
+    // lo rompió otra cosa: descarga sobre las 2 piezas más cercanas, que salen lanzadas
+    const near = G.debris.filter((o) => o !== s.live && !o.dead && o.state === 'orbit' && o.type.id !== 'hulk').sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
     const id = newChain(G);
+    let hit = 0;
     for (const o of near) {
       if (Math.hypot(o.x - s.x, o.y - s.y) > 0.45) continue;
       ARCS.push({ pts: zig(s.x, s.y, o.x, o.y), t: 0, c: '#a5f3fc' });
-      radialImpulse(o, s.x, s.y, 0.6, 0.35);
+      radialImpulse(o, s.x, s.y, 0.6, 0.55);
       launch(o, id, 'arc');
+      burst(o.x, o.y, '#ecfeff', G.touch ? 4 : 7, 0.18, 0.005, 0.35);
+      ring(o.x, o.y, '#a5f3fc', 0.005, 0.12, 0.25, 0.004);
+      hit++;
     }
+    if (hit) popup(s.x, s.y - 0.05, t('hz.discharge'), '#a5f3fc', 15);
     emit('hz', { k: 'energy', x: s.x, gain: false });
   }
   burst(s.x, s.y, '#ecfeff', 1, 0.001, s.r * 2.6, 0.14);
@@ -728,6 +865,7 @@ function updateMeteorFx(dt) {
     p.vx *= f;
     p.vy *= f;
     p.rot += p.vr * dt;
+    if (p.safe > 0) p.safe -= dt;
     // brasas que caen detrás de la lava mientras vuela (menos en celular: la estela horneada
     // ya lleva las suyas)
     if (p.k === 'lava' && Math.random() < dt * (G.touch ? 6 : 12) * Math.min(1, Math.hypot(p.vx, p.vy) * 8 + 0.3)) {
@@ -735,7 +873,7 @@ function updateMeteorFx(dt) {
     }
     // contra la nave: perdigones, cristales y lava hacen daño; los lóbulos del binario la
     // empujan (una vez cada uno). Margen de tolerancia en táctil (TH().hit)
-    if (p.t > 0.08 && G.phase === 'playing' && !p.shipHit) {
+    if (p.t > 0.08 && G.phase === 'playing' && !p.shipHit && !(p.safe > 0)) {
       const sat = G.sat;
       const sr = B.sat.r * G.ES * 0.8 * TH().hit;
       const dx = sat.x - p.x;
@@ -867,7 +1005,7 @@ function drawMeteorFx2(ctx, rt, lw) {
       // halo de peligro ceñido (antes se fundían en una mancha cuando iban juntos)
       const g = pr * (hot ? 2.1 : 1.6);
       ctx.globalAlpha = fade * (hot ? 0.85 : G.touch ? 0.6 : 0.45);
-      ctx.drawImage(glowDot(HALO_COL[p.k]), p.x - g, p.y - g, g * 2, g * 2);
+      ctx.drawImage(glowDot(p.safe > 0 ? DEFL_COL : HALO_COL[p.k]), p.x - g, p.y - g, g * 2, g * 2); // cian: desviado, ya no daña
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
@@ -928,7 +1066,7 @@ const TOX_SP = {
   t_canister: { col: '#e2e8f0', shake: 2 },
   t_drum: { col: '#a3e635', swell: 0.12 },
   t_nano: { col: '#bef264' },
-  t_coolant: { col: '#99f6e4' },
+  t_coolant: { col: '#bae6fd' },
   t_sludge: { col: '#84cc16', swell: 0.14 },
   t_rtg: { col: '#f59e0b' },
   t_rod: { col: '#38bdf8' },
@@ -1007,7 +1145,18 @@ function toxicRelease(s) {
       break;
     case 't_coolant':
       // niebla criogénica: congela (frena) la nave que la atraviese
-      ZONES.push({ k: 'cryo', x: s.x, y: s.y, vx: Math.cos(base) * 0.025, vy: Math.sin(base) * 0.025, r: 0.02, R: 0.1, t: 0, life: 2.6, arm: 0.1, col: '#99f6e4' });
+      ZONES.push({ k: 'cryo', x: s.x, y: s.y, vx: Math.cos(base) * 0.025, vy: Math.sin(base) * 0.025, r: 0.02, R: 0.1, t: 0, life: 2.6, arm: 0.1, col: '#bae6fd' });
+      // estallido de hielo: destello blanco azulado, cristales disparados y anillo de escarcha
+      burst(s.x, s.y, '#f0f9ff', 1, 0.001, s.r * 3, 0.18);
+      burst(s.x, s.y, '#bae6fd', G.touch ? 8 : 14, 0.28, 0.005, 0.55);
+      for (let i = 0, n = G.touch ? 6 : 10; i < n; i++) {
+        const a = (i / n) * TAU + rand(-0.2, 0.2);
+        const v = rand(0.18, 0.32);
+        shard(s.x, s.y, Math.cos(a) * v, Math.sin(a) * v, 0.006, i % 2 ? '#e0f2fe' : '#7dd3fc', 'sliver', 0.55, true);
+      }
+      ring(s.x, s.y, '#e0f2fe', 0.01, 0.1 / 0.3, 0.3, 0.006);
+      ring(s.x, s.y, '#7dd3fc', 0.01, 0.1 / 0.5, 0.5, 0.003);
+      emit('hzShake', 0.08);
       break;
     case 't_sludge':
       // goterones de lodo pesado: lentos, grandes y duran más
@@ -1031,6 +1180,9 @@ function toxicRelease(s) {
       // campo radiactivo: drena la energía del pulso y, si te quedas dentro, quita vida
       ZONES.push({ k: 'field', x: s.x, y: s.y, vx: Math.cos(base) * 0.015, vy: Math.sin(base) * 0.015, r: 0.02, R: 0.085, t: 0, life: 3.2, arm: 0.2, expo: 0, hit: false, col: '#38bdf8' });
       burst(s.x, s.y, '#e0f2fe', 1, 0.001, 0.06, 0.2);
+      // onda que marca hasta dónde llega el campo
+      ring(s.x, s.y, '#38bdf8', 0.01, 0.085 / 0.35, 0.35, 0.006);
+      ring(s.x, s.y, '#bae6fd', 0.01, 0.085 / 0.6, 0.6, 0.003);
       break;
   }
 }
@@ -1040,6 +1192,7 @@ function updateToxic(dt) {
   const sr = B.sat.r * G.ES * 0.7 * TH().hit;
   const live = G.phase === 'playing';
   if (sat.frz > 0) sat.frz -= dt;
+  let inField = false; // la nave dentro de un campo radiactivo (barra de energía parpadeando)
   // topes: una cadena de reacciones no llena la pantalla de peligros (ni hunde el rendimiento)
   if (ZONES.length > CAP.zones) ZONES.splice(0, ZONES.length - CAP.zones);
   if (GLOBS.length > CAP.globs) GLOBS.splice(0, GLOBS.length - CAP.globs);
@@ -1079,11 +1232,21 @@ function updateToxic(dt) {
       burst(sat.x, sat.y, '#d9e29a', 8, 0.15, 0.006, 0.5);
       damage(G, sat.x, sat.y);
     } else if (z.k === 'cryo') {
-      if (!(sat.frz > 0)) emit('hz', { k: 'freeze', x: sat.x });
+      if (!(sat.frz > 0)) {
+        emit('hz', { k: 'freeze', x: sat.x });
+        popup(sat.x, sat.y - 0.06, t('hz.frozen'), '#bae6fd', 15);
+        burst(sat.x, sat.y, '#e0f2fe', G.touch ? 6 : 10, 0.16, 0.005, 0.45);
+      }
       sat.frz = Math.max(sat.frz || 0, 1.4);
     } else if (z.k === 'field') {
       sat.energy = Math.max(0, sat.energy - 0.45 * dt);
+      if (!z.warned) {
+        z.warned = true;
+        popup(sat.x, sat.y - 0.06, t('hz.radiation'), '#7dd3fc', 15);
+      }
+      inField = true;
       z.expo += dt;
+      sat.radK = Math.max(sat.radK || 0, Math.min(1, z.expo / 0.9));
       if (z.expo > 0.9 && !z.hit) {
         z.hit = true;
         damage(G, sat.x, sat.y);
@@ -1091,6 +1254,8 @@ function updateToxic(dt) {
     }
   }
   if (ZONES.length) for (let i = ZONES.length - 1; i >= 0; i--) if (ZONES[i].t >= ZONES[i].life) ZONES.splice(i, 1);
+  if (!inField && sat.radK > 0) sat.radK = Math.max(0, sat.radK - dt * 1.5);
+  barDrain(inField && live);
   for (const p of GLOBS) {
     p.t += dt;
     if (p.drag) {
@@ -1100,7 +1265,8 @@ function updateToxic(dt) {
     }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (live && p.t > 0.12 && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r * Math.max(1, G.ES) * 0.85) {
+    if (p.safe > 0) p.safe -= dt;
+    if (live && p.t > 0.12 && !(p.safe > 0) && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r * Math.max(1, G.ES) * 0.85) {
       p.life = 0;
       p.fx = true;
       damage(G, sat.x, sat.y);
@@ -1238,7 +1404,8 @@ function drawToxicHazards(ctx, rt, lw) {
       continue;
     }
     if (z.k === 'spore' || z.k === 'cryo') {
-      const col = z.k === 'spore' ? '#7d8f2a' : '#5fb8a8';
+      const cryo = z.k === 'cryo';
+      const col = cryo ? '#7dd3fc' : '#7d8f2a'; // niebla escarchada azul hielo (no verde)
       for (let i = 0; i < 3; i++) {
         const a = rt * (z.k === 'spore' ? 0.6 : -0.4) + i * 2.09;
         const d = r * 0.4;
@@ -1248,7 +1415,7 @@ function drawToxicHazards(ctx, rt, lw) {
       }
       // motas: esporas que flotan o cristales de hielo que destellan
       ctx.fillStyle = z.k === 'spore' ? '#e6ef9f' : '#f0fdfa';
-      motes(ctx, 12, (i) => {
+      motes(ctx, cryo && G.touch ? 9 : 12, (i) => {
         const a = i * 2.4 + rt * (z.k === 'spore' ? 0.9 : 0.3);
         const d = r * (0.2 + 0.75 * ((i * 0.37) % 1));
         const q = lw * (z.k === 'spore' ? 1.6 : 1.2);
@@ -1256,14 +1423,27 @@ function drawToxicHazards(ctx, rt, lw) {
       });
       // borde de aviso (cuando ya es peligroso)
       if (z.t > z.arm) {
-        ctx.strokeStyle = z.k === 'spore' ? '#c4cf6a' : '#a5f3fc';
-        ctx.globalAlpha = fade * 0.35;
+        ctx.strokeStyle = z.k === 'spore' ? '#c4cf6a' : '#e0f2fe';
+        ctx.globalAlpha = fade * (cryo ? 0.55 : 0.35);
         ctx.lineWidth = lw * 1.2;
         ctx.setLineDash([lw * 5, lw * 4]);
         ctx.beginPath();
         ctx.arc(z.x, z.y, r, rt * 0.4, rt * 0.4 + TAU);
         ctx.stroke();
         ctx.setLineDash([]);
+        if (cryo) {
+          // borde de escarcha: púas de hielo hacia dentro (un solo trazo)
+          ctx.globalAlpha = fade * 0.7;
+          ctx.lineWidth = lw * 1.1;
+          ctx.beginPath();
+          for (let i = 0, n = G.touch ? 8 : 12; i < n; i++) {
+            const a = (i / n) * TAU - rt * 0.15;
+            const l = r * (i % 2 ? 0.14 : 0.22);
+            ctx.moveTo(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r);
+            ctx.lineTo(z.x + Math.cos(a) * (r - l), z.y + Math.sin(a) * (r - l));
+          }
+          ctx.stroke();
+        }
       }
     } else if (z.k === 'field') {
       // campo radiactivo: disco azul que late y tres aspas del trébol girando
@@ -1302,7 +1482,7 @@ function drawToxicHazards(ctx, rt, lw) {
     ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
     const g = gr * 1.9;
     ctx.globalAlpha = fade * (acid ? 0.6 : 0.4);
-    ctx.drawImage(glowDot(acid ? '#a3e635' : '#65a30d'), p.x - g, p.y - g, g * 2, g * 2);
+    ctx.drawImage(glowDot(p.safe > 0 ? DEFL_COL : acid ? '#a3e635' : '#65a30d'), p.x - g, p.y - g, g * 2, g * 2);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
     if (acid) {
@@ -1332,6 +1512,34 @@ function drawToxicHazards(ctx, rt, lw) {
       ctx.moveTo(sat.x + Math.cos(a) * R * 0.85, sat.y + Math.sin(a) * R * 0.85);
       ctx.lineTo(sat.x + Math.cos(a) * R * 1.2, sat.y + Math.sin(a) * R * 1.2);
     }
+    ctx.stroke();
+    // costra de hielo: hexágono quebrado alrededor de la nave
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = lw * 1.6;
+    ctx.globalAlpha = k * 0.7;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a0 = (i / 6) * TAU + 0.26;
+      const a1 = a0 + TAU / 6 - 0.2;
+      ctx.moveTo(sat.x + Math.cos(a0) * R * 0.95, sat.y + Math.sin(a0) * R * 0.95);
+      ctx.lineTo(sat.x + Math.cos(a1) * R * 0.95, sat.y + Math.sin(a1) * R * 0.95);
+    }
+    ctx.stroke();
+  }
+  // radiación: arco que se llena alrededor de la nave mientras está dentro del campo
+  // (lleno = pierde una vida): se ve cuánto queda para salir
+  if (sat.radK > 0 && G.phase === 'playing') {
+    const R = B.sat.r * G.ES * 1.5;
+    const k = sat.radK;
+    ctx.strokeStyle = k > 0.7 ? '#f43f5e' : '#38bdf8';
+    ctx.lineWidth = lw * 2.4;
+    ctx.globalAlpha = 0.25;
+    ctx.beginPath();
+    ctx.arc(sat.x, sat.y, R, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 0.95;
+    ctx.beginPath();
+    ctx.arc(sat.x, sat.y, R, -Math.PI / 2, -Math.PI / 2 + k * TAU);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -1411,11 +1619,12 @@ export function drawHazardFx(ctx, rt, lw) {
     const ang = Math.atan2(p.vy, p.vx);
     const sz = 0.0042 * sv * (p.sc ?? 1); // al tamaño de su meteoro
     ctx.globalAlpha = f * 0.8;
-    placeImg(ctx, M, projTrail('#fb923c'), p.x, p.y, ang, sz * 3 + Math.hypot(p.vx, p.vy) * 0.2, sz * 1.1, -0.97, -0.5, 1, 1);
+    const sc = p.safe > 0 ? DEFL_COL : '#fb923c'; // cian: desviada por el pulso
+    placeImg(ctx, M, projTrail(sc), p.x, p.y, ang, sz * 3 + Math.hypot(p.vx, p.vy) * 0.2, sz * 1.1, -0.97, -0.5, 1, 1);
     ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
     const g = 0.006 * sv;
     ctx.globalAlpha = f * 0.75;
-    ctx.drawImage(glowDot('#fb923c'), p.x - g, p.y - g, g * 2, g * 2);
+    ctx.drawImage(glowDot(sc), p.x - g, p.y - g, g * 2, g * 2);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = f;
     placeImg(ctx, M, projBody('spike', 0), p.x, p.y, ang, sz, sz, -BODY_R, -BODY_R, BODY_R * 2, BODY_R * 2);

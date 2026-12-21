@@ -774,3 +774,65 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
 /* el punto va aparte, a la izquierda, para que el texto quede centrado en toda la caja */
 .is-touch .coach { padding: 9px 28px; }
 .is-touch .coach__dot { position: absolute; left: 11px; top: 50%; margin-top: -4.5px; }
+
+/* ---------- RESCATE: seguir con 1 vida viendo un anuncio (game/revive.js) ----------
+   Tarjeta sobre la partida congelada. Una sola animación continua: el arco de la cuenta
+   atrás (6 s, una pasada). Sin desenfoque en celular. */
+.revive {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto;
+  padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab));
+  pointer-events: auto; background: radial-gradient(ellipse at center, rgba(40, 4, 12, .45), rgba(3, 5, 14, .86));
+  animation: fade-in .25s var(--ease) both;
+}
+body:not(.is-touch) .revive { backdrop-filter: blur(4px); }
+.revive.is-out { animation: rv-out .24s ease-in both; }
+@keyframes rv-out { to { opacity: 0; } }
+.revive__card {
+  width: min(100%, 380px); display: grid; gap: 10px; justify-items: center; text-align: center;
+  padding: 18px 20px 14px; border-radius: var(--r-lg);
+  border: 1px solid rgba(244, 63, 94, .45);
+  background: linear-gradient(180deg, rgba(30, 10, 26, .96), rgba(6, 10, 28, .97));
+  box-shadow: var(--shadow), 0 0 70px -22px rgba(244, 63, 94, .7);
+  animation: rv-in .4s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+@keyframes rv-in { from { opacity: 0; transform: scale(.9) translateY(10px); } }
+.revive__pill { color: #fda4af; }
+/* cuenta atrás */
+.revive__clock { position: relative; width: 74px; height: 74px; display: grid; place-items: center; }
+.revive__clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 4; }
+.revive__track { stroke: rgba(244, 63, 94, .18); }
+.revive__arc {
+  stroke: #f43f5e; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 4px rgba(244, 63, 94, .8));
+  animation: rv-clock var(--rv-t, 6s) linear both;
+}
+@keyframes rv-clock { to { stroke-dashoffset: 176; } }
+.revive__clock b { font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 0 12px rgba(244, 63, 94, .8); }
+.revive.is-wait .revive__arc { animation-play-state: paused; }
+.revive__title { margin: 0; font: 800 clamp(21px, 5.6vw, 26px)/1.1 var(--font-ui); color: #fff; text-wrap: balance; }
+.revive__lead { margin: 0; max-width: 32ch; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
+.revive__stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.revive__stats span { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 6, 23, .45); }
+.revive__stats small { font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); }
+.revive__stats b { font-size: 18px; color: #fff; font-variant-numeric: tabular-nums; }
+.revive__goal { margin: 0; font-size: 13px; font-weight: 600; color: var(--warn); text-wrap: balance; }
+.revive__ok, .revive__no { width: 100%; }
+.revive__no { --h: 42px; margin-top: -2px; }
+.revive.is-wait .revive__ok { opacity: .7; }
+.revive__note { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); text-wrap: balance; }
+.revive__note.is-bad { color: var(--danger); }
+@media (max-height: 560px) and (orientation: landscape) {
+  .revive__lead, .revive__note { display: none; }
+  .revive__card { gap: 7px; padding: 12px 16px 10px; }
+  .revive__clock { width: 56px; height: 56px; }
+  .revive__ok { --h: 46px; }
+}
+@media (prefers-reduced-motion: reduce) { .revive, .revive__card { animation-duration: .01s; } }
+
+/* ---------- Barra de energía: recarga del meteoro de energía y drenaje por radiación ----------
+   (game/hazardfx.js) Solo opacidad y un color: sin coste de composición. */
+.energy__bar.is-charge i { background: linear-gradient(90deg, #22d3ee, #ecfeff); animation: en-charge .8s ease-out both; }
+@keyframes en-charge { 0% { opacity: .4; } 25% { opacity: 1; } 50% { opacity: .55; } 100% { opacity: 1; } }
+.energy__bar.is-drain i { background: linear-gradient(90deg, #0ea5e9, #38bdf8); animation: en-drain .32s steps(2) infinite; }
+@keyframes en-drain { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .energy__bar.is-charge i, .energy__bar.is-drain i { animation: none; } }
