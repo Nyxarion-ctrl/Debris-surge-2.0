@@ -16,8 +16,8 @@ import { SKINS, getSkin, isUnlocked } from '../config/skins.js';
 import { ACHIEVEMENTS } from '../config/achievements.js';
 import { lifeIcon } from './lifeIcons.js';
 
-const MAX = 16;
-const MIN = 3;
+export const MAX = 16;
+export const MIN = 3;
 
 // Indicativo por defecto: PILOT-#### (estable una vez creado)
 export function ensurePilot(save) {

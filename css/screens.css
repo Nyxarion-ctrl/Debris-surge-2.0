@@ -1596,3 +1596,111 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 /* Clip del mejor momento */
 .btn--clip { border-color: rgba(244, 114, 182, .55); color: #fbcfe8; }
 .btn--clip:hover:not(:disabled) { border-color: #f472b6; box-shadow: inset 0 0 0 1px #f472b6, 0 10px 28px -12px rgba(244, 114, 182, .5); }
+
+/* =========================================================================
+   REGISTRO DE PILOTO — credencial de O.R.B.I.T. tras la primera partida (ui/register.js)
+   Encima del informe, una sola vez. Animaciones de una pasada (entrada, brillo de la
+   credencial, sello); nada en bucle. Desenfoque del fondo solo en PC.
+   ========================================================================= */
+.reg {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto;
+  padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab));
+  background: rgba(3, 5, 14, .76); animation: fade-in .3s var(--ease) both;
+}
+body:not(.is-touch) .reg { backdrop-filter: blur(6px); background: rgba(3, 5, 14, .62); }
+.reg.is-out { animation: reg-out .26s ease-in both; }
+@keyframes reg-out { to { opacity: 0; } }
+.reg__card {
+  width: min(100%, 440px); display: grid; gap: 12px; justify-items: center; text-align: center;
+  padding: 20px 20px 14px; border-radius: var(--r-lg); border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, var(--surface-2), rgba(6, 10, 28, .97));
+  box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--rc) 16%, transparent), 0 0 70px -24px color-mix(in srgb, var(--rc) 70%, transparent);
+  animation: rise-in .45s var(--ease) both;
+}
+.reg__pill { color: var(--accent); }
+.reg__title { margin: 0; font: 700 clamp(22px, 5.8vw, 28px)/1.1 var(--font-ui); color: #fff; text-wrap: balance; }
+.reg__lead { margin: 0; max-width: 36ch; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
+
+/* credencial */
+.reg__id {
+  position: relative; width: 100%; display: grid; gap: 10px; padding: 12px 14px 11px; overflow: hidden;
+  border-radius: 16px; text-align: left; border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--rc) 18%, transparent), transparent 60%),
+    repeating-linear-gradient(135deg, rgba(148, 163, 184, .045) 0 2px, transparent 2px 9px),
+    rgba(2, 6, 23, .72);
+  transition: border-color .3s;
+}
+.reg__id::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .15) 50%, transparent 65%);
+  transform: translateX(-110%); animation: reg-sheen 1.3s .55s var(--ease) both;
+}
+@keyframes reg-sheen { to { transform: translateX(110%); } }
+.reg__top, .reg__foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3);
+}
+.reg__top span:last-child { letter-spacing: .12em; color: color-mix(in srgb, var(--rc) 70%, #fff); }
+.reg__body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.reg__badge { display: grid; justify-items: center; gap: 4px; }
+.reg__badge .insig { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rc) 45%, transparent)); }
+.reg__badge small { max-width: 76px; font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); text-align: center; }
+.reg__field { display: grid; gap: 5px; min-width: 0; }
+.reg__lbl { font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-3); }
+.reg__input {
+  width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 11px;
+  font-size: 17px; font-weight: 700; letter-spacing: .08em; color: #fff; outline: none;
+  border: 1px solid color-mix(in srgb, var(--rc) 60%, transparent); background: rgba(2, 6, 23, .82);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rc) 14%, transparent); transition: border-color .2s, box-shadow .2s;
+}
+.reg__input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(34, 211, 238, .22); }
+.reg__input[readonly] { border-color: rgba(52, 211, 153, .7); box-shadow: 0 0 0 3px rgba(52, 211, 153, .16); }
+.reg__hint { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.reg__card.is-bad .reg__input { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(244, 63, 94, .18); }
+.reg__card.is-bad .reg__hint { color: var(--danger); }
+.reg__code {
+  flex: none; width: 92px; height: 13px; opacity: .5;
+  background: repeating-linear-gradient(90deg, var(--ink-2) 0 1px, transparent 1px 3px, var(--ink-2) 3px 5px, transparent 5px 6px, var(--ink-2) 6px 7px, transparent 7px 10px);
+}
+/* sello al registrar */
+.reg__stamp {
+  position: absolute; right: 12px; bottom: 7px; padding: 4px 10px; pointer-events: none; opacity: 0;
+  border: 2px solid var(--ok); border-radius: 8px; background: rgba(2, 6, 23, .6);
+  color: var(--ok); font-size: 13px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(52, 211, 153, .6); box-shadow: inset 0 0 12px rgba(52, 211, 153, .25);
+  transform: rotate(-8deg) scale(1.8);
+}
+.reg.is-done .reg__id { border-color: rgba(52, 211, 153, .6); }
+.reg.is-done .reg__code { opacity: 0; transition: opacity .2s; }
+.reg.is-done .reg__stamp { animation: reg-stamp .42s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes reg-stamp {
+  from { opacity: 0; transform: rotate(-8deg) scale(1.8); }
+  to { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+/* próximo objetivo */
+.reg__next {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left;
+  border-radius: 14px; border: 1px solid rgba(251, 191, 36, .35); background: rgba(251, 191, 36, .06);
+}
+.reg__next svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--warn); stroke-width: 1.6; }
+.reg__next span { display: block; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--warn); }
+.reg__next b { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; line-height: 1.3; color: #fff; }
+.reg__ok, .reg__skip { width: 100%; }
+.reg__skip { --h: 42px; margin-top: -4px; }
+.reg__later { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); text-wrap: balance; }
+@media (max-width: 380px) {
+  .reg__card { gap: 10px; padding: 16px 14px 12px; }
+  .reg__body { gap: 10px; }
+  .reg__badge .insig { width: 52px; height: 52px; }
+  .reg__top span:first-child { letter-spacing: .12em; }
+  .reg__code { width: 60px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .reg__lead, .reg__later { display: none; }
+  .reg__card { gap: 8px; padding: 12px 16px 10px; }
+  .reg__ok { --h: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reg, .reg__card, .reg__id::after, .reg.is-done .reg__stamp { animation-duration: .01s !important; }
+}

@@ -9,6 +9,7 @@ import { medal } from './achIcons.js';
 import { createHowto } from './howto.js';
 import { createMissions, pilotCard, insignia } from './missions.js';
 import { createProfile, menuPilot, touchStreak } from './profile.js';
+import { createRegister } from './register.js';
 import { createRanking } from './ranking.js';
 import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
@@ -56,6 +57,7 @@ export function createScreens(cb, G) {
   touchStreak(cb.getSave());
   const pilotChip = () => menuPilot($('[data-menu-pilot]'), cb.getSave(), insignia);
   const profile = createProfile(screens.profile, cb.getSave, { pilotCard, onName: pilotChip });
+  const register = createRegister(screens.over, cb.getSave, pilotChip); // credencial tras la 1.ª partida
   pilotChip();
   let wipeArmed = 0;
   let current = null;
@@ -428,6 +430,7 @@ export function createScreens(cb, G) {
     tr.hidden = !r.trial;
     if (r.trial) tr.textContent = t('over.trialEnd', { name: r.trial });
     show('over');
+    register.maybe();
   }
 
   return {
