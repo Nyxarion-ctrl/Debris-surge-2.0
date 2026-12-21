@@ -74,6 +74,7 @@ export function initAudio(sound, music) {
   on('surgeReady', () => SFX.surgeReady());
   on('clean', () => SFX.clean());
   on('overload', () => SFX.overload());
+  on('kesslerBeep', (e) => SFX.kessler(e.k));
   on('milestone', (e) => {
     SFX.milestone(e.tier);
     if (e.tier >= 1) {

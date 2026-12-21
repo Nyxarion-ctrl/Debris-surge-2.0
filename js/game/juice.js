@@ -52,7 +52,7 @@ export function initJuice(reduced = false) {
   });
   on('pulse', (e) => { add(e.hits ? 0.14 : 0.06); J.kick = Math.max(J.kick, 0.008); });
   on('ability', (e) => { add(0.32); flash(0.38, e.color); J.kick = 0.03; });
-  on('overload', () => { add(0.75); flash(0.4, '#f43f5e'); });
+  on('overload', () => { add(0.85); flash(0.5, '#f43f5e'); J.slow = Math.max(J.slow, 0.7); J.kick = 0.04; }); // colapso de Kessler
   on('clean', () => flash(0.22, '#22d3ee'));
   on('hzShake', (k) => add(k));
   on('milestone', (e) => { add(0.1 + e.tier * 0.06); J.kick = Math.max(J.kick, 0.008 + e.tier * 0.006); });

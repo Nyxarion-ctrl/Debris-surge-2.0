@@ -176,6 +176,7 @@ export function createHud(root, G) {
   });
   on('gameover', () => hideBanner());
   on('clean', (e) => toast(`${t('toast.clean')}  +${e.pts.toLocaleString()}`, 'ok'));
+  // el colapso de Kessler tiene su propio rótulo grande (game/kessler.js): aquí solo el detalle
   on('overload', () => toast(t('toast.overload'), 'danger'));
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
   on('planetShield', () => toast(t('toast.pshield'), 'ok'));

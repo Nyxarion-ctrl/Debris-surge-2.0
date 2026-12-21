@@ -403,6 +403,13 @@ export const SFX = {
     voice(WET, t, { wave: 'sawtooth', f: 300, f2: 40, pt: 1, flt: ['lowpass', 2000, 200, 1], d: 1.1, vol: 0.12, drive: 3 });
     rumble(t, 1, 0.3, 0);
   },
+  // Alarma de riesgo Kessler: pitido doble que sube de tono al acercarse al colapso
+  kessler(k = 0) {
+    if (!ok() || !gate('kessler', 0.2)) return;
+    const t = now();
+    blip(t, 81 + k * 6, 0.07, 0.045, 'square');
+    blip(t + 0.09, 76 + k * 6, 0.07, 0.04, 'square');
+  },
   milestone(tier) {
     if (!ok()) return;
     const t = now();

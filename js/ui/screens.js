@@ -352,7 +352,7 @@ export function createScreens(cb, G) {
   function showOver(r) {
     const o = screens.over;
     const f = (k, v) => { o.querySelector(`[data-over="${k}"]`).textContent = v; };
-    f('title', t(r.timed ? 'over.titleTime' : r.noPulses ? 'over.titleChain' : 'over.title'));
+    f('title', t(r.timed ? 'over.titleTime' : r.noPulses ? 'over.titleChain' : r.kessler ? 'over.titleKessler' : 'over.title'));
     f('score', r.score.toLocaleString());
     f('best', r.best.toLocaleString());
     f('wave', r.wave);

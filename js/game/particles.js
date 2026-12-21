@@ -582,5 +582,10 @@ export function initParticles() {
     ring(0, 0, '#60a5fa', (G.planetR ?? 0.08) * 1.2, 0.25, 0.6, 0.008);
   });
   on('clean', () => ring(0, 0, '#22d3ee', 0.08, 1.4, 1, 0.012));
-  on('overload', () => ring(0, 0, '#f43f5e', 0.08, 1.2, 0.9, 0.016));
+  on('overload', () => {
+    // colapso de Kessler: tres ondas desde el planeta (roja, naranja y blanca)
+    ring(0, 0, '#f43f5e', 0.08, 1.2, 0.9, 0.016);
+    ring(0, 0, '#fb923c', 0.06, 0.85, 1.1, 0.01);
+    ring(0, 0, '#ffffff', 0.05, 1.6, 0.6, 0.006);
+  });
 }

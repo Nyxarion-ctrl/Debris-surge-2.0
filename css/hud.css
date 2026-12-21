@@ -694,3 +694,40 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
 @keyframes coach-in { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes coach-dot { to { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .chainpop.is-on, .coach.is-on, .coach__dot { animation-duration: .01s; } }
+
+/* ---------- Efecto Kessler: riesgo (≥80 %) y colapso (100 %) ---------- */
+/* velo rojo en los bordes (solo opacidad: barato) */
+.kessler-veil {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(244, 63, 94, .32) 100%);
+  transition: opacity .6s;
+}
+.hud[data-kessler='risk'] .kessler-veil { opacity: .55; animation: k-breathe 1.4s ease-in-out infinite alternate; }
+.hud[data-kessler='crit'] .kessler-veil { opacity: 1; animation: k-breathe .5s ease-in-out infinite alternate; }
+@keyframes k-breathe { from { opacity: .45; } to { opacity: 1; } }
+.kessler-tag {
+  position: absolute; top: 18%; left: 50%; transform: translateX(-50%); pointer-events: none; opacity: 0;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(244, 63, 94, .6); background: rgba(40, 4, 12, .7);
+  color: #fda4af; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; transition: opacity .3s;
+}
+.hud[data-kessler='risk'] .kessler-tag, .hud[data-kessler='crit'] .kessler-tag { opacity: 1; }
+.hud[data-kessler='crit'] .kessler-tag { animation: blink .5s steps(2) infinite; }
+.kessler {
+  position: absolute; top: 42%; left: 50%; display: grid; justify-items: center; gap: 6px; pointer-events: none; opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.kessler b {
+  font: 800 clamp(22px, 7.2vw, 60px)/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap; text-align: center;
+  text-shadow: 0 0 24px #f43f5e, 0 0 4px #f43f5e;
+}
+.kessler span { font-size: clamp(9px, 2.6vw, 12px); letter-spacing: .22em; text-transform: uppercase; color: #fecdd3; white-space: nowrap; text-align: center; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.kessler.is-on { animation: k-pop 2.2s var(--ease) both; }
+@keyframes k-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+  10% { opacity: 1; transform: translate(-50%, -50%) scale(.95); }
+  18% { transform: translate(-50%, -50%) scale(1.03); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -54%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .kessler.is-on, .hud .kessler-veil, .kessler-tag { animation-duration: .01s !important; } }
