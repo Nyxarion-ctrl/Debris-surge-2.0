@@ -9,7 +9,7 @@ import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
-import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_SPAR } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -832,27 +832,35 @@ const LIVE = {
       g.fillRect(-0.11, y + 0.1 - 0.2 * lvl, 0.22, 0.2 * lvl);
     });
   },
-  // Esquirlas que orbitan el prisma y el núcleo de luz que late con destellos de colores
+  // Entidad viva: el corazón del prisma late, las esquirlas «respiran» luz a su propio
+  // ritmo, la luz corre por los hilos hacia ellas y sube desde la raíz hasta la punta.
+  // Todo con imágenes ya hechas (sin trazos), y las esquirlas que la orbitan
   aurora(g, c, t) {
     g.globalCompositeOperation = 'lighter';
     // corazón del prisma: late contenido para no tapar las facetas
     g.globalAlpha = 0.35 + 0.2 * Math.sin(t * 3);
     g.drawImage(glowDot('#ffffff'), -0.3, -0.35, 0.6, 0.6);
-    // la luz nace en la cuna, sube por los largueros a los cristales laterales y por el
-    // prisma hasta su punta (3 imágenes, sin trazos)
+    // respiración de las esquirlas laterales (desfasadas entre sí)
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1;
+      g.globalAlpha = 0.22 + 0.2 * Math.sin(t * 1.6 + i * 2.1);
+      g.drawImage(glowDot(i ? c.b : c.a), sx * 1.05 - 0.36, 0.15 - 0.5, 0.72, 1.0);
+    }
+    // la luz viaja por el hilo superior desde el prisma hasta cada esquirla
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1;
       const p = (t * 0.7 + i * 0.5) % 1;
       const q = 1 - p;
-      const [x0, y0, cx, cy, x1, y1] = AURORA_SPAR[0];
+      const [x0, y0, cx, cy, x1, y1] = AURORA_LINK[0];
       const x = sx * (q * q * x0 + 2 * q * p * cx + p * p * x1);
       const y = q * q * y0 + 2 * q * p * cy + p * p * y1;
       g.globalAlpha = 0.9 * Math.sin(p * Math.PI);
       g.drawImage(glowDot(i ? c.b : c.a), x - 0.12, y - 0.12, 0.24, 0.24);
     }
+    // y sube desde la punta de la raíz hasta la punta del prisma
     const p = (t * 0.45) % 1;
     g.globalAlpha = 0.8 * Math.sin(p * Math.PI);
-    g.drawImage(glowDot('#f0fdfa'), -0.14, 0.9 - p * 2.3 - 0.14, 0.28, 0.28);
+    g.drawImage(glowDot('#f0fdfa'), -0.14, 1.5 - p * 2.9 - 0.14, 0.28, 0.28);
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 3; i++) {
@@ -1958,7 +1966,6 @@ const WOUNDS = {
   // AURORA PRISM (cristal): una faceta saltada deja ver la luz interior descompuesta en
   // arcoíris; fracturas blancas ramificadas con brillo prismático que recorre las grietas
   aurora(g, x, y, i, c, t, cr) {
-    if (i === 1) return auroraSpar(g, x, y, i, c, t, cr);
     const rnd = woundRnd(cr);
     // faceta desprendida: hueco triangular con refracción interna
     const a0 = rnd() * TAU;
@@ -2715,77 +2722,6 @@ function wardenCore(g, x, y, i, c, t, cr) {
 // GOLDEN TITAN · alas: un cañonazo de refilón abre un tajo largo en el blindaje; las
 // placas de oro se levantan en tiras, asoman las costillas de la estructura y por dentro
 // arde una línea de combustible con lenguas de fuego que bailan
-// AURORA PRISM · larguero roto: el platino partido de lado a lado, el conducto de luz cortado
-// con sus dos extremos chisporroteando y astillas de cristal alrededor. Lo fijo (corte,
-// chamuscado, astillas) se hornea; en vivo solo laten los dos extremos y salta alguna chispa.
-function auroraSpar(g, x, y, i, c, t, cr) {
-  // la herida se dibuja en su propio espacio (origen en el punto de daño, ×1,7): Q pasa las
-  // medidas del modelo a ese espacio para que el corte tenga el ancho real del larguero
-  const Q = 1 / 1.7;
-  const sx = (MODELS.aurora.dmg[i]?.[0] ?? -1) < 0 ? -1 : 1;
-  const tx = sx * 0.439; // tangente del larguero en la herida
-  const ty = -0.898;
-  const nx = ty; // normal
-  const ny = -tx;
-  const rnd = woundRnd(cr);
-  const spl = [];
-  for (let k = 0; k < 4; k++) spl.push([rnd() * TAU, 0.12 + rnd() * 0.1, rnd() * TAU]);
-  stamp(g, cr, 'auroraSpar', x, y, 0.34 * Q, (h) => {
-    h.save();
-    h.translate(x, y);
-    h.scale(Q, Q);
-    scorch(h, 0, 0, 0.24, 0.55);
-    // corte del platino: hueco dentado que atraviesa el larguero
-    const P = (n, u) => [nx * n + tx * u, ny * n + ty * u];
-    h.beginPath();
-    [[-0.11, 0.05], [-0.05, 0.02], [0, 0.06], [0.05, 0.01], [0.11, 0.05], [0.11, -0.05], [0.04, -0.03], [0, -0.06], [-0.06, -0.02], [-0.11, -0.05]].forEach(([n, u], k) => {
-      const [px, py] = P(n, u);
-      if (k) h.lineTo(px, py);
-      else h.moveTo(px, py);
-    });
-    h.closePath();
-    h.fillStyle = '#05060f';
-    h.fill();
-    h.strokeStyle = 'rgba(251,191,36,.75)'; // filo del platino fundido
-    h.lineWidth = 0.012;
-    h.stroke();
-    // extremos del conducto de luz a la vista
-    for (const k of [-1, 1]) {
-      h.beginPath();
-      h.arc(tx * 0.075 * k, ty * 0.075 * k, 0.024, 0, TAU);
-      h.fillStyle = k > 0 ? c.a : c.b;
-      h.fill();
-    }
-    // astillas de cristal alrededor
-    for (const [a, d, r] of spl) {
-      h.save();
-      h.translate(Math.cos(a) * d, Math.sin(a) * d);
-      h.rotate(r);
-      h.beginPath();
-      h.moveTo(0, -0.045);
-      h.lineTo(0.016, 0);
-      h.lineTo(0, 0.045);
-      h.lineTo(-0.016, 0);
-      h.closePath();
-      h.fillStyle = 'rgba(240,253,250,.9)';
-      h.fill();
-      h.restore();
-    }
-    h.restore();
-  });
-  // los dos extremos del conducto chisporrotean (a destiempo)
-  leakGlow(g, c.a, x + tx * 0.075 * Q, y + ty * 0.075 * Q, 0.07, t, i);
-  leakGlow(g, c.b, x - tx * 0.075 * Q, y - ty * 0.075 * Q, 0.07, t + 0.4, i + 1);
-  // chispa que salta el hueco de vez en cuando
-  const k = (t * 1.3 + i * 0.3) % 1;
-  if (k < 0.15) {
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 1 - k / 0.15;
-    g.drawImage(glowDot('#ffffff'), x - 0.04, y - 0.04, 0.08, 0.08);
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = 'source-over';
-  }
-}
 
 // QUANTUM VOID · abrazadera magnética rota: el bobinado de cobre quemado y abierto, un collar
 // partido y el cristal emisor apagado. Lo fijo se hornea; en vivo late el cobre al rojo.

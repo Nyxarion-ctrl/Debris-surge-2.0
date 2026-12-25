@@ -2074,7 +2074,7 @@ function rr2(g, x, y, w, h, r, fill) {
 }
 
 // =====================================================================================
-//  AURORA PRISM · entidad cristalina: prisma central facetado y dos esquirlas gemelas
+//  AURORA PRISM · entidad de cristal vivo: prisma central facetado y dos esquirlas gemelas
 // =====================================================================================
 function auroraShard(g, c, x, y, w, h, t) {
   const pts = [x, y - h, x + w, y - h * 0.15, x + w * 0.6, y + h * 0.75, x, y + h, x - w * 0.6, y + h * 0.75, x - w, y - h * 0.15];
@@ -2126,124 +2126,92 @@ function auroraShard(g, c, x, y, w, h, t) {
   g.lineWidth = 0.04;
   g.stroke();
   seam(g, [x, y - h, x, y + h], 'rgba(255,255,255,.35)', 0.02);
-  // Engaste de platino en la cintura del cristal, con gemas emisoras
-  const bw = w * 1.08;
+  // Cintura de luz (no hay metal: es una entidad): una arista brillante que ciñe el cristal
+  // y tres focos de luz donde se concentra su energía
+  const bw = w * 0.96;
   const by = y - h * 0.15;
-  path(g, [x - bw, by - 0.05, x + bw, by - 0.05, x + bw * 0.93, by + 0.08, x - bw * 0.93, by + 0.08]);
-  g.fillStyle = metal(g, 'steel', x - bw, by, x + bw, by);
-  g.fill();
-  g.strokeStyle = 'rgba(15,23,42,.7)';
-  g.lineWidth = 0.012;
+  g.lineCap = 'round';
+  g.strokeStyle = rgba(c.a, 0.35);
+  g.lineWidth = 0.06;
+  g.beginPath();
+  g.moveTo(x - bw, by);
+  g.lineTo(x + bw, by);
   g.stroke();
+  g.strokeStyle = 'rgba(240,253,250,.9)';
+  g.lineWidth = 0.016;
+  g.stroke();
+  g.lineCap = 'butt';
   for (let k = -1; k <= 1; k++) {
-    disc(g, x + k * bw * 0.55, by + 0.015, 0.03, k ? c.b : c.a);
-    disc(g, x + k * bw * 0.55 - 0.008, by + 0.006, 0.01, '#ffffff');
+    disc(g, x + k * bw * 0.55, by, 0.034, rgba(k ? c.b : c.a, 0.55));
+    disc(g, x + k * bw * 0.55, by, 0.014, '#ffffff');
   }
 }
-// AURORA PRISM: tres cristales unidos en una sola nave. Un engaste de platino (la cuna)
-// sostiene la base del prisma central y es el «casco»: de él salen dos largueros con conducto
-// de luz hasta el engaste de cada cristal lateral; arriba, dos tirantes tensan los laterales
-// contra la cintura del prisma. Lo vivo (luz que recorre largueros y prisma) va en
-// ship.js · LIVE.aurora; aquí todo es estático y se hornea una vez.
-export const AURORA_SPAR = [
-  [0.42, 1.0, 0.62, 0.62, 0.86, 0.1], // cuna → engaste del cristal lateral (×s en x)
-  [0.3, -0.36, 0.62, -0.44, 0.92, -0.42], // tirante: cintura del prisma → cabeza del lateral
+// AURORA PRISM: una ENTIDAD de cristal vivo, sin nada fabricado. El prisma central crece de
+// un racimo de cristales (su raíz, que acaba en una espina hacia abajo); las dos esquirlas
+// laterales flotan sueltas, unidas al prisma solo por hilos de luz. Lo vivo (la luz que
+// corre por los hilos y sube por el prisma, el latido del corazón y la respiración de las
+// esquirlas) va en ship.js · LIVE.aurora; aquí todo es estático y se hornea una vez.
+export const AURORA_LINK = [
+  [0.4, -0.24, 0.66, -0.5, 0.98, -0.22], // hilo superior: cintura del prisma → esquirla (×s en x)
+  [0.36, 0.5, 0.66, 0.66, 0.96, 0.5], // hilo inferior: base del prisma → pie de la esquirla
 ];
-function aurora(g, c) {
-  // tirantes superiores (detrás de todo)
-  g.lineCap = 'round';
-  for (const sx of [-1, 1]) {
-    const [x0, y0, cx, cy, x1, y1] = AURORA_SPAR[1];
-    g.beginPath();
-    g.moveTo(sx * x0, y0);
-    g.quadraticCurveTo(sx * cx, cy, sx * x1, y1);
-    g.strokeStyle = 'rgba(15,23,42,.8)';
-    g.lineWidth = 0.06;
-    g.stroke();
-    g.strokeStyle = metal(g, 'steel', 0, -0.5, 0, -0.3);
-    g.lineWidth = 0.035;
-    g.stroke();
-  }
-  auroraShard(g, c, -1.05, 0.15, 0.32, 0.75, 0.7);
-  auroraShard(g, c, 1.05, 0.15, 0.32, 0.75, 0.7);
-  // largueros de platino con conducto de luz, de la cuna a los cristales laterales
-  for (const sx of [-1, 1]) {
-    const [x0, y0, cx, cy, x1, y1] = AURORA_SPAR[0];
-    const sp = () => {
-      g.beginPath();
-      g.moveTo(sx * x0, y0);
-      g.quadraticCurveTo(sx * cx, cy, sx * x1, y1);
-    };
-    sp();
-    g.strokeStyle = 'rgba(15,23,42,.85)';
-    g.lineWidth = 0.16;
-    g.stroke();
-    g.strokeStyle = metal(g, 'steel', sx * 0.4, 0, sx * 0.9, 0);
-    g.lineWidth = 0.12;
-    g.stroke();
-    g.strokeStyle = '#05080a';
-    g.lineWidth = 0.045;
-    g.stroke();
-    g.strokeStyle = rgba(sx > 0 ? c.b : c.a, 0.85);
-    g.lineWidth = 0.022;
-    g.stroke();
-    // abrazaderas del larguero
-    for (const k of [0.35, 0.7]) {
-      const q = 1 - k;
-      const x = q * q * x0 + 2 * q * k * cx + k * k * x1;
-      const y = q * q * y0 + 2 * q * k * cy + k * k * y1;
-      disc(g, sx * x, y, 0.065, metal(g, 'steel', sx * x - 0.06, y, sx * x + 0.06, y));
-      disc(g, sx * x, y, 0.025, sx > 0 ? c.b : c.a);
-    }
-  }
-  g.lineCap = 'butt';
-  auroraShard(g, c, 0, -0.05, 0.62, 1.45, 1);
-  // Cuna de platino: engaste de la base del prisma (el «casco» de la nave). Cuatro garras
-  // suben abrazando el cristal; debajo, una quilla esbelta de lados cóncavos acaba en punta.
-  for (const sx of [-1, 1]) {
-    for (const [x0, y0, x1, y1] of [[0.42, 0.88, 0.5, 0.5], [0.2, 0.88, 0.24, 0.6]]) {
-      path(g, [sx * (x0 - 0.05), y0, sx * (x0 + 0.04), y0, sx * (x1 + 0.03), y1, sx * (x1 - 0.02), y1 - 0.02]);
-      g.fillStyle = metal(g, 'steel', sx * (x1 - 0.05), 0, sx * (x0 + 0.05), 0);
-      g.fill();
-      g.strokeStyle = 'rgba(15,23,42,.75)';
-      g.lineWidth = 0.012;
-      g.stroke();
-      disc(g, sx * x1, y1 + 0.02, 0.022, sx > 0 ? c.b : c.a);
-    }
-  }
-  const keel = () => {
-    g.beginPath();
-    g.moveTo(-0.46, 0.86);
-    g.lineTo(0.46, 0.86);
-    g.lineTo(0.44, 0.98);
-    g.quadraticCurveTo(0.16, 1.12, 0.07, 1.48);
-    g.lineTo(0, 1.62);
-    g.lineTo(-0.07, 1.48);
-    g.quadraticCurveTo(-0.16, 1.12, -0.44, 0.98);
-    g.closePath();
-  };
-  keel();
-  g.fillStyle = lin(g, -0.46, 0, 0.46, 0, [[0, '#334155'], [0.3, '#e2e8f0'], [0.5, '#f8fafc'], [0.75, '#94a3b8'], [1, '#1e293b']]);
+// Cristal pequeño del racimo (hexagonal alargado, con su faceta de luz y arista blanca)
+function auroraGem(g, c, x, y, w, h, rot, col) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  const pts = [0, -h, w, -h * 0.35, w * 0.7, h * 0.6, 0, h, -w * 0.7, h * 0.6, -w, -h * 0.35];
+  path(g, pts);
+  g.fillStyle = lin(g, -w, -h, w, h, [[0, '#f0fdfa'], [0.35, rgba(col, 0.9)], [1, '#1e1b4b']]);
   g.fill();
-  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.fillStyle = 'rgba(255,255,255,.22)';
+  path(g, [0, -h, w, -h * 0.35, 0, h * 0.05]);
+  g.fill();
+  path(g, pts);
+  g.strokeStyle = 'rgba(240,253,250,.85)';
   g.lineWidth = 0.02;
   g.stroke();
-  g.save();
-  keel();
-  g.clip();
-  // aro del engaste con filete de luz y nervio central de la quilla
-  g.fillStyle = 'rgba(15,23,42,.3)';
-  g.fillRect(-0.5, 0.97, 1, 0.02);
-  g.fillStyle = rgba(c.a, 0.85);
-  g.fillRect(-0.5, 0.9, 1, 0.028);
-  seam(g, [0, 1.0, 0, 1.6], 'rgba(255,255,255,.5)', 0.014);
+  seam(g, [0, -h, 0, h], 'rgba(255,255,255,.3)', 0.012);
   g.restore();
-  // gemas emisoras del engaste
-  for (const [x, col] of [[-0.28, c.a], [0, '#f9a8d4'], [0.28, c.b]]) {
-    disc(g, x, 1.06 + Math.abs(x) * -0.15, 0.04, 'rgba(15,23,42,.85)');
-    disc(g, x, 1.06 + Math.abs(x) * -0.15, 0.028, col);
+}
+function auroraLink(g, col, l, sx) {
+  const [x0, y0, cx, cy, x1, y1] = l;
+  g.beginPath();
+  g.moveTo(sx * x0, y0);
+  g.quadraticCurveTo(sx * cx, cy, sx * x1, y1);
+  g.strokeStyle = rgba(col, 0.22);
+  g.lineWidth = 0.1;
+  g.stroke();
+  g.strokeStyle = rgba(col, 0.6);
+  g.lineWidth = 0.034;
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.85)';
+  g.lineWidth = 0.011;
+  g.stroke();
+  // motas de luz quietas a lo largo del hilo
+  for (const k of [0.3, 0.62]) {
+    const q = 1 - k;
+    disc(g, sx * (q * q * x0 + 2 * q * k * cx + k * k * x1), q * q * y0 + 2 * q * k * cy + k * k * y1, 0.026, '#ffffff');
   }
-  // Núcleo de luz dentro del prisma (más contenido: deja ver las facetas)
+}
+function aurora(g, c) {
+  g.lineCap = 'round';
+  // hilos de luz (detrás de todo): el prisma sostiene a sus esquirlas sin tocarlas
+  for (const sx of [-1, 1]) for (const l of AURORA_LINK) auroraLink(g, sx > 0 ? c.b : c.a, l, sx);
+  g.lineCap = 'butt';
+  auroraShard(g, c, -1.05, 0.15, 0.32, 0.75, 0.7);
+  auroraShard(g, c, 1.05, 0.15, 0.32, 0.75, 0.7);
+  // raíz: espina de cristal hacia abajo (donde antes iba la quilla) y el racimo del que
+  // nace el prisma, con cristales que brotan hacia fuera
+  auroraGem(g, c, 0, 1.42, 0.09, 0.25, 0, '#f9a8d4');
+  for (const [x, y, w, h, r, k] of [[-0.46, 1.1, 0.1, 0.24, -0.8, 0], [0.46, 1.1, 0.1, 0.24, 0.8, 1], [-0.25, 1.3, 0.085, 0.22, -0.4, 1], [0.25, 1.3, 0.085, 0.22, 0.4, 0]]) {
+    auroraGem(g, c, x, y, w, h, r, k ? c.b : c.a);
+  }
+  auroraShard(g, c, 0, -0.05, 0.62, 1.45, 1);
+  // foco de luz donde el prisma nace del racimo
+  disc(g, 0, 1.2, 0.05, rgba('#f9a8d4', 0.6));
+  disc(g, 0, 1.2, 0.022, '#ffffff');
+  // Núcleo de luz dentro del prisma (contenido: deja ver las facetas)
   disc(g, 0, 0, 0.24, rad(g, 0, 0, 0.26, [[0, '#ffffff'], [0.45, rgba(c.a, 0.6)], [1, 'rgba(52,211,153,0)']]));
 }
 
@@ -3073,9 +3041,9 @@ export const MODELS = {
   aurora: {
     ext: [1.55, 1.68], dmgStyle: 'aurora', draw: aurora, scale: 1.12, glowA: 1.1,
     engines: [], // entidad: flota sin propulsores
-    lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5], [0, 1.06, '#f9a8d4', 0.8, 0.3, 0.26]],
+    lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5], [0, 1.2, '#f9a8d4', 0.8, 0.3, 0.26]],
     core: [0, -0.05, 0.6],
-    dmg: [[0.95, 0.3], [-0.63, 0.585], [0.15, 0.55]], // cristal derecho · larguero izquierdo · prisma
+    dmg: [[0.95, 0.3], [-1.0, 0.42], [0.15, 0.55]], // esquirla derecha · esquirla izquierda · prisma
   },
   warden: {
     ext: [1.8, 1.96], dmgStyle: 'warden', draw: warden, scale: 1.12, glowA: 1.1,
