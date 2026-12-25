@@ -836,3 +836,66 @@ body:not(.is-touch) .revive { backdrop-filter: blur(4px); }
 .energy__bar.is-drain i { background: linear-gradient(90deg, #0ea5e9, #38bdf8); animation: en-drain .32s steps(2) infinite; }
 @keyframes en-drain { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .energy__bar.is-charge i, .energy__bar.is-drain i { animation: none; } }
+
+/* ===== MEJORAS ENTRE OLEADAS (game/upgrades.js) =====
+   Mismo lenguaje que la tarjeta de rescate, en cian. Solo transform y opacity en las
+   animaciones; el desenfoque del fondo, solo en PC (en el celular cuesta mucho). */
+.upg {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto;
+  padding: calc(14px + var(--sat)) 14px calc(14px + var(--sab));
+  pointer-events: auto; background: radial-gradient(ellipse at center, rgba(4, 22, 40, .45), rgba(3, 5, 14, .84));
+  animation: fade-in .22s var(--ease) both;
+}
+body:not(.is-touch) .upg { backdrop-filter: blur(3px); }
+.upg.is-out { animation: rv-out .22s ease-in both; }
+.upg__card {
+  width: min(100%, 420px); display: grid; gap: 10px; justify-items: center; text-align: center;
+  padding: 16px 16px 12px; border-radius: var(--r-lg);
+  border: 1px solid rgba(34, 211, 238, .42);
+  background: linear-gradient(180deg, rgba(8, 24, 40, .96), rgba(6, 10, 28, .97));
+  box-shadow: var(--shadow), 0 0 60px -24px rgba(34, 211, 238, .7);
+  animation: rv-in .36s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+.upg__pill { color: #67e8f9; }
+.upg__title { margin: 0; font: 800 clamp(20px, 5.4vw, 24px)/1.1 var(--font-ui); color: #fff; text-wrap: balance; }
+.upg__list { display: grid; gap: 8px; width: 100%; }
+.upg__opt {
+  display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 12px; text-align: left; color: var(--ink); font: inherit; cursor: pointer;
+  border: 1px solid var(--line-2); border-radius: 14px; background: rgba(2, 6, 23, .55);
+  transition: transform .14s var(--ease), border-color .14s, background-color .14s;
+  animation: upg-in .34s var(--ease) var(--d) both;
+}
+@keyframes upg-in { from { opacity: 0; transform: translateY(8px); } }
+.upg__opt:hover, .upg__opt:focus-visible { border-color: rgba(34, 211, 238, .75); background: rgba(8, 40, 60, .6); outline: none; transform: translateY(-1px); }
+.upg__opt:active { transform: scale(.98); }
+.upg__ico { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(34, 211, 238, .12); color: #67e8f9; }
+.upg__ico .i { width: 22px; height: 22px; }
+.upg__txt { display: grid; gap: 2px; min-width: 0; }
+.upg__txt b { font-size: 14.5px; font-weight: 700; color: #fff; }
+.upg__txt small { font-size: 12px; line-height: 1.3; color: var(--ink-2); }
+.upg__lv { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.upg__lv > span { display: flex; }
+.upg__lv i { display: block; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; border: 1px solid rgba(103, 232, 249, .5); }
+.upg__lv i.is-on { background: #67e8f9; border-color: #67e8f9; }
+.upg__lv i.is-new { border-color: #fff; box-shadow: 0 0 6px rgba(103, 232, 249, .9); }
+.upg__lv kbd { font: 600 10px var(--font-mono); color: var(--ink-3); padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; }
+body.is-touch .upg__lv kbd { display: none; }
+.upg__note { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); text-wrap: balance; }
+/* PC ancho: las 3 mejoras lado a lado */
+@media (min-width: 760px) and (min-height: 480px) {
+  .upg__card { width: min(100%, 720px); padding: 20px 22px 14px; }
+  .upg__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .upg__opt { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; justify-items: center; text-align: center; padding: 16px 12px 12px; gap: 8px; }
+  .upg__ico { width: 48px; height: 48px; }
+  .upg__ico .i { width: 26px; height: 26px; }
+  .upg__lv { justify-content: center; }
+}
+/* celular horizontal con poca altura: tarjeta compacta */
+@media (max-height: 480px) and (orientation: landscape) {
+  .upg__card { width: min(100%, 680px); gap: 6px; padding: 10px 14px 8px; }
+  .upg__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .upg__opt { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 8px; gap: 4px; }
+  .upg__txt small { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .upg, .upg__card, .upg__opt { animation-duration: .01s; } }

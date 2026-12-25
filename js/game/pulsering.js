@@ -11,6 +11,7 @@
 //
 // Coste: 2 órdenes de dibujo (pista + carga), las mismas que el arco de antes.
 import { BALANCE as B } from '../config/balance.js';
+import { mod } from './modifiers.js';
 import { TAU } from './physics.js';
 import { rgba } from './color.js';
 
@@ -29,7 +30,7 @@ export function drawPulseRing(ctx, G, rt, cx, cy, r, lw) {
   const fade = 1 - smooth(cl01((e - 0.9) / 0.1));
   if (fade <= 0.012) return;
 
-  const ready = s.energy >= B.pulse.cost;
+  const ready = s.energy >= B.pulse.cost * mod(G, 'cost');
   const col = ready ? G.skin.colors.b : '#64748b';
   // Cuando no te alcanza para disparar se marca más: es cuando hace falta mirarlo
   const aMain = fade * (ready ? 0.85 : 1);

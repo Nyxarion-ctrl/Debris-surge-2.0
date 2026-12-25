@@ -30,7 +30,7 @@ export function updatePlayer(G, inp, dt) {
   move(G, inp, dt);
   if (s.invuln > 0) s.invuln -= dt;
   if (s.cd > 0) s.cd -= dt;
-  s.energy = Math.min(1, s.energy + P.regen * G.skin.stats.energy * dt);
+  s.energy = Math.min(1, s.energy + P.regen * G.skin.stats.energy * mod(G, 'regen') * dt);
   interact(G, dt);
   if (G.ability && !stepAbility(world(G), G.ability, dt)) endAbility(G);
   if (inp.pulse) firePulse(G);
@@ -290,9 +290,11 @@ export function firePulse(G, opts = {}) {
   // pulsos gratis de habilidades no cuentan
   const counted = !opts.free && !!G.modeCfg.pulses;
   if (counted && G.pulses <= 0) return emit('pulseFail');
+  // coste (la mejora «Pulso eficiente» lo baja); la carga se mide igual que siempre
+  const cost = P.cost * mod(G, 'cost');
   if (!free) {
-    if (s.energy < P.cost) return emit('pulseFail');
-    s.energy -= P.cost;
+    if (s.energy < cost) return emit('pulseFail');
+    s.energy -= cost;
   }
   if (counted) G.pulses--;
   // FUERZA DEL PULSO = carga × velocidad de la nave × masa del objeto, con tope.
@@ -300,7 +302,7 @@ export function firePulse(G, opts = {}) {
   //   velocidad: la nave en movimiento aporta parte de su inercia (hasta +30 %)
   //   masa: lo pesado responde menos, pero ya no casi nada (masa^0,65 en vez de masa)
   //   tope: ningún objeto sale a más de PULSE.maxDv por pulso (sin aceleraciones absurdas)
-  const charge = opts.free ? 1 : (s.energy + (free ? 0 : P.cost) - P.cost) / (1 - P.cost);
+  const charge = opts.free ? 1 : (s.energy + (free ? 0 : cost) - P.cost) / (1 - P.cost);
   const kc = PULSE.cMin + (PULSE.cMax - PULSE.cMin) * Math.max(0, Math.min(1, charge));
   const ks = 1 + Math.min(PULSE.speedMax, Math.max(Math.hypot(s.vx, s.vy), Math.hypot(s.mvx ?? 0, s.mvy ?? 0)) * PULSE.speedK * (G.touch ? B.touch.pulseSpeed : 1));
   s.cd = P.cooldown;

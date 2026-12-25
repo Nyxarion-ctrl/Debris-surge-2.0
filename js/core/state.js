@@ -139,5 +139,8 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0, drip: 0 });
   Object.assign(G.stats, { absorbed: 0, expelled: 0, caroms: 0, dist: 0 });
   G.mods.length = 0;
+  G.upg = {}; // mejoras entre oleadas (game/upgrades.js): multiplicadores que lee mod()
+  G.upgLv = {};
+  G.picking = false;
   G.chains.clear();
 }

@@ -39,6 +39,7 @@ import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
 import { initRevive } from './game/revive.js';
+import { initUpgrades } from './game/upgrades.js';
 import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
@@ -296,7 +297,7 @@ function pause() {
 }
 
 function resume() {
-  if (G.phase !== 'paused') return;
+  if (G.phase !== 'paused' || G.picking) return; // eligiendo mejora: solo la tarjeta la cierra
   G.phase = 'playing';
   gameplay(true);
   flush();
@@ -305,6 +306,21 @@ function resume() {
   ui.show(null);
   muffleMusic(false);
   if (save.engine) startEngine(G.skin);
+}
+
+// Mejoras entre oleadas (game/upgrades.js): el mundo queda quieto mientras se elige
+function holdForUpgrade(v) {
+  if (v) {
+    if (G.phase !== 'playing') return;
+    G.phase = 'paused';
+    G.picking = true;
+    gameplay(false);
+    loop.setPaused(true);
+    stopEngine();
+  } else if (G.picking) {
+    G.picking = false;
+    resume();
+  }
 }
 
 function toMenu() {
@@ -452,7 +468,8 @@ let cpuMs = 0;
 // pausa el medidor marcaba el mismo trabajo que jugando). El reloj de dibujo también se
 // detiene, así que al reanudar todo sigue donde estaba, sin saltos.
 let redraw = false;
-const covered = () => G.phase !== 'menu' && (document.body.dataset.screen ?? 'game') !== 'game';
+// (eligiendo mejora el mundo está quieto bajo la tarjeta: no se redibuja)
+const covered = () => G.picking || (G.phase !== 'menu' && (document.body.dataset.screen ?? 'game') !== 'game');
 function render(dt) {
   const r0 = f0 || performance.now();
   f0 = 0;
@@ -561,6 +578,7 @@ async function start() {
   initKessler(G, document.getElementById('hud'));
   initClip(G, canvas);
   initRevive(G, document.getElementById('hud'), { rewarded, canRewarded, gameplay, best: () => save.best[G.mode] ?? 0 });
+  initUpgrades(G, document.getElementById('hud'), { hold: holdForUpgrade });
   initInput(canvas);
   await plat; // como mucho unos segundos; sin SDK el juego sigue igual
   if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();

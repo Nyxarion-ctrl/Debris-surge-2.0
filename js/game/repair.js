@@ -41,6 +41,18 @@ export function tickRepair(G, dt) {
   if (r.t < r.dur) return;
   G.sat.repair = null;
   if (G.phase !== 'playing') return;
+  // Rescate (revive.js): la vida ya se devolvió al aceptar; solo se cierra la herida y no
+  // cuenta como reparación para misiones ni logros
+  if (r.revive) {
+    G.sat.dmg = Math.max(0, G.sat.dmg - 1);
+    return;
+  }
+  // Mejora «Reparación» (upgrades.js): +1 vida, pero tampoco cuenta como reparación de jefe
+  if (r.upg) {
+    G.sat.dmg = Math.max(0, G.sat.dmg - 1);
+    G.lives = Math.min(G.modeCfg.lives, G.lives + 1);
+    return;
+  }
   G.sat.dmg = Math.max(0, G.sat.dmg - 1);
   G.lives = Math.min(G.modeCfg.lives, G.lives + 1);
   emit('repaired', { lives: G.lives, skin: G.skin });

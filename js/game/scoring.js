@@ -132,8 +132,15 @@ export function givePulses(G, k, x, y) {
   if (G.pulses > before) emit('pulsesGain', { n: G.pulses - before, x, y });
 }
 
-export function endRun(G) {
-  if (G.phase !== 'playing') return;
+// final = true: cierre definitivo tras rechazar el rescate (game/revive.js)
+export function endRun(G, final = false) {
+  if (G.phase !== 'playing' && !(final && G.phase === 'revive')) return;
+  // Rescate: sin vidas, antes de que la nave estalle, se ofrece seguir con un anuncio
+  if (!final && G.canRevive?.()) {
+    G.phase = 'revive';
+    emit('reviveOffer');
+    return;
+  }
   G.phase = 'over';
   emit('gameover');
 }
@@ -157,7 +164,7 @@ export function damage(G, x, y, planet = false, src = '') {
     emit('shieldBreak', { x: s.x, y: s.y });
     return true;
   }
-  s.invuln = B.sat.invuln;
+  s.invuln = B.sat.invuln * mod(G, 'armor'); // mejora «Blindaje» (upgrades.js)
   G.combo.n = 0;
   G.combo.t = 0;
   setMult(G, 1);
