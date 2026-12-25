@@ -430,15 +430,18 @@ export function createScreens(cb, G) {
     const tr = o.querySelector('[data-over="trial"]');
     tr.hidden = !r.trial;
     if (r.trial) tr.textContent = t('over.trialEnd', { name: r.trial });
-    // por qué perdió (solo partidas con vidas) y un consejo para la próxima
+    // por qué terminó y un consejo para la próxima. Blitz: tiempo perdido por golpes;
+    // Cadena: también quedarse sin pulsos
     const wy = o.querySelector('[data-over="why"]');
     const h = r.hits ?? {};
-    const lost = !r.timed && !r.noPulses && (r.kessler || h.planet || h.ship || h.overload);
+    const hits = (h.planet ?? 0) + (h.ship ?? 0) + (h.overload ?? 0);
+    const lost = r.noPulses || r.kessler || hits;
     wy.hidden = !lost;
     if (lost) {
-      const top = r.kessler ? 'overload' : ['planet', 'ship', 'overload'].reduce((a, k) => ((h[k] ?? 0) > (h[a] ?? 0) ? k : a), 'planet');
+      const top = r.noPulses ? 'pulses' : r.kessler ? 'overload' : ['planet', 'ship', 'overload'].reduce((a, k) => ((h[k] ?? 0) > (h[a] ?? 0) ? k : a), 'planet');
       const parts = ['planet', 'ship', 'overload'].filter((k) => h[k]).map((k) => t(`why.${k}`, { n: h[k] }));
-      wy.innerHTML = `<b>${t('why.k')}</b> ${parts.join(' · ')}<small>${t(`why.tip.${top}`)}</small>`;
+      const head = r.timed ? t('why.time', { n: hits * r.hitPenalty }) : hits ? t('why.k') : '';
+      wy.innerHTML = `${r.noPulses ? `<b>${t('why.pulses')}</b> ` : ''}${head ? `<b>${head}</b> ` : ''}${parts.join(' · ')}<small>${t(`why.tip.${top}`)}</small>`;
     }
     const go = o.querySelector('[data-over="goals"]');
     resetGoals(go);

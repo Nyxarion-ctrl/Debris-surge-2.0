@@ -3,6 +3,7 @@
 // Al desbloquear emite 'achievement' (el HUD muestra el aviso) y guarda.
 import { on as onEvent, emit } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
+import { afk } from '../core/state.js';
 import { ACHIEVEMENTS, BY_STAT } from '../config/achievements.js';
 import { SKINS, isUnlocked } from '../config/skins.js';
 import { ANOMALIES } from './daily.js';
@@ -61,19 +62,24 @@ function check(stat) {
   for (const a of list) if (!done.has(a.id) && value(a) >= a.goal) unlock(a);
 }
 
+// Lo que pasa solo no cuenta: ni con la partida desatendida (afk) ni al terminar una partida
+// en la que no se tocó nada. (Fuera de una partida, p. ej. el hangar, no aplica.)
+const idle = () => (G.phase === 'playing' ? afk(G) : G.phase === 'over' && !G.acted);
+
 // Medidas acumuladas
 function addL(stat, n = 1) {
+  if (idle()) return;
   life[stat] = (life[stat] ?? 0) + n;
   check(stat);
 }
 function maxR(stat, v) {
-  if (v > (run[stat] ?? 0)) {
+  if (v > (run[stat] ?? 0) && !idle()) {
     run[stat] = v;
     check(stat);
   }
 }
 function setL(stat, v) {
-  if (v !== life[stat]) {
+  if (v !== life[stat] && !idle()) {
     life[stat] = v;
     check(stat);
   }
@@ -220,7 +226,7 @@ export function initAchievements(game, saveData, saveFn) {
     }
     if (!run.hit) maxR('hitless', e.n);
     if (e.n >= 5 && G.t < 180) maxR('speedrun', 1);
-    if (e.n >= 3 && run.rPulses === 0) maxR('pacifist', 1);
+    if (e.n >= 3 && run.rPulses === 0 && run.rAbsorbed >= 25) maxR('pacifist', 1);
     // Fin de oleada (empieza la calma de la siguiente)
     if (e.phase === 'calm' && e.n > 1) {
       if (G.lives === 1 && !G.modeCfg.time) maxR('lastLife', 1);
@@ -255,7 +261,7 @@ export function beginRun(mode, skin) {
 // Cada frame de partida: puntaje, tiempo y distancia
 export function tickAchievements(dt) {
   if (!G || !save) return;
-  if (G.phase === 'playing') {
+  if (G.phase === 'playing' && !afk(G)) {
     life.seconds = (life.seconds ?? 0) + dt;
     const min = Math.floor(life.seconds / 60);
     if (min !== life.minutes) setL('minutes', min);

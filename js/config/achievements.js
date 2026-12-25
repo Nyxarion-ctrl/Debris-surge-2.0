@@ -75,7 +75,7 @@ export const DESC = {
   multMax: { es: 'Alcanza el multiplicador máximo de puntos (×4).', en: 'Reach the maximum score multiplier (×4).', pt: 'Alcance o multiplicador máximo de pontos (×4).', ja: '最大倍率（×4）に到達する。' },
   puTrio: { es: 'Recoge 3 mejoras distintas en una misma partida.', en: 'Collect 3 different power-ups in one run.', pt: 'Colete 3 melhorias diferentes na mesma partida.', ja: '1回のプレイで3種のパワーアップを取る。' },
   rAbilities: { es: 'Usa la habilidad {n} veces en una misma partida.', en: 'Use your ability {n} times in one run.', pt: 'Use a habilidade {n} vezes na mesma partida.', ja: '1回のプレイで能力を{n}回使う。' },
-  pacifist: { es: 'Llega a la oleada 3 sin lanzar ni un pulso.', en: 'Reach wave 3 without firing a single pulse.', pt: 'Chegue à onda 3 sem disparar nenhum pulso.', ja: 'パルスを撃たずにウェーブ3へ到達する。' },
+  pacifist: { es: 'Llega a la oleada 3 sin lanzar ni un pulso y con 25 fragmentos absorbidos.', en: 'Reach wave 3 without firing a single pulse, with 25 pieces absorbed.', pt: 'Chegue à onda 3 sem disparar nenhum pulso e com 25 fragmentos absorvidos.', ja: 'パルスを撃たず、破片を25個吸収してウェーブ3へ到達する。' },
   caosClean: { es: 'Deja la órbita limpia en modo Caos.', en: 'Leave the orbit clean in Chaos mode.', pt: 'Deixe a órbita limpa no modo Caos.', ja: 'カオスモードで軌道をクリーンにする。' },
   rHazards: { es: 'Expulsa {n} peligros en una misma partida.', en: 'Expel {n} hazards in a single run.', pt: 'Expulse {n} perigos na mesma partida.', ja: '1回のプレイで危険物を{n}個排出する。' },
   bosses: { es: 'Derrota {n} oleadas jefe en total.', en: 'Defeat {n} boss waves in total.', pt: 'Derrote {n} ondas chefe no total.', ja: '合計{n}回ボスウェーブを撃破する。' },

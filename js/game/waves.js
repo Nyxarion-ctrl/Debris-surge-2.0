@@ -22,12 +22,14 @@ import { emit } from '../core/events.js';
 import { spawn, spawnCluster, pickType, pickOf, directShare } from './entities.js';
 import { onClean } from './scoring.js';
 import { hash, withSeed } from '../core/rng.js';
+import { afk } from '../core/state.js';
 
 const W = B.waves;
 const P = W.plan;
 const BOSS = W.boss;
 const HEAVY = new Set(['hulk', 'unstable']);
 const TJ = W.traj;
+const LATE = W.late;
 
 const mp = (G) => G.modeCfg.plan ?? {};
 // Señal del día: semilla de cada decisión de la oleada (plan, cada aparición, cada goteo).
@@ -65,7 +67,13 @@ export function updateWaves(G, dt) {
     }
     if (w.t <= 0) setPhase(G, 'surge');
   } else if (w.phase === 'surge') {
+    // aforo: con el anillo lleno, la siguiente aparición espera su turno
+    if (w.spawnT <= 0 && (w.held ?? 0) < W.crowd.wait && ringLeft(G) >= W.crowd.n) {
+      w.held = (w.held ?? 0) + dt;
+      return;
+    }
     if (w.spawnT <= 0) withSeed(seedOf(G, w.n, w.planI), () => {
+      w.held = 0;
       // cada entrada del plan es «familia» o «familia:trayectoria» (p. ej. meteor:graze)
       const tok = w.plan[w.planI];
       const [fam, traj] = tok ? tok.split(':') : [];
@@ -76,22 +84,38 @@ export function updateWaves(G, dt) {
       G.spawnTraj = null;
       // los pesados dejan un respiro un poco mayor detrás; un racimo trae varias piezas a la
       // vez, así que deja más hueco (nunca coinciden dos racimos: sin picos de piezas en pantalla)
-      w.spawnT = interval(G, W.surgeInterval, ramp) * (HEAVY.has(fam) ? 1.5 : fam === 'cluster' ? mp(G).clusterGap ?? 1 : 1);
+      w.spawnT = interval(G, W.surgeInterval, ramp) * (HEAVY.has(fam) ? 1.5 : fam === 'cluster' ? mp(G).clusterGap ?? 1 : 1) * (LATE[w.theme]?.pace ?? 1);
     });
     w.budget = w.plan.length - w.planI;
     if (w.budget <= 0) setPhase(G, 'clear');
   } else if (w.boss) {
-    // JEFE: termina cuando no queda ninguna amenaza (las piezas recogibles no cuentan)
-    if (!threatsLeft(G)) bossDown(G, !orbitBusy(G));
-    else if (w.t <= 0) bossDown(G, false);
+    // JEFE: se vence al no quedar ninguna amenaza (las piezas recogibles no cuentan). Si se
+    // acaba el tiempo, o si nadie está jugando, escapa y no da premio
+    const left = threatsLeft(G);
+    if (!left && !afk(G)) bossDown(G, !orbitBusy(G));
+    else if (!left || w.t <= 0) bossEscape(G);
   } else if (!orbitBusy(G)) {
     onClean(G);
-    const bonus = mp(G).cleanTime ?? 0;
-    if (bonus && G.modeCfg.time) G.timeLeft += bonus;
+    cleanTime(G);
     nextWave(G);
-  } else if (w.t <= 0) {
-    nextWave(G);
+  } else {
+    const rest = ringLeft(G);
+    // remate: queda poco, la espera se acorta
+    if (w.n >= W.finish.from && rest <= W.finish.left && w.t > W.finish.t) w.t = W.finish.t;
+    if (w.t <= 0) {
+      // Blitz: casi limpia también suma tiempo
+      if (rest <= (mp(G).cleanLeft ?? -1) && !threatsLeft(G)) cleanTime(G);
+      nextWave(G);
+    }
   }
+}
+
+// Blitz: segundos extra por dejar la órbita limpia (o casi)
+function cleanTime(G) {
+  const s = mp(G).cleanTime ?? 0;
+  if (!s || !G.modeCfg.time || afk(G)) return;
+  G.timeLeft += s;
+  emit('timeBonus', { s });
 }
 
 // Ritmo de aparición: sube poco a poco con la oleada y con tope (config: waves.pace)
@@ -116,14 +140,24 @@ const rep = (tok, k) => Array.from({ length: Math.max(0, k) }, () => tok);
 // Cantidad de peligros (meteoros + tóxicos) de una oleada normal
 export function normalHazards(n, mode = {}) {
   const raw = (P.haz0 + Math.max(0, n - 1) * P.hazGrow) * (mode.haz ?? 1);
-  return Math.max(1, Math.min(mode.hazMax ?? P.hazMax, Math.round(raw)));
+  const cap = (mode.hazMax ?? P.hazMax) * (1 + Math.min(LATE.max, Math.max(0, n - LATE.from) * LATE.grow));
+  return Math.max(1, Math.min(Math.round(cap), Math.round(raw)));
+}
+
+// Carácter de una oleada avanzada: 'meteors' · 'toxic' · 'rush' · null (mezcla de siempre).
+// Depende solo del número de oleada (en la Señal del día, igual para todos). Los modos que
+// ya fijan su reparto de peligros (anomalías de meteoros o tóxicos) no lo cambian.
+export function waveTheme(n, mode = {}) {
+  if (n <= LATE.from || isBossWave(n) || mode.meteorShare) return null;
+  return LATE.themes[n % LATE.themes.length];
 }
 
 // Plan de la oleada normal n según el modo
 export function buildPlan(n, mode = {}) {
-  const total = Math.min(P.max, Math.round((P.base + n * P.grow) * (mode.count ?? 1)));
+  const th = LATE[waveTheme(n, mode)] ?? {};
+  const total = Math.round(Math.min(P.max, Math.round((P.base + n * P.grow) * (mode.count ?? 1))) * (th.count ?? 1));
   const nHaz = Math.min(normalHazards(n, mode), total);
-  const nMet = Math.round(nHaz * (mode.meteorShare ?? P.meteorShare));
+  const nMet = Math.round(nHaz * (mode.meteorShare ?? th.share ?? P.meteorShare));
   const nTox = nHaz - nMet;
   const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) : 0;
   const nCol = Math.max(0, total - nHaz - nPu);
@@ -235,40 +269,62 @@ function bossDown(G, clean) {
   emit('wave', { n: w.n, phase: 'rest', boss: true });
 }
 
+// El jefe ESCAPA: sin premio. Un respiro corto y sigue la partida; lo que quede en el anillo
+// se queda ahí
+function bossEscape(G) {
+  const w = G.wave;
+  if (w.phase !== 'clear') return;
+  w.phase = 'rest';
+  w.t = BOSS.escapeRest;
+  w.restDur = w.t;
+  w.plan = [];
+  w.planI = 0;
+  w.budget = 0;
+  w.spawnT = Infinity;
+  G.spawnTraj = null;
+  emit('bossEscape', { n: w.n });
+  emit('wave', { n: w.n, phase: 'rest', boss: true, escaped: true });
+}
+
 function nextWave(G) {
   const w = G.wave;
   w.n++;
   w.drip = 0;
   w.boss = isBossWave(w.n);
+  w.theme = waveTheme(w.n, mp(G));
   w.phase = 'calm';
   w.t = w.boss ? BOSS.warn : W.calmDur;
   w.spawnT = 1;
   w.plan = [];
   w.planI = 0;
-  emit('wave', { n: w.n, phase: 'calm', boss: w.boss });
+  emit('wave', { n: w.n, phase: 'calm', boss: w.boss, theme: w.theme });
 }
 
+const inRing = (d) => !d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming');
 function orbitBusy(G) {
-  for (const d of G.debris) {
-    if (!d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming')) return true;
-  }
+  for (const d of G.debris) if (inRing(d)) return true;
   return false;
 }
+function ringLeft(G) {
+  let n = 0;
+  for (const d of G.debris) if (inRing(d)) n++;
+  return n;
+}
 
-// ¿Queda alguna amenaza viva (meteoro, tóxico, casco o núcleo) entrando o en el anillo?
+// Amenazas vivas (meteoro, tóxico, casco o núcleo) entrando o en el anillo
 function threatsLeft(G) {
+  let n = 0;
   for (const d of G.debris) {
-    if (d.dead || (d.state !== 'orbit' && d.state !== 'incoming')) continue;
-    const t = d.type;
-    if (t.group === 'meteor' || t.group === 'toxic' || t.heavy) return true;
+    if (inRing(d) && (d.type.group === 'meteor' || d.type.group === 'toxic' || d.type.heavy)) n++;
   }
-  return false;
+  return n;
 }
 
 // Lo que queda por limpiar en la oleada (por aparecer + en el anillo), para el HUD
 export function waveLeft(G) {
   const w = G.wave;
   if (w.phase === 'calm' || w.phase === 'rest') return 0;
+  if (w.boss && w.phase === 'clear') return threatsLeft(G); // jefe: solo cuentan sus amenazas
   let n = 0;
   const k = mp(G).cluster ? clusterSize(G) : 1; // un racimo trae varias piezas
   for (let i = w.planI ?? 0; i < (w.plan?.length ?? 0); i++) n += w.plan[i] === 'cluster' ? k : 1;

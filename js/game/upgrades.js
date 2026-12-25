@@ -18,6 +18,8 @@ import { UPGRADES, ABILITY_UP } from '../config/upgrades.js';
 
 const MODES = ['normal', 'caos'];
 const EVERY = 2; // cada cuántas oleadas
+const PICK_S = 10; // s de pausa para elegir; al acabarse se toma la recomendada
+const GUARD_MS = 400; // la tarjeta ignora toques recién abierta (el dedo aún estaba jugando)
 
 export function initUpgrades(G, hud, { hold }) {
   const el = document.createElement('div');
@@ -29,6 +31,9 @@ export function initUpgrades(G, hud, { hold }) {
   hud.appendChild(el);
   let offer = [];
   let pend = 0;
+  let left = 0; // ms que quedan para elegir
+  let clock = 0;
+  let openAt = 0;
 
   const level = (u) => G.upgLv?.[u.id] ?? 0;
   // la exclusiva toma nombre y texto de la nave en uso (upg.ab.<nave>.n / .d)
@@ -70,13 +75,53 @@ export function initUpgrades(G, hud, { hold }) {
           <span class="upg__lv mono"><span>${Array.from({ length: u.max }, (_, k) => `<i${k < level(u) ? ' class="is-on"' : k === level(u) ? ' class="is-new"' : ''}></i>`).join('')}</span><kbd>${i + 1}</kbd></span>
         </button>`).join('')}
       </div>
+      <div class="upg__time mono"><i><b data-upg-bar></b></i><span data-upg-left></span></div>
       <small class="upg__note mono">${t('upg.note')}</small>
     </div>`;
-    el.querySelectorAll('[data-upg]').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.upg)));
+    el.querySelectorAll('[data-upg]').forEach((b) => b.addEventListener('click', () => performance.now() - openAt > GUARD_MS && choose(+b.dataset.upg)));
+    el.querySelector(`[data-upg="${best()}"]`).classList.add('is-best');
     el.hidden = false;
     el.classList.remove('is-out');
     window.addEventListener('keydown', key, true);
+    startClock();
     emit('upgradeOffer', offer.map((u) => u.id));
+  }
+
+  // La recomendada: reparar si está herida; si no, la exclusiva de la nave; si no, la primera
+  function best() {
+    const i = offer.findIndex((u) => u.id === 'repair');
+    return i >= 0 ? i : Math.max(0, offer.findIndex((u) => u.excl));
+  }
+
+  // Cuenta atrás. Se detiene con la pestaña oculta (los saltos largos no cuentan)
+  function startClock() {
+    const bar = el.querySelector('[data-upg-bar]');
+    const num = el.querySelector('[data-upg-left]');
+    left = PICK_S * 1000;
+    openAt = performance.now();
+    let last = openAt;
+    let shown = -1;
+    const tick = () => {
+      const now = performance.now();
+      if (!document.hidden) left -= Math.min(400, now - last);
+      last = now;
+      const s = Math.max(0, Math.ceil(left / 1000));
+      if (s !== shown) {
+        shown = s;
+        num.textContent = t('upg.left', { n: s });
+        // la barra avanza sola un segundo (transición CSS): sin trabajo por fotograma
+        bar.style.transform = `scaleX(${Math.max(0, s - 1) / PICK_S})`;
+        el.classList.toggle('is-hurry', s <= 3);
+      }
+      if (left <= 0) {
+        const f = [...el.querySelectorAll('[data-upg]')].indexOf(document.activeElement);
+        choose(f >= 0 ? f : best());
+      }
+    };
+    void bar.offsetWidth;
+    clearInterval(clock);
+    clock = setInterval(tick, 200);
+    tick();
   }
 
   function key(e) {
@@ -95,11 +140,12 @@ export function initUpgrades(G, hud, { hold }) {
   }
 
   function close() {
+    clearInterval(clock);
     window.removeEventListener('keydown', key, true);
     el.classList.add('is-out');
     setTimeout(() => {
       el.hidden = true;
-      el.classList.remove('is-out');
+      el.classList.remove('is-out', 'is-hurry');
       el.innerHTML = '';
     }, 220);
   }
@@ -132,9 +178,9 @@ export function initUpgrades(G, hud, { hold }) {
 
   // al cerrar una oleada par: un instante después de que empiece la calma de la siguiente
   on('wave', ({ n, phase }) => {
-    // primera partida de la vida del jugador: desde la oleada 2 (oleadas pares), para que
-    // conozca las mejoras antes de perder; después, al cerrar las oleadas pares (3, 5, 7…)
-    const due = G.firstRun ? n >= 2 && n % EVERY === 0 : n >= EVERY + 1 && (n - 1) % EVERY === 0;
+    // primera partida del jugador y Caos (partidas cortas): desde la oleada 2 (pares), para
+    // que lleguen antes de perder; en el resto, al cerrar las oleadas pares (3, 5, 7…)
+    const due = G.firstRun || G.mode === 'caos' ? n >= 2 && n % EVERY === 0 : n >= EVERY + 1 && (n - 1) % EVERY === 0;
     if (phase !== 'calm' || !due || !allowed()) return;
     clearTimeout(pend);
     pend = setTimeout(open, 350);

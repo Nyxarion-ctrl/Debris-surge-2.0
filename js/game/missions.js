@@ -2,6 +2,7 @@
 // Escucha los mismos eventos que los logros. Guarda en save.mis (xp + medidas s) y en
 // save.runs (mejores partidas por modo, como texto compacto).
 import { on as onEvent, emit } from '../core/events.js';
+import { afk } from '../core/state.js';
 import { MISSION_TEMPLATES, MISSION_BY_ID, MISSION_GROUPS, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
@@ -150,7 +151,7 @@ export function initMissions(game, saveData, saveFn) {
   if (!save.runs.length) {
     for (const m of ['normal', 'caos', 'blitz', 'chain']) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
   }
-  const playing = () => G.phase === 'playing' && G.mode !== 'tutorial'; // el tutorial no cuenta
+  const playing = () => G.phase === 'playing' && G.mode !== 'tutorial' && !afk(G); // ni el tutorial ni una partida sin nadie jugando cuentan
   on('absorb', (e) => {
     if (!playing()) return;
     add('absorb');

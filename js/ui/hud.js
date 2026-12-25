@@ -19,6 +19,13 @@ const HEAL = [
   { transform: 'scale(1)', filter: 'none' },
 ];
 const POP = [{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }];
+// aviso pequeño junto a un control (habilidad, reloj)
+const TAG = [
+  { opacity: 0, transform: 'translateY(6px)' },
+  { opacity: 1, transform: 'none', offset: 0.12 },
+  { opacity: 1, transform: 'none', offset: 0.75 },
+  { opacity: 0, transform: 'translateY(-4px)' },
+];
 const TOAST = [
   { opacity: 0, transform: 'translateY(12px) scale(.96)' },
   { opacity: 1, transform: 'none', offset: 0.12 },
@@ -34,7 +41,7 @@ export function createHud(root, G) {
     combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
     wb: $('wb'), wbEye: $('wbEye'), wbTitle: $('wbTitle'), wbSub: $('wbSub'), wbCount: $('wbCount'),
     toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'),
-    ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'),
+    ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'), abTag: $('abTag'), timeTag: $('timeTag'),
   };
   let prev = {};
 
@@ -78,8 +85,10 @@ export function createHud(root, G) {
     const left = waveLeft(G);
     // (en la oleada de jefe la fase se lee «Jefe»; tras él, «Recuperación»)
     const ph = G.wave.boss && G.wave.phase !== 'rest' && G.wave.phase !== 'calm' ? 'boss' : G.wave.phase;
-    put('phase', `${ph}:${left}`, () => {
-      el.phase.textContent = left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}` : t(`phase.${ph}`);
+    // jefe, tras lanzarlo todo: segundos que quedan antes de que escape
+    const esc = ph === 'boss' && G.wave.phase === 'clear' ? Math.max(0, Math.ceil(G.wave.t)) : -1;
+    put('phase', `${ph}:${left}:${esc}`, () => {
+      el.phase.textContent = left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}${esc >= 0 ? ` · ${esc} s` : ''}` : t(`phase.${ph}`);
       el.pill.dataset.phase = ph;
     });
     // cuenta atrás de la recuperación, en tiempo real
@@ -126,6 +135,8 @@ export function createHud(root, G) {
     const n = document.createElement('div');
     n.className = `toast toast--${tone}`;
     n.textContent = text;
+    // como mucho 2 a la vez: el más antiguo deja sitio al nuevo
+    while (el.toasts.children.length > 1) el.toasts.firstChild.remove();
     el.toasts.append(n);
     n.animate(TOAST, { duration: 1900, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => n.remove();
   }
@@ -154,16 +165,26 @@ export function createHud(root, G) {
   function hideBanner(kind) {
     if (!kind || wbKind === kind) el.wb.classList.remove('is-on');
   }
+  let cleanPts = 0; // premio de órbita limpia pendiente de anunciar junto a la oleada
   on('wave', (e) => {
     if (e.phase === 'surge') {
       hideBanner('boss');
-      toast(t(e.boss ? 'toast.boss' : 'toast.surge'), e.boss ? 'danger' : 'warn');
+      // la fase ya se lee arriba: el aviso solo sale en las 3 primeras oleadas y en los jefes
+      if (e.boss) toast(t('toast.boss'), 'danger');
+      else if (e.n <= 3) toast(t('toast.surge'), 'warn');
     } else if (e.phase === 'calm') {
       hideBanner('rest');
+      hideBanner('escape');
       if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t('wb.boss.title'), t('wb.boss.sub'));
-      else if (e.n > 1) toast(t('toast.wave', { n: e.n }));
+      else if (e.n > 1) {
+        // un solo aviso: oleada, su carácter (oleadas avanzadas) y el premio por órbita limpia
+        const th = e.theme ? ` · ${t(`daily.${e.theme}`)}` : '';
+        toast(`${t('toast.wave', { n: e.n })}${th}${cleanPts ? ` · ${t('toast.clean')} +${cleanPts.toLocaleString()}` : ''}`, cleanPts ? 'ok' : e.theme ? 'warn' : 'accent');
+        cleanPts = 0;
+      }
     } else if (e.phase === 'rest') {
-      banner('rest', t('wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
+      if (e.escaped) banner('escape', t('wb.esc.eye'), t('wb.esc.title'), t('wb.esc.sub'));
+      else banner('rest', t('wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
     }
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
@@ -175,14 +196,28 @@ export function createHud(root, G) {
     setTimeout(() => hideBanner('daily'), 4200);
   });
   on('gameover', () => hideBanner());
-  on('clean', (e) => toast(`${t('toast.clean')}  +${e.pts.toLocaleString()}`, 'ok'));
+  on('clean', (e) => {
+    cleanPts = e.pts;
+    // si no lo recoge el aviso de la oleada siguiente (tras un jefe), sale solo
+    queueMicrotask(() => {
+      if (cleanPts) toast(`${t('toast.clean')}  +${cleanPts.toLocaleString()}`, 'ok');
+      cleanPts = 0;
+    });
+  });
+  // Blitz: segundos ganados, junto al reloj
+  on('timeBonus', (e) => abTag(`+${e.s} s`, el.timeTag));
   // el colapso de Kessler tiene su propio rótulo grande (game/kessler.js): aquí solo el detalle
   on('overload', () => toast(t('toast.overload'), 'danger'));
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
   on('planetShield', () => toast(t('toast.pshield'), 'ok'));
   on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
-  on('ability', (e) => toast(t(`ab.${e.id}`), 'accent'));
-  on('surgeReady', () => toast(t('toast.surgeReady'), 'warn'));
+  // Habilidad: el aviso sale junto a su botón, no en el centro de la pantalla
+  function abTag(text, tag = el.abTag) {
+    tag.textContent = text;
+    tag.animate(TAG, { duration: 1500, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  on('ability', (e) => abTag(t(`ab.${e.id}`)));
+  on('surgeReady', () => abTag(t('hud.abReady')));
   // Reacción en cadena: pulsos ganados por limpiar la órbita (los de una cadena salen junto
   // a la pieza, en particles.js) y aviso de que se acabaron
   on('pulsesGain', (e) => {

@@ -49,6 +49,21 @@ export const BALANCE = Object.freeze({
     //  peligros por oleada es el mismo que antes (con pesados incluidos), tope 24.
     //  Oleada 1: 16 piezas, 3 peligros · 5: 32 / 10 · 9: 48 / 17 · 11: 56 / 20 · desde la 13: 60 / 24
     plan: { base: 12, grow: 4, max: 60, haz0: 3, hazGrow: 1.75, hazMax: 24, meteorShare: 0.56 },
+    // OLEADAS AVANZADAS (desde `from`): el total de piezas ya no crece (mismo coste de dibujo),
+    // pero el tope de peligros sube `grow` por oleada (hasta `max`) y cada oleada tiene un
+    // carácter propio, en rotación (waves.js · waveTheme). share: parte de meteoros entre los
+    // peligros · pace: ritmo de salida · count: piezas
+    late: {
+      from: 13, grow: 0.025, max: 0.5,
+      themes: [null, 'meteors', 'toxic', 'rush'],
+      meteors: { share: 0.85 }, toxic: { share: 0.25, count: 0.85 }, rush: { pace: 0.85, count: 0.8 },
+    },
+    // REMATE: cuando en el barrido queda poco (piezas y peligros), la espera se acorta a t s.
+    // Desde la oleada `from`: antes la espera ya es corta y hace falta para dejarla limpia
+    finish: { from: 6, left: 6, t: 7 },
+    // AFORO: con el anillo tan lleno, la siguiente aparición espera (como mucho `wait` s).
+    // Evita picos de piezas en pantalla (dibujo y legibilidad, sobre todo en celular)
+    crowd: { n: 24, wait: 6 },
     // OLEADA DE JEFE cada `every` oleadas (10, 20, 30…). Composición controlada por jefe k
     // (1.º, 2.º…): [base, +por jefe, tope]. Se lanza por tramos: entre cada pesado van
     // meteoros, tóxicos y piezas; termina cuando no queda ninguna amenaza (o a los `clear` s).
@@ -60,7 +75,10 @@ export const BALANCE = Object.freeze({
       every: 10,
       comp: { meteor: [10, 3, 20], toxic: [7, 2, 14], hulk: [2, 1, 6], unstable: [2, 1, 5], collect: [10, 2, 18], pu: [1, 0, 1] },
       warn: 3, // s de aviso antes del jefe (sin goteo de piezas)
-      clear: 30, // s máximos esperando a que se resuelvan las amenazas tras lanzarlo todo
+      // s para eliminar las amenazas que queden tras lanzarlo todo. Si se acaban, el jefe
+      // ESCAPA: la partida sigue, pero sin premio (ni puntos, ni reparación, ni logro)
+      clear: 40,
+      escapeRest: 4, // respiro (s) tras un jefe que escapa
       // FASE DE RECUPERACIÓN tras cada jefe: `rest` s sin ninguna aparición nueva
       rest: 10,
       // reparación de la nave al empezar la recuperación: +1 vida (nunca más del máximo) y
@@ -158,9 +176,9 @@ export const BALANCE = Object.freeze({
     // por oleada); jefes más cargados (×1,3) y reparación solo en uno de cada dos jefes.
     caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, haz: 1.6, hazMax: 30, bossCount: 1.3, hulkDirectFrom: 3, repairEvery: 2 } },
     // BLITZ: contrarreloj de puntos. Muchas piezas que recoger y pocos peligros, barridos
-    // cortos (4 s) y +4 s de tiempo por cada oleada limpia. Un golpe resta 6 s. Sin vidas:
+    // cortos (6 s) y +4 s de tiempo por cada oleada limpia o casi (≤ cleanLeft piezas). Un golpe resta 6 s. Sin vidas:
     // vencer a un jefe da puntos; su recuperación dura 5 s con el reloj detenido.
-    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, haz: 0.6, hazMax: 12, clear: 4, cleanTime: 4, rest: 5 } },
+    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, haz: 0.6, hazMax: 12, clear: 6, cleanTime: 4, cleanLeft: 3, rest: 5 } },
     // REACCIÓN EN CADENA: solo puntúan las piezas que salen en cadena (2.ª, 3.ª… de un mismo
     // pulso); expulsar una sola no da puntos. Las piezas llegan EN GRUPOS (cluster) para que
     // las cadenas se busquen a propósito. Pulsos LIMITADOS: cada cadena de 3 devuelve uno (y

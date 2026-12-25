@@ -373,6 +373,7 @@ function finalize() {
   return {
     score: G.score, best, record, wave: G.wave.n, combo: G.combo.max,
     expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
+    hitPenalty: G.modeCfg.hitPenalty ?? 0,
     noPulses: !!G.modeCfg.pulses && G.pulses <= 0, // Reacción en cadena: terminó por quedarse sin pulsos
     unlocked: fresh,
     modes: openModes(save).filter((m) => !before.includes(m)), // modos que se abren ahora

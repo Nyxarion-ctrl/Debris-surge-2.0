@@ -910,3 +910,31 @@ body.is-touch .upg__lv kbd { display: none; }
 .upg__txt em { font-style: normal; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--sk, #67e8f9); }
 
 .upg__lead { margin: -4px 0 0; max-width: 40ch; font-size: 13px; line-height: 1.4; color: var(--ink-2); text-wrap: balance; }
+
+/* Cuenta atrás de la tarjeta de mejoras (upgrades.js) */
+.upg__time { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; width: 100%; font-size: 11px; color: #67e8f9; }
+.upg__time i { height: 4px; border-radius: 99px; overflow: hidden; background: rgba(148, 163, 184, .18); }
+.upg__time b { display: block; height: 100%; border-radius: 99px; background: currentColor; transform-origin: 0 50%; transition: transform 1s linear; }
+.upg.is-hurry .upg__time { color: var(--warn); }
+.upg__opt.is-best { box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .45); }
+
+/* Avisos pequeños junto a su control: habilidad (hud.js · abTag) y reloj de Blitz */
+.ctrls { position: relative; }
+.ctrl-tag, .time-tag { position: absolute; opacity: 0; pointer-events: none; white-space: nowrap; font-weight: 700; }
+.ctrl-tag { right: 0; bottom: calc(100% + 12px); padding: 5px 10px; border-radius: 99px; font-size: 11px; letter-spacing: .08em; color: #f0abfc; background: rgba(4, 7, 20, .82); border: 1px solid rgba(240, 171, 252, .45); }
+body[data-hand='left'].is-touch .ctrl-tag { right: auto; left: 0; }
+.time-tag { right: 100%; top: 0; margin-right: 8px; font-size: 14px; color: var(--ok); }
+.wb[data-kind='escape'] { --c: var(--warn); }
+
+/* CELULAR vertical: avisos arriba, bajo el combo, fuera del anillo; si hay una pista de la
+   guía en pantalla, debajo de ella */
+@media (max-width: 520px) and (orientation: portrait) {
+  .hud-toasts { top: calc(176px + var(--sat)); left: 0; right: 0; transform: none; gap: 6px; }
+  .hud:has(.coach.is-on) .hud-toasts { top: calc(250px + var(--sat)); }
+  .toast { max-width: calc(100vw - 28px); padding: 8px 14px; border-radius: 18px; font-size: 11.5px; line-height: 1.35; letter-spacing: .06em; white-space: normal; text-align: center; text-wrap: balance; }
+}
+/* CELULAR horizontal: a la izquierda, bajo el puntaje, sin tapar el planeta */
+@media (max-height: 460px) and (orientation: landscape) {
+  .hud-toasts { top: calc(66px + var(--sat)); left: calc(12px + var(--sal)); transform: none; justify-items: start; gap: 6px; }
+  .toast { max-width: 32vw; padding: 7px 12px; border-radius: 16px; font-size: 11px; line-height: 1.35; letter-spacing: .05em; white-space: normal; }
+}

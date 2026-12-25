@@ -125,6 +125,10 @@ function applyCamera() {
   G.oy = G.cy + G.cam.y * G.U;
 }
 
+// Sin tocar nada un buen rato: lo que pase solo no da premios (logros, misiones, jefe)
+export const AFK_S = 12;
+export const afk = (g) => !g.acted || g.idleT > AFK_S;
+
 // cfg: configuración propia de la partida (Señal del día: se arma con la señal de hoy)
 export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   Object.assign(G, {
@@ -136,12 +140,14 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });
-  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0, drip: 0 });
+  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0, drip: 0, theme: null });
   Object.assign(G.stats, { absorbed: 0, expelled: 0, caroms: 0, dist: 0 });
   G.mods.length = 0;
   G.upg = {}; // mejoras entre oleadas (game/upgrades.js): multiplicadores que lee mod()
   G.upgLv = {};
   G.picking = false;
+  G.idleT = 0; // segundos sin tocar nada (player.js)
+  G.acted = false; // ¿ha jugado algo en esta partida?
   G.hits = {}; // vidas perdidas por causa: planet · ship · overload (scoring.damage)
   G.firstRun = false; // primera partida de la vida del jugador (main.startRun)
   G.graceUsed = false;

@@ -30,6 +30,10 @@ const FIELD_CAP = 2.2;
 
 export function updatePlayer(G, inp, dt) {
   const s = G.sat;
+  if (inp.held || inp.dragX || inp.dragY || inp.pulse || inp.ability) {
+    G.idleT = 0;
+    G.acted = true;
+  } else G.idleT += dt;
   move(G, inp, dt);
   if (s.invuln > 0) s.invuln -= dt;
   if (s.cd > 0) s.cd -= dt;
