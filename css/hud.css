@@ -784,7 +784,7 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
   pointer-events: auto; background: radial-gradient(ellipse at center, rgba(40, 4, 12, .45), rgba(3, 5, 14, .86));
   animation: fade-in .25s var(--ease) both;
 }
-body:not(.is-touch) .revive { backdrop-filter: blur(4px); }
+body:not(.is-touch) .revive { background: radial-gradient(ellipse at center, rgba(40, 4, 12, .56), rgba(3, 5, 14, .9)); } /* sin desenfoque: ver .upg */
 .revive.is-out { animation: rv-out .24s ease-in both; }
 @keyframes rv-out { to { opacity: 0; } }
 .revive__card {
@@ -846,7 +846,9 @@ body:not(.is-touch) .revive { backdrop-filter: blur(4px); }
   pointer-events: auto; background: radial-gradient(ellipse at center, rgba(4, 22, 40, .45), rgba(3, 5, 14, .84));
   animation: fade-in .22s var(--ease) both;
 }
-body:not(.is-touch) .upg { backdrop-filter: blur(3px); }
+/* sin desenfoque de fondo (también en PC): con el juego quieto detrás no aporta y, con el HUD
+   animado debajo, obligaba a recalcularlo en cada fotograma. Un velo algo más denso lo suple. */
+body:not(.is-touch) .upg { background: radial-gradient(ellipse at center, rgba(4, 22, 40, .56), rgba(3, 5, 14, .88)); }
 .upg.is-out { animation: rv-out .22s ease-in both; }
 .upg__card {
   width: min(100%, 420px); display: grid; gap: 10px; justify-items: center; text-align: center;

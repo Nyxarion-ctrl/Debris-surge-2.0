@@ -1607,7 +1607,7 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
   padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab));
   background: rgba(3, 5, 14, .76); animation: fade-in .3s var(--ease) both;
 }
-body:not(.is-touch) .reg { backdrop-filter: blur(6px); background: rgba(3, 5, 14, .62); }
+body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque: el brillo animado del botón de debajo lo obligaba a recalcularse en cada fotograma */
 .reg.is-out { animation: reg-out .26s ease-in both; }
 @keyframes reg-out { to { opacity: 0; } }
 .reg__card {

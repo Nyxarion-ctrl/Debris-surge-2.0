@@ -470,10 +470,16 @@ let cpuMs = 0;
 let redraw = false;
 // (eligiendo mejora el mundo está quieto bajo la tarjeta: no se redibuja)
 const covered = () => G.picking || (G.phase !== 'menu' && (document.body.dataset.screen ?? 'game') !== 'game');
+// Pantalla de carga (index.html, opaca): mientras tapa el juego, el cielo del menú que queda
+// debajo se dibuja solo 1 de cada 12 fotogramas, lo justo para tener todo listo y caliente
+// cuando se desvanece (al empezar a irse, is-out, vuelve a dibujarse en cada fotograma).
+const bootEl = document.getElementById('boot');
+let bootN = 0;
+const bootCover = () => !!bootEl?.isConnected && !bootEl.classList.contains('is-out') && bootN++ % 12 !== 0;
 function render(dt) {
   const r0 = f0 || performance.now();
   f0 = 0;
-  const frozen = covered() && !redraw; // mundo congelado bajo una pantalla
+  const frozen = (covered() || bootCover()) && !redraw; // mundo congelado bajo una pantalla
   if (!frozen) {
     redraw = false;
     rt += dt;

@@ -223,13 +223,14 @@
         var pf = document.getElementById('boot-pfill');
         var pp = document.getElementById('boot-ppct');
         var li = document.getElementById('boot-plist').children;
-        var DUR = 2400, s0 = performance.now(), last = -1;
+        var DUR = 2400, s0 = performance.now(), last = -1, pl = -1;
         requestAnimationFrame(function () { requestAnimationFrame(function () { pf.style.transform = 'scaleX(1)'; }); });
         (function step(now) {
           var k = Math.min(1, (now - s0) / DUR);
           // misma curva que la transición, para que el % coincida con la barra
           var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-          pp.textContent = Math.round(e * 100) + '%';
+          var pv = Math.round(e * 100);
+          if (pv !== pl) { pl = pv; pp.textContent = pv + '%'; } // solo si cambia (sin relayout de más)
           var n = Math.min(3, Math.floor(e * 4));
           if (n !== last) {
             last = n;
