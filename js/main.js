@@ -260,7 +260,8 @@ function startRun(mode) {
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
   // primera partida de la vida del jugador: avisos cortos y el grupo de chatarra del «¡wow!»
-  if (mode === 'normal' && !sig && !trial && save.stats.games === 0) startCoach();
+  G.firstRun = mode === 'normal' && !sig && !trial && save.stats.games === 0;
+  if (G.firstRun) startCoach();
   else stopCoach();
   resetCargo();
   clearHazardFx();
@@ -379,6 +380,7 @@ function finalize() {
     trial: G.trial ? G.skin.name : null, // prueba con anuncio: el informe lo recuerda
     // para compartir la partida (tarjeta y enlace de reto)
     mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,
+    hits: { ...G.hits }, // vidas perdidas por causa (informe: «por qué perdiste»)
   };
 }
 

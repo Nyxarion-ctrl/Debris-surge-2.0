@@ -142,5 +142,8 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.upg = {}; // mejoras entre oleadas (game/upgrades.js): multiplicadores que lee mod()
   G.upgLv = {};
   G.picking = false;
+  G.hits = {}; // vidas perdidas por causa: planet · ship · overload (scoring.damage)
+  G.firstRun = false; // primera partida de la vida del jugador (main.startRun)
+  G.graceUsed = false;
   G.chains.clear();
 }

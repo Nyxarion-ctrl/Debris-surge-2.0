@@ -157,6 +157,13 @@ export function damage(G, x, y, planet = false, src = '') {
     emit('planetShield', { x, y });
     return true;
   }
+  // PRIMERA PARTIDA de la vida del jugador: el primer meteoro que golpea el planeta no quita
+  // vida; la guía (coach.js) explica en ese momento que cada impacto cuesta una
+  if (planet && src !== 'overload' && G.firstRun && !G.graceUsed && !G.modeCfg.time) {
+    G.graceUsed = true;
+    emit('planetGrace', { x, y });
+    return true;
+  }
   // El escudo de la nave protege a la nave (el planeta tiene su propia mejora)
   if (!planet && hasMod(G, 'shield')) {
     dropMod(G, 'shield');
@@ -176,6 +183,9 @@ export function damage(G, x, y, planet = false, src = '') {
   }
   if (G.modeCfg.time) G.timeLeft = Math.max(0, G.timeLeft - G.modeCfg.hitPenalty);
   else G.lives--;
+  // por qué se pierden las vidas (el informe final lo explica y da un consejo)
+  const why = src === 'overload' ? 'overload' : planet ? 'planet' : 'ship';
+  G.hits[why] = (G.hits[why] ?? 0) + 1;
   // Daño acumulativo de la nave: cada vida perdida deja una herida visible y audible
   s.dmg = Math.min(3, s.dmg + 1);
   emit('hit', { x, y, planet, dmg: s.dmg });

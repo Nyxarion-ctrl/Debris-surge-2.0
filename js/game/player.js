@@ -7,6 +7,7 @@ import { mod, hasMod, addMod } from './modifiers.js';
 import { onAbsorb, onDestroy, damage, newChain } from './scoring.js';
 import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
+import { boostedAbility } from '../config/upgrades.js';
 import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 import { absorbStart, absorbStep, absorbReach } from './absorb.js';
 import { fieldShape, fieldMaxK, noseOf } from './field.js';
@@ -24,6 +25,8 @@ const TOUCH_REACH = 1.15;
 const TOUCH_HAZARD = 0.82;
 // Ratón: tiempo de subida del pedal del acelerador (s). ~0,1 s: suave pero sin retraso notable
 const THR_RISE = 0.1;
+// Tope del multiplicador de campo (power-up × mejoras de la partida)
+const FIELD_CAP = 2.2;
 
 export function updatePlayer(G, inp, dt) {
   const s = G.sat;
@@ -152,7 +155,9 @@ function steer(s, mo, dt, touch = false) {
 
 function interact(G, dt) {
   const s = G.sat;
-  const fieldR = (G.fieldR = F.r * G.skin.stats.field * mod(G, 'field'));
+  // Tope del multiplicador de campo: la mejora «Campo ampliado» (hasta ×1,4) junto al
+  // power-up (×1,8) daba hasta ×2,5; se deja en FIELD_CAP (el power-up solo no cambia)
+  const fieldR = (G.fieldR = F.r * G.skin.stats.field * Math.min(FIELD_CAP, mod(G, 'field')));
   // El campo ya no es un círculo: tiene la forma de la toma de esta unidad (field.js).
   // `nose` es hacia dónde mira la proa; en las que no giran la forma es pareja y da igual.
   const nose = noseOf(s);
@@ -162,7 +167,8 @@ function interact(G, dt) {
   // cubre parte de su punto ciego. La apertura entra y sale suave (0,12 s) para que no dé
   // un salto al recogerlo ni al caducar.
   const WIDE_OPEN = 0.5;
-  const wTarget = WIDE_OPEN * Math.min(1, Math.max(0, (mod(G, 'field') - 1) / 0.8));
+  // (solo el power-up y las habilidades abren la forma: la mejora agranda el campo, no lo abre)
+  const wTarget = WIDE_OPEN * Math.min(1, Math.max(0, (mod(G, 'field') / (G.upg?.field ?? 1) - 1) / 0.8));
   const wide = (G.fieldWide = (G.fieldWide ?? 0) + (wTarget - (G.fieldWide ?? 0)) * (1 - Math.exp(-dt / 0.12)));
   const fieldMax = (G.fieldMax = fieldR * fieldMaxK(id, wide));
   let danger = false;
@@ -368,7 +374,9 @@ function useAbility(G) {
   if (s.surge < 1 || G.ability) return emit('abilityFail');
   s.surge = 0;
   world(G).chain = newChain(G);
-  G.ability = startAbility(W, G.skin);
+  // con la mejora exclusiva de la partida (config/upgrades.js), la habilidad sale reforzada
+  const lv = G.upgLv?.ability ?? 0;
+  G.ability = startAbility(W, lv ? { ...G.skin, ability: boostedAbility(G.skin, lv) } : G.skin);
   emit('ability', { id: G.skin.ability.id, skin: G.skin.id, x: s.x, y: s.y, color: G.skin.colors.glow });
 }
 

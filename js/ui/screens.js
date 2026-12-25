@@ -430,6 +430,16 @@ export function createScreens(cb, G) {
     const tr = o.querySelector('[data-over="trial"]');
     tr.hidden = !r.trial;
     if (r.trial) tr.textContent = t('over.trialEnd', { name: r.trial });
+    // por qué perdió (solo partidas con vidas) y un consejo para la próxima
+    const wy = o.querySelector('[data-over="why"]');
+    const h = r.hits ?? {};
+    const lost = !r.timed && !r.noPulses && (r.kessler || h.planet || h.ship || h.overload);
+    wy.hidden = !lost;
+    if (lost) {
+      const top = r.kessler ? 'overload' : ['planet', 'ship', 'overload'].reduce((a, k) => ((h[k] ?? 0) > (h[a] ?? 0) ? k : a), 'planet');
+      const parts = ['planet', 'ship', 'overload'].filter((k) => h[k]).map((k) => t(`why.${k}`, { n: h[k] }));
+      wy.innerHTML = `<b>${t('why.k')}</b> ${parts.join(' · ')}<small>${t(`why.tip.${top}`)}</small>`;
+    }
     const go = o.querySelector('[data-over="goals"]');
     resetGoals(go);
     renderGoals(go, cb.getSave());

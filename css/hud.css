@@ -675,7 +675,8 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
 .coach {
   position: absolute;
   left: 50%;
-  bottom: 28%;
+  /* arriba, bajo la barra de oleada: lejos de la nave (abajo) y de lo que se acerca a ella */
+  top: calc(var(--sat, 0px) + 148px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -759,6 +760,7 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
    · «×n CADENA» y «¡COLAPSO DE KESSLER!»: justo sobre el planeta (centro de la escena).
    · rótulo de rareza: arriba del anillo, sin tapar las piezas. PC sin cambios. */
 .is-touch .coach {
+  top: calc(var(--sat, 0px) + 176px); /* bajo el combo, que en celular baja más */
   width: max-content;
   max-width: min(calc(100vw - 32px), 380px);
   justify-content: center;
@@ -901,3 +903,10 @@ body.is-touch .upg__lv kbd { display: none; }
   .upg__txt small { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .upg, .upg__card, .upg__opt { animation-duration: .01s; } }
+/* Mejora EXCLUSIVA de la nave: borde y etiqueta con el color de la nave (--sk) */
+.upg__opt.is-excl { border-color: color-mix(in srgb, var(--sk) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--sk) 14%, rgba(2, 6, 23, .6)), rgba(2, 6, 23, .6)); }
+.upg__opt.is-excl .upg__ico { color: var(--sk); background: color-mix(in srgb, var(--sk) 16%, transparent); }
+.upg__opt.is-excl:hover, .upg__opt.is-excl:focus-visible { border-color: var(--sk); }
+.upg__txt em { font-style: normal; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--sk, #67e8f9); }
+
+.upg__lead { margin: -4px 0 0; max-width: 40ch; font-size: 13px; line-height: 1.4; color: var(--ink-2); text-wrap: balance; }

@@ -1,10 +1,11 @@
-// MEJORAS ENTRE OLEADAS: al cerrar cada oleada par (2, 4, 6…), la partida se detiene y
+// MEJORAS ENTRE OLEADAS (datos en config/upgrades.js): al cerrar cada oleada par (2, 4, 6…), la partida se detiene y
 // O.R.B.I.T. ofrece 3 mejoras al azar; el jugador elige 1 y sigue. Duran solo esa partida,
 // así cada partida se arma distinta.
 //
 // Cada mejora multiplica una clave de modifiers.js (G.upg[key]), que mod() ya aplica en
 // campo, radio y fuerza del pulso; recarga, coste del pulso e invulnerabilidad leen las
 // mismas claves (player.js, pulsering.js, scoring.js). «Reparación» cierra una herida.
+// La EXCLUSIVA de cada nave refuerza su habilidad especial (player.js · boostedAbility).
 //
 // Solo en Normal y Caos: nunca en la Señal del día (récord igual para todos), Blitz, Cadena,
 // tutorial ni en una prueba de unidad.
@@ -13,17 +14,8 @@ import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { ring, popup } from './particles.js';
+import { UPGRADES, ABILITY_UP } from '../config/upgrades.js';
 
-// key: clave de mod() · mul: multiplicador por nivel · max: niveles por partida
-export const UPGRADES = [
-  { id: 'field', icon: 'i-orbit', key: 'field', mul: 1.12, max: 3 },
-  { id: 'radius', icon: 'i-pulse', key: 'pulseRadius', mul: 1.12, max: 3 },
-  { id: 'force', icon: 'i-bolt', key: 'pulseForce', mul: 1.12, max: 3 },
-  { id: 'regen', icon: 'i-flame', key: 'regen', mul: 1.15, max: 3 },
-  { id: 'cost', icon: 'i-signal', key: 'cost', mul: 0.9, max: 3 },
-  { id: 'armor', icon: 'i-sat', key: 'armor', mul: 1.35, max: 2 },
-  { id: 'repair', icon: 'i-check', max: 2, when: (G) => G.lives > 0 && G.lives < G.modeCfg.lives && !G.sat.repair },
-];
 const MODES = ['normal', 'caos'];
 const EVERY = 2; // cada cuántas oleadas
 
@@ -39,7 +31,11 @@ export function initUpgrades(G, hud, { hold }) {
   let pend = 0;
 
   const level = (u) => G.upgLv?.[u.id] ?? 0;
-  const can = (u) => level(u) < u.max && (!u.when || u.when(G));
+  // la exclusiva toma nombre y texto de la nave en uso (upg.ab.<nave>.n / .d)
+  const tkey = (u) => (u.excl ? `upg.ab.${G.skin.id}` : `upg.${u.id}`);
+  const name = (u) => t(`${tkey(u)}.n`);
+  const desc = (u) => t(`${tkey(u)}.d`);
+  const can = (u) => level(u) < u.max && (!u.when || u.when(G)) && (!u.excl || !!ABILITY_UP[G.skin.id]);
   const allowed = () => MODES.includes(G.mode) && !G.modeCfg.tutorial && !G.signal && !G.trial;
 
   // 3 al azar entre las disponibles (si está herida, la reparación sale siempre)
@@ -49,8 +45,11 @@ export function initUpgrades(G, hud, { hold }) {
       const j = (Math.random() * (i + 1)) | 0;
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    const r = pool.findIndex((u) => u.id === 'repair');
-    if (r > 2) [pool[0], pool[r]] = [pool[r], pool[0]];
+    // en la primera tarjeta de la partida sale siempre la exclusiva de la nave (para que se
+    // conozca); si está herida, la reparación también
+    const lift = (id, to) => { const r = pool.findIndex((u) => u.id === id); if (r > to) [pool[to], pool[r]] = [pool[r], pool[to]]; };
+    if (!Object.keys(G.upgLv).length) lift('ability', 1);
+    lift('repair', 0);
     return pool.slice(0, 3);
   }
 
@@ -63,10 +62,11 @@ export function initUpgrades(G, hud, { hold }) {
     el.innerHTML = `<div class="upg__card">
       <p class="pill mono upg__pill"><i></i>O.R.B.I.T. · ${t('upg.kicker', { n: G.wave.n - 1 })}</p>
       <h2 class="upg__title" id="upg-title">${t('upg.title')}</h2>
+      ${G.firstRun && !Object.keys(G.upgLv).length ? `<p class="upg__lead">${t('upg.first')}</p>` : ''}
       <div class="upg__list">${offer.map((u, i) => `
-        <button type="button" class="upg__opt" data-upg="${i}" style="--d:${(0.08 * i).toFixed(2)}s">
+        <button type="button" class="upg__opt${u.excl ? ' is-excl' : ''}" data-upg="${i}" style="--d:${(0.08 * i).toFixed(2)}s${u.excl ? `;--sk:${G.skin.colors.a}` : ''}">
           <span class="upg__ico"><svg class="i"><use href="#${u.icon}"/></svg></span>
-          <span class="upg__txt"><b>${t(`upg.${u.id}.n`)}</b><small>${t(`upg.${u.id}.d`)}</small></span>
+          <span class="upg__txt">${u.excl ? `<em class="mono">${t('upg.excl', { name: G.skin.name })}</em>` : ''}<b>${name(u)}</b><small>${desc(u)}</small></span>
           <span class="upg__lv mono"><span>${Array.from({ length: u.max }, (_, k) => `<i${k < level(u) ? ' class="is-on"' : k === level(u) ? ' class="is-new"' : ''}></i>`).join('')}</span><kbd>${i + 1}</kbd></span>
         </button>`).join('')}
       </div>
@@ -115,12 +115,13 @@ export function initUpgrades(G, hud, { hold }) {
     const s = G.sat;
     const c = G.skin.colors;
     ring(s.x, s.y, c.a, 0.01, 0.32, 0.55, 0.006);
-    popup(s.x, s.y - 0.07, t(`upg.${u.id}.n`), c.a, 16);
+    popup(s.x, s.y - 0.07, name(u), c.a, 16);
   }
 
   function apply(u) {
     G.upgLv[u.id] = level(u) + 1;
     if (u.key) { G.upg[u.key] = (G.upg[u.key] ?? 1) * u.mul; return; }
+    if (u.excl) return; // la exclusiva se lee al lanzar la habilidad (player.js · boostedAbility)
     // reparación: se cierra la última herida con la animación propia de la nave (repair.js)
     const s = G.sat;
     const dur = B.waves.boss.repairDur;
@@ -131,7 +132,10 @@ export function initUpgrades(G, hud, { hold }) {
 
   // al cerrar una oleada par: un instante después de que empiece la calma de la siguiente
   on('wave', ({ n, phase }) => {
-    if (phase !== 'calm' || n < EVERY + 1 || (n - 1) % EVERY || !allowed()) return;
+    // primera partida de la vida del jugador: desde la oleada 2 (oleadas pares), para que
+    // conozca las mejoras antes de perder; después, al cerrar las oleadas pares (3, 5, 7…)
+    const due = G.firstRun ? n >= 2 && n % EVERY === 0 : n >= EVERY + 1 && (n - 1) % EVERY === 0;
+    if (phase !== 'calm' || !due || !allowed()) return;
     clearTimeout(pend);
     pend = setTimeout(open, 350);
   });

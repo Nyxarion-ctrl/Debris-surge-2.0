@@ -1749,3 +1749,11 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
   .over__info, .over__side { display: grid; gap: 10px; justify-items: center; align-content: center; width: 100%; }
   .over__score { margin: 0; }
 }
+
+/* «Por qué perdiste» en el informe (screens.js · showOver) */
+.over__why { margin: 0; width: 100%; display: block; padding: 8px 10px; text-align: left; font-size: 12px; line-height: 1.35; color: var(--ink); border-radius: var(--r-md); border: 1px solid rgba(251, 146, 60, .35); background: rgba(251, 146, 60, .07); }
+.over__why b { font-weight: 600; color: #fdba74; }
+.over__why b { margin-right: 4px; }
+.over__why small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--ink-2); }
+/* celular: más compacto, para que «Reintentar» siga a la vista */
+@media (max-width: 520px) { .over__why { padding: 6px 9px; font-size: 11.5px; } .over__why small { font-size: 11px; margin-top: 2px; } }

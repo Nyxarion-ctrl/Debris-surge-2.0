@@ -18,7 +18,7 @@ import { cargoFill } from './cargo.js';
 import { threatsNear } from './hazardfx.js';
 
 const GEO = B.geo;
-const C = { G: null, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, outT: 0, gap: 0 };
+const C = { G: null, grace: false, urgT: 0, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, outT: 0, gap: 0 };
 
 // CELULAR: cada aviso dura lo que se tarda en leerlo (por caracteres, vale también para
 // japonés) y no más: 2,6 s los cortos, 4,5 s los largos. En PC se mantienen los tiempos de
@@ -28,7 +28,21 @@ const readTime = (txt) => Math.min(4.5, Math.max(2.6, 1.4 + txt.length * 0.042))
 // NOVEDADES: cada mecánica nueva se presenta UNA vez en la vida del jugador, en el momento
 // en que aparece por primera vez (en cualquier partida). Así nada llega todo de golpe.
 const ring = (pred) => C.G.debris.some((d) => !d.dead && d.state === 'orbit' && pred(d));
+// Segundos hasta que un meteoro (trayectoria balística) choque con el planeta, o Infinity
+function toPlanet(d) {
+  if (!d.ballistic) return Infinity;
+  const R = C.G.planetR ?? GEO.planetR;
+  const v = Math.hypot(d.vx, d.vy) || 1;
+  const b = (d.x * d.vx + d.y * d.vy) / v;
+  const disc = b * b - (d.x * d.x + d.y * d.y - R * R);
+  return b > 0 || disc < 0 ? Infinity : (-b - Math.sqrt(disc)) / v;
+}
+// urgent: se muestra en cuanto pasa, aunque haya otro aviso en pantalla (lo reemplaza)
 const NEWS = [
+  // lo que más vidas cuesta al empezar: meteoros que van al planeta. Se avisa a tiempo de
+  // desviarlo (impacto en < 3,5 s) y, si golpea en la primera partida, se explica sin costar vida
+  { id: 'planet', urgent: true, when: () => C.G.debris.some((d) => !d.dead && d.type.hazard && toPlanet(d) < 3.5) },
+  { id: 'planetHit', urgent: true, when: () => C.grace },
   { id: 'pu', when: () => ring((d) => d.type.pu) },
   { id: 'oddity', when: () => ring((d) => d.type.cat === 'oddity') },
   { id: 'special', when: () => ring((d) => d.special) },
@@ -59,6 +73,7 @@ export function initCoach(G, root, save, persist) {
   on('surgeReady', () => { C.ready = true; });
   on('ability', () => learn('ability'));
   on('gameover', stopCoach);
+  on('planetGrace', () => { C.grace = true; });
 }
 
 function learn(id) {
@@ -92,6 +107,7 @@ function clump() {
 export function startCoach() {
   const G = C.G;
   C.on = true;
+  C.grace = false;
   C.step = -1;
   C.t = 0;
   C.ready = false;
@@ -141,15 +157,40 @@ function hide() {
     clearTimeout(C.outT);
     C.outT = setTimeout(() => { C.el.hidden = true; C.el.classList.remove('is-out'); }, 300);
   }
-  // celular: pausa con la pantalla libre antes del siguiente aviso (sin encadenarlos)
-  if (C.G?.touch) C.gap = 0.9;
+  // pausa con la pantalla libre antes del siguiente aviso (sin encadenarlos). En la primera
+  // partida, más larga: un texto a la vez y tiempo para jugar entre uno y otro
+  C.gap = C.G?.firstRun ? 4 : C.G?.touch ? 0.9 : 0;
   if (C.step >= 0) C.done.add(STEPS[C.step].id);
   C.step = -1;
   C.news = null;
 }
 
+function showNews(n) {
+  C.save.seen.push(n.id);
+  C.persist();
+  // un aviso urgente reemplaza al paso de la guía en pantalla (ese paso vuelve después)
+  C.step = -1;
+  C.news = n.id;
+  C.shown = 0;
+  C.el.dataset.step = `news-${n.id}`;
+  card(`news.${n.id}`);
+}
+
 // Novedades (cualquier partida salvo el tutorial): una tarjeta a la vez, 6 s
 function tickNews(dt) {
+  // urgentes: se revisan cada 0,25 s aunque haya otro aviso
+  if ((C.urgT -= dt) <= 0) {
+    C.urgT = 0.25;
+    const seen = C.save.seen;
+    const n = NEWS.find((x) => x.urgent && x.id !== C.news && !seen.includes(x.id) && x.when());
+    if (n) {
+      if (n.id === 'planetHit') {
+        C.grace = false;
+        if (!seen.includes('planet')) seen.push('planet'); // ya lo explica este
+      }
+      return showNews(n);
+    }
+  }
   if (C.news) {
     if ((C.shown += dt) > C.life) hide();
     return;
@@ -158,14 +199,8 @@ function tickNews(dt) {
   C.newsT = 0.5;
   const seen = C.save.seen;
   for (const n of NEWS) {
-    if (seen.includes(n.id) || !n.when()) continue;
-    seen.push(n.id);
-    C.persist();
-    C.news = n.id;
-    C.shown = 0;
-    C.el.dataset.step = `news-${n.id}`;
-    card(`news.${n.id}`);
-    return;
+    if (n.urgent || seen.includes(n.id) || !n.when()) continue;
+    return showNews(n);
   }
 }
 

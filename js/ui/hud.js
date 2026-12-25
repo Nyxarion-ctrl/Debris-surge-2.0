@@ -233,6 +233,9 @@ export function createHud(root, G) {
     ], { duration: 3600, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = done;
   }
   on('achievement', (a) => {
+    // primer minuto de la primera partida: sin avisos de logro (el informe final los muestra
+    // todos juntos), para que el jugador aprenda a jugar sin textos encima
+    if (G.firstRun && G.t < 60) return;
     const nm = a.name[getLang()] ?? a.name.en;
     achToast(`${medal(a, 1, true)}<div><span class="mono">${t('ach.toast')}</span><b>${nm}</b></div>`, '', nm);
   });

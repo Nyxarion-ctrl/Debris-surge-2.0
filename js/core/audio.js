@@ -64,7 +64,7 @@ export function initAudio(sound, music) {
   on('coreTick', (e) => SFX.coreTick(e.x, e.p));
   on('powerup', (e) => SFX.powerup(e.id));
   // Habilidades: cada unidad suena distinta al activar, al actuar y al terminar
-  on('ability', () => SHIP_SFX.abilityStart(G.skin));
+  on('ability', () => SHIP_SFX.abilityStart(G.skin, G.ability?.ab));
   on('abilityFx', (e) => SHIP_SFX.abilityFx(e.kind, e));
   on('abilityEnd', (e) => SHIP_SFX.abilityEnd(e.id));
   on('shipDeath', (e) => {

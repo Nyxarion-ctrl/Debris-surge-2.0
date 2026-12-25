@@ -685,9 +685,9 @@ const PRIO = { titanShot: 1, hit: 2, launch: 3, mflight: 3, blast: 4 };
 
 // ═══ API ═════════════════════════════════════════════════════════════════════════════
 export const SHIP_SFX = {
-  abilityStart(skin) {
+  abilityStart(skin, ab = skin.ability) {
     if (!ok()) return;
-    START[skin.ability.id]?.(now(), skin.ability.dur);
+    START[ab.id]?.(now(), ab.dur); // ab: la habilidad lanzada (con la mejora exclusiva, dura más)
   },
   abilityFx(kind, e) {
     if (!ok() || !FX[kind] || !gate(kind === 'hit' ? 'hit' + e?.mat : kind, kind === 'trap' ? 0.05 : kind === 'hit' ? 0.06 : kind === 'blast' ? 0.07 : 0.04) || !admit(PRIO[kind] ?? 6)) return;
