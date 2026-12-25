@@ -13,6 +13,7 @@ import { createRegister } from './register.js';
 import { createRanking } from './ranking.js';
 import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
+import { renderGoals, resetGoals } from './goals.js';
 import { dailySignal } from '../game/daily.js';
 import { getSkin } from '../config/skins.js';
 import { modeOpen, modeReq } from '../config/unlocks.js';
@@ -429,6 +430,9 @@ export function createScreens(cb, G) {
     const tr = o.querySelector('[data-over="trial"]');
     tr.hidden = !r.trial;
     if (r.trial) tr.textContent = t('over.trialEnd', { name: r.trial });
+    const go = o.querySelector('[data-over="goals"]');
+    resetGoals(go);
+    renderGoals(go, cb.getSave());
     show('over');
     register.maybe();
   }

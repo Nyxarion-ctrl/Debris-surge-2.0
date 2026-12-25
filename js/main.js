@@ -34,9 +34,11 @@ import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
+import { snapGoals } from './ui/goals.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
+import { initRevive } from './game/revive.js';
 import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
@@ -251,6 +253,7 @@ function startRun(mode) {
   G.signal = sig;
   G.trial = trial?.id ?? null;
   G.kessler = false;
+  G.revived = false; // rescate con anuncio: una oferta por partida (game/revive.js)
   resetClip();
   resetRarity();
   resetJuice();
@@ -264,6 +267,7 @@ function startRun(mode) {
   stopTutorial();
   beginRun(mode, G.skin);
   beginRunMissions();
+  snapGoals(save); // metas del informe final: de dónde parte cada barra
   flush();
   releaseHold();
   hud.reset();
@@ -556,6 +560,7 @@ async function start() {
   initCoach(G, document.getElementById('hud'), save, () => store.save());
   initKessler(G, document.getElementById('hud'));
   initClip(G, canvas);
+  initRevive(G, document.getElementById('hud'), { rewarded, canRewarded, gameplay, best: () => save.best[G.mode] ?? 0 });
   initInput(canvas);
   await plat; // como mucho unos segundos; sin SDK el juego sigue igual
   if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();
@@ -572,7 +577,7 @@ async function start() {
   loop.start();
   // Bienvenida: el toque/tecla desbloquea el audio y arranca la música del menú
   const go = () => (firstVisit ? playRun('normal') : playMusic('menu'));
-  if (boot) boot.ready(go);
+  if (boot) boot.ready(go, { prep: firstVisit }); // jugador nuevo: barra de preparación antes de lanzar
   else go();
 }
 start();

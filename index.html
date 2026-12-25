@@ -99,6 +99,18 @@
     @keyframes boot-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
     @keyframes boot-breath { 50% { box-shadow: 0 0 44px -4px #a78bfa, inset 0 0 0 1px rgba(255,255,255,.1); } }
     .boot__hint { display: none; font: 500 10px/1 'JetBrains Mono', monospace; letter-spacing: .18em; text-transform: uppercase; color: #64748b; margin-top: -6px; animation: boot-in .6s .15s both; }
+    /* preparación del primer lanzamiento (solo jugador nuevo, tras tocar «Comenzar») */
+    .boot__prep { display: none; width: 100%; gap: 10px; animation: boot-in .45s cubic-bezier(.2,.8,.2,1) both; }
+    .boot__prep-k { display: flex; align-items: center; justify-content: center; gap: 10px; font: 700 11px/1 'JetBrains Mono', monospace; letter-spacing: .3em; text-transform: uppercase; color: #f0abfc; }
+    .boot__prep-k i { width: 7px; height: 7px; border-radius: 50%; background: #ec4899; box-shadow: 0 0 10px #ec4899; animation: boot-blink .7s ease-in-out infinite; }
+    .boot__fill--prep { transition: transform 2.4s cubic-bezier(.455,.03,.515,.955); background: linear-gradient(90deg, #a78bfa, #ec4899 60%, #fde68a); box-shadow: 0 0 14px rgba(236,72,153,.75); }
+    .boot__plist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+    .boot__plist li { display: grid; justify-items: center; gap: 5px; font: 500 8.5px/1.25 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #475569; transition: color .3s; }
+    .boot__plist li::before { content: ''; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(148,163,184,.3); transition: background .3s, border-color .3s, box-shadow .3s; }
+    .boot__plist li.on { color: #e2e8f0; }
+    .boot__plist li.on::before { border-color: #ec4899; background: radial-gradient(circle, #fff 0 25%, #ec4899 30% 60%, transparent 62%); box-shadow: 0 0 12px rgba(236,72,153,.7); }
+    .boot.is-prep .boot__start, .boot.is-prep .boot__hint { display: none !important; }
+    .boot.is-prep .boot__prep { display: grid; }
     .boot.is-ready .boot__bar { display: none; }
     .boot.is-ready .boot__start { display: inline-flex; }
     .boot.is-ready .boot__hint { display: block; }
@@ -126,6 +138,12 @@
       </div>
       <button class="boot__start" id="boot-start"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span data-boot="start">Toca para comenzar</span></button>
       <p class="boot__hint" data-boot="hint">o pulsa cualquier tecla</p>
+      <div class="boot__prep" id="boot-prep" aria-live="polite">
+        <div class="boot__prep-k"><i></i><span data-boot="pk">Preparando lanzamiento</span></div>
+        <div class="boot__track"><i class="boot__ticks"></i><i class="boot__fill boot__fill--prep" id="boot-pfill"></i></div>
+        <div class="boot__meta"><span data-boot="pstat">Acoplando el satélite</span><b id="boot-ppct">0%</b></div>
+        <ul class="boot__plist" id="boot-plist"><li data-boot="p1"></li><li data-boot="p2"></li><li data-boot="p3"></li><li data-boot="p4"></li></ul>
+      </div>
     </div>
     <p class="boot__foot">Nyxarion · Debris Surge 2.0</p>
   </div>
@@ -133,10 +151,10 @@
     // Progreso: avanza solo mientras llegan los archivos; main.js marca cada etapa real
     // con window.__boot.step(valor, clave). La barra se mueve suave (interpolada por frame).
     (function () {
-      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable' },
-        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable' },
-        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7 · 2189', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável' },
-        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7 · 2189', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定' } };
+      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable', pk: 'Preparando lanzamiento', p1: 'Acoplando el satélite', p2: 'Abriendo el campo', p3: 'Cargando el pulso', p4: '¡Despegue!' },
+        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable', pk: 'Preparing launch', p1: 'Docking the satellite', p2: 'Opening the field', p3: 'Charging the pulse', p4: 'Liftoff!' },
+        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7 · 2189', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável', pk: 'Preparando lançamento', p1: 'Acoplando o satélite', p2: 'Abrindo o campo', p3: 'Carregando o pulso', p4: 'Decolagem!' },
+        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7 · 2189', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定', pk: '発進準備中', p1: '衛星をドッキング', p2: '回収フィールド展開', p3: 'パルス充填', p4: '発進！' } };
       var lang = 'es';
       try { lang = (JSON.parse(localStorage.getItem('ds2:save') || '{}').lang) || (navigator.language || 'es').slice(0, 2); } catch (e) {}
       var T = L[lang] || L.en;
@@ -148,6 +166,7 @@
       var steps = document.getElementById('boot-steps').children;
       var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
       q('kicker').textContent = T.k; q('sec').textContent = T.sec; q('orb').textContent = T.orb; q('lnk').textContent = T.lnk; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
+      ['pk', 'p1', 'p2', 'p3', 'p4'].forEach(function (k) { q(k).textContent = T[k]; });
       var t0 = performance.now(), stage = 0, shownV = 0;
       // Ritmo de carga constante: la barra sigue una línea de tiempo fija (DUR s con
       // entrada y salida suaves), así la carga dura siempre lo mismo y encaja con el diseño.
@@ -198,13 +217,38 @@
       document.getElementById('boot-link').textContent = T.link;
       // descarga de módulos: progreso real estimado que crece solo hasta ~50 %
       var dl = setInterval(function () { if (real < 0.5) real = Math.min(0.5, real + 0.02); else clearInterval(dl); }, 60);
+      // Preparación del lanzamiento: barra de 2,4 s (transición del compositor) y 4 pasos
+      function prep(after) {
+        root.classList.add('is-prep');
+        var pf = document.getElementById('boot-pfill');
+        var pp = document.getElementById('boot-ppct');
+        var li = document.getElementById('boot-plist').children;
+        var DUR = 2400, s0 = performance.now(), last = -1;
+        requestAnimationFrame(function () { requestAnimationFrame(function () { pf.style.transform = 'scaleX(1)'; }); });
+        (function step(now) {
+          var k = Math.min(1, (now - s0) / DUR);
+          // misma curva que la transición, para que el % coincida con la barra
+          var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+          pp.textContent = Math.round(e * 100) + '%';
+          var n = Math.min(3, Math.floor(e * 4));
+          if (n !== last) {
+            last = n;
+            for (var i = 0; i < li.length; i++) li[i].classList.toggle('on', i <= n);
+            q('pstat').textContent = T['p' + (n + 1)];
+          }
+          if (k < 1) requestAnimationFrame(step);
+          else setTimeout(after, 260);
+        })(s0);
+      }
       window.__boot = {
         set: function (v) { real = Math.max(real, v); },
         step: function (v) {
           real = Math.max(real, v);
           return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 30); }); });
         },
-        ready: function (onStart) {
+        // opts.prep: jugador nuevo → tras tocar, una barra corta de preparación (2,4 s) antes
+        // de lanzar la primera partida, en vez de entrar de golpe
+        ready: function (onStart, opts) {
           if (!root.isConnected) { onStart && onStart(); return; }
           done = true;
           // espera a que la barra llegue al 100 % siguiendo su ritmo
@@ -213,11 +257,15 @@
             setStage('ok');
             setTimeout(function () {
               root.classList.add('is-ready');
-              var go = function () {
-                removeEventListener('keydown', go);
+              var leave = function () {
                 root.classList.add('is-out');
                 setTimeout(function () { root.remove(); }, 1000);
                 onStart && onStart();
+              };
+              var go = function () {
+                removeEventListener('keydown', go);
+                if (opts && opts.prep) prep(leave);
+                else leave();
               };
               document.getElementById('boot-start').addEventListener('click', go, { once: true });
               addEventListener('keydown', go);
@@ -1394,6 +1442,7 @@
       <p class="over__xp mono" data-over="xp" hidden></p>
       <button class="btn btn--ad" data-action="doubleXp" data-over="dxp" hidden><svg class="i"><use href="#i-play"/></svg><span data-i18n="over.doubleXp"></span></button>
       <p class="over__trial" data-over="trial" hidden></p>
+      <div class="over__goals" data-over="goals" hidden></div>
       <button class="btn btn--clip" data-action="saveClip" data-over="clip" hidden><svg class="i"><use href="#i-share"/></svg><span></span></button>
       <div class="over__ach" data-over="ach" hidden></div>
       <p class="over__ch" data-over="challenge" hidden></p>
