@@ -278,7 +278,83 @@ function metalGrad(g, base, x0, y0, x1, y1) {
   return gr;
 }
 
-function reconDraw(g, c0, skin) {
+// Antenas del Recon: centro del hexágono, eje del plato y su ángulo de reposo
+export const RECON_ANT = { hx: -0.95, hy: -0.47, dx: 0.945, dy: -0.52, rest: 0.5, rx: 0, ry: -0.0414 };
+// Plato de alta ganancia visto de tres cuartos, centrado en su eje (se hornea y gira en vivo)
+export function reconDish(g, c) {
+  g.save();
+  g.scale(0.92, 0.92);
+  g.fillStyle = '#0f172a'; // canto y espesor del plato
+  g.beginPath();
+  g.ellipse(0, 0.022, 0.217, 0.163, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = metalGrad(g, '#e2e8f0', -0.2, -0.15, 0.2, 0.15);
+  g.beginPath();
+  g.ellipse(0, 0, 0.205, 0.15, 0, 0, TAU);
+  g.fill();
+  const bowl = g.createRadialGradient(0.03, 0.03, 0.01, 0, 0, 0.19);
+  bowl.addColorStop(0, '#334155');
+  bowl.addColorStop(0.55, '#94a3b8');
+  bowl.addColorStop(1, '#e8eef5');
+  g.fillStyle = bowl;
+  g.beginPath();
+  g.ellipse(0, 0, 0.183, 0.13, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.35)'; // gajos y aro interior
+  g.lineWidth = 0.008;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + 0.2;
+    g.moveTo(Math.cos(a) * 0.05, Math.sin(a) * 0.036);
+    g.lineTo(Math.cos(a) * 0.183, Math.sin(a) * 0.13);
+  }
+  g.moveTo(0.115, 0);
+  g.ellipse(0, 0, 0.115, 0.082, 0, 0, TAU);
+  g.stroke();
+  // trípode y receptor, adelantados hacia arriba
+  g.strokeStyle = '#1e293b';
+  g.lineWidth = 0.018;
+  g.beginPath();
+  for (const [x, y] of [[-0.15, 0.05], [0.15, 0.05], [0, -0.12]]) {
+    g.moveTo(x, y);
+    g.lineTo(0, -0.045);
+  }
+  g.stroke();
+  g.fillStyle = '#f1f5f9';
+  g.beginPath();
+  g.arc(0, -0.045, 0.042, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#0f172a';
+  g.lineWidth = 0.01;
+  g.stroke();
+  g.fillStyle = rgba(c.a, 0.95);
+  g.beginPath();
+  g.arc(0, -0.045, 0.021, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+// Barrido del hexágono: la celda encendida y las dos que se van apagando detrás (se hornea y
+// gira de celda en celda)
+export function reconSweep(g, c) {
+  g.globalCompositeOperation = 'lighter';
+  [1, 0.45, 0.18].forEach((k, n) => {
+    const a = Math.PI / 6 - (n * TAU) / 6;
+    const x = Math.cos(a) * 0.093;
+    const y = Math.sin(a) * 0.093;
+    g.globalAlpha = k;
+    g.fillStyle = rgba(c.a, 0.85);
+    g.beginPath();
+    for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos((i / 6) * TAU) * 0.045, y + Math.sin((i / 6) * TAU) * 0.045);
+    g.closePath();
+    g.fill();
+    g.globalAlpha = k * 0.7;
+    g.drawImage(glowDot(c.a), x - 0.09, y - 0.09, 0.18, 0.18);
+  });
+  g.globalAlpha = 1;
+}
+
+function reconDraw(g, c0, skin, full = false) {
   const c = skin.colors;
   const style = skin.style.panels;
 
@@ -704,58 +780,14 @@ function reconDraw(g, c0, skin) {
   g.beginPath();
   g.arc(0.89, -0.27, 0.018, 0, TAU);
   g.fill();
-  g.save();
-  g.translate(0.945, -0.52);
-  g.rotate(0.5);
-  g.scale(0.92, 0.92);
-  g.fillStyle = '#0f172a'; // canto y espesor del plato
-  g.beginPath();
-  g.ellipse(0, 0.022, 0.217, 0.163, 0, 0, TAU);
-  g.fill();
-  g.fillStyle = metalGrad(g, '#e2e8f0', -0.2, -0.15, 0.2, 0.15);
-  g.beginPath();
-  g.ellipse(0, 0, 0.205, 0.15, 0, 0, TAU);
-  g.fill();
-  const bowl = g.createRadialGradient(0.03, 0.03, 0.01, 0, 0, 0.19);
-  bowl.addColorStop(0, '#334155');
-  bowl.addColorStop(0.55, '#94a3b8');
-  bowl.addColorStop(1, '#e8eef5');
-  g.fillStyle = bowl;
-  g.beginPath();
-  g.ellipse(0, 0, 0.183, 0.13, 0, 0, TAU);
-  g.fill();
-  g.strokeStyle = 'rgba(15,23,42,.35)'; // gajos y aro interior
-  g.lineWidth = 0.008;
-  g.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + 0.2;
-    g.moveTo(Math.cos(a) * 0.05, Math.sin(a) * 0.036);
-    g.lineTo(Math.cos(a) * 0.183, Math.sin(a) * 0.13);
+  // el plato gira en vivo (ship.js · LIVE.recon); aquí solo para siluetas y restos
+  if (full) {
+    g.save();
+    g.translate(RECON_ANT.dx, RECON_ANT.dy);
+    g.rotate(RECON_ANT.rest);
+    reconDish(g, c);
+    g.restore();
   }
-  g.moveTo(0.115, 0);
-  g.ellipse(0, 0, 0.115, 0.082, 0, 0, TAU);
-  g.stroke();
-  // trípode y receptor, adelantados hacia arriba
-  g.strokeStyle = '#1e293b';
-  g.lineWidth = 0.018;
-  g.beginPath();
-  for (const [x, y] of [[-0.15, 0.05], [0.15, 0.05], [0, -0.12]]) {
-    g.moveTo(x, y);
-    g.lineTo(0, -0.045);
-  }
-  g.stroke();
-  g.fillStyle = '#f1f5f9';
-  g.beginPath();
-  g.arc(0, -0.045, 0.042, 0, TAU);
-  g.fill();
-  g.strokeStyle = '#0f172a';
-  g.lineWidth = 0.01;
-  g.stroke();
-  g.fillStyle = rgba(c.a, 0.95);
-  g.beginPath();
-  g.arc(0, -0.045, 0.021, 0, TAU);
-  g.fill();
-  g.restore();
 
   // · Horquilla colectora: púas desde los hombros del bus, emisores enfrentados en las puntas
   for (const s of [-1, 1]) {
@@ -3056,10 +3088,10 @@ function seraph(g, c) {
 // =====================================================================================
 export const MODELS = {
   recon: {
-    ext: [3.26, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
+    ext: [3.26, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, loose: true, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
-    lights: [[-2.92, 0, '#f43f5e', 1.25, 0, 0.8], [2.92, 0, '#34d399', 1.25, 0.5, 0.8], [-0.95, -0.47, 'a', 0.8, 0, 0.24],
-      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3], [0.965, -0.556, 'a', 1.3, 0.3, 0.14],
+    lights: [[-2.92, 0, '#f43f5e', 1.25, 0, 0.8], [2.92, 0, '#34d399', 1.25, 0.5, 0.8],
+      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3],
       [0.12, -0.69, '#facc15', 0.9, 0.1, 0.07], [0.165, -0.69, '#34d399', 1.4, 0.6, 0.07], [0.21, -0.69, '#f43f5e', 0.7, 0.35, 0.07]],
     core: [0, 0.72, 0.5],
     dmg: [[-2.06, 0.2], [0.35, -0.35], [1.96, -0.25]],

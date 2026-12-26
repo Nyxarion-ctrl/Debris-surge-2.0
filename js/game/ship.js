@@ -9,7 +9,7 @@ import { glowDot } from './sprites.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
-import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK } from './art/ships.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK, RECON_ANT, reconDish, reconSweep } from './art/ships.js';
 
 const cache = new Map();
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -35,7 +35,7 @@ function disc(g, x, y, r, fill) {
 function staticSprite(skin, ppu, full = false) {
   const M = modelOf(skin);
   const bucket = Math.max(6, Math.ceil(ppu / 4) * 4);
-  const key = `${skin.id}${skin.fin ? `@${skin.fin}` : ''}:${bucket}${full && M.under ? ':full' : ''}`;
+  const key = `${skin.id}${skin.fin ? `@${skin.fin}` : ''}:${bucket}${full && (M.under || M.loose) ? ':full' : ''}`;
   let spr = cache.get(key);
   if (spr) return spr;
   const E = full && M.extFull ? M.extFull : M.ext; // con las alas en reposo, la caja completa
@@ -46,7 +46,7 @@ function staticSprite(skin, ppu, full = false) {
   g.translate(w / 2, h / 2);
   g.scale(bucket, bucket);
   if (full) M.under?.(g, skin.colors, null);
-  M.draw(g, skin.colors, skin);
+  M.draw(g, skin.colors, skin, full); // full: también las piezas que se mueven en vivo
   if (cache.size > 60) cache.clear();
   cache.set(key, spr);
   return spr;
@@ -275,6 +275,78 @@ function quantumCoreSprite(c, u) {
   return cv;
 }
 
+// ANTENAS DEL RECON. Celular y PC igual: cada parte es una imagen ya horneada que solo se gira
+// o se enciende (4 imágenes en total; dos de ellas sustituyen a luces que ya existían).
+//  · plato: rastrea de lado a lado, frena y se queda un momento en cada extremo; su receptor
+//    parpadea y brilla fuerte con el pulso
+//  · hexágono: las celdas se encienden una tras otra (haz electrónico) y destella al absorber
+//  · con dos heridas: el plato va a tirones y el hexágono falla
+const ANT = new Map();
+const ANT_R = 0.27; // media caja de cada imagen
+function antSprite(c, ppu, kind) {
+  const P = Math.max(64, Math.ceil((ppu * 1.5) / 16) * 16); // px por unidad
+  const key = `${c.a}${kind}${P}`;
+  let spr = ANT.get(key);
+  if (spr) return spr;
+  const n = Math.ceil(ANT_R * 2 * P);
+  spr = canvas(n, n);
+  const g = spr.getContext('2d');
+  g.setTransform(P, 0, 0, P, n / 2, n / 2);
+  (kind === 'dish' ? reconDish : reconSweep)(g, c);
+  if (ANT.size > 24) ANT.clear();
+  ANT.set(key, spr);
+  return spr;
+}
+const HEX = [0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * TAU) / 6), Math.sin((i * TAU) / 6)]);
+function reconAntennas(g, c, t, now, dmg) {
+  const A = RECON_ANT;
+  const m = g.getTransform();
+  const ppu = Math.hypot(m.a, m.b);
+  const hurt = dmg >= 2;
+  const R = ANT_R;
+  // ida y vuelta en 9 s: onda recortada (se detiene en los extremos) con frenado suave
+  const w = Math.max(-1, Math.min(1, Math.sin((t * TAU) / 9) * 1.5));
+  let q = w * (1.5 - 0.5 * w * w);
+  if (hurt) q = Math.round(q * 3) / 3 + (Math.sin(t * 23) > 0.7 ? 0.09 * Math.sin(t * 70) : 0); // atascado, a tirones
+  const a = A.rest + q * 0.55;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.transform(ca, sa, -sa, ca, A.dx, A.dy);
+  g.drawImage(antSprite(c, ppu, 'dish'), -R, -R, R * 2, R * 2);
+  // receptor
+  g.globalCompositeOperation = 'lighter';
+  const shot = Math.max(0, 1 - (now - reconPulseAt) / 0.6);
+  let v = Math.max(0, 1 - Math.abs(((t * 1.3 + 0.3) % 1) - 0.5) * 5);
+  if (hurt && Math.sin(t * 29) > 0.4) v *= 0.15;
+  v = Math.max(v, shot);
+  if (v > 0.02) {
+    const s = 0.07 + shot * 0.17;
+    g.globalAlpha = v;
+    g.drawImage(glowDot(c.a), A.rx - s, A.ry - s, s * 2, s * 2);
+  }
+  // hexágono: barrido de celda en celda
+  if (!hurt || Math.sin(t * 13) + Math.sin(t * 31) > -0.4) {
+    const k = Math.floor(t * 3) % 6;
+    const [hc, hs] = HEX[k];
+    g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+    g.transform(hc, hs, -hs, hc, A.hx, A.hy);
+    g.globalAlpha = hurt ? 0.45 : 0.9;
+    g.drawImage(antSprite(c, ppu, 'sweep'), -R, -R, R * 2, R * 2);
+  }
+  g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+  // centro: late despacio y destella al absorber
+  const take = Math.max(0, 1 - (now - reconTakeAt) / 0.5);
+  let b = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 5));
+  if (hurt && Math.sin(t * 29 + 2) > 0.4) b *= 0.15;
+  b = Math.max(b, take);
+  const s = 0.12 + take * 0.2;
+  g.globalAlpha = b;
+  g.drawImage(glowDot(c.a), A.hx - s, A.hy - s, s * 2, s * 2);
+  g.globalAlpha = 1;
+}
+
 const LIVE = {
   // ORBITAL RECON · núcleo resonador del bus (ver reconDraw en art/ships.js)
   //  · anillo de 12 celdas = chatarra en la red de arrastre (se encienden al absorber; con
@@ -294,6 +366,7 @@ const LIVE = {
     const pk = Math.min(1, Math.max(0, 1 - (now - reconPulseAt) / 0.4)); // destello del pulso 0..1
     const tk = Math.min(1, Math.max(0, 1 - (now - reconTakeAt) / 0.3)); // pieza recién absorbida
     const full = n >= cap;
+    reconAntennas(g, c, t, now, o.dmg ?? 0);
     g.globalCompositeOperation = 'lighter';
     // Horquilla colectora: los dos emisores de las puntas laten (más al atrapar una pieza o con
     // la onda activa) y entre ellos respira el campo del haz; un pulso baja por cada púa y, al
@@ -3263,7 +3336,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
     }
   }
   g.restore();
-  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy, repair: o.repair });
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy, repair: o.repair, dmg });
   // Reparación tras vencer a un jefe (repair.js): cada nave a su manera
   if (o.repair && M.dmg[o.repair.i]) {
     g.save();
