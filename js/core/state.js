@@ -73,22 +73,27 @@ const PLANET_EXTRA_PX = 30;
 // física de la órbita (velocidades) usa la referencia de siempre, B.geo.ringIn.
 const RING_PUSH_PX = (PLANET_EXTRA_PX - 10) / 2;
 
+const PHONE_ZOOM = 1.02;
+const phoneU = (w, h, z) => Math.min(w * z, h * 0.62);
 export function setViewport(w, h, dpr) {
   G.W = w;
   G.H = h;
   G.dpr = dpr;
-  // Escala del mundo. En celulares en vertical (ancho < 600 px y pantalla alargada) se
-  // aprovecha un 14 % más: el anillo de escape roza los bordes laterales (las piezas
-  // expulsadas estallan justo en el borde) y se gana campo útil arriba y abajo. En
-  // horizontal no, porque el HUD ocupa arriba y abajo.
+  // Escala del mundo. En celulares en vertical (ancho < 600 px y pantalla alargada) la
+  // cámara está algo más lejos que antes (PHONE_ZOOM ×1,02; antes ×1,14): el círculo donde
+  // salen las piezas se ve ENTERO, con aire a los lados, y hay un 12 % más de campo.
   const m = Math.min(w, h);
   const phonePortrait = w < 600 && h / w > 1.3;
   G.portrait = phonePortrait;
-  G.U = phonePortrait ? Math.min(w * 1.14, h * 0.62) : m;
+  G.U = phonePortrait ? phoneU(w, h, PHONE_ZOOM) : m;
   // Tamaño de las piezas (naves, debris, meteoros, tóxicos): en pantallas pequeñas
   // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
   // resto); en PC quedan igual (1).
-  G.ES = Math.min(phonePortrait ? 1.42 : 1.3, Math.max(1, Math.sqrt(820 / G.U)));
+  // En vertical se miden con la escala de antes: al alejar la cámara, naves y piezas
+  // conservan su tamaño en pantalla (solo se aleja el mundo).
+  G.ES = phonePortrait
+    ? (Math.min(1.42, Math.sqrt(820 / phoneU(w, h, 1.14))) * phoneU(w, h, 1.14)) / G.U
+    : Math.min(1.3, Math.max(1, Math.sqrt(820 / G.U)));
   // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de ×1,12
   if (G.touch) G.ES = Math.max(G.ES, B.touch.esMin);
   G.planetR = planetRadius(w, h, G.U, G.ES);
@@ -103,9 +108,9 @@ export function setViewport(w, h, dpr) {
 
 // Cámara del mundo de juego. El menú tiene su propia escena (menuScene.js).
 // Vista «cercana» (ajuste, solo celular en vertical): el juego está limitado por el ancho
-// y arriba/abajo sobra pantalla; la cámara se acerca un 22 % y sigue a la nave a medias
+// y arriba/abajo sobra pantalla; la cámara se acerca un 36 % y sigue a la nave a medias
 // (todo se ve más grande; lo que queda fuera lo avisan los indicadores de borde).
-export const NEAR_Z = 1.22;
+export const NEAR_Z = 1.36; // mismo encuadre cercano de siempre (la base está ahora más lejos)
 export function updateCamera(dt) {
   const k = dt ? 1 - Math.exp(-4 * dt) : 1;
   const near = G.portrait && G.opt?.view === 'near' && (G.phase === 'playing' || G.phase === 'paused');
