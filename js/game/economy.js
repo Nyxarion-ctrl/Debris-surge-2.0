@@ -3,6 +3,7 @@
 // shop (niveles), trails y trail (estelas propias y elegida), rankPaid (rangos ya premiados).
 import { RUN_SCRAP, GIFT, RANK_SCRAP, SHOP, SHOP_COST, TRAILS } from '../config/economy.js';
 import { rankOf } from '../config/missions.js';
+import { MOD_COST, MOD_RUNS } from '../config/modules.js';
 
 const lv = (save, id) => save.shop?.[id] ?? 0;
 export const shopLevel = lv;
@@ -64,5 +65,16 @@ export const canSpend = (save) => SHOP.some((s) => nextCost(save, s.id) && save.
 export function applyShop(G, save) {
   for (const s of SHOP.slice(0, 3)) if (lv(save, s.id)) G.upg[s.id] = 1 + lv(save, s.id) * s.step;
   G.sat.surge = Math.max(G.sat.surge, lv(save, 'surge') * SHOP[3].step);
+}
+// Módulo de cada nave: 0 si aún no se ha volado bastante con ella o ya está al máximo
+export const modLevel = (save, id) => save.mods?.[id] ?? 0;
+export const modOpen = (save, id) => (save.flown?.[id] ?? 0) >= MOD_RUNS;
+export const modCost = (save, id) => MOD_COST[modLevel(save, id)] ?? 0;
+export function buyModule(save, id) {
+  const c = modCost(save, id);
+  if (!(id in save.mods) || !c || !modOpen(save, id) || save.scrap < c) return false;
+  save.scrap -= c;
+  save.mods[id]++;
+  return true;
 }
 export const trailOf = (save) => TRAILS.find((x) => x.id === save.trail && save.trails.includes(x.id)) ?? null;

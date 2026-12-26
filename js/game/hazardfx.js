@@ -17,6 +17,7 @@
 //   nano nube de nanitos que se expande · coolant niebla criogénica que congela (frena)
 //   sludge goterones de lodo pesado · rtg ondas de radiación · rod campo radiactivo
 import { BALANCE as B } from '../config/balance.js';
+import { DV } from '../core/state.js';
 import { emit, on } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { burst, ring, cloud, shard, chunkify, setFxSize, hzVis, popup } from './particles.js';
@@ -177,6 +178,7 @@ function barDrain(on) {
   if (on === drainOn) return;
   drainOn = on;
   bar()?.classList.toggle('is-drain', on);
+  document.querySelector('.ctrl--pulse')?.classList.toggle('is-drain', on);
 }
 // ─── TROZOS SUELTOS CONTRA PELIGROS DEL ANILLO ────────────────────────────────────────
 // Perdigones, púas y gotas también reaccionan con lo que golpean (como los choques de
@@ -1839,7 +1841,6 @@ export function drawHazardFx(ctx, rt, lw) {
 // Las púas y las grietas se colocan sobre la silueta verdadera del dibujo (no sobre un
 // círculo): se mide UNA vez por diseño leyendo su imagen en 64 direcciones y se guarda.
 // Distancias en «radios de dibujo»: el sprite se pinta a d.r · DV (renderer.js).
-const DV = 1.15;
 const PROFILE = new Map();
 const NA = 64;
 function profileOf(d) {

@@ -40,7 +40,7 @@ export function createHud(root, G) {
     meter: $('meter'), sat: $('sat'), satFill: $('satFill'), lives: $('lives'), time: $('time'),
     combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
     wb: $('wb'), wbEye: $('wbEye'), wbTitle: $('wbTitle'), wbSub: $('wbSub'), wbCount: $('wbCount'),
-    toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'),
+    toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'), pulseBtn: root.querySelector('[data-press="pulse"]'),
     ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'), abTag: $('abTag'), timeTag: $('timeTag'),
   };
   let prev = {};
@@ -118,7 +118,13 @@ export function createHud(root, G) {
     }
     put('energy', Math.round(G.sat.energy * 50), (v) => {
       el.energy.style.transform = `scaleX(${v / 50})`;
-      el.energy.closest('.energy')?.classList.toggle('is-low', v < 17); // el estilo está en .energy (antes se ponía en la barra y no se veía)
+      el.energy.closest('.energy')?.classList.toggle('is-low', v < 17);
+      // celular: la energía se lee en el borde del botón de pulso, por doceavos (así solo se
+      // repinta el botón una docena de veces por recarga, no en cada fotograma)
+      if (G.touch) put('enBtn', `${Math.floor(v * 0.24)}:${v < 17}`, () => {
+        el.pulseBtn.style.setProperty('--e', Math.floor(v * 0.24) / 12);
+        el.pulseBtn.classList.toggle('is-low', v < 17);
+      }); // el estilo está en .energy (antes se ponía en la barra y no se veía)
     });
     put('cbar', Math.round((G.combo.n ? G.combo.t / B.combo.window : 0) * 60), (v) => {
       el.comboBar.style.transform = `scaleX(${v / 60})`;
@@ -170,12 +176,12 @@ export function createHud(root, G) {
     if (e.phase === 'surge') {
       hideBanner('boss');
       // la fase ya se lee arriba: el aviso solo sale en las 3 primeras oleadas y en los jefes
-      if (e.boss) toast(t('toast.boss'), 'danger');
+      if (e.boss) toast(t(e.tangle ? 'toast.tangle' : 'toast.boss'), 'danger');
       else if (e.n <= 3) toast(t('toast.surge'), 'warn');
     } else if (e.phase === 'calm') {
       hideBanner('rest');
       hideBanner('escape');
-      if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t('wb.boss.title'), t('wb.boss.sub'));
+      if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t(e.tangle ? 'wb.tan.title' : 'wb.boss.title'), t(e.tangle ? 'wb.tan.sub' : 'wb.boss.sub'));
       else if (e.n > 1) {
         // un solo aviso: oleada, su carácter (oleadas avanzadas) y el premio por órbita limpia
         const th = e.theme ? ` · ${t(`daily.${e.theme}`)}` : '';
@@ -183,7 +189,7 @@ export function createHud(root, G) {
         cleanPts = 0;
       }
     } else if (e.phase === 'rest') {
-      if (e.escaped) banner('escape', t('wb.esc.eye'), t('wb.esc.title'), t('wb.esc.sub'));
+      if (e.escaped) banner('escape', t(e.tangle ? 'wb.tan.eye' : 'wb.esc.eye'), t(e.tangle ? 'wb.tan.esc' : 'wb.esc.title'), t(e.tangle ? 'wb.tan.escSub' : 'wb.esc.sub'));
       else banner('rest', t('wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
     }
   });

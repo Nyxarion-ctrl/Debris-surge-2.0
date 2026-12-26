@@ -1887,3 +1887,7 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 @media (max-width: 420px) { .day-strip small { white-space: normal; line-height: 1.25; } }
 .ach__body { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 420px) { .ach__name { white-space: normal; line-height: 1.2; } }
+/* módulos de nave: cada fila con el color de su unidad */
+.ws__ship { color: var(--accent); }
+.ws__mod.is-locked { opacity: .72; }
+.ws__mod.is-locked .ws__rank { min-width: 74px; justify-content: center; }

@@ -13,6 +13,7 @@
 // Las que entran por debajo (under) rodean el casco: nunca atraviesan cañones ni alas.
 import { BALANCE as B } from '../config/balance.js';
 import { TAU } from './physics.js';
+import { DV } from '../core/state.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { zigzag } from './ship.js';
 import { MODELS } from './art/ships.js';
@@ -143,7 +144,7 @@ export function absorbStep(d, dt) {
 
 // ─── Dibujo ────────────────────────────────────────────────────────────────────────
 function sprite(ctx, d, k, scale, rot, sx = 1, sy = 1, alpha = 1) {
-  const img = debrisSprite(d.type, d.variant, d.r * 1.15 * k);
+  const img = debrisSprite(d.type, d.variant, d.r * DV * k);
   const hs = SPRITE_PAD * d.r * 1.15 * scale;
   ctx.save();
   ctx.globalAlpha = alpha;

@@ -1,6 +1,7 @@
 // Oleadas. Ciclo de 10 (config/balance.js → waves.boss.every):
 //
 //   oleadas 1–9 NORMALES · 10 JEFE · RECUPERACIÓN · 11–19 normales · 20 jefe · …
+//   (en 10, 30, 50… el jefe es LA MARAÑA, tangle.js; en 20, 40…, amenazas pesadas)
 //
 // Estados (G.wave.phase, uno solo a la vez; G.wave.boss dice si la oleada es de jefe):
 //   calm   PREPARACIÓN: aviso y goteo suave (en la de jefe, solo el aviso, sin piezas)
@@ -23,6 +24,7 @@ import { spawn, spawnCluster, pickType, pickOf, directShare } from './entities.j
 import { onClean } from './scoring.js';
 import { hash, withSeed } from '../core/rng.js';
 import { afk } from '../core/state.js';
+import { startTangle, tickTangle, tangleLeft, tangleTime } from './tangle.js';
 
 const W = B.waves;
 const P = W.plan;
@@ -38,6 +40,9 @@ const seedOf = (G, ...k) => (G.modeCfg.seed ? hash(G.modeCfg.seed, ...k) : 0);
 // tamaño del racimo (Reacción en cadena): algo menor en pantallas táctiles (menos piezas a la vez)
 const clusterSize = (G) => (G.touch ? mp(G).clusterTouch : 0) || mp(G).cluster;
 const every = () => BOSS.every;
+// La Maraña: jefes 1.º, 3.º, 5.º… en los modos de supervivencia
+const TANGLE_MODES = new Set(['normal', 'caos', 'daily']);
+export const isTangleWave = (G, n) => isBossWave(n) && TANGLE_MODES.has(G.mode) && Math.round(n / every()) % 2 === 1;
 export const isBossWave = (n) => every() > 0 && n > 0 && n % every() === 0;
 // Ajustes de jefe/recuperación del modo (Caos repara menos, Blitz descansa menos)
 export const bossOpt = (G, k) => mp(G)[k] ?? BOSS[k];
@@ -89,6 +94,12 @@ export function updateWaves(G, dt) {
     });
     w.budget = w.plan.length - w.planI;
     if (w.budget <= 0) setPhase(G, 'clear');
+  } else if (G.tangle || w.tangle) {
+    // LA MARAÑA: vencida, premio; si llega al planeta, ya costó una vida y no lo hay
+    const end = tickTangle(G, dt, () => ringLeft(G));
+    w.t = tangleTime(G);
+    if (end === 'down' && !afk(G)) bossDown(G, !orbitBusy(G));
+    else if (end) bossEscape(G);
   } else if (w.boss) {
     // JEFE: se vence al no quedar ninguna amenaza (las piezas recogibles no cuentan). Si se
     // acaba el tiempo, o si nadie está jugando, escapa y no da premio
@@ -249,6 +260,16 @@ function shuffle(a) {
 function setPhase(G, phase) {
   const w = G.wave;
   w.phase = phase;
+  if (phase === 'surge' && w.tangle) {
+    w.plan = [];
+    w.planI = 0;
+    w.budget = 0;
+    withSeed(seedOf(G, w.n, 0x7a9), () => startTangle(G, Math.round(w.n / every())));
+    emit('wave', { n: w.n, phase, boss: true, tangle: true });
+    w.phase = 'clear'; // no hay plan que lanzar: directo a vencerla
+    w.t = tangleTime(G);
+    return;
+  }
   if (phase === 'surge') {
     w.plan = withSeed(seedOf(G, w.n, 0x91a), () => (w.boss ? buildBossPlan(w.n, mp(G)) : buildPlan(w.n, mp(G))));
     w.planI = 0;
@@ -278,6 +299,7 @@ function bossDown(G, clean) {
   G.spawnTraj = null;
   emit('bossDown', { n: w.n, k: w.bosses });
   emit('wave', { n: w.n, phase: 'rest', boss: true });
+  w.tangle = false;
 }
 
 // El jefe ESCAPA: sin premio. Un respiro corto y sigue la partida; lo que quede en el anillo
@@ -294,7 +316,8 @@ function bossEscape(G) {
   w.spawnT = Infinity;
   G.spawnTraj = null;
   emit('bossEscape', { n: w.n });
-  emit('wave', { n: w.n, phase: 'rest', boss: true, escaped: true });
+  emit('wave', { n: w.n, phase: 'rest', boss: true, escaped: true, tangle: w.tangle });
+  w.tangle = false;
 }
 
 function nextWave(G) {
@@ -303,13 +326,14 @@ function nextWave(G) {
   w.last = false;
   w.drip = 0;
   w.boss = isBossWave(w.n);
+  w.tangle = isTangleWave(G, w.n);
   w.theme = waveTheme(w.n, mp(G));
   w.phase = 'calm';
   w.t = w.boss ? BOSS.warn : W.calmDur;
   w.spawnT = 1;
   w.plan = [];
   w.planI = 0;
-  emit('wave', { n: w.n, phase: 'calm', boss: w.boss, theme: w.theme });
+  emit('wave', { n: w.n, phase: 'calm', boss: w.boss, tangle: w.tangle, theme: w.theme });
 }
 
 const inRing = (d) => !d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming');
@@ -348,6 +372,7 @@ function nearestThreat(G) {
 export function waveLeft(G) {
   const w = G.wave;
   if (w.phase === 'calm' || w.phase === 'rest') return 0;
+  if (G.tangle) return tangleLeft(G);
   if (w.boss && w.phase === 'clear') return threatsLeft(G); // jefe: solo cuentan sus amenazas
   let n = 0;
   const k = mp(G).cluster ? clusterSize(G) : 1; // un racimo trae varias piezas

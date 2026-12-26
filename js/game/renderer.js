@@ -1,7 +1,8 @@
 // Orquestador del dibujado en canvas: tamaño/DPR, capas del mundo y el satélite.
 import { BALANCE as B } from '../config/balance.js';
-import { setViewport, updateCamera } from '../core/state.js';
+import { setViewport, updateCamera, DV } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
+import { drawTangle } from './tangle.js';
 import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
@@ -31,7 +32,6 @@ import { drawPlanetHits } from './planethit.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
 // para que lo que se ve coincida con lo que golpea y se lea bien junto a la nave.
-const DV = 1.15;
 import { TAU } from './physics.js';
 
 const GEO = B.geo;
@@ -313,6 +313,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     if (part === 'img') return;
     ctx.globalAlpha = 1;
     world();
+    drawTangle(ctx, G, rt);
     drawHazardFx(ctx, rt, lw);
     drawHazardMarks(ctx, HAZARD_VIEW, rt, lw);
     drawPowerupMarks(ctx, HAZARD_VIEW, rt, lw);
@@ -648,6 +649,21 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     // ...y lo que entra en su núcleo de energía (por encima)
     world();
     drawAbsorb(ctx, 'over', rt, lw, M.k);
+    // LUZ DE MAESTRÍA (módulo de la nave al nivel 3): dos destellos que la orbitan. Solo dos
+    // imágenes ya horneadas por fotograma, sin trazos: igual en PC y en celular
+    if (G.modLv >= 3) {
+      const R = B.sat.r * G.ES * 2.1;
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 2; i++) {
+        const a = rt * 1.9 + i * Math.PI;
+        const z = Math.sin(a); // delante o detrás: cambia tamaño y brillo, como en órbita
+        const q = B.sat.r * G.ES * (0.42 + 0.16 * z);
+        ctx.globalAlpha = 0.62 + 0.3 * z;
+        ctx.drawImage(glowDot(i ? sk.colors.b : sk.colors.a), s.x + Math.cos(a) * R - q, s.y + z * R * 0.42 - q, q * 2, q * 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
 
   return {

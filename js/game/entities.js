@@ -113,7 +113,7 @@ function reset(d) {
   d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
   d.dmg = d.bornT = 0;
   d.ramAt = d.joltT = d.shoveAt = d.hitAt = -9;
-  d.tutId = 0;
+  d.tutId = d.torn = 0;
   d.gift = false;
   d.crit = d.tickT = d.joltK = d.iceT = d.mudT = d.radT = d.pelHits = 0;
   d.shattered = d.exploded = false;

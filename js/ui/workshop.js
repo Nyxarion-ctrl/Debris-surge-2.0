@@ -4,7 +4,9 @@
 import { t, getLang } from '../core/i18n.js';
 import { SHOP, SHOP_COST, TRAILS } from '../config/economy.js';
 import { RANKS } from '../config/missions.js';
-import { shopLevel, nextCost, buyLevel, buyTrail } from '../game/economy.js';
+import { shopLevel, nextCost, buyLevel, buyTrail, modLevel, modCost, modOpen, buyModule } from '../game/economy.js';
+import { MODULES, MOD_COST, MOD_RUNS } from '../config/modules.js';
+import { SKINS, isUnlocked } from '../config/skins.js';
 
 const num = (n) => Math.round(n).toLocaleString();
 export const scrapTag = (n, cls = '') => `<span class="scrap mono ${cls}"><svg class="i"><use href="#i-scrap"/></svg>${num(n)}</span>`;
@@ -27,6 +29,30 @@ export function createWorkshop(root, { getSave, persist, setTrail, sound }) {
       ${btn}</li>`;
   }
 
+  // Módulo propio de cada nave ganada (la equipada, primero)
+  const ships = (save) => SKINS.filter((k) => isUnlocked(k, save)).sort((a, b) => (b.id === save.skin) - (a.id === save.skin));
+  function module(k, save) {
+    const l = modLevel(save, k.id);
+    const c = modCost(save, k.id);
+    const open = modOpen(save, k.id);
+    const pct = (n) => `+${Math.round(n * MODULES[k.id].step * 100)} %`;
+    let act;
+    let line;
+    if (!open) {
+      const n = save.flown[k.id] ?? 0;
+      act = `<span class="ws__rank mono"><svg class="i"><use href="#i-lock"/></svg>${n}/${MOD_RUNS}</span>`;
+      line = t('mod.fly', { n: MOD_RUNS - n });
+    } else {
+      act = c ? `<button class="ws__buy mono" data-ws-mod="${k.id}" ${save.scrap < c ? 'disabled' : ''}>${scrapTag(c)}</button>` : `<span class="ws__max mono">${t('ws.max')}</span>`;
+      line = `<span class="ws__pips">${MOD_COST.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>${l ? pct(l) : t('ws.none')}${c ? ` <em>→ ${pct(l + 1)}${l === MOD_COST.length - 1 ? ` · ${t('mod.light')}` : ''}</em>` : ` · ${t('mod.light')}`}`;
+    }
+    return `<li class="ws__up ws__mod${c ? '' : ' is-max'}${open ? '' : ' is-locked'}" data-mod="${k.id}" style="--accent:${k.colors.a}">
+      <span class="ws__ico"><svg class="i"><use href="#i-bolt"/></svg></span>
+      <div class="ws__txt"><b>${t(`mod.${k.id}.n`)}</b><small><span class="ws__ship">${k.name}</span> · ${t(`mod.${k.id}.d`)}</small>
+        <span class="ws__lv mono">${line}</span></div>
+      ${act}</li>`;
+  }
+
   function trail(x, save) {
     const own = !x || save.trails.includes(x.id);
     const on = (x?.id ?? '') === save.trail;
@@ -47,7 +73,10 @@ export function createWorkshop(root, { getSave, persist, setTrail, sound }) {
       <p class="ws__intro">${t('ws.intro')}</p>
       <h3 class="ws__h"><span class="ht-num mono">01</span>${t('ws.ups')}</h3>
       <ul class="ws__ups">${SHOP.map((s) => upgrade(s, save)).join('')}</ul>
-      <h3 class="ws__h"><span class="ht-num mono">02</span>${t('ws.trails')}</h3>
+      <h3 class="ws__h"><span class="ht-num mono">02</span>${t('mod.title')}</h3>
+      <p class="ws__intro">${t('mod.intro', { n: MOD_RUNS })}</p>
+      <ul class="ws__ups">${ships(save).map((k) => module(k, save)).join('')}</ul>
+      <h3 class="ws__h"><span class="ht-num mono">03</span>${t('ws.trails')}</h3>
       <ul class="ws__trs">${[null, ...TRAILS].map((x) => trail(x, save)).join('')}</ul>`;
   }
 
@@ -55,9 +84,10 @@ export function createWorkshop(root, { getSave, persist, setTrail, sound }) {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const save = getSave();
-    const { wsBuy, wsTrail, wsUse } = b.dataset;
+    const { wsBuy, wsTrail, wsUse, wsMod } = b.dataset;
     let ok = false;
     if (wsBuy) ok = buyLevel(save, wsBuy);
+    else if (wsMod) ok = buyModule(save, wsMod);
     else if (wsTrail) {
       ok = buyTrail(save, wsTrail);
       if (ok) setTrail(wsTrail);
@@ -70,7 +100,7 @@ export function createWorkshop(root, { getSave, persist, setTrail, sound }) {
     sound?.();
     render();
     // el foco vuelve al mismo botón (teclado) y la fila comprada destella
-    const row = wsBuy ? body.querySelectorAll('.ws__up')[SHOP.findIndex((s) => s.id === wsBuy)] : body.querySelector('.ws__tr.is-on');
+    const row = wsMod ? body.querySelector(`[data-mod="${wsMod}"]`) : wsBuy ? body.querySelectorAll('.ws__up')[SHOP.findIndex((s) => s.id === wsBuy)] : body.querySelector('.ws__tr.is-on');
     row?.classList.add('is-hit');
     row?.querySelector('button')?.focus({ preventScroll: true });
   });

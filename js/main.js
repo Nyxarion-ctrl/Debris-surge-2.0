@@ -35,9 +35,10 @@ import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { snapGoals } from './ui/goals.js';
-import { runScrap, payRanks, applyShop, trailOf } from './game/economy.js';
+import { runScrap, payRanks, applyShop, trailOf, modLevel } from './game/economy.js';
 import { RUN_SCRAP } from './config/economy.js';
 import { RUN_XP } from './config/missions.js';
+import { MOD_RUNS } from './config/modules.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
@@ -51,6 +52,7 @@ import { initPowerFx } from './game/pufx.js';
 import { initPulseWave, updatePulseWave, clearPulseWave } from './game/pulsewave.js';
 import { drainPlanets, planetReady } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
+import { initTangle, clearTangle } from './game/tangle.js';
 import { setJuiceOpts } from './game/juice.js';
 import { dailySignal, dailyCfg } from './game/daily.js';
 import { BENCH, BENCH_COPIES, initBench, benchFrame, benchText } from './core/bench.js';
@@ -164,7 +166,7 @@ const fpsEl = document.getElementById('fps');
 function applyOpts() {
   setVolumes(save.musicVol, save.sfxVol);
   setJuiceOpts({ shake: save.shake, flashes: save.flashes });
-  G.opt = { popups: save.popups, bgAnim: save.bgAnim, engine: save.engine, flashes: save.flashes, sens: save.sens, aim: save.aim, view: save.view };
+  G.opt = { popups: save.popups, bgAnim: save.bgAnim, engine: save.engine, flashes: save.flashes, sens: save.sens, smart: save.smart, aim: save.aim, view: save.view };
   setInputOpts({ relPulse: save.relPulse });
   fpsEl.hidden = !save.fps && !BENCH;
   document.body.dataset.hand = save.hand;
@@ -277,6 +279,7 @@ function startRun(mode) {
   // mejoras permanentes del taller: en todos los modos menos la Señal del día (igual para
   // todos) y el tutorial
   if (!sig && mode !== 'tutorial') applyShop(G, save);
+  G.modLv = sig || trial || mode === 'tutorial' ? 0 : modLevel(save, G.skin.id);
   if (G.firstRun) startCoach();
   else stopCoach();
   resetCargo();
@@ -373,6 +376,7 @@ function toMenu() {
   G.death = null;
   resetCargo();
   clearHazardFx();
+  clearTangle();
   clearAll(G);
   clearParticles();
   clearPulseWave();
@@ -390,10 +394,12 @@ function toMenu() {
 const runData = () => ({
   mode: G.mode, score: G.score, wave: G.wave.n, combo: G.combo.max, expelled: G.stats.expelled,
   absorbed: G.stats.absorbed, dist: G.stats.dist, key: G.signal?.key ?? '',
+  ship: G.signal || G.trial ? '' : G.skin.id, // nave propia: suma para abrir su módulo
 });
 function bankRun(r) {
   const s = save.stats;
   s.games++;
+  if (r.ship in save.flown) save.flown[r.ship]++;
   s.expelled += r.expelled;
   s.absorbed += r.absorbed;
   s.bestCombo = Math.max(s.bestCombo, r.combo);
@@ -465,6 +471,8 @@ function finalize() {
     hitPenalty: G.modeCfg.hitPenalty ?? 0,
     noPulses: !!G.modeCfg.pulses && G.pulses <= 0, // Reacción en cadena: terminó por quedarse sin pulsos
     unlocked: fresh,
+    // se acaba de abrir el módulo de esta nave en el taller
+    module: !G.signal && !G.trial && save.flown[G.skin.id] === MOD_RUNS ? G.skin.name : '',
     modes: openModes(save).filter((m) => !before.includes(m)), // modos que se abren ahora
     kessler: !!G.kessler && G.lives <= 0 && !G.modeCfg.time, // la última vida se perdió por colapso
     trial: G.trial ? G.skin.name : null, // prueba con anuncio: el informe lo recuerda
@@ -685,6 +693,7 @@ async function start() {
   initFx();
   initShipFx(G);
   initRepair(G);
+  initTangle(G);
   initCargo(G);
   initHazardFx(G);
   initPowerFx(G);

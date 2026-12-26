@@ -416,7 +416,7 @@ export function createScreens(cb, G) {
     o.querySelector('[data-over="record"]').hidden = !r.record;
     const un = o.querySelector('[data-over="unlocked"]');
     un.hidden = !r.unlocked.length;
-    un.textContent = [...r.unlocked.map((s) => t('over.unlocked', { name: s.name })), ...(r.modes ?? []).map((m) => t('over.modeOpen', { mode: t(`mode.${m}`) }))].join(' · ');
+    un.textContent = [...r.unlocked.map((s) => t('over.unlocked', { name: s.name })), ...(r.modes ?? []).map((m) => t('over.modeOpen', { mode: t(`mode.${m}`) })), ...(r.module ? [t('over.module', { name: r.module })] : [])].join(' · ');
     un.hidden = !un.textContent;
     // Logros conseguidos en esta partida
     const ac = o.querySelector('[data-over="ach"]');

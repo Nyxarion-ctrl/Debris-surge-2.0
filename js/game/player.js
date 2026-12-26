@@ -44,6 +44,18 @@ export function updatePlayer(G, inp, dt) {
   if (inp.ability) useAbility(G);
 }
 
+// Arrastre inteligente: multiplicador según la velocidad del dedo, suavizada (~50 ms) para
+// que no dependa de cuántos eventos llegan por fotograma
+let dragV = 0;
+function flick(G, inp, dt) {
+  const F = S.flick;
+  const v = Math.hypot(inp.dragX, inp.dragY) / Math.max(dt, 1 / 240);
+  dragV += (v - dragV) * (1 - Math.exp(-dt / 0.05));
+  if (G.opt?.smart === false) return 1;
+  const k = Math.max(0, Math.min(1, (dragV - F.v0) / (F.v1 - F.v0)));
+  return 1 + (F.max - 1) * k * k * (3 - 2 * k);
+}
+
 function move(G, inp, dt) {
   const s = G.sat;
   const mo = G.skin.motion;
@@ -53,10 +65,12 @@ function move(G, inp, dt) {
   // tóxico (hazardfx.js · s.frz) la congela un momento: responde a menos de la mitad
   const heavy = (1 - cargoWeight()) * (s.frz > 0 ? 0.45 : 1);
   if (inp.dragX || inp.dragY) {
-    const g = S.touchGain * (SENS[G.opt?.sens] ?? 1);
+    const g = S.touchGain * (SENS[G.opt?.sens] ?? 1) * flick(G, inp, dt);
     s.x += (inp.dragX / G.S) * g * (s.frz > 0 ? 0.45 : 1);
     s.y += (inp.dragY / G.S) * g * (s.frz > 0 ? 0.45 : 1);
-  } else if (inp.mode === 'mouse' && inp.hasPointer && inp.held) {
+  } else if (inp.mode !== 'mouse') {
+    dragV *= Math.exp(-dt / 0.05);
+  } else if (inp.hasPointer && inp.held) {
     // (la posición del cursor en el mundo la usa la fijación del Phantom: G.aimX/aimY)
     // ACELERADOR DEL RATÓN: la nave va hacia el puntero solo mientras el clic izquierdo
     // está sostenido. Al soltar se queda donde esté, así puedes apartar la mano sin que
@@ -378,10 +392,11 @@ function useAbility(G) {
   // puede encadenar mientras la anterior sigue activa
   if (s.surge < 1 || G.ability) return emit('abilityFail');
   s.surge = 0;
-  world(G).chain = newChain(G);
+  world(G).chain = newChain(G, B.score.abilityCap);
   // con la mejora exclusiva de la partida (config/upgrades.js), la habilidad sale reforzada
   const lv = G.upgLv?.ability ?? 0;
-  G.ability = startAbility(W, lv ? { ...G.skin, ability: boostedAbility(G.skin, lv) } : G.skin);
+  const mk = G.modLv ?? 0; // módulo de la nave (taller)
+  G.ability = startAbility(W, lv || mk ? { ...G.skin, ability: boostedAbility(G.skin, lv, mk) } : G.skin);
   emit('ability', { id: G.skin.ability.id, skin: G.skin.id, x: s.x, y: s.y, color: G.skin.colors.glow });
 }
 

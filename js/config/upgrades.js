@@ -1,3 +1,5 @@
+import { MODULES } from './modules.js';
+
 // MEJORAS ENTRE OLEADAS — datos (la tarjeta y la lógica están en game/upgrades.js).
 //
 // Comunes: multiplican una clave de mod() (modifiers.js) por nivel.
@@ -31,11 +33,14 @@ export const ABILITY_UP = {
   seraph: { mul: { ring: 1.12, dur: 1.15 } }, // Constelación
 };
 
-// Habilidad de la nave con `lv` niveles de su mejora exclusiva (lv 0: la original, sin copiar)
-export function boostedAbility(skin, lv) {
+// Habilidad de la nave con `lv` niveles de su mejora exclusiva y `mod` niveles de su módulo del
+// taller (config/modules.js). Con los dos a 0, la original, sin copiar
+export function boostedAbility(skin, lv, mod = 0) {
   const up = ABILITY_UP[skin.id];
-  if (!lv || !up) return skin.ability;
+  const M = MODULES[skin.id];
+  if ((!lv && !mod) || !up) return skin.ability;
   const ab = { ...skin.ability };
+  if (mod && M) ab[M.key] *= 1 + M.step * mod;
   for (const [k, m] of Object.entries(up.mul ?? {})) if (k in ab) ab[k] *= m ** lv;
   for (const [k, a] of Object.entries(up.add ?? {})) if (k in ab) ab[k] += a * lv;
   return ab;

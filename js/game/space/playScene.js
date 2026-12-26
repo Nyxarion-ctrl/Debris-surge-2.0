@@ -28,7 +28,8 @@ const LAYOUT = {
   // Vertical: los planetas pequeños fuera del anillo de juego (arriba, entre el HUD y el
   // anillo) y algo más tenues, para que nunca se confundan con piezas
   port: {
-    aurelia: { x: 0.25, y: 0.84, r: 0.09, depth: 0.4 },
+    // más pequeña y tenue que antes (r 0,09): en la zona del pulgar competía con las piezas
+    aurelia: { x: 0.2, y: 0.865, r: 0.062, depth: 0.4, a: 0.5 },
     kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
     zefira: { x: 0.13, y: 0.2, r: 0.032, depth: 0.22, a: 0.6 },
     station: { x: 0.66, y: 0.83, s: 0.028, depth: 0.5 },

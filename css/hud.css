@@ -200,7 +200,11 @@
 .ctrl:active { transform: scale(.93); }
 .ctrl.is-ready { color: #fff; box-shadow: 0 0 22px -4px var(--accent-2); }
 .ctrl .keys { position: absolute; bottom: -6px; right: -4px; }
-.ctrl--pulse { display: none; width: 76px; height: 76px; background: conic-gradient(var(--accent) 360deg, transparent 0); color: #fff; }
+.ctrl--pulse { --e: 1; display: none; width: 76px; height: 76px; background: conic-gradient(var(--accent) calc(var(--e) * 360deg), rgba(148, 163, 184, .16) 0); color: #fff; }
+/* energía del pulso en el borde (js/ui/hud.js): apagado si no alcanza para disparar */
+.ctrl--pulse::before { inset: 5px; }
+.ctrl--pulse.is-low { background: conic-gradient(#64748b calc(var(--e) * 360deg), rgba(148, 163, 184, .16) 0); color: var(--ink-3); }
+.ctrl--pulse.is-drain { background: conic-gradient(#f59e0b calc(var(--e) * 360deg), rgba(148, 163, 184, .16) 0); }
 .ctrl--pulse .i { width: 30px; height: 30px; }
 .is-touch .ctrl--pulse { display: grid; }
 /* número de pulsos sobre el botón (Reacción en cadena): se lee sin apartar la vista del pulgar */
@@ -950,3 +954,14 @@ body[data-hand='left'].is-touch .ctrl-tag { right: auto; left: 0; }
   text-shadow: 0 2px 14px rgba(3, 5, 14, .85);
 }
 .hud-count[hidden] { display: none; }
+
+/* CELULAR VERTICAL: textos legibles, pausa fácil de tocar y energía en el botón de pulso (la
+   barra de abajo a la izquierda sobra: queda libre la zona del pulgar) */
+@media (max-width: 640px) and (orientation: portrait) {
+  .hud-meter__row { font-size: 11.5px; letter-spacing: .08em; }
+  .hud-sub { font-size: 10px; letter-spacing: .12em; }
+  .hud-meter__row .hud-wave, .hud-meter__row .hud-wave * { letter-spacing: .03em; white-space: nowrap; }
+  .is-touch .energy { visibility: hidden; }
+}
+.hud-pause { position: relative; }
+.hud-pause::after { content: ''; position: absolute; inset: -6px; }

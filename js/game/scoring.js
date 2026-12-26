@@ -57,9 +57,11 @@ export function bonus(G, base) {
   return award(G, base);
 }
 
-export function newChain(G) {
+// cap: tope de piezas que multiplican (habilidades: actúan solas varios segundos y sin tope
+// una sola cadena crecía sin fin; con el dedo o el pulso no hay tope)
+export function newChain(G, cap = Infinity) {
   const id = ++G.chainSeq;
-  G.chains.set(id, { n: 0, t: 3 });
+  G.chains.set(id, { n: 0, t: 3, cap });
   return id;
 }
 
@@ -83,7 +85,10 @@ export function onAbsorb(G, d, fromAbility = false) {
 export function onExpel(G, d) {
   if (G.phase !== 'playing' || d.noScore) return false;
   bump(G, C.expelGain);
-  addSurge(G, SG.expel);
+  // lo que lanza la propia habilidad no la recarga (misma regla que al recoger): si no, las
+  // que actúan solas varios segundos se encadenaban una detrás de otra
+  const own = d.hitBy === 'ability';
+  if (!own) addSurge(G, SG.expel);
   G.stats.expelled++;
   const ch = G.chains.get(d.chain);
   const n = ch ? ++ch.n : 1;
@@ -91,10 +96,10 @@ export function onExpel(G, d) {
   const cfg = G.modeCfg;
   // Reacción en cadena (modo): la 1.ª pieza de una cadena no puntúa; desde la 2.ª, la
   // cadena vale más (chainMul). En los demás modos, como siempre.
-  const pts = cfg.chainOnly && n < 2 ? 0 : award(G, d.type.pts * B.score.expelMul * (1 + B.score.chainBonus * (n - 1)) * (cfg.chainOnly ? cfg.chainMul : 1));
+  const pts = cfg.chainOnly && n < 2 ? 0 : award(G, d.type.pts * B.score.expelMul * (1 + B.score.chainBonus * (Math.min(n, ch?.cap ?? Infinity) - 1)) * (cfg.chainOnly ? cfg.chainMul : 1));
   if (n >= 2) {
     G.stats.caroms++;
-    addSurge(G, SG.carom * (n - 1));
+    if (!own) addSurge(G, SG.carom * (n - 1));
     emit('carom', { x: d.x, y: d.y, n, d });
     // pulsos devueltos: al llegar a `refundAt` piezas y luego cada `refundEvery` más
     if (cfg.pulses && n >= cfg.refundAt && (n - cfg.refundAt) % cfg.refundEvery === 0) givePulses(G, 1, d.x, d.y);

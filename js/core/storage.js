@@ -36,6 +36,8 @@ const DEFAULTS = {
   // chatarra (game/economy.js): saldo, niveles del taller, estelas propias y elegida, y rangos ya premiados
   scrap: 0,
   shop: { field: 0, regen: 0, armor: 0, surge: 0, scrap: 0 },
+  mods: { recon: 0, nova: 0, phantom: 0, aurora: 0, chrono: 0, warden: 0, volt: 0, quantum: 0, titan: 0, seraph: 0 }, // nivel del módulo de cada nave
+  flown: { recon: 0, nova: 0, phantom: 0, aurora: 0, chrono: 0, warden: 0, volt: 0, quantum: 0, titan: 0, seraph: 0 }, // partidas voladas con cada una
   trails: [],
   trail: '',
   rankPaid: 0,
@@ -51,6 +53,7 @@ const DEFAULTS = {
   fps: false, // contador de FPS
   vibrate: true, // vibración en móvil
   hand: 'right', // lado del botón de habilidad en móvil
+  smart: true, // arrastre inteligente (táctil): mover el dedo rápido lleva la nave más lejos
   sens: 'normal', // sensibilidad del arrastre táctil: low · normal · high
   aim: true, // ayuda de puntería táctil (Phantom y futuras armas que apuntan)
   relPulse: false, // pulso automático al soltar el dedo tras arrastrar

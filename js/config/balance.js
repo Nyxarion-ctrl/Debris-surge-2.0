@@ -16,7 +16,11 @@ export const BALANCE = Object.freeze({
     overloadGrace: 2.5, // s al 100 % antes de perder una vida
   },
 
-  sat: { r: 0.022, follow: 16, touchGain: 1.25, invuln: 1.6, edge: 0.03 },
+  sat: { r: 0.022, follow: 16, touchGain: 1.25,
+    // ARRASTRE INTELIGENTE (ajuste, activado): con el dedo despacio, el mismo recorrido de
+    // siempre (precisión); de v0 a v1 px/s la nave recorre hasta `max` veces más, para cruzar
+    // el anillo sin levantar el dedo
+    flick: { v0: 260, v1: 950, max: 1.6 }, invuln: 1.6, edge: 0.03 },
   field: { r: 0.1, pull: 1.8 },
   // pulso: la fuerza depende de la carga al disparar, de la velocidad de la nave y de la masa
   // del objeto (player.firePulse). Recarga algo más lenta (0,26 → 0,21/s) para que haya que
@@ -35,7 +39,7 @@ export const BALANCE = Object.freeze({
   // PUNTAJE (scoring.js). Recoger es la base; desviar un peligro vale unas 4 piezas.
   // cleanBonus: por oleada limpia, ×n.º de oleada, FIJO (no lo multiplica el combo).
   // Referencia (sin golpes): oleada 5 ≈ 8.000 pts · 10 ≈ 30.000 · 20 ≈ 110.000
-  score: { expelMul: 2, chainBonus: 0.5, cleanBonus: 150 },
+  score: { expelMul: 2, chainBonus: 0.5, abilityCap: 5, cleanBonus: 150 },
 
   spawn: { speed: 0.26, speedJitter: 0.08, tangential: 0.12, meteorSpeed: 0.3 },
   waves: {
@@ -89,6 +93,17 @@ export const BALANCE = Object.freeze({
       repairEvery: 1, // cada cuántos jefes hay reparación (1 = siempre)
       repairDur: 3.2,
       bonus: 1500,
+    },
+    // LA MARAÑA (tangle.js): el jefe de las oleadas 10, 30, 50… en Normal, Caos y la Señal.
+    // En las 20, 40… sigue el jefe de siempre (amenazas pesadas).
+    //  base/grow/dirt: trozos iniciales, más por jefe, y como mucho cuántos más por la basura
+    //  que había · core: con estos trozos se rompe del todo · time: s que tarda en caer
+    //  lift: cuánto la aleja cada pulso cercano · hitV/hardV: velocidad de choque que arranca 1
+    //  trozo o 2 · feed/ring: cada cuánto llega chatarra y hasta cuánta · stick: s entre pegadas
+    tangle: {
+      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 46, formT: 1.3,
+      lift: 0.004, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, ring: 9, stick: 0.8,
+      abilityR: 0.4, abilityHit: 3, pts: 40,
     },
     // RITMO por plataforma. move: aumento de velocidad de desplazamiento por oleada (tope
     // moveMax) · spawn: aumento del ritmo de aparición por oleada (tope spawnMax).

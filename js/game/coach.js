@@ -50,7 +50,9 @@ const NEWS = [
   { id: 'hulk', when: () => ring((d) => d.type.id === 'hulk') },
   { id: 'core', when: () => ring((d) => d.type.fuse) },
   { id: 'chain', when: () => C.G.t >= C.chainT && C.G.t - C.chainT < 5 },
-  { id: 'boss', when: () => C.G.wave?.boss && C.G.wave.phase === 'calm' },
+  // cómo se vence: en cuanto termina de formarse
+  { id: 'tangle', when: () => C.G.tangle?.form >= 1 },
+  { id: 'boss', when: () => C.G.wave?.boss && !C.G.wave.tangle && C.G.wave.phase === 'calm' },
   { id: 'cargo', when: () => cargoFill() >= 0.5 },
   // trozos, púas o gotas que vienen hacia la nave: el pulso los desvía
   { id: 'deflect', when: () => threatsNear(C.G.sat, 0.24) },

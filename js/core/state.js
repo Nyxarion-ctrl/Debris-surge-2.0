@@ -73,6 +73,9 @@ const PLANET_EXTRA_PX = 30;
 // física de la órbita (velocidades) usa la referencia de siempre, B.geo.ringIn.
 const RING_PUSH_PX = (PLANET_EXTRA_PX - 10) / 2;
 
+// Tamaño de DIBUJO de las piezas respecto a su radio de choque. En celular vertical, +12 %:
+// se distinguen mejor en movimiento sin cambiar los choques ni la dificultad.
+export let DV = 1.15;
 const PHONE_ZOOM = 1.02;
 const phoneU = (w, h, z) => Math.min(w * z, h * 0.62);
 export function setViewport(w, h, dpr) {
@@ -85,6 +88,7 @@ export function setViewport(w, h, dpr) {
   const m = Math.min(w, h);
   const phonePortrait = w < 600 && h / w > 1.3;
   G.portrait = phonePortrait;
+  DV = phonePortrait && G.touch ? 1.29 : 1.15;
   G.U = phonePortrait ? phoneU(w, h, PHONE_ZOOM) : m;
   // Tamaño de las piezas (naves, debris, meteoros, tóxicos): en pantallas pequeñas
   // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
@@ -145,7 +149,7 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.ability = null;
   G.death = null;
   Object.assign(G.combo, { n: 0, t: 0, mult: 1, max: 0 });
-  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0, drip: 0, theme: null });
+  Object.assign(G.wave, { n: 1, phase: 'calm', t: B.waves.calmDur, budget: 0, spawnT: 0.6, plan: [], planI: 0, boss: false, bosses: 0, restDur: 0, drip: 0, theme: null, tangle: false });
   Object.assign(G.stats, { absorbed: 0, expelled: 0, caroms: 0, dist: 0 });
   G.mods.length = 0;
   G.upg = {}; // mejoras entre oleadas (game/upgrades.js): multiplicadores que lee mod()
@@ -157,6 +161,8 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.firstRun = false; // primera partida de la vida del jugador (main.startRun)
   G.earlyUp = false; // primeras 5 partidas: mejoras desde la oleada 2 (main.startRun)
   G.graceUsed = false;
+  G.modLv = 0; // nivel del módulo de la nave en uso (main.startRun)
+  G.tangle = null; // La Maraña en curso (tangle.js)
   G.bossMark = null; // amenaza señalada en el remate del jefe (waves.js)
   G.chains.clear();
 }
