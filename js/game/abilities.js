@@ -327,7 +327,9 @@ export const ABILITIES = {
             const k = Math.hypot(d.x - m.x, d.y - m.y);
             if (k < bd) { bd = k; best = d; }
           }
-          if (best) { m.target = best; st.claimed.add(best); }
+          const boss = W.prox?.();
+          if (boss) m.target = boss;
+          else if (best) { m.target = best; st.claimed.add(best); }
         }
         // primero planea (expulsión de la celda), luego enciende y persigue con giro limitado
         const ign = m.age > 0.16;
@@ -353,6 +355,7 @@ export const ABILITIES = {
         if (hit || m.age > ab.life || Math.hypot(m.x, m.y) > 1.6) {
           m.dead = true;
           if (d) st.claimed.delete(d);
+          if (hit && d.prox) W.launch(d);
           ABILITIES.barrage.boom(W, st, ab, m.x, m.y, hit ? d : null);
         }
       }
@@ -568,9 +571,10 @@ export const ABILITIES = {
                 best = d;
               }
             }
-            if (best) {
-              dr.target = best;
-              st.claimed.add(best);
+            const boss = W.prox?.();
+            if (boss || best) {
+              dr.target = boss ?? best;
+              if (!boss) st.claimed.add(best);
               dr.mode = 'lock';
               dr.lockT = 0.16;
             }

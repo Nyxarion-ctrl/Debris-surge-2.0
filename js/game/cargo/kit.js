@@ -7,6 +7,7 @@ import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
 import { MODELS } from '../art/ships.js';
 import { matOf } from '../entities.js';
 import { explode } from '../missile.js';
+import { proxOf, strike } from '../tangle.js';
 
 export const K = { G: null };
 export const C = { charge: null, recoil: 0, items: [], heat: 0, missiles: 0, drones: [], shots: [], bolts: [], fx: [], queue: [], tur: 0, made: 0, boost: 0, spin: 0, form: 0, hexK: 0, wave: 0, claimed: new Set() };
@@ -34,11 +35,22 @@ export function nearest(x, y, range, skip, any, hazardOnly = false) {
       best = d;
     }
   }
+  // La Maraña es un blanco más: el preferente para lo que busca peligros. No cuenta como
+  // «ya elegida»: varias armas pueden ir a por ella a la vez
+  const m = proxOf(K.G);
+  if (m) {
+    const k = Math.hypot(m.x - x, m.y - y) - m.r;
+    if (k < range && (hazardOnly || !best || k < bd)) return m;
+  }
   return best;
 }
 
 // Empuja una pieza (en la dirección dada + hacia fuera del planeta) y la cuenta como lanzada
 export function push(d, dx, dy, f, chain) {
+  if (d.prox) {
+    const L = Math.hypot(dx, dy) || 1;
+    return strike(K.G, d.x - (dx / L) * d.r, d.y - (dy / L) * d.r, 1, chain);
+  }
   const L = Math.hypot(dx, dy) || 1;
   const k = f / (d.mass || 1);
   d.vx += (dx / L) * k;

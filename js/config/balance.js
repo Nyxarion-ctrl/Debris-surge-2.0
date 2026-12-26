@@ -98,12 +98,17 @@ export const BALANCE = Object.freeze({
     // En las 20, 40… sigue el jefe de siempre (amenazas pesadas).
     //  base/grow/dirt: trozos iniciales, más por jefe, y como mucho cuántos más por la basura
     //  que había · core: con estos trozos se rompe del todo · time: s que tarda en caer
-    //  lift: cuánto la aleja cada pulso cercano · hitV/hardV: velocidad de choque que arranca 1
-    //  trozo o 2 · feed/ring: cada cuánto llega chatarra y hasta cuánta · stick: s entre pegadas
+    //  lift: cuánto la aleja cada pulso cercano (el pulso solo no la rompe) · hitV/hardV: velocidad de choque que arranca 1
+    //  trozo o 2 · debris: piezas que suelta al terminar · feed/ring: cada cuánto llega chatarra y hasta cuánta · stick: s entre pegadas
     tangle: {
-      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 46, formT: 1.3,
-      lift: 0.004, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, ring: 9, stick: 0.8,
-      abilityR: 0.4, abilityHit: 3, pts: 40,
+      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 68, formT: 1.3,
+      lift: 0.0012, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, feedTouch: 0.95, ring: 9, stick: 0.8,
+      debris: 9, pts: 40,
+      // EL NÚCLEO DESPIERTA a la mitad (dos veces desde el 2.º jefe): `wakeT` s atrayendo la
+      // chatarra suelta para rehacerse, hasta `regain` trozos; mientras, el daño baja a `shell`
+      wakeT: 2.6, regain: 7, wakeR: 0.5, pull: 0.75, shell: 0.35,
+      // GOLPE FINAL: con el núcleo destapado, `hp` impactos (uno cada `hpGap` s como mucho)
+      hp: 3, hpGap: 0.5,
     },
     // RITMO por plataforma. move: aumento de velocidad de desplazamiento por oleada (tope
     // moveMax) · spawn: aumento del ritmo de aparición por oleada (tope spawnMax).

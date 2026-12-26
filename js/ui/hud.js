@@ -181,7 +181,7 @@ export function createHud(root, G) {
     } else if (e.phase === 'calm') {
       hideBanner('rest');
       hideBanner('escape');
-      if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t(e.tangle ? 'wb.tan.title' : 'wb.boss.title'), t(e.tangle ? 'wb.tan.sub' : 'wb.boss.sub'));
+      if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t(e.tangle ? 'wb.tan.title' : 'wb.boss.title'), e.tangle ? t(`tan.${G.skin.model}`) : t('wb.boss.sub'));
       else if (e.n > 1) {
         // un solo aviso: oleada, su carácter (oleadas avanzadas) y el premio por órbita limpia
         const th = e.theme ? ` · ${t(`daily.${e.theme}`)}` : '';
@@ -194,6 +194,8 @@ export function createHud(root, G) {
     }
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
+  on('tangleWake', () => toast(t('toast.wake'), 'danger'));
+  on('tangleBare', () => toast(t('toast.bare'), 'warn'));
   on('bossLast', (e) => toast(t('toast.bossLast', { n: e.t }), 'warn'));
   on('repaired', () => toast(t('toast.repaired'), 'ok'));
   // Señal del día: al empezar, la transmisión presenta la nave y la anomalía de hoy (4 s)

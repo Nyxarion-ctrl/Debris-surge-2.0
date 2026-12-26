@@ -24,6 +24,7 @@ import { rgba } from './color.js';
 import { matOf } from './entities.js';
 import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow } from './cargo/kit.js';
 import { assistOn, pickTarget } from './aim.js';
+import { proxOf, proxPath, strike } from './tangle.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
 import { spawnDrone, updateHive, drawHive } from './cargo/warden.js';
 import { steer, smoke, flightHiss, drawTrail, drawMissile, bandTrail } from './missile.js';
@@ -59,6 +60,13 @@ function phantomLock() {
   const s = G.sat;
   const p = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
   const nose = (s.rot ?? 0) - Math.PI / 2;
+  // La Maraña a tiro: es el blanco (en PC, si apuntas más o menos hacia ella)
+  const boss = proxOf(G);
+  if (boss && Math.hypot(boss.x - p.x, boss.y - p.y) < LOCK.range) {
+    const b = Math.atan2(boss.y - p.y, boss.x - p.x);
+    const aim = G.touch ? b : G.aimX != null ? Math.atan2(G.aimY - p.y, G.aimX - p.x) : nose;
+    if (Math.cos(b - aim) > 0.5) return { p, a: b, target: boss };
+  }
   if (G.touch) {
     const target = assistOn(G) ? pickTarget(G, p.x, p.y, nose, { range: LOCK.range, cone: Math.PI, prefer: lockPref }) : null;
     return { p, a: nose, target };
@@ -77,6 +85,8 @@ const cfg = () => CARGO[G.skin.model] ?? CARGO.recon;
 
 export function initCargo(game) {
   G = K.G = game;
+  // descargas dentro de La Maraña (se dibujan con los rayos de la carga)
+  on('tangleArc', (e) => C.bolts.push({ pts: e.pts, t: 0, col: G.skin.colors.a, seed: Math.random() * 99 }));
   // Un golpe te hace perder la mitad de la carga (salta por el espacio)
   on('hit', (e) => {
     if (G.phase !== 'playing' || e.planet) return;
@@ -144,6 +154,15 @@ function firstFreeSlot() {
   return 0;
 }
 
+// Onda de la carga (Nova, Quantum) contra La Maraña: más cerca y con más carga, más daño
+function waveHit(R, power, chain) {
+  const m = proxOf(G);
+  if (!m) return;
+  const s = G.sat;
+  const L = Math.hypot(m.x - s.x, m.y - s.y);
+  if (L - m.r < R) strike(G, m.x + ((s.x - m.x) / (L || 1)) * m.r, m.y + ((s.y - m.y) / (L || 1)) * m.r, power, chain);
+}
+
 // ─── El pulso usa la carga ───────────────────────────────────────────────────────────
 export function cargoRelease() {
   if (!G) return;
@@ -152,8 +171,12 @@ export function cargoRelease() {
   const chain = newChain(G);
   switch (k.kind) {
     case 'net': { // todo en abanico desde su posición en el anillo
-      C.items.forEach((it) => {
-        const a = it.a + C.spin;
+      // con La Maraña a tiro, el abanico se cierra hacia ella
+      const m = proxOf(G);
+      const near = m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < 0.4;
+      const face = near ? Math.atan2(m.y - s.y, m.x - s.x) : 0;
+      C.items.forEach((it, i) => {
+        const a = near ? face + ((i + 0.5) / C.items.length - 0.5) * 1.1 : it.a + C.spin;
         shoot({ x: s.x + Math.cos(a) * 0.04, y: s.y + Math.sin(a) * 0.04, a, sp: 1.25, force: 0.5, chain, kind: 'scrap', it });
       });
       if (C.items.length) emit('abilityFx', { kind: 'launch' });
@@ -178,6 +201,12 @@ export function cargoRelease() {
         for (let j = 0; j < 3; j++) {
           const d = nearest(from.x, from.y, j ? 0.24 : 0.45, hit, true);
           if (!d) break;
+          if (d.prox) {
+            // contra la masa, el rayo salta por dentro, de trozo en trozo
+            pts.push(...proxPath(G, 3));
+            strike(G, pts[1].x, pts[1].y, 1, chain);
+            break;
+          }
           hit.add(d);
           push(d, d.x - from.x, d.y - from.y, 0.55, chain);
           pts.push({ x: d.x, y: d.y });
@@ -197,6 +226,7 @@ export function cargoRelease() {
         if (!alive(d)) continue;
         if (radialImpulse(d, s.x, s.y, R, 0.35 + 0.55 * h) > 0) launch(d, chain, 'cargo');
       }
+      waveHit(R, h, chain);
       C.fx.push({ k: 'flare', x: s.x, y: s.y, R, t: 0 });
       ring(s.x, s.y, '#fde68a', 0.02, R * 2.6, 0.4, 0.01);
       emit('abilityFx', { kind: 'burn' });
@@ -250,6 +280,7 @@ export function cargoRelease() {
         if (!alive(d)) continue;
         if (radialImpulse(d, s.x, s.y, R, 0.3 + 0.045 * m) > 0) launch(d, chain, 'cargo');
       }
+      waveHit(R, m, chain);
       C.fx.push({ k: 'nova', x: s.x, y: s.y, R, t: 0 });
       ring(s.x, s.y, '#c084fc', 0.01, R * 2.8, 0.5, 0.012);
       emit('abilityFx', { kind: 'collapse' });
@@ -331,8 +362,11 @@ export function updateCargo(dt) {
   for (const q of C.queue) {
     q.at -= dt;
     if (q.at > 0) continue;
-    const a = -Math.PI / 2 + (q.it.slot / 12) * TAU;
-    shoot({ x: s.x + Math.cos(a) * 0.045, y: s.y + Math.sin(a) * 0.045, a, sp: 1.35, force: 0.5, chain: q.chain, kind: 'scrap', it: q.it });
+    const a0 = -Math.PI / 2 + (q.it.slot / 12) * TAU;
+    // cada pieza sale de su hora; con La Maraña a tiro, la manecilla apunta hacia ella
+    const m = proxOf(G);
+    const a = m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < 0.5 ? Math.atan2(m.y - s.y, m.x - s.x) : a0;
+    shoot({ x: s.x + Math.cos(a0) * 0.045, y: s.y + Math.sin(a0) * 0.045, a, sp: 1.35, force: 0.5, chain: q.chain, kind: 'scrap', it: q.it });
     q.done = true;
   }
   if (C.queue.length) C.queue = C.queue.filter((q) => !q.done);
@@ -422,6 +456,15 @@ export function updateCargo(dt) {
         } else sh.dead = true;
       } else sh.dead = true;
       if (sh.dead) break;
+    }
+    const m = sh.dead ? null : proxOf(G);
+    if (m && !sh.in && Math.hypot(m.x - sh.x, m.y - sh.y) < m.r) {
+      sh.in = true; // un impacto por proyectil
+      strike(G, sh.x, sh.y, sh.kind === 'tracer' ? 0.12 : 1, sh.chain);
+      if (sh.kind === 'beam') C.bolts.push({ pts: [{ x: sh.x, y: sh.y }, ...proxPath(G, 3)], t: 0, col: G.skin.colors.b, seed: Math.random() * 99 }); // la luz rebota por dentro
+      if (sh.blast) blast(sh.x, sh.y, sh.blast, sh.chain);
+      if (sh.kind !== 'slug') sh.dead = true; // el tiro del Phantom la atraviesa
+      else burst(m.x + (m.x - sh.x) * 0.9, m.y + (m.y - sh.y) * 0.9, '#ecfeff', 8, 0.35, 0.009, 0.4);
     }
     if (!sh.dead && (sh.life <= 0 || Math.hypot(sh.x, sh.y) > 1.3)) {
       if (sh.blast) blast(sh.x, sh.y, sh.blast, sh.chain);
