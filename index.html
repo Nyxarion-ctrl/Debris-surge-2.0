@@ -136,8 +136,8 @@
         <div class="boot__meta"><span data-boot="status">Iniciando sistemas</span><b id="boot-pct">0%</b></div>
         <div class="boot__steps" id="boot-steps"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
-      <button class="boot__start" id="boot-start"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span data-boot="start">Toca para comenzar</span></button>
-      <p class="boot__hint" data-boot="hint">o pulsa cualquier tecla</p>
+      <button class="boot__start" id="boot-start"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span data-boot="start">Iniciar misión</span></button>
+      <p class="boot__hint" data-boot="hint"></p>
       <div class="boot__prep" id="boot-prep" aria-live="polite">
         <div class="boot__prep-k"><i></i><span data-boot="pk">Preparando lanzamiento</span></div>
         <div class="boot__track"><i class="boot__ticks"></i><i class="boot__fill boot__fill--prep" id="boot-pfill"></i></div>
@@ -151,10 +151,10 @@
     // Progreso: avanza solo mientras llegan los archivos; main.js marca cada etapa real
     // con window.__boot.step(valor, clave). La barra se mueve suave (interpolada por frame).
     (function () {
-      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Toca para comenzar', hint: 'o pulsa cualquier tecla', link: 'Estable', pk: 'Preparando lanzamiento', p1: 'Acoplando el satélite', p2: 'Abriendo el campo', p3: 'Cargando el pulso', p4: '¡Despegue!' },
-        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Tap to start', hint: 'or press any key', link: 'Stable', pk: 'Preparing launch', p1: 'Docking the satellite', p2: 'Opening the field', p3: 'Charging the pulse', p4: 'Liftoff!' },
-        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7 · 2189', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Toque para começar', hint: 'ou pressione qualquer tecla', link: 'Estável', pk: 'Preparando lançamento', p1: 'Acoplando o satélite', p2: 'Abrindo o campo', p3: 'Carregando o pulso', p4: 'Decolagem!' },
-        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7 · 2189', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'タップしてスタート', hint: 'または任意のキー', link: '安定', pk: '発進準備中', p1: '衛星をドッキング', p2: '回収フィールド展開', p3: 'パルス充填', p4: '発進！' } };
+      var L = { es: { sec: 'Sector', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Iniciando sistemas', s1: 'Descargando módulos', s2: 'Calibrando la órbita', s3: 'Generando planetas', s4: 'Preparando la flota', s5: 'Sincronizando misiones', ok: 'Sistemas listos', go: 'Iniciar misión', hint: 'o pulsa cualquier tecla', hintM: 'La órbita te espera, piloto', link: 'Estable', pk: 'Preparando lanzamiento', p1: 'Acoplando el satélite', p2: 'Abriendo el campo', p3: 'Cargando el pulso', p4: '¡Despegue!' },
+        en: { sec: 'Sector', orb: 'Orbit', lnk: 'Link', k: 'O.R.B.I.T. · Sector 7 · 2189', s0: 'Booting systems', s1: 'Downloading modules', s2: 'Calibrating orbit', s3: 'Generating planets', s4: 'Preparing the fleet', s5: 'Syncing missions', ok: 'Systems ready', go: 'Start mission', hint: 'or press any key', hintM: 'The orbit awaits, pilot', link: 'Stable', pk: 'Preparing launch', p1: 'Docking the satellite', p2: 'Opening the field', p3: 'Charging the pulse', p4: 'Liftoff!' },
+        pt: { sec: 'Setor', orb: 'Órbita', lnk: 'Enlace', k: 'O.R.B.I.T. · Setor 7 · 2189', s0: 'Iniciando sistemas', s1: 'Baixando módulos', s2: 'Calibrando a órbita', s3: 'Gerando planetas', s4: 'Preparando a frota', s5: 'Sincronizando missões', ok: 'Sistemas prontos', go: 'Iniciar missão', hint: 'ou pressione qualquer tecla', hintM: 'A órbita espera por você, piloto', link: 'Estável', pk: 'Preparando lançamento', p1: 'Acoplando o satélite', p2: 'Abrindo o campo', p3: 'Carregando o pulso', p4: 'Decolagem!' },
+        ja: { sec: 'セクター', orb: '軌道', lnk: 'リンク', k: 'O.R.B.I.T. · セクター7 · 2189', s0: 'システム起動中', s1: 'モジュール読込中', s2: '軌道を調整中', s3: '惑星を生成中', s4: '艦隊を準備中', s5: 'ミッション同期中', ok: '準備完了', go: 'ミッション開始', hint: 'または任意のキー', hintM: '軌道が君を待っている', link: '安定', pk: '発進準備中', p1: '衛星をドッキング', p2: '回収フィールド展開', p3: 'パルス充填', p4: '発進！' } };
       var lang = 'es';
       try { lang = (JSON.parse(localStorage.getItem('ds2:save') || '{}').lang) || (navigator.language || 'es').slice(0, 2); } catch (e) {}
       var T = L[lang] || L.en;
@@ -165,7 +165,7 @@
       var track = fill.parentNode;
       var steps = document.getElementById('boot-steps').children;
       var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
-      q('kicker').textContent = T.k; q('sec').textContent = T.sec; q('orb').textContent = T.orb; q('lnk').textContent = T.lnk; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = T.hint;
+      q('kicker').textContent = T.k; q('sec').textContent = T.sec; q('orb').textContent = T.orb; q('lnk').textContent = T.lnk; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = matchMedia('(pointer: coarse)').matches ? T.hintM : T.hint; // en celular y tableta no hay teclas
       ['pk', 'p1', 'p2', 'p3', 'p4'].forEach(function (k) { q(k).textContent = T[k]; });
       var t0 = performance.now(), stage = 0, shownV = 0;
       // Ritmo de carga constante: la barra sigue una línea de tiempo fija (DUR s con
