@@ -257,8 +257,35 @@ function drawRocks(ctx, G, rt, dt, alpha) {
   ctx.fillStyle = '#a8977f';
   ctx.globalAlpha = alpha * 0.55;
   ctx.fill();
+  // celular: las que miden 3–5 px se facetan en dos trazados (cuerpo y cara iluminada), cada una
+  // con su giro; las grandes siguen con su imagen. ~12 órdenes menos en todos los fotogramas
+  const small = G.touch ? 2.6 : 0;
+  if (small) {
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.beginPath();
+      for (const o of items) {
+        if (o.r < 1.7 || o.r >= small) continue;
+        if (!pass) o.rot += o.spin * step;
+        if (o.t < 0.04 || o.t > 0.96) continue; // extremos de la banda: fuera de la pantalla
+        const x = (ax + dx * o.t + nx * o.off * width + sx * o.depth) * d;
+        const y = (ay + dy * o.t + ny * o.off * width + sy * o.depth) * d;
+        const k = pass ? 0.5 : 0.8;
+        const ox = pass ? o.r * d * 0.2 : 0; // la luz llega de arriba a la derecha
+        for (let i = 0; i < 6; i++) {
+          const a = o.rot + (i / 6) * TAU;
+          const r = o.r * d * k * (i % 2 ? 0.8 : 1);
+          if (i) ctx.lineTo(x + ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
+          else ctx.moveTo(x + ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle = pass ? '#cfc5b6' : '#6f665b';
+      ctx.globalAlpha = alpha * (pass ? 0.5 : 0.62);
+      ctx.fill();
+    }
+  }
   for (const o of items) {
-    if (o.r < 1.7) continue;
+    if (o.r < 1.7 || o.r < small) continue;
     o.rot += o.spin * step;
     // aparecen y se van suavemente en los extremos de la banda
     const edge = Math.min(1, o.t * 12, (1 - o.t) * 12);

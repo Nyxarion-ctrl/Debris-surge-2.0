@@ -252,6 +252,28 @@ function chip(g, kind, x, y, t, col, alpha, lw) {
   }
 }
 
+// El símbolo se pinta UNA vez por amenaza, a la resolución de pantalla, y luego es una sola
+// imagen (antes 4–5 órdenes por símbolo y fotograma). Mismo dibujo.
+const CHIPS = new Map();
+const CHIP_BOX = 1.4; // media caja, en tamaños de símbolo
+function drawChip(g, kind, x, y, t, col, alpha, lw, ppu) {
+  const q = Math.ceil(t * ppu * 1.15); // px del símbolo (el latido lo agranda un poco)
+  const key = `${kind}${col}`;
+  let c = CHIPS.get(key);
+  if (!c || Math.abs(c.q - q) > 3) {
+    c = document.createElement('canvas');
+    c.q = q;
+    c.width = c.height = Math.ceil(q * CHIP_BOX * 2);
+    const k = c.getContext('2d');
+    k.setTransform(q, 0, 0, q, c.width / 2, c.width / 2);
+    chip(k, kind, 0, 0, 1, col, 1, lw / t);
+    CHIPS.set(key, c);
+  }
+  g.globalAlpha = alpha;
+  const h = (c.width / 2 / c.q) * t;
+  g.drawImage(c, x - h, y - h, h * 2, h * 2);
+}
+
 // ─── Dibujo principal (llamado desde el renderer, en coordenadas de mundo) ──────────
 // view = { G, world, toScreen(x,y) → [px,py] en px de dispositivo, cw, ch }
 // Cuántos peligros reciben el aviso completo a la vez (el resto, un anillo fino)
@@ -360,7 +382,7 @@ export function drawHazardMarks(g, view, rt, lw) {
       const fresh = Math.max(0, 1 - (rt - d.mkT) / CHIP_NEW);
       const show = Math.max(fresh, Math.min(1, near * 2.5), 1 - d.fuse / B.unstable.fuse > 0.6 ? 1 : 0);
       const off = R * 1.15 + t * 1.3;
-      if (show > 0.02) chip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near) * show * dim, lw);
+      if (show > 0.02) drawChip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near) * show * dim, lw, G.S * G.dpr);
       continue;
     }
     const rot = vis.spin ? (rt * vis.spin + d.seed * TAU) * (1 - lock) : 0;
@@ -391,7 +413,7 @@ export function drawHazardMarks(g, view, rt, lw) {
     if (show > 0.02) {
       const t = 0.0062 * G.ES * (1 + 0.1 * beat + 0.12 * near);
       const off = R * 1.25 + t * 1.3;
-      chip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near) * show * dim, lw);
+      drawChip(g, kind, d.x + off * 0.74, d.y - off * 0.74, t, T.c, Math.min(1, 0.75 + 0.25 * near) * show * dim, lw, G.S * G.dpr);
     }
   }
   g.globalAlpha = 1;

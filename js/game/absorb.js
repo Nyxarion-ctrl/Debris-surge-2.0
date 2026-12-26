@@ -322,13 +322,13 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
         ctx.beginPath();
         ctx.arc(d.x, d.y, r, 0, TAU);
         ctx.stroke();
+        ctx.beginPath(); // las 12 marcas en un solo trazo
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * TAU;
-          ctx.beginPath();
           ctx.moveTo(d.x + Math.cos(a) * r * 0.82, d.y + Math.sin(a) * r * 0.82);
           ctx.lineTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
-          ctx.stroke();
         }
+        ctx.stroke();
         const ha = -Math.PI / 2 - t * TAU * 1.5;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);

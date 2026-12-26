@@ -4,6 +4,54 @@
 import { glowDot } from '../sprites.js';
 
 const TAU = Math.PI * 2;
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+// CELULAR: las bocanadas de una fuga (2) y las gotas de un goteo (3) van siempre juntas y se
+// repiten en ciclo. El ciclo se hornea UNA vez en una tira de 32 dibujos y cada fuga o goteo es
+// una sola orden por fotograma, con el mismo movimiento (>25 dibujos por segundo).
+const LOOP_N = 32;
+const COLS = 8;
+const PPU = 22; // px por radio de pieza
+const loops = new WeakMap();
+function loopStrip(spec, kind) {
+  let L = loops.get(spec);
+  if (L) return L;
+  const [x, y, ang, c, , size] = spec;
+  const puff = kind === 'puff';
+  const n = puff ? 2 : 3;
+  const ca = Math.cos(ang) * (puff ? 0.85 : 0.7);
+  const sa = Math.sin(ang) * (puff ? 0.85 : 0.7);
+  const m = size * (puff ? 1.95 : 1) + 0.05;
+  const x0 = x + Math.min(0, ca) - m;
+  const y0 = y + Math.min(0, sa) - m;
+  const w = Math.abs(ca) + m * 2;
+  const h = Math.abs(sa) + m * 2;
+  const pw = Math.ceil(w * PPU);
+  const ph = Math.ceil(h * PPU);
+  const cv = document.createElement('canvas');
+  cv.width = pw * COLS;
+  cv.height = ph * (LOOP_N / COLS);
+  const g = cv.getContext('2d');
+  g.globalCompositeOperation = 'lighter';
+  for (let f = 0; f < LOOP_N; f++) {
+    g.setTransform(pw / w, 0, 0, ph / h, (f % COLS) * pw - (x0 * pw) / w, ((f / COLS) | 0) * ph - (y0 * ph) / h);
+    for (let k = 0; k < n; k++) {
+      const p = (f + 0.5) / LOOP_N / n + k / n;
+      const s = puff ? size * (0.45 + p * 1.5) : size * (1 - p * 0.75);
+      g.globalAlpha = (puff ? 0.55 : 1) * (1 - p) * Math.min(1, p * (puff ? 6 : 8));
+      g.drawImage(glowDot(c), x + ca * p - s, y + sa * p - s, s * 2, s * 2);
+    }
+  }
+  L = { cv, x0, y0, w, h, pw, ph, n };
+  loops.set(spec, L);
+  return L;
+}
+function drawLoop(ctx, spec, kind, t, seed, alpha) {
+  const L = loopStrip(spec, kind);
+  const f = Math.floor((((t * spec[4] + seed) * L.n) % 1) * LOOP_N) % LOOP_N;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(L.cv, (f % COLS) * L.pw, ((f / COLS) | 0) * L.ph, L.pw, L.ph, L.x0, L.y0, L.w, L.h);
+}
 
 // t: tiempo en s · seed: desfase por pieza para que no parpadeen todas a la vez
 export function drawAnim(ctx, anim, t, seed, alpha = 1) {
@@ -49,7 +97,8 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
     }
   }
 
-  if (anim.puff) {
+  if (anim.puff && TOUCH) for (const p of anim.puff) drawLoop(ctx, p, 'puff', t, seed, alpha);
+  else if (anim.puff) {
     // Fuga de gas: dos bocanadas desfasadas que salen, crecen y se disipan
     for (const [x, y, ang, c, hz, size] of anim.puff) {
       const ca = Math.cos(ang);
@@ -64,7 +113,8 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
     }
   }
 
-  if (anim.drip) {
+  if (anim.drip && TOUCH) for (const p of anim.drip) drawLoop(ctx, p, 'drip', t, seed, alpha);
+  else if (anim.drip) {
     // Gotas que se desprenden: salen del punto, se alejan y se apagan encogiéndose
     for (const [x, y, ang, c, hz, size] of anim.drip) {
       const ca = Math.cos(ang);

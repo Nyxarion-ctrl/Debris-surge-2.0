@@ -15,7 +15,7 @@ import { rgba } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
 import { zigzag, hiveDrone } from './ship.js';
 import { MODELS, WARDEN_BAYS } from './art/ships.js';
-import { steer, smoke, flightHiss, drawTrail, drawMissile, explode } from './missile.js';
+import { steer, smoke, flightHiss, drawTrails, bandTrail, drawMissile, explode } from './missile.js';
 import { matOf } from './entities.js';
 import { springTo, dashTo, turnTo, separate, slot } from './drone.js';
 
@@ -304,7 +304,12 @@ export const ABILITIES = {
       st.t += dt;
       let nFly = 0;
       for (const m of st.ms) {
-        if (m.dead) continue;
+        if (m.dead) {
+          // ya estalló: su estela se recoge en ~0,25 s (antes se quedaba quieta en pantalla
+          // hasta que acababa la andanada entera)
+          if (m.trail.length) m.trail.length = Math.max(0, m.trail.length - Math.max(2, Math.round(dt * 60) * 2));
+          continue;
+        }
         if (!m.on) {
           if (st.t < m.at) continue;
           // sale disparado de su celda hacia el costado (y algo a proa)
@@ -384,27 +389,27 @@ export const ABILITIES = {
     },
     draw(ctx, W, st, ab, rt, lw, c) {
       ctx.lineCap = 'round';
+      drawTrails(ctx, st.ms, lw, c.flame); // estelas que se enfrían a humo
       for (const m of st.ms) {
-        if (!m.on) continue;
-        // estela que se enfría a humo y micromisil detallado
-        drawTrail(ctx, m.trail, lw, c.flame);
-        if (m.dead) continue;
+        if (!m.on || m.dead) continue;
         drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx), 0.009, c, rt, m.px * 9 + m.py, m.age > 0.16);
-        // marca de fijación sobre el objetivo
+      }
+      // marcas de fijación sobre los objetivos: todas en un trazo (antes 4 por misil)
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (const m of st.ms) {
         const d = m.target;
-        if (d && W.active(d)) {
-          const r = d.r * 1.9;
-          const sp = rt * 4;
-          ctx.globalAlpha = 0.55;
-          ctx.strokeStyle = c.a;
-          ctx.lineWidth = lw;
-          for (let k = 0; k < 4; k++) {
-            ctx.beginPath();
-            ctx.arc(d.x, d.y, r, sp + (k * TAU) / 4, sp + (k * TAU) / 4 + 0.55);
-            ctx.stroke();
-          }
+        if (!m.on || m.dead || !d || !W.active(d)) continue;
+        const r = d.r * 1.9;
+        for (let k = 0; k < 4; k++) {
+          const a = rt * 4 + (k * TAU) / 4;
+          ctx.moveTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
+          ctx.arc(d.x, d.y, r, a, a + 0.55);
         }
       }
+      ctx.stroke();
       // explosiones: destello, onda y esquirlas
       ctx.globalCompositeOperation = 'lighter';
       for (const b of st.booms) {
@@ -648,15 +653,11 @@ export const ABILITIES = {
         if (dr.mode === 'out' && dr.outT > 0) continue;
         const tr = dr.trail;
         ctx.strokeStyle = c.a;
-        for (let i = 2; i < tr.length; i += 2) {
-          const k = 1 - i / tr.length;
+        // PC: un trazo por tramo; celular: 3 bandas (missile.bandTrail)
+        bandTrail(ctx, tr, 3, (k) => {
           ctx.globalAlpha = 0.55 * k * fade;
           ctx.lineWidth = lw * (0.6 + k * 2.2);
-          ctx.beginPath();
-          ctx.moveTo(tr[i - 2], tr[i - 1]);
-          ctx.lineTo(tr[i], tr[i + 1]);
-          ctx.stroke();
-        }
+        });
         const d = dr.target;
         if (d && W.active(d)) {
           const lk = dr.mode === 'lock' ? dr.lockT / 0.16 : 0;
@@ -665,11 +666,13 @@ export const ABILITIES = {
           ctx.globalAlpha = 0.7 * fade;
           ctx.strokeStyle = c.b;
           ctx.lineWidth = lw * 1.1;
+          ctx.beginPath(); // los 3 arcos en un trazo
           for (let k = 0; k < 3; k++) {
-            ctx.beginPath();
-            ctx.arc(d.x, d.y, r, sp + (k * TAU) / 3, sp + (k * TAU) / 3 + 0.7);
-            ctx.stroke();
+            const a = sp + (k * TAU) / 3;
+            ctx.moveTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
+            ctx.arc(d.x, d.y, r, a, a + 0.7);
           }
+          ctx.stroke();
         }
         ctx.globalAlpha = fade;
         const thrust = dr.mode === 'dash' || dr.mode === 'out' ? 1 : Math.min(0.6, Math.hypot(dr.vx, dr.vy) * 1.5);

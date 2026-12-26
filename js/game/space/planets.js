@@ -190,6 +190,22 @@ const hash = (n) => {
   return v - Math.floor(v);
 };
 const glowCache = new Map();
+const RING_PTS = [[], [], []]; // cristales del anillo por brillo (x, y, radio)
+function flushRing(ctx, alpha, col) {
+  ctx.fillStyle = col;
+  for (let b = 0; b < 3; b++) {
+    const l = RING_PTS[b];
+    if (!l.length) continue;
+    ctx.globalAlpha = alpha * (0.15 + b * 0.3);
+    ctx.beginPath();
+    for (let i = 0; i < l.length; i += 3) {
+      ctx.moveTo(l[i] + l[i + 2], l[i + 1]);
+      ctx.arc(l[i], l[i + 1], l[i + 2], 0, TAU);
+    }
+    ctx.fill();
+    l.length = 0;
+  }
+}
 function glowDisc(col) {
   let c = glowCache.get(col);
   if (c) return c;
@@ -693,8 +709,13 @@ const TYPES = {
         const tw = Math.max(0, Math.sin(rt * (1.6 + hash(i) * 1.4) + i * 1.7));
         if (tw < 0.05) continue;
         const s = r * 0.032 * (0.5 + tw * 0.8);
-        ctx.globalAlpha = alpha * tw * (sa < 0 ? 0.45 : 0.9);
-        ctx.drawImage(glowDisc('rgba(230,246,255,.95)'), sx - s, sa * rr * tilt - s, s * 2, s * 2);
+        const al = tw * (sa < 0 ? 0.45 : 0.9);
+        // celular: puntos de 1–3 px, agrupados por brillo (3 rellenos en vez de una orden cada uno)
+        if (TOUCH_HOME && s < 4) RING_PTS[Math.min(2, (al * 3.3) | 0)].push(sx, sa * rr * tilt, s * 0.55);
+        else {
+          ctx.globalAlpha = alpha * al;
+          ctx.drawImage(glowDisc('rgba(230,246,255,.95)'), sx - s, sa * rr * tilt - s, s * 2, s * 2);
+        }
         // los más brillantes dan un destello en cruz
         if (tw > 0.9 && i % 4 === 0) {
           const L2 = s * 2.4 * (tw - 0.9) * 10;
@@ -712,9 +733,15 @@ const TYPES = {
         const sa = Math.sin(a);
         if (sa < 0 && Math.abs(sx) < r) continue;
         const s = r * 0.022 * (1 - ph * 0.5);
-        ctx.globalAlpha = alpha * Math.sin(ph * Math.PI) * (sa < 0 ? 0.35 : 0.7);
+        const al = Math.sin(ph * Math.PI) * (sa < 0 ? 0.35 : 0.7);
+        if (TOUCH_HOME && s < 4) {
+          RING_PTS[Math.min(2, (al * 3.3) | 0)].push(sx, sa * rr * tilt, s * 0.55);
+          continue;
+        }
+        ctx.globalAlpha = alpha * al;
         ctx.drawImage(glowDisc('rgba(186,230,253,.9)'), sx - s, sa * rr * tilt - s, s * 2, s * 2);
       }
+      flushRing(ctx, alpha, 'rgb(236,248,255)');
     },
     gen(N, w, h) {
       const plates = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
@@ -1134,9 +1161,15 @@ const TYPES = {
         if (Math.sin(a) < 0 && Math.abs(sx) < r) continue; // detrás del planeta
         const tw = 0.55 + 0.45 * Math.sin(rt * 2.4 + i * 1.9);
         const s = r * 0.04 * (0.6 + tw * 0.7);
-        ctx.globalAlpha = alpha * tw * (Math.sin(a) < 0 ? 0.55 : 0.95);
+        const al = tw * (Math.sin(a) < 0 ? 0.55 : 0.95);
+        if (TOUCH_HOME && s < 4) {
+          RING_PTS[Math.min(2, (al * 3.3) | 0)].push(sx, sy, s * 0.55);
+          continue;
+        }
+        ctx.globalAlpha = alpha * al;
         ctx.drawImage(glowDisc('rgba(186,230,253,.95)'), sx - s, sy - s, s * 2, s * 2);
       }
+      flushRing(ctx, alpha, 'rgb(214,240,254)');
     },
     // Atmósfera tipo Neptuno: zonas y cinturones de anchos distintos con festones en sus
     // bordes, corrientes en chorro con cizalla, vetas finas estiradas por el viento, collar

@@ -1842,6 +1842,7 @@ export function drawHazardFx(ctx, rt, lw) {
 // círculo): se mide UNA vez por diseño leyendo su imagen en 64 direcciones y se guarda.
 // Distancias en «radios de dibujo»: el sprite se pinta a d.r · DV (renderer.js).
 const PROFILE = new Map();
+const SPK = Array.from({ length: 5 }, () => ({})); // púas de la roca que se está dibujando (se reutilizan)
 const NA = 64;
 function profileOf(d) {
   const key = `${d.type.id}:${d.variant}`;
@@ -1965,7 +1966,9 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       const R = r * DV;
       const [hi, mid, lo] = SPIKE_TONE[d.type.id] ?? SPIKE_TONE.h_iron;
       ctx.lineJoin = 'round';
-      const tips = [];
+      // las cinco púas por CAPAS (cráteres, caras claras, caras medias, contorno y arista): no
+      // se tocan entre sí, así que cada capa es un solo trazado. Antes, 25 órdenes por roca; ahora 5
+      let n = 0;
       for (const [q0, e, lk] of P.spikes) {
         const q = rot + q0;
         const c = Math.cos(q);
@@ -1975,54 +1978,71 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
         const L = e * R + r * (0.5 * lk + wake * 0.14); // punta fuera del borde
         const bx = d.x + c * b0;
         const by = d.y + s * b0;
-        const tx = d.x + c * L;
-        const ty = d.y + s * L;
-        const lx = bx - s * w;
-        const ly = by + c * w;
-        const rx = bx + s * w;
-        const ry = by - c * w;
-        tips.push(tx, ty);
-        // cráter de la base (sombra donde entra en la roca)
-        ctx.fillStyle = 'rgba(12,10,8,.55)';
-        ctx.beginPath();
-        ctx.ellipse(bx, by, w * 1.35, w * 0.9, q + Math.PI / 2, 0, TAU);
-        ctx.fill();
-        const litLeft = s * 0.6 - c * 0.8 > 0;
-        ctx.fillStyle = litLeft ? hi : mid;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(bx, by);
-        ctx.fill();
-        ctx.fillStyle = litLeft ? mid : hi;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(bx, by);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(15,23,42,.85)';
-        ctx.lineWidth = r * 0.045;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(rx, ry);
-        ctx.stroke();
-        ctx.strokeStyle = lo;
-        ctx.lineWidth = r * 0.025;
-        ctx.beginPath();
-        ctx.moveTo(bx, by);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
+        const p = SPK[n++];
+        p.q = q; p.w = w; p.bx = bx; p.by = by;
+        p.tx = d.x + c * L; p.ty = d.y + s * L;
+        p.lx = bx - s * w; p.ly = by + c * w;
+        p.rx = bx + s * w; p.ry = by - c * w;
+        p.lit = s * 0.6 - c * 0.8 > 0;
       }
+      // cráter de la base (sombra donde entra en la roca)
+      ctx.fillStyle = 'rgba(12,10,8,.55)';
+      ctx.beginPath();
+      for (const p of SPK) {
+        const a0 = p.q + Math.PI / 2;
+        ctx.moveTo(p.bx + Math.cos(a0) * p.w * 1.35, p.by + Math.sin(a0) * p.w * 1.35);
+        ctx.ellipse(p.bx, p.by, p.w * 1.35, p.w * 0.9, a0, 0, TAU);
+      }
+      ctx.fill();
+      for (const face of [hi, mid]) {
+        ctx.fillStyle = face;
+        ctx.beginPath();
+        for (const p of SPK) {
+          const left = p.lit === (face === hi);
+          ctx.moveTo(left ? p.lx : p.rx, left ? p.ly : p.ry);
+          ctx.lineTo(p.tx, p.ty);
+          ctx.lineTo(p.bx, p.by);
+          ctx.closePath();
+        }
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(15,23,42,.85)';
+      ctx.lineWidth = r * 0.045;
+      ctx.beginPath();
+      for (const p of SPK) {
+        ctx.moveTo(p.lx, p.ly);
+        ctx.lineTo(p.tx, p.ty);
+        ctx.lineTo(p.rx, p.ry);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = lo;
+      ctx.lineWidth = r * 0.025;
+      ctx.beginPath();
+      for (const p of SPK) {
+        ctx.moveTo(p.bx, p.by);
+        ctx.lineTo(p.tx, p.ty);
+      }
+      ctx.stroke();
       ctx.globalCompositeOperation = 'lighter';
       // reflejo del sol en la punta (siempre) y, al activarse, las puntas se ponen al rojo
       // blanco y laten: avisa sin tapar el dibujo de la roca
       const flare = wake * (0.6 + 0.4 * Math.sin(rt * 20));
-      for (let k = 0; k < tips.length; k += 2) {
-        const g = r * (0.13 + flare * 0.22);
-        ctx.globalAlpha = a * (0.35 + flare * 0.65);
-        ctx.drawImage(glowDot(flare > 0.05 ? '#fde68a' : '#ffffff'), tips[k] - g, tips[k + 1] - g, g * 2, g * 2);
+      const g = r * (0.13 + flare * 0.22);
+      if (flare < 0.05 && G.touch) {
+        // celular, en reposo: son puntos de 1–2 px, los cinco en un relleno
+        ctx.globalAlpha = a * 0.3;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        for (const p of SPK) {
+          ctx.moveTo(p.tx + g * 0.5, p.ty);
+          ctx.arc(p.tx, p.ty, g * 0.5, 0, TAU);
+        }
+        ctx.fill();
+        break;
       }
+      ctx.globalAlpha = a * (0.35 + flare * 0.65);
+      const tip = glowDot(flare > 0.05 ? '#fde68a' : '#ffffff');
+      for (const p of SPK) ctx.drawImage(tip, p.tx - g, p.ty - g, g * 2, g * 2);
       break;
     }
     case 'splitter': {

@@ -745,6 +745,7 @@ const meteors = Array.from({ length: 4 }, () => ({
   life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, len: 0, w: 0, color: '', head: '', fire: false, emit: 0,
   sx: new Float32Array(SPARKS), sy: new Float32Array(SPARKS), sl: new Float32Array(SPARKS), si: 0,
 }));
+const SP_PTS = [[], [], []];
 let nextMeteor = 1.5;
 
 function launch(G, from) {
@@ -787,8 +788,26 @@ function drawMeteors(ctx, G, dt, menuMix, gctx = null) {
       s.sl[i] -= dt;
       const a = Math.max(0, s.sl[i] / 0.55);
       const ss = (s.fire ? 3.2 : 2) * d * a;
+      if (TOUCH && !gctx) {
+        SP_PTS[Math.min(2, (a * 3) | 0)].push(s.sx[i] * d, s.sy[i] * d, ss * 0.55);
+        continue;
+      }
       gc.globalAlpha = a * 0.8;
       gc.drawImage(glowSprite(s.color), s.sx[i] * d - ss, s.sy[i] * d - ss, ss * 2, ss * 2);
+    }
+    // celular: chispas de 1–3 px agrupadas por brillo (hasta 14 órdenes → 3)
+    for (let b = 0; b < 3; b++) {
+      const l = SP_PTS[b];
+      if (!l.length) continue;
+      ctx.globalAlpha = 0.13 + b * 0.27;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      for (let i = 0; i < l.length; i += 3) {
+        ctx.moveTo(l[i] + l[i + 2], l[i + 1]);
+        ctx.arc(l[i], l[i + 1], l[i + 2], 0, TAU);
+      }
+      ctx.fill();
+      l.length = 0;
     }
     if (s.life <= 0) continue;
     s.life -= dt;

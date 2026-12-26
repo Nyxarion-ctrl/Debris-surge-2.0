@@ -43,6 +43,11 @@ export function setFxSize(k) {
   fxSize = k;
 }
 export const setParticleDensity = (k) => { fxMul = k; };
+// CELULAR, varias roturas a la vez: cuando ya hay mucho en pantalla, las explosiones SIGUIENTES
+// sueltan algo menos (hasta un 45 % menos). Una rotura suelta sale siempre completa; en una
+// cadena o una andanada los destellos ya se tapan unos a otros
+let skip = 0;
+const crowd = () => (G?.touch ? Math.max(0.55, Math.min(1, 1.35 - (parts.length + shards.length) / 230)) : 1);
 
 // Formas de esquirla en radio 1 (x, y alternados)
 export const SHAPES = {
@@ -67,6 +72,10 @@ export const SHAPES = {
 
 export function shard(x, y, vx, vy, size, color, shape, life = 0.8, glow = false) {
   if (shards.length >= cap * 0.4) return;
+  if ((skip += 1 - crowd()) >= 1) {
+    skip -= 1;
+    return;
+  }
   const p = shardPool.acquire();
   p.x = x; p.y = y; p.vx = vx; p.vy = vy;
   p.rot = rand(0, TAU); p.vr = rand(-9, 9);
@@ -88,7 +97,7 @@ export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
 }
 
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
-  if (n > 1) n = Math.max(1, Math.round(n * fxMul));
+  if (n > 1) n = Math.max(1, Math.round(n * fxMul * crowd()));
   for (let i = 0; i < n && parts.length < cap; i++) {
     const p = partPool.acquire();
     const a = rand(0, TAU);
@@ -163,11 +172,12 @@ export function updateParticles(dt) {
 // esquirla se pega con su matriz: 2 llamadas (setTransform + drawImage). Misma geometría.
 const SK = 40; // px del dibujo por unidad de la figura (las esquirlas miden 4–12 px)
 const shardTex = new Map();
-function shardSprite(shape, color, mode) {
+function shardSprite(shape, color, mode, flat = 1) {
+  // flat: aplastado del volteo en esa banda (el núcleo se hornea ya compensado: sale redondo)
   // mode: 0 cara en sombra · 1 cara iluminada · 2 plana (Ligera) · 3 brillante (solo relleno)
   let byShape = shardTex.get(shape);
   if (!byShape) shardTex.set(shape, (byShape = new Map()));
-  const key = color + mode;
+  const key = color + mode + (mode === 3 ? flat : '');
   let t = byShape.get(key);
   if (t) return t;
   let x0 = 0;
@@ -180,6 +190,11 @@ function shardSprite(shape, color, mode) {
     y0 = Math.min(y0, shape[i + 1]);
     y1 = Math.max(y1, shape[i + 1]);
   }
+  const core = mode === 3 ? 0.45 : 0; // el núcleo brillante también cabe en la imagen
+  x0 = Math.min(x0, -core);
+  x1 = Math.max(x1, core);
+  y0 = Math.min(y0, -core / flat);
+  y1 = Math.max(y1, core / flat);
   const pad = 0.12;
   const c = document.createElement('canvas');
   c.width = Math.ceil((x1 - x0 + pad * 2) * SK);
@@ -208,6 +223,10 @@ function shardSprite(shape, color, mode) {
     g.lineWidth = 0.1;
     g.stroke();
   }
+  if (core) {
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(glowDot('#ffffff'), -core, -core / flat, core * 2, (core * 2) / flat);
+  }
   t = { c, ox: x0 - pad, oy: y0 - pad, w: c.width / SK, h: c.height / SK };
   byShape.set(key, t);
   return t;
@@ -223,7 +242,7 @@ function drawShard(ctx, p) {
   const c = Math.cos(p.rot);
   const n = Math.sin(p.rot);
   ctx.globalAlpha = Math.min(1, k * 1.6);
-  const t = shardSprite(p.shape, p.color, p.glow ? 3 : fxMul < 1 ? 2 : flip > 0 ? 1 : 0);
+  const t = shardSprite(p.shape, p.color, p.glow ? 3 : fxMul < 1 ? 2 : flip > 0 ? 1 : 0, p.glow ? (sy < 0.45 ? 0.38 : sy < 0.7 ? 0.57 : 0.86) : 1);
   // matriz de la esquirla (figura unidad → mundo) compuesta con la del mundo
   const a = c * s;
   const b = n * s;
@@ -233,12 +252,7 @@ function drawShard(ctx, p) {
   ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, M.a * cc + M.c * d, M.b * cc + M.d * d, M.a * p.x + M.c * p.y + M.e, M.b * p.x + M.d * p.y + M.f);
   ctx.drawImage(t.c, t.ox, t.oy, t.w, t.h);
   ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
-  if (p.glow) {
-    // núcleo caliente/brillante
-    const g = s * 0.9;
-    ctx.drawImage(glowDot('#ffffff'), p.x - g * 0.5, p.y - g * 0.5, g, g);
-    return;
-  }
+  if (p.glow) return; // el núcleo brillante ya va en su imagen (1 orden en vez de 2)
   if (fxMul < 1) return; // calidad Ligera: esquirla plana (sin sombra ni destello)
   // destello breve cuando la cara se encara a la luz
   if (flip > 0.9) {
@@ -481,6 +495,13 @@ export function clearParticles() {
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
   if (G?.touch && (shards.length || chunks.length)) MT = ctx.getTransform(); // una vez por fotograma (celular)
+  // Lo que cae fuera de la pantalla no se manda a dibujar (en vertical, el anillo casi toca los
+  // lados y muchas chispas salen), y las chispas casi apagadas tampoco: no se ven
+  const vx0 = -G.ox / G.S;
+  const vy0 = -G.oy / G.S;
+  const vx1 = (G.W - G.ox) / G.S;
+  const vy1 = (G.H - G.oy) / G.S;
+  const out = (p, r) => p.x + r < vx0 || p.x - r > vx1 || p.y + r < vy0 || p.y - r > vy1;
   // Nubes de gas/polvo (mezcla normal) y esquirlas sólidas
   for (const c of clouds) {
     const k = c.life / c.max;
@@ -489,11 +510,12 @@ export function drawParticles(ctx, G) {
     ctx.drawImage(glowDot(c.color), c.x - r, c.y - r, r * 2, r * 2);
   }
   if (chunks.length) drawChunks(ctx);
-  for (const p of shards) if (!p.glow) drawShard(ctx, p);
+  for (const p of shards) if (!p.glow && !out(p, p.size * 2.6)) drawShard(ctx, p);
   ctx.globalCompositeOperation = 'lighter';
-  for (const p of shards) if (p.glow) drawShard(ctx, p);
+  for (const p of shards) if (p.glow && !out(p, p.size * 2.6)) drawShard(ctx, p);
   for (const p of parts) {
     const a = p.life / p.max;
+    if (a < 0.05 || out(p, p.size)) continue;
     const s = p.size * (0.4 + a * 0.6);
     ctx.globalAlpha = a;
     ctx.drawImage(glowDot(p.color), p.x - s, p.y - s, s * 2, s * 2);

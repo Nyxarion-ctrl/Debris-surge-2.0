@@ -37,6 +37,7 @@ import { TAU } from './physics.js';
 const GEO = B.geo;
 const SH = { x: 0, y: 0, r: 0, z: 0 };
 const SCR = [0, 0];
+const SHIELD_LV = Array.from({ length: 9 }, () => []); // celdas del escudo planetario por brillo
 
 // Vista mínima del mundo para dibujar habilidades (misma forma que su adaptador)
 const ABILITY_VIEW = {
@@ -531,6 +532,9 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     const h = R * 0.16;
     ctx.strokeStyle = '#93c5fd';
     ctx.lineWidth = lw;
+    // las celdas del mismo brillo van en UN trazo: antes, uno por celda (~45 por fotograma)
+    const lv = SHIELD_LV;
+    for (const l of lv) l.length = 0;
     for (let q = -7; q <= 7; q++) {
       for (let r = -7; r <= 7; r++) {
         const cx = h * 1.5 * q;
@@ -538,15 +542,25 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
         const dist = Math.hypot(cx, cy) / R;
         if (dist > 1.08 || dist < 0.55) continue;
         const wave = 0.5 + 0.5 * Math.sin(rt * 2.2 - dist * 9 + Math.atan2(cy, cx) * 2);
-        ctx.globalAlpha = a * (0.05 + (dist - 0.55) * 0.5 + wave * 0.12);
-        ctx.beginPath();
+        const al = 0.05 + (dist - 0.55) * 0.5 + wave * 0.12;
+        lv[Math.min(lv.length - 1, Math.floor((al / 0.44) * lv.length))].push(cx, cy);
+      }
+    }
+    for (let l = 0; l < lv.length; l++) {
+      if (!lv[l].length) continue;
+      ctx.globalAlpha = a * ((l + 0.5) / lv.length) * 0.44;
+      ctx.beginPath();
+      for (let n = 0; n < lv[l].length; n += 2) {
         for (let i = 0; i < 6; i++) {
           const ang = (i / 6) * TAU;
-          ctx.lineTo(cx + Math.cos(ang) * h * 0.9, cy + Math.sin(ang) * h * 0.9);
+          const x = lv[l][n] + Math.cos(ang) * h * 0.9;
+          const y = lv[l][n + 1] + Math.sin(ang) * h * 0.9;
+          if (i) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
         }
         ctx.closePath();
-        ctx.stroke();
       }
+      ctx.stroke();
     }
     ctx.restore();
     ctx.globalAlpha = a * (0.55 + 0.12 * Math.sin(rt * 2.4));

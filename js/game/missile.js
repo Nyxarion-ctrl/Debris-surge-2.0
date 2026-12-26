@@ -81,6 +81,36 @@ export function drawTrail(ctx, tr, lw, flame) {
   ctx.globalAlpha = 1;
 }
 
+// Celular: las estelas de TODOS los misiles de una andanada, banda a banda. Todas comparten
+// color, brillo y grosor, así que son 5 trazos en total y no 5 por misil (hasta 90)
+export function drawTrails(ctx, list, lw, flame) {
+  if (!TOUCH) {
+    for (const m of list) if (m.on) drawTrail(ctx, m.trail, lw, flame);
+    return;
+  }
+  const N = 28;
+  for (const [i0, i1raw] of MBANDS) {
+    let any = false;
+    ctx.beginPath();
+    for (const m of list) {
+      const tr = m.trail;
+      const i1 = Math.min(i1raw, tr.length);
+      if (!m.on || tr.length < 4 || i0 >= i1) continue;
+      any = true;
+      ctx.moveTo(tr[i0 - 2], tr[i0 - 1]);
+      for (let i = i0; i < i1; i += 2) ctx.lineTo(tr[i], tr[i + 1]);
+    }
+    if (!any) continue;
+    const im = Math.round((i0 + Math.min(i1raw, N) - 2) / 4) * 2;
+    const k = 1 - im / N;
+    ctx.globalAlpha = (im < 8 ? 0.7 : 0.35) * k;
+    ctx.strokeStyle = im < 6 ? '#fff7ed' : im < 12 ? flame : 'rgba(168,162,158,1)';
+    ctx.lineWidth = lw * (im < 6 ? 1.2 : 1 + (1 - k) * 3.2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 // Trazos por bandas para cualquier estela de proyectil (carga orbital): `style(f)` fija el
 // color, el brillo y el grosor para la frescura f (1 = cabeza → 0 = cola); cada banda es un
 // trazo. bands = cuántas bandas (3 por defecto) en vez de un trazo por tramo.

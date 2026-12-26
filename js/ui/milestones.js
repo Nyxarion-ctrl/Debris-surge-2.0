@@ -14,7 +14,7 @@ export function initMilestones(root) {
   on('milestone', ({ tier, n }) => {
     clearTimeout(timer);
     mult.textContent = `x${n}`;
-    word.textContent = t(`ms.${tier}`);
+    word.textContent = word.dataset.w = t(`ms.${tier}`);
     el.dataset.tier = tier;
     // Reinicia la animación aunque el mismo nivel se repita (x50, x75…)
     el.classList.remove('is-on');
