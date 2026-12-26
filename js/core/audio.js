@@ -60,8 +60,6 @@ export function initAudio(sound, music) {
   on('explode', (e) => SFX.explode(e.x));
   // La Maraña: se junta, se rompe o cae (con los sonidos que ya existen)
   on('tangleForm', (e) => SFX.shove(e.x, 1));
-  on('tangleWake', (e) => SFX.shove(e.x, 1));
-  on('tangleBare', (e) => SFX.shove(e.x, 0.7));
   on('tangleBreak', (e) => SFX.explode(e.x));
   on('tangleFall', (e) => { SFX.destroy('hulk', e.x, 0.06, 1.4, 'hulk'); SFX.planetHit(e.x, 0.06, 'large'); });
   on('hulkCrack', (e) => SFX.hulkCrack(e.x, e.stage));

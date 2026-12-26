@@ -10,8 +10,6 @@ import { startAbility, stepAbility, cancelAbility } from './abilities.js';
 import { boostedAbility } from '../config/upgrades.js';
 import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 import { absorbStart, absorbStep, absorbReach } from './absorb.js';
-import { proxOf, strike } from './tangle.js';
-import { tangleShip } from '../config/tangleShips.js';
 import { fieldShape, fieldMaxK, noseOf } from './field.js';
 import { ramHeavy, hitHulk } from './heavyhit.js';
 
@@ -377,8 +375,7 @@ const W = {
     absorbStart(d);
     onAbsorb(W.G, d, true);
   },
-  launch: (d) => (d.prox ? strike(W.G, d.x, d.y, tangleShip(W.G.skin).ab.n / tangleShip(W.G.skin).w, W.chain) : launch(d, W.chain, 'ability')),
-  prox: () => proxOf(W.G), // La Maraña como blanco de drones y misiles
+  launch: (d) => launch(d, W.chain, 'ability'),
   mod: (src, mods, dur) => addMod(W.G, src, mods, dur),
   fx: (kind, x, y) => emit('abilityFx', { id: W.G.ability?.id, skin: W.G.skin.id, kind, x, y }),
 };
