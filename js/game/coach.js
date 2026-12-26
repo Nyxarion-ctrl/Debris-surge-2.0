@@ -9,7 +9,7 @@
 // chatarra cerca de la nave. Un pulso junto a él desata una reacción en cadena grande en
 // los primeros segundos (es lo que hace especial al juego: todo choca con todo).
 //
-// El tutorial interactivo completo (10 pasos) sigue disponible en «Cómo jugar».
+// El tutorial interactivo completo (7 pasos) sigue disponible en «Cómo jugar».
 import { BALANCE as B } from '../config/balance.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
@@ -18,7 +18,7 @@ import { cargoFill } from './cargo.js';
 import { threatsNear } from './hazardfx.js';
 
 const GEO = B.geo;
-const C = { G: null, grace: false, urgT: 0, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, outT: 0, gap: 0 };
+const C = { G: null, grace: false, urgT: 0, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, chainT: Infinity, outT: 0, gap: 0 };
 
 // CELULAR: cada aviso dura lo que se tarda en leerlo (por caracteres, vale también para
 // japonés) y no más: 2,6 s los cortos, 4,5 s los largos. En PC se mantienen los tiempos de
@@ -48,6 +48,8 @@ const NEWS = [
   { id: 'special', when: () => ring((d) => d.special) },
   { id: 'toxic', when: () => ring((d) => d.type.group === 'toxic') },
   { id: 'hulk', when: () => ring((d) => d.type.id === 'hulk') },
+  { id: 'core', when: () => ring((d) => d.type.fuse) },
+  { id: 'chain', when: () => C.G.t >= C.chainT && C.G.t - C.chainT < 5 },
   { id: 'boss', when: () => C.G.wave?.boss && C.G.wave.phase === 'calm' },
   { id: 'cargo', when: () => cargoFill() >= 0.5 },
   // trozos, púas o gotas que vienen hacia la nave: el pulso los desvía
@@ -73,6 +75,7 @@ export function initCoach(G, root, save, persist) {
   on('surgeReady', () => { C.ready = true; });
   on('ability', () => learn('ability'));
   on('gameover', stopCoach);
+  on('carom', () => { if (!C.G.modeCfg?.tutorial) C.chainT = C.G.t; });
   on('planetGrace', () => { C.grace = true; });
 }
 

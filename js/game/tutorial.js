@@ -13,21 +13,28 @@
 // Contabilidad exacta: cada pieza que coloca un paso lleva su etiqueta (d.tutId). Solo esas
 // cuentan: nada generado por otros sistemas, duplicado o ajeno a la etapa altera el progreso.
 //
-//   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 carambola (hasta 80 piezas, por
-//   tandas) · 5 saturación · 6 peligros · 7 casco pesado · 8 núcleo · 9 mejoras · 10 habilidad
+//   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 proteger el planeta (meteoro)
+//   5 saturación · 6 tóxico · 7 habilidad
+//
+// Solo cuenta lo que hace el JUGADOR: si el meteoro cae o el peligro te toca, el paso no se
+// da por logrado: sale «Inténtalo otra vez» con el motivo y la escena se repite. La cadena,
+// el casco, el núcleo y las mejoras los presenta coach.js la primera vez que salen en partida.
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
-import { spawn, pickOf, TYPES } from './entities.js';
+import { spawn, pickOf } from './entities.js';
+import { launch } from './orbital.js';
 
 const GEO = B.geo;
-const CAROM_N = 80; // piezas que puede traer el paso 4 (carambola), en tandas
 const SKIP_AFTER = 25; // s hasta ofrecer «Saltar paso» si un paso se resiste
 const ENTER = 450; // ms de la animación de entrada de la tarjeta
 const LEAVE = 380; // ms de la animación de salida
-// Permanencia de las tarjetas informativas: ~5 s, algo más si el texto es largo (máx. 8 s)
-const readTime = (str) => Math.min(8, 5 + Math.max(0, str.length - 110) * 0.03);
-const T = { G: null, A: -1, V: -1, stage: [], c: {}, el: null, cb: null, time: 0, run: 0, spawned: 0, peak: false, spawnT: 0, busy: false, card: { vis: false, auto: false, t: 0, dur: 5 }, chip: null };
+// Tiempo mínimo de lectura (2,6–5 s). La tarjeta no se va hasta que además el jugador actúa
+const readTime = (str) => Math.min(5, Math.max(2.6, 1.2 + str.length * 0.04));
+const ACT = 0.1; // recorrido de la nave (unidades del mundo) que cuenta como «ya está jugando»
+const REDO = 1.5; // s entre el fallo y la escena nueva (da tiempo a ver qué pasó)
+const SAT_CLEAR = 6; // piezas que el jugador tiene que quitar en el paso de saturación
+const T = { G: null, A: -1, V: -1, stage: [], c: {}, el: null, cb: null, time: 0, run: 0, peak: false, spawnT: 0, note: '', redo: 0, push: 0, wait: 0, dist: 0, pulses: 0, offered: false, busy: false, card: { vis: false, auto: false, t: 0, dur: 5 }, chip: null };
 
 // ─── utilidades de escena ─────────────────────────────────────────────────────────
 function ringAt(d, a, r) {
@@ -47,7 +54,6 @@ function put(type, a, r) {
   const d = spawn(T.G, type, true, true);
   if (!d) return null;
   d.tutId = tag();
-  T.spawned++;
   return ringAt(d, a, r);
 }
 const putCol = (a, r) => put(pickOf(T.G, 'collect'), a, r);
@@ -91,6 +97,7 @@ const STEPS = [
     setup() { collectibles(2, 0.15, away(0.9, 1.3)); },
     need: 2,
     cur: () => T.c.absorb,
+    hold: () => !acted(), // el campo espera a que el jugador se mueva
     tick() {
       const missing = 2 - T.c.absorb - alive(isCol).length;
       if (missing > 0) collectibles(missing, 0.15, away(0.9, 1.3));
@@ -98,83 +105,74 @@ const STEPS = [
     target: () => mark(nearest(alive(isCol))),
   },
   {
-    // exactamente 5 piezas que hay que expulsar con el pulso
+    // 5 piezas que hay que expulsar con el pulso. El campo no recoge en este paso: antes se
+    // las tragaba al acercarse y el jugador no entendía por qué no avanzaba
     id: 'pulse',
     setup() { collectibles(5, 0.3, away(0.8, 1.1)); },
     need: 5,
     cur: () => T.c.expel,
+    hold: () => true,
     tick() {
       const missing = 5 - T.c.expel - alive(isCol).length;
       if (missing > 0) collectibles(missing, 0.3, away(0.8, 1.1));
     },
     target: () => mark(nearest(alive(isCol))),
-    hud: 'energy',
+    hud: 'pulse',
   },
   {
-    // hasta 80 piezas en tandas de 5, agrupadas para que choquen entre sí
-    id: 'carom',
-    setup() { T.spawned = 0; cluster(); },
-    need: 2,
-    cur: () => T.c.carom,
-    tick() { if (alive(isCol).length < 3 && T.spawned < CAROM_N) cluster(); },
-    target: () => mark(nearest(alive(isCol))),
-    goal: () => `${Math.min(2, T.c.carom)}/2 · ${Math.min(CAROM_N, T.spawned)}/${CAROM_N}`,
+    // un meteoro derecho al planeta, por el lado de la nave: hay que desviarlo con el pulso
+    id: 'planet',
+    setup() { T.wait = T.note ? 0.3 : 2.2; },
+    need: 1,
+    cur: () => T.c.ok,
+    danger: true,
+    tick(dt) {
+      const m = alive(isHaz)[0];
+      if (!m) {
+        T.push = 0;
+        if ((T.wait -= dt) <= 0) {
+          meteor();
+          T.wait = 1;
+        }
+        return;
+      }
+      // empujado por el pulso y alejándose (o ya sin rumbo al planeta): está desviado
+      if (m.hitBy === 'pulse') {
+        T.push += dt;
+        if (T.push > 3 || (T.push > 0.5 && m.x * m.vx + m.y * m.vy > 0)) T.c.ok = 1;
+      }
+    },
+    target: () => mark(alive(isHaz)[0]),
+    hud: 'pulse',
   },
   {
     id: 'sat',
     setup() { T.peak = false; T.spawnT = 0; },
     need: 1,
-    cur: () => (T.peak && T.G.saturation < 0.25 ? 1 : 0),
-    // llena el anillo hasta ~55 % por el lado opuesto a la nave y luego hay que vaciarlo
+    cur: () => (T.peak && cleared() >= SAT_CLEAR && T.G.saturation < 0.25 ? 1 : 0),
+    hold: () => !acted(),
+    // llena el anillo hasta ~50 % por el lado opuesto a la nave; mientras el jugador no haya
+    // quitado SAT_CLEAR piezas se repone lo que cae solo al planeta
     tick(dt) {
-      if (T.G.saturation >= 0.55) T.peak = true;
-      if (!T.peak && (T.spawnT -= dt) <= 0) {
-        T.spawnT = 0.16;
+      if (T.G.saturation >= 0.5) T.peak = true;
+      if ((!T.peak || (cleared() < SAT_CLEAR && T.G.saturation < 0.45)) && (T.spawnT -= dt) <= 0) {
+        T.spawnT = 0.12;
         collectibles(1, 1.2, shipAngle() + Math.PI);
       }
     },
-    goal: () => `${t('hud.orbit')} ${Math.round(T.G.saturation * 100)}%${T.peak ? ' ↓' : ' ↑'}`,
+    goal: () => `${Math.round(T.G.saturation * 100)}% → 25%`,
     hud: 'meter',
   },
   {
+    // un tóxico en el anillo: expulsarlo sin tocarlo
     id: 'hazard',
-    setup() {
-      T.G.spawnTraj = 'direct'; // en el tutorial el meteoro siempre va al planeta
-      const m = spawn(T.G, pickOf(T.G, 'meteor'), false, true);
-      if (m) m.tutId = tag();
-      const x = put(pickOf(T.G, 'toxic'), shipAngle() - 0.7, GEO.ringOut * 0.85);
-      T.haz = [m, x].filter(Boolean).map((d) => ({ d, seed: d.seed }));
-    },
-    need: 2,
-    cur: () => T.haz.filter(gone).length,
-    target: () => mark(nearest(T.haz.filter((h) => !gone(h)).map((h) => h.d))),
-  },
-  {
-    id: 'hulk',
-    setup() { put(TYPES.hulk, shipAngle() - 0.45, RIN() * 1.6); },
+    setup() { put(pickOf(T.G, 'toxic'), away(0.7, 0.9), GEO.ringOut * 0.85); },
     need: 1,
-    cur: () => T.c.hulk,
-    tick() { if (!T.c.hulk && !alive((d) => d.type.id === 'hulk').length) put(TYPES.hulk, shipAngle() + 1.2, RIN() * 1.6); },
-    target: () => mark(alive((d) => d.type.id === 'hulk' || d.type.id === 'hulk_frag')[0]),
-  },
-  {
-    id: 'core',
-    setup() {
-      const d = put(TYPES.unstable, shipAngle() + 0.9, RIN() * 1.7);
-      if (d) d.fuse = 9;
-    },
-    need: 1,
-    cur: () => T.c.boom,
-    tick() { if (!T.c.boom && !alive((d) => d.type.fuse).length) put(TYPES.unstable, shipAngle() + 1.4, RIN() * 1.7); },
-    target: () => mark(alive((d) => d.type.fuse)[0]),
-  },
-  {
-    id: 'pu',
-    setup() { put(TYPES.pu_field, shipAngle() + 0.5, RIN() * 1.9); },
-    need: 1,
-    cur: () => T.c.pu,
-    tick() { if (!T.c.pu && !alive((d) => d.type.pu).length) put(TYPES.pu_shield, shipAngle() - 0.6, RIN() * 1.9); },
-    target: () => mark(alive((d) => d.type.pu)[0]),
+    cur: () => T.c.ok,
+    danger: true,
+    tick() { if (!T.c.ok && !alive(isHaz).length) STEPS[T.A].setup(); },
+    target: () => mark(alive(isHaz)[0]),
+    hud: 'pulse',
   },
   {
     id: 'ability',
@@ -189,11 +187,37 @@ const STEPS = [
     hud: 'ability',
   },
 ];
-const gone = (h) => h.d.dead || h.d.seed !== h.seed || h.d.state === 'expelled';
-function cluster() {
-  const a = away(0.8, 1.4);
-  const r = rand(RIN() * 1.3, GEO.ringOut * 0.75);
-  for (let i = 0; i < 5; i++) putCol(a + (i - 2) * 0.05, r + (i % 2 ? 0.018 : -0.018));
+const isHaz = (d) => !!d.type.hazard;
+const cleared = () => T.c.absorb + T.c.expel;
+// el jugador ya hizo algo en este paso: movió la nave o lanzó un pulso
+const acted = () => T.c.pulse > 0 || T.G.stats.dist - T.dist > ACT;
+// Meteoro normal (sin efecto especial) que llega por el lado de la nave, derecho al planeta
+function meteor() {
+  T.G.spawnTraj = 'direct';
+  const m = spawn(T.G, pickOf(T.G, 'meteor'), false, true);
+  if (!m) return;
+  m.tutId = tag();
+  m.special = null;
+  const k = shipAngle() + rand(-0.4, 0.4) - Math.atan2(m.y, m.x);
+  const c = Math.cos(k);
+  const n = Math.sin(k);
+  [m.x, m.y, m.vx, m.vy] = [m.x * c - m.y * n, m.x * n + m.y * c, m.vx * c - m.vy * n, m.vx * n + m.vy * c];
+}
+
+// Fallo en un paso de peligro: se explica el motivo y, tras REDO s, se repite la escena
+function fail(why) {
+  if (!STEPS[T.A].danger || T.redo > 0 || T.c.ok) return;
+  T.redo = REDO;
+  T.push = 0;
+  T.note = `tut.retry.${why}`;
+  T.dist = T.G.stats.dist;
+  T.c.pulse = 0;
+  T.G.tut.target = null;
+  show(T.A, true);
+}
+function redo() {
+  for (const d of T.G.debris) if (mine(d) && !d.dead) d.dead = true;
+  STEPS[T.A].setup();
 }
 
 // ─── ciclo ────────────────────────────────────────────────────────────────────────
@@ -205,10 +229,9 @@ export function initTutorial(G, callbacks) {
   const of = (k) => (e) => live() && mine(e.d) && T.c[k]++;
   on('absorb', of('absorb'));
   on('expel', of('expel'));
-  on('carom', of('carom'));
-  on('hulkBreak', of('hulk'));
-  on('explode', of('boom'));
-  on('powerup', of('pu'));
+  on('expel', (e) => { if (live() && STEPS[T.A].danger && mine(e.d) && isHaz(e.d) && !T.redo) T.c.ok = 1; });
+  on('pulse', () => live() && T.c.pulse++);
+  on('hit', (e) => live() && fail(e.planet ? 'planet' : 'ship'));
   on('ability', () => live() && T.c.ability++);
   const el = (T.el = document.querySelector('[data-tut]'));
   if (!el) return;
@@ -231,7 +254,7 @@ export function startTutorial() {
   T.A = -1;
   T.V = -1;
   T.stage = STEPS.map(() => ({ done: false }));
-  T.G.tut = { target: null };
+  T.G.tut = { target: null, hold: false };
   T.el.classList.remove('is-enter', 'is-leave');
   T.el.hidden = true;
   if (T.chip) T.chip.hidden = true;
@@ -255,10 +278,13 @@ export function stopTutorial() {
 function activate(i) {
   for (const d of T.G.debris) if (d.tutId && d.tutId !== T.run * 100 + i + 1 && !d.dead && d.state !== 'absorbing') d.dead = true;
   T.A = i;
-  T.c = { absorb: 0, expel: 0, carom: 0, hulk: 0, boom: 0, pu: 0, ability: 0 };
-  T.time = 0;
+  T.c = { absorb: 0, expel: 0, pulse: 0, ok: 0, ability: 0 };
+  T.time = T.redo = T.push = 0;
+  T.note = '';
+  T.offered = false;
+  T.dist = T.G.stats.dist;
   STEPS[i].setup();
-  show(i, true); // tarjeta informativa: entra, se queda ~5 s y sale
+  show(i, true); // tarjeta informativa: se queda hasta que el jugador la lee y actúa
 }
 
 // Botón principal: en repaso vuelve hacia la etapa activa; en una etapa completada, avanza
@@ -281,7 +307,17 @@ function complete() {
   const st = T.stage[T.A];
   if (st.done) return;
   st.done = true;
+  T.note = '';
   T.G.tut.target = null;
+  T.G.tut.hold = false;
+  // el peligro ya desviado termina de salir: que no caiga al planeta con el paso completado
+  for (const d of T.G.debris) {
+    if (d.dead || !mine(d) || !isHaz(d) || d.state === 'expelled') continue;
+    const r = Math.hypot(d.x, d.y) || 1;
+    d.vx = (d.x / r) * 0.7;
+    d.vy = (d.y / r) * 0.7;
+    launch(d, 0, 'pulse');
+  }
   emit('tutStep', { i: T.A });
   // tarjeta PERSISTENTE: vuelve a entrar (si estaba oculta) y espera «Continuar»
   if (T.V === T.A && T.card.vis) {
@@ -302,7 +338,7 @@ function finish(ok) {
 // Entrada: aparece desde arriba, algo más pequeña y transparente, y llega a su tamaño y
 // posición finales con una transición suave. Salida: se desvanece subiendo y encogiendo un
 // poco. Si ya había otra tarjeta, primero sale y luego entra la nueva.
-// auto = informativa (se oculta sola tras ~5 s); si no, persistente (espera al jugador).
+// auto = informativa (se oculta sola cuando el jugador la ha leído y ya está jugando); si no, persistente (espera al jugador).
 function show(v, auto) {
   const el = T.el;
   const enter = () => {
@@ -357,12 +393,14 @@ function render() {
   const end = T.V >= STEPS.length;
   const review = !end && T.V < T.A;
   const done = !end && (review || T.stage[T.V].done);
+  const note = !end && !review && !done && T.note;
   el.dataset.state = end ? 'end' : review ? 'review' : done ? 'done' : 'step';
+  el.classList.toggle('is-retry', !!note);
   q('[data-tut-step]').textContent = end ? '✓' : `${T.V + 1}/${STEPS.length}`;
-  q('[data-tut-title]').textContent = end ? t('tut.end.t') : t(`tut.${STEPS[T.V].id}.t`);
-  q('[data-tut-text]').textContent = end ? t('tut.end.d') : txt(`tut.${STEPS[T.V].id}.d`);
+  q('[data-tut-title]').textContent = end ? t('tut.end.t') : t(note ? 'tut.retry.t' : `tut.${STEPS[T.V].id}.t`);
+  q('[data-tut-text]').textContent = end ? t('tut.end.d') : txt(note || `tut.${STEPS[T.V].id}.d`);
   q('[data-tut-prev]').hidden = end || T.V === 0;
-  q('[data-tut-pass]').hidden = true;
+  q('[data-tut-pass]').hidden = end || review || done || T.time <= SKIP_AFTER;
   const next = q('[data-tut-next]');
   next.hidden = end || !(done || review);
   next.textContent = review ? t('tut.back', { n: T.A + 1 }) : T.A + 1 >= STEPS.length ? t('tut.finish') : t('tut.continue');
@@ -376,7 +414,7 @@ function focusHud(id) {
   hudEl?.classList.remove('tut-focus');
   hudEl = null;
   if (!id) return;
-  const sel = { meter: '[data-hud="meter"]', energy: '.energy', ability: '.ctrl--ability' }[id];
+  const sel = { meter: '[data-hud="meter"]', pulse: touch() ? '.ctrl--pulse' : '.energy', ability: '.ctrl--ability' }[id];
   hudEl = sel ? document.querySelector(sel) : null;
   hudEl?.classList.add('tut-focus');
 }
@@ -388,12 +426,19 @@ export function updateTutorial(G, dt) {
   const st = T.stage[T.A];
   if (st.done) {
     G.tut.target = null;
+    G.tut.hold = false;
     return;
   }
   T.time += dt;
-  S.tick?.(dt);
+  G.tut.hold = !!S.hold?.();
+  if (T.redo > 0) {
+    if ((T.redo -= dt) <= 0) {
+      T.redo = 0;
+      redo();
+    }
+  } else S.tick?.(dt);
   const cur = Math.min(S.need, S.cur());
-  G.tut.target = S.target ? S.target() : null;
+  G.tut.target = S.target && !T.redo ? S.target() : null;
   if (cur >= S.need) return complete();
   // chip: paso y progreso mientras la tarjeta está oculta
   if (T.chip && !T.chip.hidden) {
@@ -402,11 +447,14 @@ export function updateTutorial(G, dt) {
     const c = T.chip.querySelector('span');
     if (c.textContent !== txt2) c.textContent = txt2;
   }
-  if (T.card.vis && T.card.auto && T.V === T.A && (T.card.t += dt) >= T.card.dur) hide();
+  // a los 25 s sin lograrlo la tarjeta vuelve y se queda, con «Saltar paso» a la vista
+  if (T.time > SKIP_AFTER && !T.offered && T.V === T.A && !T.busy) {
+    T.offered = true;
+    return show(T.A, false);
+  }
+  if (T.card.vis && T.card.auto && T.V === T.A && (T.card.t += dt) >= T.card.dur && acted()) hide();
   if (T.V !== T.A) return; // repasando otra tarjeta: la etapa sigue, la tarjeta no cambia
   const goal = T.el.querySelector('[data-tut-goal]');
   const g = S.goal ? S.goal() : S.pct ? `${Math.round((cur / S.need) * 100)}%` : `${Math.floor(cur)}/${S.need}`;
   if (goal.textContent !== g) goal.textContent = g;
-  const pass = T.el.querySelector('[data-tut-pass]');
-  if (T.time > SKIP_AFTER && pass.hidden) pass.hidden = false;
 }

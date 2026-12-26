@@ -913,7 +913,7 @@ kbd {
 .ht-ability p { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 @keyframes ht-ready { 50% { box-shadow: 0 0 34px var(--glow), inset 0 0 20px var(--glow); transform: scale(1.04); } }
 
-.ht-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; list-style: none; }
+.ht-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; list-style: none; }
 .ht-modes li { display: grid; gap: 6px; padding: 14px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
 .ht-modes b { font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
 .ht-modes p { font-size: 12px; line-height: 1.45; color: var(--ink-2); }

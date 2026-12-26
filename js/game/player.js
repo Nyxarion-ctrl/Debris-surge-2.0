@@ -191,6 +191,7 @@ function interact(G, dt) {
 
     const dist = Math.hypot(s.x - d.x, s.y - d.y);
     if (d.type.absorb) {
+      if (G.tut?.hold) continue; // paso del tutorial en el que el campo no recoge
       // fragmentos recién partidos: se ven separarse antes de que el campo los recoja
       if (d.bornT && G.t - d.bornT < 0.45) continue;
       // Alcance en ESTA dirección. El área total es la misma que la del círculo de antes
