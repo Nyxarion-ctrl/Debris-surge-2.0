@@ -227,10 +227,13 @@ const SHAPES = {
   },
 };
 
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 // pxR: radio en píxeles de dispositivo. Se agrupa por tamaños para limitar la caché.
 // dmg: grietas del casco pesado por embestidas (0 intacto · 1 · 2)
 export function debrisSprite(type, variant, pxR, dmg = 0) {
-  const bucket = Math.max(4, Math.ceil(pxR / 3) * 3);
+  // celular: escalones del 20 % (siempre hacia arriba: nunca pierde nitidez). Con pasos de 3 px
+  // cada pieza de tamaño algo distinto pedía su propio dibujo a mitad de partida
+  const bucket = TOUCH ? Math.ceil(4 * 1.2 ** Math.ceil(Math.log(Math.max(4, pxR) / 4) / Math.log(1.2) - 1e-6)) : Math.max(4, Math.ceil(pxR / 3) * 3);
   const key = `${type.id}:${variant}:${dmg}:${bucket}`;
   let c = cache.get(key);
   if (c) return c;

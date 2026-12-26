@@ -2,9 +2,13 @@
 //
 // Al llegar su oleada, los restos sueltos se juntan en una masa que orbita y va CAYENDO hacia
 // el planeta. No dispara ni persigue a la nave: su único peligro es llegar abajo (−1 vida).
-// Se deshace a golpes: cada pieza LANZADA que choca con ella le arranca trozos (que quedan en
-// el anillo y sirven para seguir golpeándola); el pulso de cerca le arranca uno y la aleja.
-// Lo que la roza sin haber sido lanzado se le pega. Con la masa casi deshecha, estalla.
+//   1. CORTEZA  cada pieza LANZADA que choca le arranca trozos (que quedan en el anillo y sirven
+//      para seguir golpeándola), y la carga y la habilidad de cada nave, a SU manera
+//      (config/tangleShips.js). El pulso por sí solo únicamente la aleja del planeta. Lo que la roza
+//      sin haber sido lanzado se le pega.
+//   2. EL NÚCLEO DESPIERTA  a la mitad atrae la chatarra suelta para rehacerse.
+//   3. GOLPE FINAL  con el núcleo destapado hacen falta 3 impactos: se agrieta y estalla, con
+//      un remate propio de cada nave.
 //
 // Mientras dura no hay meteoros ni tóxicos: una sola cosa que vigilar (waves.js la lanza y
 // decide el final: 'bossDown' o 'bossEscape').
@@ -20,9 +24,10 @@ import { DV } from '../core/state.js';
 import { spawn, pickOf, matOf } from './entities.js';
 import { launch } from './orbital.js';
 import { newChain, damage, bonus } from './scoring.js';
-import { TAU } from './physics.js';
+import { tangleShip } from '../config/tangleShips.js';
+import { TAU, attract } from './physics.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
-import { burst, ring, cloud, popup } from './particles.js';
+import { burst, ring, cloud, popup, shard } from './particles.js';
 import { mod } from './modifiers.js';
 
 const T = B.waves.tangle;
@@ -33,7 +38,62 @@ let G = null;
 let cv = null; // capas horneadas: [dentro, corteza, cables, bordes al rojo]
 let core = null; // núcleo: { px, ball, cage } (una vez por tamaño de pantalla)
 
-export const tangleLeft = (g) => (g.tangle ? Math.max(0, g.tangle.items.length - T.core) : 0);
+export const tangleLeft = (g) => (g.tangle ? Math.max(0, g.tangle.items.length - T.core) + g.tangle.hp : 0);
+
+// BLANCO para las armas de las naves (cargo/, abilities.js): se comporta como una pieza más a
+// la que apuntar. null si no hay masa que golpear
+export function proxOf(g) {
+  const K = g?.tangle;
+  if (!K || K.form < 1 || K.done) return null;
+  const p = K.prox;
+  p.x = K.x;
+  p.y = K.y;
+  p.r = K.R * 0.86;
+  p.vx = p.vy = p.pushT = 0;
+  return p;
+}
+// Puntos dentro de la masa (rayos y luz que saltan de trozo en trozo)
+export function proxPath(g, n) {
+  const K = g.tangle;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const [x, y] = at(K, (Math.random() * K.items.length) | 0);
+    out.push({ x, y });
+  }
+  return out;
+}
+
+// Impacto del arma de la nave en (x, y). k: potencia de ese impacto (1 = la normal de su carga)
+export function strike(g, x, y, k = 1, chain = 0) {
+  const K = g.tangle;
+  if (!K || K.done || K.form < 1) return;
+  const S = tangleShip(g.skin);
+  const c = g.skin.colors;
+  const w = ((g.touch && S.wTouch) || S.w) * k;
+  K.hit = Math.max(K.hit, 0.6);
+  burst(x, y, c.a, g.touch ? 2 : 4, 0.24, 0.008, 0.35);
+  if (S.how === 'jam') {
+    K.stickT = 3; // paralizada: no atrapa piezas
+    K.jam = 0.5;
+  } else if (S.how === 'rewind') K.r = Math.min(K.r0, K.r + 0.0022);
+  if (S.how === 'quill') {
+    // las plumas se clavan y estallan juntas medio segundo después
+    K.quill += w;
+    if (K.quillT <= 0) K.quillT = 0.5;
+    return;
+  }
+  wound(w, x, y, chain);
+}
+// Suma daño; cada unidad entera arranca un trozo (o agrieta el núcleo si ya está destapado)
+function wound(w, x, y, chain) {
+  const K = G.tangle;
+  K.sum += w * (K.wake > 0 ? T.shell : 1);
+  const n = Math.floor(K.sum);
+  if (n < 1) return;
+  K.sum -= n;
+  const S = tangleShip(G.skin);
+  tear(n, x, y, chain || newChain(G), S.how === 'melt' || S.how === 'eat' ? S.how : '');
+}
 
 export function initTangle(g) {
   G = g;
@@ -42,13 +102,8 @@ export function initTangle(g) {
     if (!k || k.form < 1) return;
     const d = Math.hypot(k.x - e.x, k.y - e.y);
     if (d > e.r * 0.62 + k.R * 0.5) return;
-    k.r = Math.min(k.r0, k.r + T.lift); // la aleja un poco del planeta
-    tear(1, e.x, e.y, newChain(G));
-  });
-  // las habilidades actúan sobre piezas sueltas; a la masa le arrancan trozos si la alcanzan
-  on('ability', (e) => {
-    const k = G.tangle;
-    if (k && k.form >= 1 && Math.hypot(k.x - e.x, k.y - e.y) < T.abilityR) tear(T.abilityHit, e.x, e.y, newChain(G, B.score.abilityCap));
+    k.r = Math.min(k.r0, k.r + T.lift); // la aleja un poco del planeta (romperla, no)
+    k.hit = Math.max(k.hit, 0.35);
   });
 }
 
@@ -62,7 +117,10 @@ export function startTangle(g, k) {
   const r0 = Math.min(GEO.ringOut * 0.98, g.halfW - 0.1);
   const K = (g.tangle = {
     x: Math.cos(a) * r0, y: Math.sin(a) * r0, a, r: r0, r0, R: 0.05, items, n0: n, form: 0,
-    spin: [0, 0], hit: 0, stickT: 0, grab: 0, emberT: 0, feedT: 1.2, abT: 0, dirty: true, fall: 0, done: '',
+    spin: [0, 0], hit: 0, stickT: 0, grab: 0, emberT: 0, feedT: 1.2, dirty: true, fall: 0, done: '',
+    prox: { type: { id: 'tangle', heavy: true, r: 0.03, color: '#22d3ee' }, state: 'orbit', dead: false, mass: 9, prox: true },
+    sum: 0, quill: 0, quillT: 0, jam: 0, ab: null, // daño acumulado y estado de armas
+    wakes: k > 1 ? 2 : 1, wake: 0, room: 0, hp: T.hp, hpT: 0,
   });
   // los peligros que quedaran de la oleada anterior salen del anillo (sin puntos): durante el
   // combate solo hay que vigilar la masa
@@ -118,10 +176,11 @@ function at(K, i) {
   return OUT;
 }
 
-// Arranca n trozos por el lado del golpe (fx, fy)
-function tear(n, fx, fy, chain) {
+// Arranca n trozos por el lado del golpe (fx, fy). gone: 'melt' o 'eat' = no vuelven al anillo
+function tear(n, fx, fy, chain, gone = '') {
   const K = G.tangle;
   if (!K || K.done) return;
+  if (K.items.length <= T.core) return crack(fx, fy);
   for (let q = 0; q < n && K.items.length > T.core; q++) {
     let best = -1;
     let bd = Infinity;
@@ -136,6 +195,14 @@ function tear(n, fx, fy, chain) {
     }
     const [x, y] = at(K, best);
     const [p] = K.items.splice(best, 1);
+    if (gone) {
+      // fundida (ascuas que caen) o tragada (chispas hacia la nave)
+      const s = G.sat;
+      const q2 = G.touch ? 3 : 7;
+      if (gone === 'melt') burst(x, y, '#fb923c', q2, 0.16, 0.011, 0.6);
+      else burst(x, y, '#c084fc', q2, 0.05, 0.01, 0.4, (s.x - x) * 1.8, (s.y - y) * 1.8);
+      continue;
+    }
     const d = spawn(G, p.type, true, true);
     if (!d) continue;
     d.variant = p.variant;
@@ -151,14 +218,110 @@ function tear(n, fx, fy, chain) {
     d.torn = G.t;
     launch(d, chain, 'tangle');
     d.pushT = 0.5;
-    burst(x, y, p.type.color, 5, 0.22, 0.008, 0.4);
+    burst(x, y, p.type.color, G.touch ? 2 : 5, 0.22, 0.008, 0.4);
   }
   K.hit = 1;
   bonus(G, T.pts * n);
   measure();
   emit('clank', { x: K.x, y: K.y });
   emit('tangleHit', { x: fx, y: fy, n, left: tangleLeft(G) });
-  if (K.items.length <= T.core) finish('down');
+  const share = (K.items.length - T.core) / (K.n0 - T.core);
+  if (K.items.length <= T.core) {
+    // corteza deshecha: queda el núcleo al aire
+    K.wake = 0;
+    K.hpT = 0.7;
+    ring(K.x, K.y, '#67e8f9', 0.02, 0.6, 0.5, 0.008);
+    emit('tangleBare', { x: K.x, y: K.y });
+  } else if (K.wakes > 0 && share <= (K.wakes === 2 ? 0.66 : 0.42)) {
+    K.wakes--;
+    K.wake = T.wakeT;
+    K.room = T.regain;
+    K.wakeT = 0;
+    emit('tangleWake', { x: K.x, y: K.y });
+  }
+}
+
+// Impacto en el núcleo destapado
+function crack(x, y) {
+  const K = G.tangle;
+  if (K.hpT > 0) return;
+  K.hpT = T.hpGap;
+  K.hit = 1;
+  K.r = Math.min(K.r0, K.r + 0.012);
+  bonus(G, T.pts * 3);
+  ring(K.x, K.y, '#cffafe', 0.02, 0.5, 0.35, 0.007);
+  burst(x, y, '#a5f3fc', G.touch ? 5 : 10, 0.4, 0.009, 0.5);
+  emit('tangleHit', { x, y, n: 3, left: K.hp - 1 });
+  if (--K.hp <= 0) finish('down');
+}
+
+// REMATE de cada nave: cómo estalla el núcleo según quién lo vence
+function finale(x, y) {
+  const c = G.skin.colors;
+  const lite = G.touch ? 0.6 : 1; // celular: mismas formas con menos chispas
+  const n = (k) => Math.round(k * lite);
+  const fan = (k, size, col, shape, v, life = 1) => {
+    for (let i = 0; i < n(k); i++) {
+      const a = (i / n(k)) * TAU + Math.random() * 0.2;
+      shard(x + Math.cos(a) * 0.02, y + Math.sin(a) * 0.02, Math.cos(a) * v, Math.sin(a) * v, size, i % 3 ? col : c.b, shape, life, false);
+    }
+  };
+  ring(x, y, c.a, 0.02, 0.95, 0.55, 0.011);
+  burst(x, y, '#ffffff', 1, 0.001, 0.12, 0.16);
+  switch (tangleShip(G.skin).how) {
+    case 'melt': // se derrite: llamarada y humo
+      burst(x, y, '#fb923c', n(30), 0.5, 0.016, 0.8);
+      cloud(x, y, 0, 0, 0.03, 0.16, '#7c2d12', 1.3, 0.45);
+      ring(x, y, '#fde68a', 0.02, 0.6, 0.6, 0.02);
+      break;
+    case 'pierce': { // partido en dos por la línea del disparo
+      const a = Math.atan2(y - G.sat.y, x - G.sat.x);
+      for (const s of [-1, 1]) {
+        const vx = -Math.sin(a) * s * 0.28;
+        const vy = Math.cos(a) * s * 0.28;
+        burst(x, y, c.b, n(14), 0.12, 0.012, 0.8, vx, vy);
+      }
+      for (let i = -6; i <= 6; i++) burst(x + Math.cos(a) * i * 0.035, y + Math.sin(a) * i * 0.035, '#ecfeff', 1, 0.01, 0.02, 0.35);
+      break;
+    }
+    case 'refract': // se vuelve cristal y se rompe en esquirlas
+      fan(22, 0.014, c.a, 'tri', 0.42, 1.2);
+      ring(x, y, c.b, 0.02, 0.6, 0.5, 0.005);
+      break;
+    case 'rewind': // tres ondas, como el tictac, que se cierran a destiempo
+      for (let i = 0; i < 3; i++) ring(x, y, i % 2 ? c.b : '#e0f2fe', 0.03 + i * 0.05, 0.35 + i * 0.2, 0.5 + i * 0.15, 0.006);
+      for (let i = 0; i < 12; i++) burst(x + Math.cos((i / 12) * TAU) * 0.12, y + Math.sin((i / 12) * TAU) * 0.12, c.a, 1, 0.02, 0.018, 0.4 + i * 0.05);
+      break;
+    case 'bite': // el enjambre lo despedaza: seis tajos
+      for (let i = 0; i < 6; i++) burst(x, y, i % 2 ? c.a : c.b, n(6), 0.08, 0.011, 0.6, Math.cos((i / 6) * TAU) * 0.35, Math.sin((i / 6) * TAU) * 0.35);
+      break;
+    case 'jam': // sobrecarga eléctrica: descargas hacia fuera
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU + Math.random();
+        emit('tangleArc', { pts: [{ x, y }, { x: x + Math.cos(a) * 0.12, y: y + Math.sin(a) * 0.12 }, { x: x + Math.cos(a + 0.4) * 0.24, y: y + Math.sin(a + 0.4) * 0.24 }] });
+      }
+      burst(x, y, c.b, n(18), 0.6, 0.009, 0.45);
+      break;
+    case 'eat': // implosión: todo cae hacia el centro y desaparece
+      for (let i = 0; i < n(18); i++) {
+        const a = (i / n(18)) * TAU;
+        burst(x + Math.cos(a) * 0.17, y + Math.sin(a) * 0.17, i % 2 ? c.a : c.b, 1, 0.01, 0.014, 0.42, -Math.cos(a) * 0.38, -Math.sin(a) * 0.38);
+      }
+      break;
+    case 'quill': // lluvia de plumas de luz
+      fan(18, 0.012, c.a, 'feather', 0.26, 1.7);
+      break;
+    case 'scatter': // tres explosiones encadenadas
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU;
+        burst(x + Math.cos(a) * 0.05, y + Math.sin(a) * 0.05, i ? '#fb923c' : '#fde047', n(12), 0.45, 0.014, 0.6);
+        ring(x + Math.cos(a) * 0.05, y + Math.sin(a) * 0.05, c.flame, 0.01, 0.5, 0.35, 0.007);
+      }
+      break;
+    default: // red: sale disparado en abanico
+      burst(x, y, c.a, n(16), 0.6, 0.012, 0.6);
+      burst(x, y, c.b, n(12), 0.4, 0.012, 0.7);
+  }
 }
 
 function finish(how) {
@@ -187,10 +350,7 @@ function finish(how) {
     launch(d, how === 'down' ? chain : 0, 'tangle');
   }
   if (how === 'down') {
-    ring(x, y, '#fde68a', 0.02, 0.9, 0.55, 0.01);
-    ring(x, y, '#22d3ee', 0.01, 0.6, 0.45, 0.006);
-    burst(x, y, '#ffffff', 1, 0.001, 0.12, 0.16);
-    burst(x, y, '#fbbf24', G.touch ? 16 : 26, 0.55, 0.012, 0.7);
+    finale(x, y);
     popup(x, y - 0.05, '✦', '#fde68a', 24);
     emit('tangleBreak', { x, y });
   } else {
@@ -227,7 +387,30 @@ export function tickTangle(g, dt, feed) {
     }
     return '';
   }
-  K.r -= K.fall * ts;
+  K.hpT -= dt;
+  K.jam = Math.max(0, K.jam - dt);
+  const hold = abilityTick(g, dt);
+  if (K.done) return '';
+  if (K.quillT > 0 && (K.quillT -= dt) <= 0) {
+    ring(K.x, K.y, g.skin.colors.a, 0.02, 0.5, 0.35, 0.006);
+    const w = K.quill;
+    K.quill = 0;
+    wound(w, g.sat.x, g.sat.y, 0);
+    if (K.done) return '';
+  }
+  // EL NÚCLEO DESPIERTA: tira de toda la chatarra suelta que tenga cerca
+  if (K.wake > 0) {
+    K.wake -= dt;
+    if ((K.wakeT -= dt) <= 0) {
+      K.wakeT = 0.45;
+      ring(K.x, K.y, '#22d3ee', T.wakeR * 0.8, -T.wakeR * 1.4, 0.5, 0.006); // onda hacia dentro
+    }
+    for (const d of g.debris) {
+      if (d.dead || d.state !== 'orbit' || !d.type.cat || d.pushT > 0) continue;
+      if (Math.hypot(d.x - K.x, d.y - K.y) < T.wakeR) attract(d, K.x, K.y, T.pull, dt);
+    }
+  }
+  if (!hold) K.r -= K.fall * ts;
   K.a += (T.spin * GEO.ringOut * ts) / Math.max(0.16, K.r);
   K.x = Math.cos(K.a) * K.r;
   K.y = Math.sin(K.a) * K.r;
@@ -243,8 +426,10 @@ export function tickTangle(g, dt, feed) {
   }
   // munición: chatarra que sigue llegando, con aforo
   if ((K.feedT -= dt) <= 0) {
-    K.feedT = T.feed;
-    if (feed() < T.ring) spawn(g, pickOf(g, 'collect'));
+    // en celular vertical las piezas entran desde más lejos: llegan más seguidas para que no
+    // falte munición
+    K.feedT = g.portrait ? T.feedTouch : T.feed;
+    if (feed() < T.ring + (g.portrait ? 4 : 0)) spawn(g, pickOf(g, 'collect'));
   }
   K.stickT -= dt;
   for (const d of g.debris) {
@@ -264,7 +449,7 @@ export function tickTangle(g, dt, feed) {
       d.torn = g.t;
       tear(n, d.x, d.y, d.chain);
       if (K.done) return '';
-    } else if (d.type.cat && d.pushT <= 0 && K.stickT <= 0 && K.items.length < K.n0) {
+    } else if (d.type.cat && d.pushT <= 0 && K.items.length > T.core && (K.wake > 0 ? K.room-- > 0 : K.stickT <= 0) && K.items.length < K.n0) {
       // suelta y lenta: se le pega
       K.stickT = T.stick;
       const c = Math.cos(-K.spin[1]);
@@ -293,16 +478,55 @@ export function tickTangle(g, dt, feed) {
   const sy = s.y - K.y;
   const D = Math.hypot(sx, sy) || 1e-6;
   const min = K.R * 0.8 + B.sat.r * g.ES;
-  if (D < min) {
+  if (D < min && !(g.ability && tangleShip(g.skin).ab.through)) {
     s.x = K.x + (sx / D) * min;
     s.y = K.y + (sy / D) * min;
   }
-  // habilidad en curso cerca de la masa
-  if (g.ability && (K.abT -= dt) <= 0 && D < T.abilityR * 0.75) {
-    K.abT = 0.8;
-    tear(1, s.x, s.y, newChain(g, B.score.abilityCap));
-  }
   return '';
+}
+
+// La habilidad de la nave contra la masa (config/tangleShips.js · ab). Los drones de Warden y los
+// misiles de Titan ya la eligen como blanco solos (abilities.js) y llegan por strike().
+// Devuelve true mientras le detiene la caída
+function abilityTick(g, dt) {
+  const K = g.tangle;
+  const A = tangleShip(g.skin).ab;
+  const D = Math.hypot(g.sat.x - K.x, g.sat.y - K.y) - K.R;
+  if (!g.ability) {
+    if (K.ab && A.end && K.ab.held) {
+      // al reanudarse el tiempo o cerrarse el prisma, lo retenido se suelta de golpe
+      ring(K.x, K.y, g.skin.colors.a, 0.02, 0.7, 0.45, 0.008);
+      hurt(g, A.end);
+    }
+    K.ab = null;
+    return false;
+  }
+  K.ab ??= { t: 0, n: 0, held: false };
+  const s = K.ab;
+  s.t += dt;
+  if (D > (A.range ?? 0)) return false;
+  if (A.hold) {
+    s.held = true;
+    return true;
+  }
+  if (A.start && !s.n && s.t > 0.12) {
+    s.n = 1;
+    hurt(g, A.start);
+  } else if (A.every && s.n < (A.max ?? Infinity) && s.t >= (s.n + 1) * A.every) {
+    s.n++;
+    if (tangleShip(g.skin).how === 'jam') emit('tangleArc', { pts: [{ x: g.sat.x, y: g.sat.y }, ...proxPath(g, 2)] });
+    hurt(g, A.n);
+  }
+  return false;
+}
+function hurt(g, n) {
+  const how = tangleShip(g.skin).how;
+  burst(g.tangle.x, g.tangle.y, g.skin.colors.a, 5, 0.3, 0.009, 0.4);
+  g.tangle.sum += n * (g.tangle.wake > 0 ? T.shell : 1);
+  const k = Math.floor(g.tangle.sum);
+  if (k < 1) return;
+  g.tangle.sum -= k;
+  tear(k, g.sat.x, g.sat.y, newChain(g, B.score.abilityCap), how === 'melt' || how === 'eat' ? how : '');
 }
 
 // ─── dibujo ───
@@ -324,7 +548,7 @@ function bakeCore(px, ES) {
     draw(g);
     return c;
   };
-  const ball = make((g) => {
+  const orb = (crk) => make((g) => {
     let gr = g.createRadialGradient(0, 0, 0.6, 0, 0, 1.5); // halo pegado a la esfera
     gr.addColorStop(0, 'rgba(34,211,238,.75)');
     gr.addColorStop(1, 'rgba(34,211,238,0)');
@@ -357,7 +581,22 @@ function bakeCore(px, ES) {
     g.beginPath();
     g.arc(0, 0, 0.95, 0, TAU);
     g.stroke();
+    // grietas: una por cada impacto recibido, con la luz escapando
+    for (let i = 0; i < crk * 3; i++) {
+      const a0 = i * 2.1 + 0.5;
+      const pts = [];
+      for (let k = 0; k <= 4; k++) pts.push([Math.cos(a0 + (k % 2 ? 0.16 : -0.1)) * (0.98 - k * 0.2), Math.sin(a0 + (k % 2 ? 0.16 : -0.1)) * (0.98 - k * 0.2)]);
+      for (const [w, col] of [[0.12, '#052e3f'], [0.05, '#fef9c3']]) {
+        g.lineWidth = w;
+        g.strokeStyle = col;
+        g.lineJoin = 'round';
+        g.beginPath();
+        pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.stroke();
+      }
+    }
   });
+  const ball = [0, 1, 2].map(orb); // entero · agrietado · a punto de romperse
   const cage = make((g) => {
     // tres arcos de acero (uno partido) con luces ámbar: lo que queda de su contención
     for (const [a, w] of [[0.1, 1.5], [2.25, 1.35], [4.2, 0.8], [5.25, 0.55]]) {
@@ -476,7 +715,7 @@ export function drawTangle(ctx, g, rt) {
   if (K.form < 1) {
     // se está formando: el núcleo se enciende y cada trozo vuela a su sitio (1,3 s)
     ctx.globalAlpha = Math.min(1, K.form * 2);
-    put(core.ball, core.half, rt, 0.4 + 0.6 * K.form);
+    put(core.ball[0], core.half, rt, 0.4 + 0.6 * K.form);
     ctx.globalAlpha = 1;
     for (let i = 0; i < K.items.length; i++) {
       const p = K.items[i];
@@ -508,9 +747,13 @@ export function drawTangle(ctx, g, rt) {
   put(cv[0], K.half, K.spin[0], z);
   // núcleo: crece y late más fuerte cuanto más destapado queda
   const bare = 1 - (K.items.length - T.core) / Math.max(1, K.n0 - T.core);
-  const c = (0.86 + 0.42 * bare) * (1 + (0.05 + 0.06 * bare) * beat + K.hit * 0.12);
-  put(core.ball, core.half, rt * 0.8, c);
-  put(core.cage, core.half, -rt * 0.55, c);
+  // despierta: se hincha y tiembla · paralizado (Volt): parpadea
+  const wake = K.wake > 0 ? 0.28 + 0.1 * Math.sin(rt * 26) : 0;
+  const c = (0.86 + 0.42 * bare + wake) * (1 + (0.05 + 0.06 * bare) * beat + K.hit * 0.12);
+  if (K.jam > 0 && Math.sin(rt * 60) > 0) ctx.globalAlpha = 0.55;
+  put(core.ball[Math.min(2, T.hp - K.hp)], core.half, rt * 0.8, c);
+  ctx.globalAlpha = 1;
+  put(core.cage, core.half, -rt * (0.55 + (K.wake > 0 ? 3 : 0)), c);
   put(cv[1], K.half, K.spin[1], z);
   const hot = heat(K);
   if (hot > 0) {

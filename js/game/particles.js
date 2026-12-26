@@ -43,11 +43,16 @@ export function setFxSize(k) {
   fxSize = k;
 }
 export const setParticleDensity = (k) => { fxMul = k; };
-// CELULAR, varias roturas a la vez: cuando ya hay mucho en pantalla, las explosiones SIGUIENTES
-// sueltan algo menos (hasta un 45 % menos). Una rotura suelta sale siempre completa; en una
-// cadena o una andanada los destellos ya se tapan unos a otros
+// CELULAR, saturación: cuando ya hay mucho en pantalla (chispas, esquirlas y también piezas en
+// órbita por encima de 35), las explosiones SIGUIENTES sueltan menos. Una rotura suelta sale
+// siempre completa; en una cadena con la órbita llena los destellos ya se tapan unos a otros
 let skip = 0;
-const crowd = () => (G?.touch ? Math.max(0.55, Math.min(1, 1.35 - (parts.length + shards.length) / 230)) : 1);
+let skipOne = 0;
+const crowd = () => {
+  if (!G?.touch) return 1;
+  const load = parts.length + shards.length + Math.max(0, G.debris.length - 35) * 2;
+  return Math.max(0.35, Math.min(1, 1.35 - load / 230));
+};
 
 // Formas de esquirla en radio 1 (x, y alternados)
 export const SHAPES = {
@@ -97,7 +102,12 @@ export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
 }
 
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
-  if (n > 1) n = Math.max(1, Math.round(n * fxMul * crowd()));
+  const cr = crowd();
+  if (n > 1) n = Math.max(1, Math.round(n * fxMul * cr));
+  else if (cr < 0.75 && size < 0.012 && (skipOne += 1 - cr) >= 1) {
+    skipOne -= 1; // goteo continuo de brasas y motas sueltas: también se aclara
+    return;
+  }
   for (let i = 0; i < n && parts.length < cap; i++) {
     const p = partPool.acquire();
     const a = rand(0, TAU);
@@ -138,6 +148,9 @@ function tick(list, pool, dt, fn) {
 
 export function updateParticles(dt) {
   const f = Math.exp(-2.2 * dt);
+  // celular: con mucha chispa viva, las que ya salieron se apagan antes (no salen menos de golpe)
+  const fast = G?.touch ? Math.min(2, 1 + Math.max(0, parts.length - 90) / 130) : 1;
+  if (fast > 1) for (const p of parts) p.life -= dt * (fast - 1);
   tick(parts, partPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
   tick(rings, ringPool, dt, (r) => { r.r += r.vr * dt; });
   tick(pops, popPool, dt, (p) => { p.y -= 0.06 * dt; });
@@ -147,7 +160,7 @@ export function updateParticles(dt) {
   for (let i = chunks.length - 1; i >= 0; i--) {
     const c = chunks[i];
     if ((c.life -= dt) <= 0) {
-      if (freeTex.length < 48) freeTex.push(c.tex);
+      freeTex.push(c.tex);
       swapRemove(chunks, i);
       continue;
     }
@@ -170,7 +183,14 @@ export function updateParticles(dt) {
 // aplastada (el «volteo»): una transformación afín. Así que la figura con su relleno, su
 // mitad en sombra (o con brillo) y su borde se dibuja UNA vez por figura y color, y cada
 // esquirla se pega con su matriz: 2 llamadas (setTransform + drawImage). Misma geometría.
-const SK = 40; // px del dibujo por unidad de la figura (las esquirlas miden 4–12 px)
+const SK = 22; // px del dibujo por unidad de la figura (en celular las esquirlas miden 4–14 px)
+// Todas las figuras van en un lienzo compartido (páginas de 1024 px): crear un lienzo por figura
+// en plena explosión daba tirones, y con una sola imagen de origen la GPU las pinta juntas
+const PAGE = 1024;
+const SLOT = 78;
+const PER = Math.floor(PAGE / SLOT);
+let page = null;
+let slot = 0;
 const shardTex = new Map();
 function shardSprite(shape, color, mode, flat = 1) {
   // flat: aplastado del volteo en esa banda (el núcleo se hornea ya compensado: sale redondo)
@@ -196,11 +216,21 @@ function shardSprite(shape, color, mode, flat = 1) {
   y0 = Math.min(y0, -core / flat);
   y1 = Math.max(y1, core / flat);
   const pad = 0.12;
-  const c = document.createElement('canvas');
-  c.width = Math.ceil((x1 - x0 + pad * 2) * SK);
-  c.height = Math.ceil((y1 - y0 + pad * 2) * SK);
-  const g = c.getContext('2d');
-  g.setTransform(SK, 0, 0, SK, (pad - x0) * SK, (pad - y0) * SK);
+  const w = x1 - x0 + pad * 2;
+  const h = y1 - y0 + pad * 2;
+  const u = Math.min(SK, (SLOT - 2) / Math.max(w, h));
+  if (!page || slot >= PER * PER) {
+    page = document.createElement('canvas');
+    page.width = page.height = PAGE;
+    slot = 0;
+  }
+  const sx = (slot % PER) * SLOT;
+  const sy = Math.floor(slot / PER) * SLOT;
+  slot++;
+  const g = page.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.setTransform(u, 0, 0, u, sx + 1 + (pad - x0) * u, sy + 1 + (pad - y0) * u);
   const path = (n = shape.length / 2) => {
     g.beginPath();
     for (let i = 0; i < n; i++) {
@@ -227,7 +257,7 @@ function shardSprite(shape, color, mode, flat = 1) {
     g.globalCompositeOperation = 'lighter';
     g.drawImage(glowDot('#ffffff'), -core, -core / flat, core * 2, (core * 2) / flat);
   }
-  t = { c, ox: x0 - pad, oy: y0 - pad, w: c.width / SK, h: c.height / SK };
+  t = { c: page, sx: sx + 1, sy: sy + 1, sw: w * u, sh: h * u, ox: x0 - pad, oy: y0 - pad, w, h };
   byShape.set(key, t);
   return t;
 }
@@ -250,18 +280,13 @@ function drawShard(ctx, p) {
   const d = c * s * sy;
   const M = MT;
   ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, M.a * cc + M.c * d, M.b * cc + M.d * d, M.a * p.x + M.c * p.y + M.e, M.b * p.x + M.d * p.y + M.f);
-  ctx.drawImage(t.c, t.ox, t.oy, t.w, t.h);
-  ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+  ctx.drawImage(t.c, t.sx, t.sy, t.sw, t.sh, t.ox, t.oy, t.w, t.h);
   if (p.glow) return; // el núcleo brillante ya va en su imagen (1 orden en vez de 2)
   if (fxMul < 1) return; // calidad Ligera: esquirla plana (sin sombra ni destello)
   // destello breve cuando la cara se encara a la luz
-  if (flip > 0.9) {
-    const g = s * 0.8 * (flip - 0.9) * 10;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(glowDot('#ffffff'), p.x - g, p.y - g, g * 2, g * 2);
-    ctx.globalCompositeOperation = 'source-over';
-  }
+  if (flip > 0.9) GL.push(p.x, p.y, s * 0.8 * (flip - 0.9) * 10, ctx.globalAlpha); // se pintan juntos al final
 }
+const GL = []; // destellos de las esquirlas de este fotograma (x, y, tamaño, brillo)
 
 // Versión de PC: el dibujo original, intacto (la optimización es solo para celular)
 function drawShardPC(ctx, p) {
@@ -337,7 +362,7 @@ export function chunkify(e, o = {}) {
     bakeAt = now;
     bakeN = 0;
   }
-  if (bakeN >= BAKE_FRAME) return;
+  if (bakeN >= (crowd() < 0.7 ? 5 : BAKE_FRAME)) return;
   const img = debrisSprite(type, e.d?.variant ?? e.variant ?? 0, (e.r ?? 0.015) * G.S * G.dpr);
   if (!img) return;
   const r = e.r ?? 0.015;
@@ -401,7 +426,9 @@ export function chunkify(e, o = {}) {
 // Cada trozo se hornea UNA vez en su propio lienzo pequeño (recorte + bordes de rotura):
 // por fotograma solo cuesta un drawImage, sin recortes. Los lienzos se reutilizan.
 const freeTex = [];
-const TEX = 64; // px de cada lienzo de trozo
+const TEX = 64; // px de cada hueco
+let sheet = null;
+let texN = 0;
 function bake(img, poly, cut, pxU, hot) {
   let x0 = Infinity;
   let y0 = Infinity;
@@ -417,12 +444,20 @@ function bake(img, poly, cut, pxU, hot) {
   // resolución (se ve igual: el trozo se encoge y se aleja enseguida)
   const u = Math.min(pxU, (TEX - 2) / Math.max(x1 - x0, y1 - y0));
   if (!(u > 0)) return null;
-  const c = freeTex.pop() ?? Object.assign(document.createElement('canvas'), { width: TEX, height: TEX });
-  const g = c.getContext('2d');
+  // un hueco de 64 px en un lienzo COMPARTIDO por todos los trozos (8 × 10 huecos): antes cada
+  // trozo tenía su propio lienzo, y crear o repintar decenas a la vez frenaba el fotograma
+  let c = freeTex.pop();
+  if (!c) {
+    if (texN >= 80) return null;
+    if (!sheet) sheet = Object.assign(document.createElement('canvas'), { width: TEX * 8, height: TEX * 10 });
+    c = { img: sheet, sx: (texN % 8) * TEX, sy: Math.floor(texN / 8) * TEX };
+    texN++;
+  }
+  const g = sheet.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, TEX, TEX);
+  g.clearRect(c.sx, c.sy, TEX, TEX);
   g.globalCompositeOperation = 'source-over';
-  g.setTransform(u, 0, 0, u, -x0 * u + 1, -y0 * u + 1);
+  g.setTransform(u, 0, 0, u, c.sx - x0 * u + 1, c.sy - y0 * u + 1);
   g.beginPath();
   for (let i = 0; i < poly.length; i += 2) g.lineTo(poly[i], poly[i + 1]);
   g.closePath();
@@ -461,7 +496,7 @@ function drawChunks(ctx) {
     const a = Math.cos(c.rot) * sc;
     const b = Math.sin(c.rot) * sc;
     ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, -M.a * b + M.c * a, -M.b * b + M.d * a, M.a * c.x + M.c * c.y + M.e, M.b * c.x + M.d * c.y + M.f);
-    ctx.drawImage(t, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
+    ctx.drawImage(t.img, t.sx, t.sy, TEX, TEX, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
   }
   ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
 }
@@ -477,14 +512,14 @@ function drawChunksPC(ctx) {
     ctx.translate(c.x, c.y);
     ctx.rotate(c.rot);
     ctx.scale(sc, sc);
-    ctx.drawImage(t, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
+    ctx.drawImage(t.img, t.sx, t.sy, TEX, TEX, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
     ctx.restore();
   }
 }
 
 export function clearParticles() {
   shoves.length = 0;
-  for (const c of chunks) if (freeTex.length < 48) freeTex.push(c.tex);
+  for (const c of chunks) freeTex.push(c.tex);
   chunks.length = 0;
   for (const [list, pool] of [[parts, partPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
@@ -492,8 +527,10 @@ export function clearParticles() {
   }
 }
 
+const byCol = new Map(); // chispas por color (listas reutilizadas)
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
+  MT = null;
   if (G?.touch && (shards.length || chunks.length)) MT = ctx.getTransform(); // una vez por fotograma (celular)
   // Lo que cae fuera de la pantalla no se manda a dibujar (en vertical, el anillo casi toca los
   // lados y muchas chispas salen), y las chispas casi apagadas tampoco: no se ven
@@ -510,15 +547,33 @@ export function drawParticles(ctx, G) {
     ctx.drawImage(glowDot(c.color), c.x - r, c.y - r, r * 2, r * 2);
   }
   if (chunks.length) drawChunks(ctx);
+  GL.length = 0;
   for (const p of shards) if (!p.glow && !out(p, p.size * 2.6)) drawShard(ctx, p);
   ctx.globalCompositeOperation = 'lighter';
   for (const p of shards) if (p.glow && !out(p, p.size * 2.6)) drawShard(ctx, p);
+  if (G.touch && MT) ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
+  for (let i = 0; i < GL.length; i += 4) {
+    ctx.globalAlpha = GL[i + 3];
+    ctx.drawImage(glowDot('#ffffff'), GL[i] - GL[i + 2], GL[i + 1] - GL[i + 2], GL[i + 2] * 2, GL[i + 2] * 2);
+  }
+  // Las chispas suman luz: el orden no cambia el resultado. Agrupadas por color, las del mismo
+  // color salen seguidas de la misma imagen y la GPU las pinta en una sola tanda
+  for (const l of byCol.values()) l.length = 0;
   for (const p of parts) {
-    const a = p.life / p.max;
-    if (a < 0.05 || out(p, p.size)) continue;
-    const s = p.size * (0.4 + a * 0.6);
-    ctx.globalAlpha = a;
-    ctx.drawImage(glowDot(p.color), p.x - s, p.y - s, s * 2, s * 2);
+    if (p.life / p.max < 0.05 || out(p, p.size)) continue;
+    let l = byCol.get(p.color);
+    if (!l) byCol.set(p.color, (l = []));
+    l.push(p);
+  }
+  for (const [col, l] of byCol) {
+    if (!l.length) continue;
+    const img = glowDot(col);
+    for (const p of l) {
+      const a = p.life / p.max;
+      const s = p.size * (0.4 + a * 0.6);
+      ctx.globalAlpha = a;
+      ctx.drawImage(img, p.x - s, p.y - s, s * 2, s * 2);
+    }
   }
   for (const r of rings) {
     const a = r.life / r.max;

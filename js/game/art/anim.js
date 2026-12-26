@@ -72,7 +72,7 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
       // Parpadeo nítido: encendida un tercio del ciclo, apagado suave
       const v = Math.max(0, Math.sin((t * hz + ph + seed) * TAU));
       const k = v * v * v;
-      if (k < 0.02) continue;
+      if (k < (TOUCH ? 0.06 : 0.02)) continue; // casi apagada: no se ve
       ctx.globalAlpha = alpha * k;
       ctx.drawImage(glowDot(c), x - size, y - size, size * 2, size * 2);
     }

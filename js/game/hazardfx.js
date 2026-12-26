@@ -1645,14 +1645,15 @@ function drawToxicHazards(ctx, rt, lw) {
       ctx.drawImage(glowDot('#38bdf8'), z.x - r * 1.2, z.y - r * 1.2, r * 2.4, r * 2.4);
       ctx.fillStyle = '#bae6fd';
       ctx.globalAlpha = fade * 0.3;
+      ctx.beginPath(); // las tres aspas en un relleno (no se tocan)
       for (let i = 0; i < 3; i++) {
         const a = rt * 0.8 + (i * TAU) / 3;
-        ctx.beginPath();
+        ctx.moveTo(z.x + Math.cos(a - 0.45) * r * 0.75, z.y + Math.sin(a - 0.45) * r * 0.75);
         ctx.arc(z.x, z.y, r * 0.75, a - 0.45, a + 0.45);
         ctx.arc(z.x, z.y, r * 0.25, a + 0.45, a - 0.45, true);
         ctx.closePath();
-        ctx.fill();
       }
+      ctx.fill();
       ctx.strokeStyle = '#7dd3fc';
       ctx.globalAlpha = fade * (0.5 + 0.3 * k);
       ctx.lineWidth = lw * 1.4;
@@ -2165,6 +2166,24 @@ function drawToxicFx(ctx, d, rt, lw, a) {
   }
   if (g.goo || dmg) {
     // gotas que se desprenden y se quedan atrás
+    if (G.touch) {
+      // celular: las gotas en un solo relleno; se encogen al alejarse en vez de transparentarse
+      ctx.globalAlpha = a * 0.8;
+      ctx.fillStyle = g.drop;
+      ctx.beginPath();
+      for (let i = 0; i < (dmg ? 3 : 2); i++) {
+        const k = (rt * 0.7 + i / 3 + d.seed) % 1;
+        const q = sd + i * 2.2;
+        const R = r * (0.8 + k * 1.2);
+        const x = d.x + Math.cos(q) * R;
+        const y = d.y + Math.sin(q) * R;
+        const s = r * 0.105 * Math.sqrt(1 - k);
+        ctx.moveTo(x + s, y);
+        ctx.arc(x, y, s, 0, TAU);
+      }
+      ctx.fill();
+      return;
+    }
     for (let i = 0; i < (dmg ? 3 : 2); i++) {
       const k = (rt * 0.7 + i / 3 + d.seed) % 1;
       const q = sd + i * 2.2;

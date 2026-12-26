@@ -22,7 +22,35 @@ const DUR = 6; // s de juego por grabación de cadena…
 const MAX = 9; // …y hasta aquí si la cadena sigue
 const TAIL = 1.6; // s que se dejan tras el último eslabón
 const BOSS = { max: 8, tail: 3.6 }; // s antes de reiniciar la toma del jefe · s tras vencerlo
-const FRAME = 1000 / 30 - 3; // ms entre copias: 30 por segundo, con margen para el vsync
+// CELULAR: copiar la pantalla y codificar vídeo compite con el juego justo en las cadenas, que es
+// cuando más se dibuja. Por eso ahí: 24 copias por segundo a menor tamaño, las cadenas graban
+// desde el tercer eslabón (no con cada pulso) con un descanso entre tomas, solo se empieza si el
+// juego va fluido y, si grabar lo frena, la toma se corta y no se insiste en esa sesión.
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const FPS = TOUCH ? 24 : 30;
+const SIDE = TOUCH ? 432 : 540; // px del lado corto del vídeo
+const FRAME = 1000 / FPS - 3; // ms entre copias, con margen para el vsync
+const REST = 20; // s entre tomas de cadena (celular)
+const FL = { ema: 16.7, last: 0, bad: 0, base: 16.7, strikes: 0, rest: 0 };
+const fluid = () => !TOUCH || (FL.strikes < 2 && FL.ema < 18.5);
+// ritmo real entre fotogramas (una resta por fotograma); corta la toma si se nota el freno
+function pace(now) {
+  const ms = now - FL.last;
+  FL.last = now;
+  if (ms > 0 && ms < 200) FL.ema += (ms - FL.ema) * 0.06;
+  const j = C.job;
+  if (!j || C.G.phase !== 'playing') {
+    FL.bad = 0;
+    return;
+  }
+  // el remate a La Maraña es la toma que más vale: aguanta un poco más antes de cortarse
+  FL.bad = FL.ema > (j.kind === 'boss' ? 25 : 20.5) ? FL.bad + ms : 0;
+  if (FL.bad > 400) {
+    FL.strikes++;
+    FL.bad = 0;
+    stop(true);
+  }
+}
 const C = {
   G: null, src: null, comp: null, g: null, job: null, best: null, mime: '', sound: '', stopT: 0, prev: 0,
   lastT: 0, band: null, bandY: 0, bandK: '', fs: 0, fScore: '', sc: -1, scS: '', live: 0, liveT: 0, liveS: '', big: 0, fBig: '',
@@ -42,9 +70,12 @@ export function initClip(G, canvas) {
   if (!C.mime || !HTMLCanvasElement.prototype.captureStream) return;
   const ok = () => G.phase === 'playing' && !G.modeCfg?.tutorial && !document.body.classList.contains('lowfx');
   // empieza ANTES de la cadena: con un pulso que lanza 3+ piezas o con el primer eslabón
-  on('pulse', (e) => e.hits >= 3 && !C.job && ok() && start('chain'));
+  on('pulse', (e) => !TOUCH && e.hits >= 3 && !C.job && ok() && start('chain'));
   on('carom', (e) => {
-    if (!C.job && e.n === 2 && ok()) start('chain');
+    if (!C.job && (TOUCH ? e.n >= 3 && e.n > (C.best?.boss ? Infinity : (C.best?.n ?? 0) / 2) && performance.now() > FL.rest && fluid() : e.n === 2) && ok()) {
+      FL.rest = performance.now() + (DUR + REST) * 1000;
+      start('chain');
+    }
     const j = C.job;
     if (!j) return;
     if (e.n > j.n) {
@@ -57,12 +88,12 @@ export function initClip(G, canvas) {
   });
   // La Maraña: al núcleo le queda un impacto
   on('tangleHit', (e) => {
-    if (e.left !== 1 || !ok() || C.job?.kind === 'boss') return;
+    if (e.left !== 1 || !ok() || !fluid() || C.job?.kind === 'boss') return;
     if (C.job) stop(); // la cadena en curso se guarda si vale
     start('boss');
   });
   on('tangleBreak', () => {
-    if (C.job?.kind !== 'boss' && ok()) {
+    if (C.job?.kind !== 'boss' && ok() && fluid()) {
       if (C.job) stop();
       start('boss');
     }
@@ -98,8 +129,8 @@ export function holdClip(v) {
 
 function start(kind) {
   const s = C.src;
-  // vídeo reducido: el lado corto a 540 px (suficiente para redes y ligero de codificar)
-  const k = Math.min(1, 540 / Math.min(s.width, s.height));
+  // vídeo reducido: el lado corto a 540 px, 432 en celular (suficiente para redes y ligero de codificar)
+  const k = Math.min(1, SIDE / Math.min(s.width, s.height));
   const w = Math.round((s.width * k) / 2) * 2;
   const h = Math.round((s.height * k) / 2) * 2;
   if (!C.comp) C.comp = document.createElement('canvas');
@@ -110,14 +141,14 @@ function start(kind) {
   bake(w, h, C.G.skin.name);
   const job = { kind, rec: null, chunks: [], n: 0, t: 0, end: kind === 'boss' ? BOSS.max : DUR, won: -1, drop: false, ship: C.G.skin.name, boss: C.G.wave.n, audio: null, mime: C.mime };
   try {
-    const stream = C.comp.captureStream(30);
+    const stream = C.comp.captureStream(FPS);
     // con el sonido del juego, si está activado y el navegador sabe guardarlo
     job.audio = C.sound ? recordAudio() : null;
     if (job.audio) {
       job.audio.stream.getAudioTracks().forEach((a) => stream.addTrack(a));
       job.mime = C.sound;
     }
-    job.rec = new MediaRecorder(stream, { mimeType: job.mime, videoBitsPerSecond: 3_000_000, audioBitsPerSecond: 128_000 });
+    job.rec = new MediaRecorder(stream, { mimeType: job.mime, videoBitsPerSecond: TOUCH ? 2_200_000 : 3_000_000, audioBitsPerSecond: 128_000 });
   } catch {
     job.audio?.end();
     if (job.audio) C.sound = ''; // con sonido no puede: la próxima, sin él
@@ -187,9 +218,10 @@ function bake(w, h, ship) {
 
 // Tras dibujar cada fotograma: copia reducida + rótulos (solo mientras graba, 30 por segundo)
 export function tickClip() {
+  const now = performance.now();
+  if (TOUCH) pace(now);
   const j = C.job;
   if (!j) return;
-  const now = performance.now();
   // el tiempo de la toma solo corre jugando (en pausa el vídeo está detenido)
   const dt = C.prev ? Math.min(0.1, (now - C.prev) / 1000) : 0;
   C.prev = now;
