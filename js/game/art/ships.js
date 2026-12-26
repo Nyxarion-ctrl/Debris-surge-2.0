@@ -14,7 +14,7 @@ import { glowDot } from '../sprites.js';
 // -------------------------------------------------------------------------------------
 const mirror = (pts) => pts.map((v, i) => (i % 2 === 0 ? -v : v));
 const PANEL_SHAPES = {
-  wide: [[-1.02, -0.52, -2.62, -0.52, -2.62, 0.52, -1.02, 0.52]],
+  wide: [[-1.28, -0.52, -2.88, -0.52, -2.88, 0.52, -1.28, 0.52]],
   split: [[-1.02, -0.92, -2.4, -0.92, -2.4, -0.14, -1.02, -0.14], [-1.02, 0.14, -2.4, 0.14, -2.4, 0.92, -1.02, 0.92]],
   delta: [[-1.0, -0.38, -2.8, 0.82, -1.0, 0.62]],
   heavy: [[-1.02, -0.74, -2.66, -0.44, -2.66, 0.44, -1.02, 0.74]],
@@ -99,8 +99,8 @@ function cells(g, pts, color, cols, rows) {
 // fotovoltaicas azul oscuro con colectores finos, bisagras y un reflejo del color de la
 // skin. side: -1 izquierda · 1 derecha
 function solarWing(g, color, side) {
-  const xa = side * 1.02;
-  const xb = side * 2.62;
+  const xa = side * 1.28;
+  const xb = side * 2.88;
   const y0 = -0.52;
   const y1 = 0.52;
   const gap = 0.06;
@@ -176,19 +176,19 @@ function solarWing(g, color, side) {
 function reconBoom(g, s, c) {
   const xa = s * 0.62;
   const xm = s * 0.76;
-  const xe = s * 0.97;
+  const xe = s * 1.23; // brazo largo: deja aire a las antenas entre el bus y el panel
   const lo = Math.min(xm, xe);
   const W = Math.abs(xe - xm);
   // placa de fondo de la viga (sombra del interior)
   g.fillStyle = 'rgba(15,23,42,.55)';
   g.fillRect(lo, -0.1, W, 0.2);
-  // arriostrado en X (dos vanos)
+  // arriostrado en X (cuatro vanos)
   g.strokeStyle = '#64748b';
   g.lineWidth = 0.022;
   g.beginPath();
-  for (let k = 0; k < 2; k++) {
-    const x0 = lo + (W * k) / 2;
-    const x1 = lo + (W * (k + 1)) / 2;
+  for (let k = 0; k < 4; k++) {
+    const x0 = lo + (W * k) / 4;
+    const x1 = lo + (W * (k + 1)) / 4;
     g.moveTo(x0, -0.08);
     g.lineTo(x1, 0.08);
     g.moveTo(x0, 0.08);
@@ -202,7 +202,7 @@ function reconBoom(g, s, c) {
   }
   // montantes
   g.fillStyle = '#94a3b8';
-  for (let k = 0; k <= 2; k++) g.fillRect(lo + (W * k) / 2 - 0.012, -0.1, 0.024, 0.2);
+  for (let k = 0; k <= 4; k++) g.fillRect(lo + (W * k) / 4 - 0.012, -0.1, 0.024, 0.2);
   // arnés de cables dorado con dos abrazaderas
   g.strokeStyle = '#d4a017';
   g.lineWidth = 0.018;
@@ -211,14 +211,14 @@ function reconBoom(g, s, c) {
   g.lineTo(xe, 0.045);
   g.stroke();
   g.fillStyle = '#475569';
-  for (const k of [0.3, 0.75]) g.fillRect(lo + W * k - 0.012, 0.03, 0.024, 0.03);
+  for (const k of [0.2, 0.5, 0.8]) g.fillRect(lo + W * k - 0.012, 0.03, 0.024, 0.03);
   // horquilla de la raíz del panel: dos brazos a las bisagras (±0,3)
   g.lineCap = 'round';
   g.beginPath();
   g.moveTo(xe, -0.06);
-  g.lineTo(s * 1.03, -0.3);
+  g.lineTo(s * 1.29, -0.3);
   g.moveTo(xe, 0.06);
-  g.lineTo(s * 1.03, 0.3);
+  g.lineTo(s * 1.29, 0.3);
   g.strokeStyle = 'rgba(15,23,42,.8)';
   g.lineWidth = 0.06;
   g.stroke();
@@ -229,11 +229,11 @@ function reconBoom(g, s, c) {
   for (const y of [-0.3, 0.3]) {
     g.fillStyle = '#e2e8f0';
     g.beginPath();
-    g.arc(s * 1.03, y, 0.03, 0, TAU);
+    g.arc(s * 1.29, y, 0.03, 0, TAU);
     g.fill();
     g.fillStyle = '#475569';
     g.beginPath();
-    g.arc(s * 1.03, y, 0.012, 0, TAU);
+    g.arc(s * 1.29, y, 0.012, 0, TAU);
     g.fill();
   }
   // nudo de la horquilla
@@ -644,14 +644,14 @@ function reconDraw(g, c0, skin) {
   g.lineCap = 'butt';
   for (const s of [-1, 1]) {
     // zapata atornillada a la viga
-    roundRect(g, s * 0.84 - 0.09, -0.17, 0.18, 0.075, 0.02);
-    g.fillStyle = steel(s * 0.84 - 0.09, 0, s * 0.84 + 0.09, 0);
+    roundRect(g, s * 0.95 - 0.09, -0.17, 0.18, 0.075, 0.02);
+    g.fillStyle = steel(s * 0.95 - 0.09, 0, s * 0.95 + 0.09, 0);
     g.fill();
     g.strokeStyle = 'rgba(15,23,42,.75)';
     g.lineWidth = 0.012;
     g.stroke();
     g.fillStyle = '#1e293b';
-    for (const k of [-0.06, 0.06]) g.fillRect(s * 0.84 + k - 0.01, -0.143, 0.02, 0.02);
+    for (const k of [-0.06, 0.06]) g.fillRect(s * 0.95 + k - 0.01, -0.143, 0.02, 0.02);
   }
   // izquierda: antena plana de haz electrónico (hexágono de celdas) sobre una horquilla corta
   const hex = (x, y, r) => {
@@ -662,9 +662,9 @@ function reconDraw(g, c0, skin) {
     }
     g.closePath();
   };
-  rod([-0.9, -0.17, -0.94, -0.33], 0.034);
-  rod([-0.78, -0.17, -0.74, -0.33], 0.034);
-  const HX = -0.84;
+  rod([-1.01, -0.17, -1.05, -0.33], 0.034);
+  rod([-0.89, -0.17, -0.85, -0.33], 0.034);
+  const HX = -0.95;
   const HY = -0.47;
   hex(HX, HY, 0.215); // canto oscuro
   g.fillStyle = '#0f172a';
@@ -695,17 +695,17 @@ function reconDraw(g, c0, skin) {
   g.stroke();
 
   // derecha: plato de alta ganancia sobre brazo articulado, con trípode y receptor
-  rod([0.84, -0.17, 0.78, -0.27, 0.835, -0.48], 0.05);
+  rod([0.95, -0.17, 0.89, -0.27, 0.945, -0.48], 0.05);
   g.fillStyle = '#e2e8f0'; // articulación
   g.beginPath();
-  g.arc(0.78, -0.27, 0.036, 0, TAU);
+  g.arc(0.89, -0.27, 0.036, 0, TAU);
   g.fill();
   g.fillStyle = '#d97706';
   g.beginPath();
-  g.arc(0.78, -0.27, 0.018, 0, TAU);
+  g.arc(0.89, -0.27, 0.018, 0, TAU);
   g.fill();
   g.save();
-  g.translate(0.835, -0.52);
+  g.translate(0.945, -0.52);
   g.rotate(0.5);
   g.scale(0.92, 0.92);
   g.fillStyle = '#0f172a'; // canto y espesor del plato
@@ -3056,13 +3056,13 @@ function seraph(g, c) {
 // =====================================================================================
 export const MODELS = {
   recon: {
-    ext: [3, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
+    ext: [3.26, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
-    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.84, -0.47, 'a', 0.8, 0, 0.24],
-      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3], [0.855, -0.556, 'a', 1.3, 0.3, 0.14],
+    lights: [[-2.92, 0, '#f43f5e', 1.25, 0, 0.8], [2.92, 0, '#34d399', 1.25, 0.5, 0.8], [-0.95, -0.47, 'a', 0.8, 0, 0.24],
+      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3], [0.965, -0.556, 'a', 1.3, 0.3, 0.14],
       [0.12, -0.69, '#facc15', 0.9, 0.1, 0.07], [0.165, -0.69, '#34d399', 1.4, 0.6, 0.07], [0.21, -0.69, '#f43f5e', 0.7, 0.35, 0.07]],
     core: [0, 0.72, 0.5],
-    dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
+    dmg: [[-2.06, 0.2], [0.35, -0.35], [1.96, -0.25]],
   },
   phantom: {
     ext: [2.1, 2.25], dmgStyle: 'phantom', dmgScale: 1.3, draw: phantom, scale: 1.08, glowA: 0.9,
