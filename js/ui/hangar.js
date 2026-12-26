@@ -199,26 +199,25 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
       li.innerHTML = `<button class="skin-card${locked ? ' is-locked' : ''}" data-action="pick" data-id="${sk.id}"
         style="--c1:${sk.colors.a};--c2:${sk.colors.b};--rc:${RARITY[sk.rarity].color}">
         <span class="skin-card__n mono">${String(i + 1).padStart(2, '0')}</span><canvas></canvas>
-        <span class="skin-card__name">${locked ? '???' : sk.name}</span>
+        <span class="skin-card__name">${sk.name}</span>
         ${locked ? '<svg class="i skin-card__lock"><use href="#i-lock"/></svg>' : ''}</button>`;
       return li;
     }));
     // Las miniaturas se dibujan una vez, ya con el layout calculado.
     grid.querySelectorAll('.skin-card').forEach((b) => {
       const sk = dressed(getSkin(b.dataset.id), getSave());
-      drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25, b.classList.contains('is-locked'));
+      drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25);
     });
   }
 
   function setView(v) {
     const sk = getSkin(sel);
-    const locked = !isUnlocked(sk, getSave());
-    view = v;
+    view = v; // la demostración se puede ver aunque la unidad siga bloqueada
     root.querySelectorAll('[data-action="hview"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === v));
-    const showDemo = v === 'demo' && !locked;
+    const showDemo = v === 'demo';
     stage.hidden = showDemo;
     demoCanvas.hidden = !showDemo;
-    q('lock').hidden = !(v === 'demo' && locked);
+    q('lock').hidden = true;
     q('demoCap').hidden = !showDemo;
     if (showDemo) demo.start(dressed(sk, getSave()));
     else demo.stop();
@@ -259,9 +258,12 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
     const btn = q('equip');
     btn.disabled = locked || equipped;
     btn.textContent = t(locked ? 'hangar.locked' : equipped ? 'hangar.equipped' : 'hangar.equip');
-    // Prueba con anuncio (solo unidades bloqueadas y donde la plataforma lo permite)
+    // Prueba de una unidad bloqueada: la primera de cada una es gratis; las demás, con
+    // anuncio (donde la plataforma lo permite)
     const tb = q('trial');
-    tb.hidden = !(locked && canRewarded());
+    const free = !save.seen.includes(`try:${id}`);
+    tb.hidden = !(locked && (free || canRewarded()));
+    q('trialCost').textContent = t(free ? 'hangar.trialFree' : 'hangar.trialAd');
     tb.disabled = false;
     q('trialHint').hidden = tb.hidden;
     renderShop(sk, locked);
@@ -350,7 +352,7 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
       intro += dt;
       const sk = getSkin(sel);
       if (!demoCanvas.hidden) demo.tick(rt);
-      else drawBay(stage, dressed(sk, getSave()), rt, !isUnlocked(sk, getSave()), intro);
+      else drawBay(stage, dressed(sk, getSave()), rt, false, intro);
     },
   };
 }

@@ -178,9 +178,9 @@ export function initUpgrades(G, hud, { hold }) {
 
   // al cerrar una oleada par: un instante después de que empiece la calma de la siguiente
   on('wave', ({ n, phase }) => {
-    // primera partida del jugador y Caos (partidas cortas): desde la oleada 2 (pares), para
+    // primeras 5 partidas del jugador y Caos (partidas cortas): desde la oleada 2 (pares), para
     // que lleguen antes de perder; en el resto, al cerrar las oleadas pares (3, 5, 7…)
-    const due = G.firstRun || G.mode === 'caos' ? n >= 2 && n % EVERY === 0 : n >= EVERY + 1 && (n - 1) % EVERY === 0;
+    const due = G.earlyUp || G.mode === 'caos' ? n >= 2 && n % EVERY === 0 : n >= EVERY + 1 && (n - 1) % EVERY === 0;
     if (phase !== 'calm' || !due || !allowed()) return;
     clearTimeout(pend);
     pend = setTimeout(open, 350);

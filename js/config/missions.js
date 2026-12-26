@@ -108,8 +108,9 @@ export const MISSION_BY_ID = Object.fromEntries(MISSION_TEMPLATES.map((m) => [m.
 // Con eso: Recluta el primer día completo, Piloto en ~3 días, Piloto veterano en ~1 semana,
 // Capitán en ~2,5 semanas, Comandante en ~6 y Leyenda orbital en ~3 meses y medio.
 export const XP = { day: [50, 80, 120], week: [300, 400, 500], dailyBonus: 80, weeklyBonus: 300 };
-// XP de vuelo por partida: 1 cada 300 puntos, máximo 50 (≈ hasta la oleada 8)
-export const RUN_XP = { per: 300, max: 50 };
+// XP de vuelo por partida: 3 por jugarla + 1 cada 300 puntos, máximo 50. Las misiones siguen
+// siendo la fuente principal: 10 partidas al día suman 30 XP más que antes, sobre ≈ 330
+export const RUN_XP = { base: 3, per: 300, max: 50 };
 
 // Rangos de piloto (XP mínima). Insignia: nº de galones y color. Cada salto pide algo más
 // que el anterior: 300 · 700 · 1.200 · 1.800 · 2.500 · 3.500 · 4.500 · 5.500 · 7.000 · 9.000

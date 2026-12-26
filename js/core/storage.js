@@ -32,7 +32,13 @@ const DEFAULTS = {
   mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
   // perfil: indicativo, fecha de alta, título mostrado (índice de rango; -1 = el actual) y
   // racha de días seguidos abriendo el juego (como la racha diaria de la V1)
-  pilot: { name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0 },
+  pilot: { name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0, gift: '' }, // gift: último día con premio de racha recogido
+  // chatarra (game/economy.js): saldo, niveles del taller, estelas propias y elegida, y rangos ya premiados
+  scrap: 0,
+  shop: { field: 0, regen: 0, armor: 0, surge: 0, scrap: 0 },
+  trails: [],
+  trail: '',
+  rankPaid: 0,
   runs: [], // mejores partidas por modo: "modo|puntaje|oleada|combo|skin|fecha"
   // Ajustes
   musicVol: 0.8,

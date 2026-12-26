@@ -15,6 +15,7 @@ import { RANKS, rankOf } from '../config/missions.js';
 import { SKINS, getSkin, isUnlocked } from '../config/skins.js';
 import { ACHIEVEMENTS } from '../config/achievements.js';
 import { lifeIcon } from './lifeIcons.js';
+import { dayKey } from '../game/economy.js';
 
 export const MAX = 16;
 export const MIN = 3;
@@ -77,7 +78,6 @@ export function titleOf(save) {
 }
 
 // ─── Racha diaria (de la V1: DailyStreak.check al abrir el juego) ─────────────────────
-const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function touchStreak(save) {
   const p = save.pilot;
   const now = new Date();

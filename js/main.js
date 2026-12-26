@@ -29,12 +29,13 @@ import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { initMilestones } from './ui/milestones.js';
 import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
-import { resetTrail } from './game/trail.js';
+import { resetTrail, setTrailTint } from './game/trail.js';
 import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { snapGoals } from './ui/goals.js';
+import { runScrap, payRanks, applyShop, trailOf } from './game/economy.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
@@ -86,15 +87,17 @@ async function playRun(mode, invited = false) {
 // Prueba de una unidad bloqueada: el jugador elige ver un anuncio y la vuela UNA partida
 let trialId = null;
 async function trialRun(id) {
-  if (busy || !canRewarded()) return false;
+  const free = !save.seen.includes(`try:${id}`); // la primera prueba de cada unidad es gratis
+  if (busy || (!free && !canRewarded())) return false;
   busy = true;
-  let ok = false;
+  let ok = free;
   try {
-    ok = await rewarded();
+    if (!free) ok = await rewarded();
   } finally {
     busy = false;
   }
   if (!ok) return false;
+  if (free) save.seen.push(`try:${id}`);
   trialId = id;
   startRun('normal');
   return true;
@@ -139,6 +142,11 @@ const ui = createScreens({
   quit: toMenu,
   equip,
   getSave: () => save,
+  persist: () => store.save(),
+  setTrail: (id) => {
+    save.trail = id;
+    setTrailTint(trailOf(save));
+  },
   setLang: (l) => { setLang(l); store.set('lang', l); },
   toggleSound: () => { store.set('sound', !save.sound); setSound(save.sound); },
   toggleMusic: () => { store.set('music', !save.music); setMusic(save.music); },
@@ -261,6 +269,10 @@ function startRun(mode) {
   resetTrail(G.sat.x, G.sat.y);
   // primera partida de la vida del jugador: avisos cortos y el grupo de chatarra del «¡wow!»
   G.firstRun = mode === 'normal' && !sig && !trial && save.stats.games === 0;
+  G.earlyUp = mode === 'normal' && !sig && save.stats.games < 5;
+  // mejoras permanentes del taller: en todos los modos menos la Señal del día (igual para
+  // todos) y el tutorial
+  if (!sig && mode !== 'tutorial') applyShop(G, save);
   if (G.firstRun) startCoach();
   else stopCoach();
   resetCargo();
@@ -385,6 +397,14 @@ function finalize() {
   };
 }
 
+// Rango nuevo al reclamar misiones: premio y aviso
+on('rankUp', () => {
+  const g = payRanks(save);
+  if (!g) return;
+  store.save();
+  ui.rankUp(g);
+});
+
 on('gameover', () => {
   gameplay(false);
   if (!save.tutorial) store.set('tutorial', true); // ya jugó: la próxima vez, al menú
@@ -394,6 +414,10 @@ on('gameover', () => {
   achEndRun(result);
   result.ach = [...runUnlocks()];
   result.xp = endRunMissions(result);
+  result.scrap = runScrap(G, save);
+  save.scrap += result.scrap;
+  result.rank = payRanks(save); // rango nuevo: su premio sale en el informe
+  store.save();
   // Requisitos que dependen de lo que se suma al cerrar la partida (días de la Señal, logros
   // y XP de piloto): se revisan otra vez para que la unidad salga ya en este informe
   const more = refreshUnlocks(save);
@@ -573,6 +597,8 @@ async function start() {
   await step(0.92, 's5');
   initAchievements(G, save, () => store.save());
   initMissions(G, save, () => store.save());
+  if (payRanks(save)) store.save(); // quien ya tenía rango recibe sus premios una vez
+  setTrailTint(trailOf(save));
   initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
   initTutorial(G, {
     done: (ok) => { store.set('tutorial', true); if (ok) store.set('tutorialDone', true); },

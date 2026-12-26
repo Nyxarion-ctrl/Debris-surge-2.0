@@ -9,6 +9,7 @@ import { t, getLang } from '../core/i18n.js';
 import { SKINS, isUnlocked, reqValue } from '../config/skins.js';
 import { rankOf } from '../config/missions.js';
 import { missionList } from '../game/missions.js';
+import { modeOpen } from '../config/unlocks.js';
 
 const num = (n) => Math.round(n).toLocaleString();
 const lang = (o) => o[getLang()] ?? o.en;
@@ -24,10 +25,16 @@ function shipsOf(save) {
   }
   return out;
 }
-// La nave bloqueada con más avance
-function nextShip(save) {
+// Modo que hay que tener abierto para avanzar en cada tipo de requisito
+const NEEDS = { blitz: 'blitz', chain: 'chain', caosWave: 'caos', dailyDays: 'daily' };
+const reachable = (sk, save) => sk.req.every((r) => r.kind !== 'skins' && (!NEEDS[r.kind] || modeOpen(NEEDS[r.kind], save)));
+// La próxima nave: entre las 3 primeras del hangar que ya se pueden conseguir, la de más
+// avance (nunca una que pida un modo aún cerrado)
+export function nextShip(save) {
+  const all = shipsOf(save);
+  const near = all.filter((x) => reachable(x.sk, save)).slice(0, 3);
   let best = null;
-  for (const x of shipsOf(save)) if (!best || x.p > best.p) best = x;
+  for (const x of near.length ? near : all) if (!best || x.p > best.p) best = x;
   if (!best) return null;
   const { r, v } = best.low;
   return {

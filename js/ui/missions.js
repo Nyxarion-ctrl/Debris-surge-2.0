@@ -4,6 +4,7 @@ import { t, getLang } from '../core/i18n.js';
 import { achIcon } from './achIcons.js';
 import { missionList, claim, reroll, canReroll, pilot, resetsIn, bonusGot } from '../game/missions.js';
 import { XP, RANKS } from '../config/missions.js';
+import { MISSION_SCRAP } from '../config/economy.js';
 import { pilotHead, pilotStats } from './profile.js';
 
 const TIER_COL = ['#34d399', '#38bdf8', '#f472b6', '#fbbf24'];
@@ -81,12 +82,12 @@ export function createMissions(root, getSave) {
     const state = m.claimed ? 'claimed' : m.done ? 'done' : 'todo';
     let act = '';
     if (m.claimed) act = `<span class="mis__ok" title="${t('mis.claimed')}"><svg class="i"><use href="#i-check"/></svg></span>`;
-    else if (m.done) act = `<button class="mis__claim mono" data-mis-claim="${m.key}">${t('mis.claim')}<small>+${m.xp} XP</small></button>`;
+    else if (m.done) act = `<button class="mis__claim mono" data-mis-claim="${m.key}">${t('mis.claim')}<small>+${m.xp} XP · ${m.scrap} ⬡</small></button>`;
     else if (m.kind === 'day' && canReroll()) act = `<button class="mis__reroll" data-mis-reroll="${m.slot}" title="${t('mis.reroll')}" aria-label="${t('mis.reroll')}"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button>`;
     return `<li class="mis" data-state="${state}" style="--c:${col}">
       <span class="mis__ico"><svg viewBox="0 0 24 24">${achIcon(m.t.icon)}</svg></span>
       <div class="mis__body">
-        <div class="mis__top"><span class="mis__tier mono">${t(m.kind === 'week' ? 'mis.tierW' : `mis.tier${m.tier}`)}</span><span class="mis__xp mono">+${m.xp} XP</span></div>
+        <div class="mis__top"><span class="mis__tier mono">${t(m.kind === 'week' ? 'mis.tierW' : `mis.tier${m.tier}`)}</span><span class="mis__xp mono">+${m.xp} XP · ${m.scrap} ⬡</span></div>
         <p>${(m.t.d[L] ?? m.t.d.en).replace('{n}', num(m.goal))}</p>
         <div class="mis__bar"><i style="width:${pct.toFixed(1)}%"></i></div>
         <div class="mis__foot mono"><span>${num(m.value)} / ${num(m.goal)}</span><span>${Math.floor(pct)}%</span></div>
@@ -95,13 +96,13 @@ export function createMissions(root, getSave) {
     </li>`;
   }
 
-  function bonus(list, key, xp, claimed) {
+  function bonus(list, key, xp, claimed, scrap) {
     const n = list.filter((m) => m.claimed).length;
     const all = n === list.length;
     const pips = list.map((m) => `<i class="${m.claimed ? 'on' : m.done ? 'half' : ''}"></i>`).join('');
     const btn = claimed
       ? `<span class="mis-bonus__got mono"><svg class="i"><use href="#i-check"/></svg>${t('mis.claimed')}</span>`
-      : `<button class="mis-bonus__btn mono" data-mis-claim="${key}" ${all ? '' : 'disabled'}>+${xp} XP</button>`;
+      : `<button class="mis-bonus__btn mono" data-mis-claim="${key}" ${all ? '' : 'disabled'}>+${xp} XP · ${scrap} ⬡</button>`;
     return `<div class="mis-bonus ${claimed ? 'is-got' : all ? 'is-ready' : ''}"><span class="mis-bonus__pips">${pips}</span><span class="mis-bonus__txt">${t(key === 'db' ? 'mis.bonusD' : 'mis.bonusW')}</span>${btn}</div>`;
   }
 
@@ -118,7 +119,7 @@ export function createMissions(root, getSave) {
           <span class="mis-timer mono"><svg class="i"><use href="#i-clock"/></svg><span data-mis-t="day">${fmtT(R.day)}</span></span>
         </header>
         <ul class="mis-grid">${daily.map(card).join('')}</ul>
-        ${bonus(daily, 'db', XP.dailyBonus, claimedD)}
+        ${bonus(daily, 'db', XP.dailyBonus, claimedD, MISSION_SCRAP.dailyBonus)}
         <p class="mis-hint">${t(canReroll() ? 'mis.rerollHint' : 'mis.rerollUsed')}</p>
       </section>
       <section class="mis-sec">
@@ -127,7 +128,7 @@ export function createMissions(root, getSave) {
           <span class="mis-timer mono"><svg class="i"><use href="#i-clock"/></svg><span data-mis-t="week">${fmtT(R.week)}</span></span>
         </header>
         <ul class="mis-grid">${weekly.map(card).join('')}</ul>
-        ${bonus(weekly, 'wb', XP.weeklyBonus, claimedW)}
+        ${bonus(weekly, 'wb', XP.weeklyBonus, claimedW, MISSION_SCRAP.weeklyBonus)}
       </section>`;
     const P = pilot();
     chip.textContent = `${num(P.xp)} XP`;

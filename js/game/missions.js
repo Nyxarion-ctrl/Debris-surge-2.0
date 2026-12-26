@@ -3,6 +3,7 @@
 // save.runs (mejores partidas por modo, como texto compacto).
 import { on as onEvent, emit } from '../core/events.js';
 import { afk } from '../core/state.js';
+import { MISSION_SCRAP } from '../config/economy.js';
 import { MISSION_TEMPLATES, MISSION_BY_ID, MISSION_GROUPS, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
@@ -75,8 +76,8 @@ function weeklyIds() {
 // Lista de misiones activas con su estado
 export function missionList() {
   roll();
-  const D = dailyIds().map((id, i) => ({ key: `d${i}`, slot: i, kind: 'day', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].goals[i], xp: XP.day[i], tier: i }));
-  const W = weeklyIds().map((id, i) => ({ key: `w${i}`, slot: i, kind: 'week', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].week, xp: XP.week[i], tier: 3 }));
+  const D = dailyIds().map((id, i) => ({ key: `d${i}`, slot: i, kind: 'day', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].goals[i], xp: XP.day[i], scrap: MISSION_SCRAP.day[i], tier: i }));
+  const W = weeklyIds().map((id, i) => ({ key: `w${i}`, slot: i, kind: 'week', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].week, xp: XP.week[i], scrap: MISSION_SCRAP.week, tier: 3 }));
   for (const m of [...D, ...W]) {
     m.value = Math.min(m.goal, S[m.key] ?? 0);
     m.done = m.value >= m.goal;
@@ -245,7 +246,7 @@ export function endRunMissions(result) {
     add('daily');
     best('dailyScore', result.score);
   }
-  runXp = Math.min(RUN_XP.max, Math.floor(result.score / RUN_XP.per));
+  runXp = G.acted ? Math.min(RUN_XP.max, RUN_XP.base + Math.floor(result.score / RUN_XP.per)) : 0;
   save.mis.xp += runXp;
   recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id);
   persist();
@@ -295,11 +296,13 @@ export function claim(key) {
     if (S[key] || !list.every((m) => m.claimed)) return 0;
     S[key] = 1;
     gain = key === 'db' ? XP.dailyBonus : XP.weeklyBonus;
+    save.scrap += key === 'db' ? MISSION_SCRAP.dailyBonus : MISSION_SCRAP.weeklyBonus;
   } else {
     const m = all.find((x) => x.key === key);
     if (!m || !m.done || m.claimed) return 0;
     S[`c${key}`] = 1;
     gain = m.xp;
+    save.scrap += m.scrap;
   }
   const before = rankOf(save.mis.xp).i;
   save.mis.xp += gain;

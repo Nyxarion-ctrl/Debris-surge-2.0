@@ -29,6 +29,22 @@ let SPREAD = 0;
 let CLX = 0; // eje lateral actual de la nave
 let CLY = 0;
 let CHD = 0;
+// Estela elegida en el taller (ui/workshop.js): cambia solo los colores, no el dibujo
+let PAL = null;
+let palSrc = null;
+let palOut = null;
+export function setTrailTint(p) {
+  PAL = p;
+  palSrc = null;
+}
+function trailColors(c) {
+  if (!PAL) return c;
+  if (palSrc !== c) {
+    palSrc = c;
+    palOut = { ...c, a: PAL.a, b: PAL.b, glow: PAL.a, flame: PAL.b, leak: PAL.b };
+  }
+  return palOut;
+}
 let LOCK = 0; // largo del tramo recto detrás de la cola (unidades de mundo)
 
 export function resetTrail(x, y) {
@@ -409,7 +425,7 @@ export function drawTrail(ctx, skin, width, rt = 0, ax = xs[head], ay = ys[head]
   CLY = CHD ? Math.sin(rot) : 0;
   build();
   ctx.globalCompositeOperation = 'lighter';
-  (STYLES[skin.trail] ?? STYLES.ion)(ctx, skin.colors, width, rt);
+  (STYLES[skin.trail] ?? STYLES.ion)(ctx, trailColors(skin.colors), width, rt);
   ctx.lineCap = 'butt';
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;

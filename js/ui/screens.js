@@ -17,6 +17,9 @@ import { renderGoals, resetGoals } from './goals.js';
 import { dailySignal } from '../game/daily.js';
 import { getSkin } from '../config/skins.js';
 import { modeOpen, modeReq } from '../config/unlocks.js';
+import { createWorkshop, scrapTag } from './workshop.js';
+import { createDayBrief } from './daybrief.js';
+import { RANKS } from '../config/missions.js';
 import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 
 export function createScreens(cb, G) {
@@ -60,6 +63,14 @@ export function createScreens(cb, G) {
   const profile = createProfile(screens.profile, cb.getSave, { pilotCard, onName: pilotChip });
   const register = createRegister(screens.over, cb.getSave, pilotChip); // credencial tras la 1.ª partida
   pilotChip();
+  const persist = () => cb.persist();
+  const coin = () => emit('ui');
+  const workshop = createWorkshop(screens.workshop, { getSave: cb.getSave, persist, setTrail: cb.setTrail, sound: coin });
+  const brief = createDayBrief({
+    getSave: cb.getSave, persist, sound: coin,
+    go: (name) => actions.open({ dataset: { target: name } }),
+    play: (m) => { setMode(m); cb.play(m); },
+  });
   let wipeArmed = 0;
   let current = null;
   // Pila de navegación: cada «abrir» apila la pantalla actual y «volver» la desapila.
@@ -106,6 +117,8 @@ export function createScreens(cb, G) {
   }
   const hint = (k) => { sh('hint').textContent = t(k); };
   let mode = 'normal';
+  // «¡Rango: Piloto! +60» (y la estela que regala, si la hay)
+  const rankText = (g) => `${t('rank.up', { name: RANKS[g.rank].n[getLang()] ?? RANKS[g.rank].n.en })} +${scrapTag(g.n)}${g.trails.map((x) => ` · ${t('rank.trail', { name: t(`trail.${x}`) })}`).join('')}`;
 
   // CABECERA FIJA: al bajar por una pantalla larga la cabecera se queda arriba con el
   // botón de volver. Esta marca le dice al CSS que ya está pegada, para que tape lo que
@@ -136,11 +149,15 @@ export function createScreens(cb, G) {
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
     if (name === 'profile') profile.open();
+    if (name === 'workshop') workshop.open();
+    if (name !== 'menu' && brief.isOpen) brief.close();
     if (name === 'settings') screens.settings.scrollTop = 0;
     if (name === 'menu') {
       badge();
       pilotChip();
       challengeBanner();
+      lockModes();
+      brief.menu(!!challenge); // con un reto recibido, la tarjeta no se abre sola
     }
     if (name === 'archive') arcTab('units');
   }
@@ -177,6 +194,13 @@ export function createScreens(cb, G) {
     mode: (b) => {
       // modo aún cerrado: dice cómo abrirlo y no cambia la selección
       if (!modeOpen(b.dataset.mode, cb.getSave())) return toast(reqText(b.dataset.mode, true));
+      // modo recién abierto: la marca «nuevo» se quita al elegirlo
+      const seen = cb.getSave().seen;
+      if (!seen.includes(`m:${b.dataset.mode}`)) {
+        seen.push(`m:${b.dataset.mode}`);
+        persist();
+        lockModes();
+      }
       setMode(b.dataset.mode);
     },
     open: (b) => {
@@ -281,6 +305,9 @@ export function createScreens(cb, G) {
     document.querySelectorAll('[data-action="mode"]').forEach((b) => {
       const open = modeOpen(b.dataset.mode, save);
       b.classList.toggle('is-locked', !open);
+      const m = b.dataset.mode;
+      b.classList.toggle('is-new', open && !!modeReq(m) && !save.modesAll && !save.best[m] && !save.seen.includes(`m:${m}`));
+      b.querySelector('.mode__tag').dataset.x = t('mode.new');
       b.setAttribute('aria-disabled', !open);
       const tag = b.querySelector('.mode__tag');
       if (tag.dataset.orig === undefined) tag.dataset.orig = tag.textContent;
@@ -334,6 +361,7 @@ export function createScreens(cb, G) {
       $(`[data-range-v="${r.dataset.range}"]`).textContent = `${v}%`;
     });
     badge();
+    brief.refresh();
   }
 
   // Aviso en el botón de Misiones: recompensas por reclamar
@@ -422,6 +450,13 @@ export function createScreens(cb, G) {
     const xp = o.querySelector('[data-over="xp"]');
     xp.hidden = !r.xp;
     xp.textContent = t('mis.xpRun', { n: r.xp });
+    // chatarra ganada (abre el taller) y rango nuevo con su premio
+    const sc = o.querySelector('[data-over="scrap"]');
+    sc.hidden = !r.scrap;
+    if (r.scrap) sc.innerHTML = `+${scrapTag(r.scrap)}`;
+    const rk = o.querySelector('[data-over="rank"]');
+    rk.hidden = !r.rank;
+    if (r.rank) rk.innerHTML = rankText(r.rank);
     // anuncio con recompensa: solo si la plataforma lo permite y hubo XP que duplicar
     const dx = o.querySelector('[data-over="dxp"]');
     dx.hidden = !(r.xp > 0 && cb.canRewarded());
@@ -452,9 +487,10 @@ export function createScreens(cb, G) {
 
   return {
     show,
+    rankUp: (g) => toast(`${t('rank.up', { name: RANKS[g.rank].n[getLang()] ?? RANKS[g.rank].n.en })} · ${t('rank.scrap', { n: g.n })}`),
     showOver,
     refresh,
-    back() { if (current && !['menu', 'over'].includes(current)) actions.back(); },
+    back() { if (brief.isOpen) return brief.close(); if (current && !['menu', 'over'].includes(current)) actions.back(); },
     tick(rt) {
       // el menú ya no muestra la nave equipada: la skin solo cambia los colores del menú
       if (current === 'hangar') hangar.tick(rt);
