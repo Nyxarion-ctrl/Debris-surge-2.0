@@ -251,7 +251,7 @@ export function createScreens(cb, G) {
       const c = cb.getClip?.();
       if (!c) return;
       b.disabled = true;
-      const file = `debris-surge-cadena-${c.n}.${c.ext}`;
+      const file = `debris-surge-${c.boss ? 'marana' : `cadena-${c.n}`}.${c.ext}`;
       let done = false;
       if (navigator.share && navigator.canShare) {
         const f = new File([c.blob], file, { type: c.blob.type });
@@ -444,7 +444,7 @@ export function createScreens(cb, G) {
       if (!c || lastRun !== r) return;
       cl.hidden = false;
       cl.disabled = false;
-      cl.querySelector('span').textContent = t('over.clip', { n: c.n });
+      cl.querySelector('span').textContent = t(c.boss ? 'over.clipBoss' : 'over.clip', { n: c.n });
     };
     clipT = setTimeout(showClip, 1600);
     const xp = o.querySelector('[data-over="xp"]');

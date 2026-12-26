@@ -70,6 +70,22 @@ export function adHold(on) {
   else if (!document.hidden) A.ctx.resume();
 }
 
+// Sonido del juego para el clip (game/clip.js): la mezcla final, conectada solo mientras
+// graba. null si no hay audio o el jugador lo tiene todo apagado
+export function recordAudio() {
+  const { ctx, out } = A;
+  if (!ctx || ctx.state !== 'running' || !out || !ctx.createMediaStreamDestination || (!A.music.gain.value && !A.sfx.gain.value)) return null;
+  const dest = ctx.createMediaStreamDestination();
+  out.connect(dest);
+  return {
+    stream: dest.stream,
+    end() {
+      try { out.disconnect(dest); } catch { /* ya desconectado */ }
+      dest.stream.getTracks().forEach((k) => k.stop());
+    },
+  };
+}
+
 // Crea el contexto y todo el grafo (reverbs incluidas, que son lo más costoso) durante la
 // pantalla de carga. El contexto nace suspendido hasta el primer gesto del jugador.
 export function prepareAudio() {
@@ -85,6 +101,7 @@ export function prepareAudio() {
   comp.attack.value = 0.004;
   comp.release.value = 0.2;
   comp.connect(ctx.destination);
+  A.out = comp; // mezcla final (también la toma el clip: recordAudio)
 
   A.master = ctx.createGain();
   A.master.gain.value = 0.85;

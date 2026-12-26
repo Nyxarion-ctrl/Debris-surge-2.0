@@ -41,7 +41,7 @@ import { RUN_XP } from './config/missions.js';
 import { MOD_RUNS } from './config/modules.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
-import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
+import { initClip, tickClip, resetClip, bestClip, holdClip } from './game/clip.js';
 import { initRevive } from './game/revive.js';
 import { initUpgrades } from './game/upgrades.js';
 import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
@@ -315,6 +315,7 @@ function pause() {
   G.phase = 'paused';
   gameplay(false);
   loop.setPaused(true);
+  holdClip(true);
   ui.show('pause');
   muffleMusic(true);
   stopEngine();
@@ -342,6 +343,7 @@ function resume() {
 }
 function go() {
   G.phase = 'playing';
+  holdClip(false);
   gameplay(true);
   flush();
   releaseHold();
@@ -357,6 +359,7 @@ function holdForUpgrade(v) {
     if (G.phase !== 'playing') return;
     G.phase = 'paused';
     G.picking = true;
+    holdClip(true);
     gameplay(false);
     loop.setPaused(true);
     stopEngine();

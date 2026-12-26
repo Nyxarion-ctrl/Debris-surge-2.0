@@ -1,65 +1,102 @@
 // CLIP DEL MEJOR MOMENTO — para compartir en TikTok, Shorts o Reels.
 //
-// Cuando empieza una reacción en cadena (3.ª pieza), se graban los siguientes 6 s de la
-// partida. De todas las grabaciones de la partida se queda la de la cadena más larga, y el
-// informe final ofrece «Guardar clip». El vídeo lleva el nombre del juego y el tamaño de la
-// cadena sobreimpresos.
+// Dos momentos, por orden de importancia:
+//   1. EL REMATE A LA MARAÑA: graba desde que al núcleo le queda un solo impacto hasta que
+//      termina el remate de la nave (si se alarga, vuelve a empezar: siempre los últimos
+//      segundos, nunca el combate entero)
+//   2. la REACCIÓN EN CADENA más larga: 6 s desde que empieza, hasta 9 si sigue creciendo
+// De toda la partida se queda un solo clip y el informe final ofrece «Guardar clip». El vídeo
+// lleva el sonido del juego (si está activado), el nombre del juego y de la nave, y el rótulo
+// del momento.
 //
-// Coste: solo mientras graba (unos segundos por cadena) y solo 30 copias por segundo (las
-// que guarda el vídeo, aunque la pantalla vaya a 60/120 Hz): la copia reducida del lienzo,
-// la franja del título ya horneada (1 drawImage) y los textos con sus cadenas en caché (sin
-// basura por fotograma). El resto del tiempo, nada. Se desactiva en calidad baja y donde el
-// navegador no sabe grabar un lienzo (sin captureStream o sin MediaRecorder).
+// Coste: solo mientras graba (unos segundos) y solo 30 copias por segundo (las que guarda el
+// vídeo, aunque la pantalla vaya a 60/120 Hz): la copia reducida del lienzo, la franja del
+// título ya horneada (1 drawImage) y los textos con sus cadenas en caché (sin basura por
+// fotograma). El resto del tiempo, nada. Se desactiva en calidad baja y donde el navegador no
+// sabe grabar un lienzo (sin captureStream o sin MediaRecorder).
 import { on } from '../core/events.js';
+import { t } from '../core/i18n.js';
+import { recordAudio } from '../audio/engine.js';
 
-const DUR = 6000; // ms por grabación
+const DUR = 6; // s de juego por grabación de cadena…
+const MAX = 9; // …y hasta aquí si la cadena sigue
+const TAIL = 1.6; // s que se dejan tras el último eslabón
+const BOSS = { max: 8, tail: 3.6 }; // s antes de reiniciar la toma del jefe · s tras vencerlo
 const FRAME = 1000 / 30 - 3; // ms entre copias: 30 por segundo, con margen para el vsync
 const C = {
-  G: null, src: null, comp: null, g: null, rec: null, chunks: [], n: 0, best: null, mime: '', stopT: 0,
-  lastT: 0, band: null, bandY: 0, fs: 0, fScore: '', sc: -1, scS: '', live: 0, liveT: 0, liveS: '', big: 0, fBig: '',
+  G: null, src: null, comp: null, g: null, job: null, best: null, mime: '', sound: '', stopT: 0, prev: 0,
+  lastT: 0, band: null, bandY: 0, bandK: '', fs: 0, fScore: '', sc: -1, scS: '', live: 0, liveT: 0, liveS: '', big: 0, fBig: '',
 };
 
+const firstType = (list) => list.find((m) => MediaRecorder.isTypeSupported?.(m)) ?? '';
 function pickMime() {
-  if (typeof MediaRecorder === 'undefined') return '';
-  for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) {
-    if (MediaRecorder.isTypeSupported?.(m)) return m;
-  }
-  return '';
+  if (typeof MediaRecorder === 'undefined') return;
+  C.mime = firstType(['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']);
+  C.sound = firstType(['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']);
 }
 
 export function initClip(G, canvas) {
   C.G = G;
   C.src = canvas;
-  C.mime = pickMime();
+  pickMime();
   if (!C.mime || !HTMLCanvasElement.prototype.captureStream) return;
-  const ok = () => G.phase === 'playing' && !document.body.classList.contains('lowfx');
+  const ok = () => G.phase === 'playing' && !G.modeCfg?.tutorial && !document.body.classList.contains('lowfx');
   // empieza ANTES de la cadena: con un pulso que lanza 3+ piezas o con el primer eslabón
-  on('pulse', (e) => e.hits >= 3 && !C.rec && ok() && start());
+  on('pulse', (e) => e.hits >= 3 && !C.job && ok() && start('chain'));
   on('carom', (e) => {
-    if (!C.rec && e.n === 2 && ok()) start();
-    if (!C.rec) return;
-    C.n = Math.max(C.n, e.n);
+    if (!C.job && e.n === 2 && ok()) start('chain');
+    const j = C.job;
+    if (!j) return;
+    if (e.n > j.n) {
+      j.n = e.n;
+      j.end = Math.min(MAX, Math.max(j.end, j.t + TAIL)); // sigue creciendo: que no se corte
+    }
     C.live = e.n;
     C.liveS = `×${e.n}`;
     C.liveT = performance.now();
   });
+  // La Maraña: al núcleo le queda un impacto
+  on('tangleHit', (e) => {
+    if (e.left !== 1 || !ok() || C.job?.kind === 'boss') return;
+    if (C.job) stop(); // la cadena en curso se guarda si vale
+    start('boss');
+  });
+  on('tangleBreak', () => {
+    if (C.job?.kind !== 'boss' && ok()) {
+      if (C.job) stop();
+      start('boss');
+    }
+    if (!C.job) return;
+    C.job.won = C.job.t;
+    C.job.end = C.job.t + BOSS.tail;
+  });
+  on('tangleFall', () => C.job?.kind === 'boss' && stop(true));
   on('gameover', () => {
     // la partida terminó: la grabación en curso se cierra poco después (se ve la derrota)
-    if (C.rec) {
-      clearTimeout(C.stopT);
-      C.stopT = setTimeout(stop, 1200);
-    }
+    if (!C.job) return;
+    clearTimeout(C.stopT);
+    C.stopT = setTimeout(stop, 1200);
   });
 }
 
 export const canClip = () => !!C.mime;
 export const bestClip = () => C.best;
 export function resetClip() {
-  if (C.rec) stop(true);
+  if (C.job) stop(true);
   C.best = null;
 }
+// Pausa o tarjeta de mejoras: el vídeo también se detiene (no guarda una imagen quieta)
+export function holdClip(v) {
+  const r = C.job?.rec;
+  try {
+    if (v && r?.state === 'recording') r.pause();
+    else if (!v && r?.state === 'paused') r.resume();
+  } catch {
+    // el navegador no sabe pausar: sigue grabando
+  }
+}
 
-function start() {
+function start(kind) {
   const s = C.src;
   // vídeo reducido: el lado corto a 540 px (suficiente para redes y ligero de codificar)
   const k = Math.min(1, 540 / Math.min(s.width, s.height));
@@ -70,71 +107,98 @@ function start() {
   C.comp.height = h;
   // opaco: el vídeo no tiene transparencia y así componer y codificar cuesta menos
   C.g = C.comp.getContext('2d', { alpha: false });
-  bake(w, h);
+  bake(w, h, C.G.skin.name);
+  const job = { kind, rec: null, chunks: [], n: 0, t: 0, end: kind === 'boss' ? BOSS.max : DUR, won: -1, drop: false, ship: C.G.skin.name, boss: C.G.wave.n, audio: null, mime: C.mime };
   try {
     const stream = C.comp.captureStream(30);
-    C.rec = new MediaRecorder(stream, { mimeType: C.mime, videoBitsPerSecond: 3_000_000 });
+    // con el sonido del juego, si está activado y el navegador sabe guardarlo
+    job.audio = C.sound ? recordAudio() : null;
+    if (job.audio) {
+      job.audio.stream.getAudioTracks().forEach((a) => stream.addTrack(a));
+      job.mime = C.sound;
+    }
+    job.rec = new MediaRecorder(stream, { mimeType: job.mime, videoBitsPerSecond: 3_000_000, audioBitsPerSecond: 128_000 });
   } catch {
-    C.rec = null;
-    C.mime = ''; // este navegador no puede: no se vuelve a intentar
+    job.audio?.end();
+    if (job.audio) C.sound = ''; // con sonido no puede: la próxima, sin él
+    else C.mime = ''; // este navegador no puede: no se vuelve a intentar
     return;
   }
-  C.chunks = [];
-  C.n = 0;
   C.live = 0;
   C.lastT = 0;
+  C.prev = 0;
   C.sc = -1;
-  C.rec.ondataavailable = (e) => e.data.size && C.chunks.push(e.data);
-  C.rec.onstop = () => {
-    const n = C.n;
-    const blob = new Blob(C.chunks, { type: C.mime.split(';')[0] });
-    C.chunks = [];
-    // solo se guarda si hubo cadena (3+) y es la mejor de la partida
-    if (!C.discard && n >= 3 && blob.size > 0 && (!C.best || n > C.best.n)) C.best = { blob, n, ext: C.mime.includes('mp4') ? 'mp4' : 'webm' };
-    C.discard = false;
+  job.rec.ondataavailable = (e) => e.data.size && job.chunks.push(e.data);
+  job.rec.onstop = () => {
+    job.audio?.end();
+    if (job.drop || !job.chunks.length) return;
+    const blob = new Blob(job.chunks, { type: job.mime.split(';')[0] });
+    const won = job.kind === 'boss' && job.won >= 0;
+    if (!won && job.n < 3) return; // sin remate, solo si hubo cadena (3+)
+    // valor del momento: vencer a La Maraña (mejor cuanto más lejos) gana a cualquier cadena
+    const rank = won ? 1000 + job.boss : job.n;
+    if (blob.size > 0 && (!C.best || rank > C.best.rank)) C.best = { blob, n: job.n, rank, boss: won, ship: job.ship, ext: job.mime.includes('mp4') ? 'mp4' : 'webm' };
   };
-  C.discard = false;
-  C.rec.start();
-  C.stopT = setTimeout(stop, DUR);
+  C.job = job;
+  job.rec.start();
 }
 
-function stop(discard = false) {
+function stop(drop = false) {
   clearTimeout(C.stopT);
-  if (!C.rec) return;
-  C.discard = discard;
+  const j = C.job;
+  if (!j) return;
+  j.drop = drop === true;
+  C.job = null;
   try {
-    if (C.rec.state !== 'inactive') C.rec.stop();
+    if (j.rec.state !== 'inactive') j.rec.stop();
   } catch {
-    // ya estaba parado
+    j.audio?.end(); // ya estaba parado
   }
-  C.rec = null;
 }
 
-// Lo que no cambia en toda la grabación se prepara una vez: la franja con el título y las
-// fuentes. Se rehace solo si cambia el tamaño del vídeo.
-function bake(w, h) {
+// Lo que no cambia en toda la grabación se prepara una vez: la franja con el título, la nave y
+// las fuentes. Se rehace solo si cambia el tamaño del vídeo, la nave o el idioma.
+function bake(w, h, ship) {
   const fs = Math.round(Math.min(w, h) * 0.05);
   C.fs = fs;
   C.fScore = `700 ${Math.round(fs * 0.9)}px "JetBrains Mono", monospace`;
-  const bh = Math.ceil(fs * 2.1);
+  C.won = t('clip.boss').toUpperCase();
+  const bh = Math.ceil(fs * 2.9);
+  const key = `${w}:${bh}:${ship}`;
   if (!C.band) C.band = document.createElement('canvas');
-  if (C.band.width === w && C.band.height === bh) return;
-  C.band.width = w;
+  if (C.bandK === key) return;
+  C.bandK = key;
+  // horizontal (PC): solo la esquina de abajo, que la franja entera tapaba la nave
+  const bw = w > h ? Math.round(fs * 11) : w;
+  C.band.width = bw;
   C.band.height = bh;
   C.bandY = h - bh;
   const b = C.band.getContext('2d');
   b.fillStyle = 'rgba(2,6,23,.55)';
-  b.fillRect(0, 0, w, bh);
-  b.font = `700 ${fs}px "Space Grotesk", system-ui, sans-serif`;
+  b.fillRect(0, 0, bw, bh);
   b.textAlign = 'center';
+  b.font = `700 ${fs}px "Space Grotesk", system-ui, sans-serif`;
   b.fillStyle = '#ffffff';
-  b.fillText('DEBRIS SURGE 2.0', w / 2, bh - fs * 0.7);
+  b.fillText('DEBRIS SURGE 2.0', bw / 2, fs * 1.25);
+  b.font = `600 ${Math.round(fs * 0.72)}px "JetBrains Mono", monospace`;
+  b.fillStyle = '#67e8f9';
+  b.fillText(ship, bw / 2, fs * 2.25);
 }
 
 // Tras dibujar cada fotograma: copia reducida + rótulos (solo mientras graba, 30 por segundo)
 export function tickClip() {
-  if (!C.rec) return;
+  const j = C.job;
+  if (!j) return;
   const now = performance.now();
+  // el tiempo de la toma solo corre jugando (en pausa el vídeo está detenido)
+  const dt = C.prev ? Math.min(0.1, (now - C.prev) / 1000) : 0;
+  C.prev = now;
+  if (C.G.phase === 'playing' && (j.t += dt) >= j.end) {
+    const again = j.kind === 'boss' && j.won < 0 && C.G.tangle;
+    stop(again && j.n < 3);
+    if (again) start('boss');
+    return;
+  }
   if (now - C.lastT < FRAME) return;
   C.lastT = now;
   const g = C.g;
@@ -154,7 +218,7 @@ export function tickClip() {
   g.font = C.fScore;
   g.fillText(C.scS, fs * 0.6, fs * 1.4);
   const age = (now - C.liveT) / 1000;
-  if (C.live >= 2 && age < 1.1) {
+  if (C.live >= 2 && age < 1.1 && j.won < 0) {
     const big = Math.round(fs * (2.2 + Math.min(C.live, 20) * 0.06) * (age < 0.12 ? 1 + (0.12 - age) * 3 : 1));
     if (big !== C.big) {
       C.big = big;
@@ -167,6 +231,19 @@ export function tickClip() {
     g.strokeStyle = C.live >= 12 ? '#e879f9' : C.live >= 8 ? '#f43f5e' : C.live >= 5 ? '#fb923c' : '#fde68a';
     g.strokeText(C.liveS, w / 2, h * 0.3);
     g.fillText(C.liveS, w / 2, h * 0.3);
+    g.globalAlpha = 1;
+  }
+  // rótulo del remate: aparece medio segundo después de que estalle
+  if (j.won >= 0 && j.t - j.won > 0.5) {
+    const k = Math.min(1, (j.t - j.won - 0.5) * 4);
+    g.globalAlpha = k;
+    g.textAlign = 'center';
+    g.font = `800 ${Math.round(fs * 1.75)}px "Space Grotesk", system-ui, sans-serif`;
+    g.lineWidth = Math.max(3, fs * 0.2);
+    g.strokeStyle = '#0b1020';
+    g.strokeText(C.won, w / 2, h * 0.24, w * 0.92);
+    g.fillStyle = '#fde68a';
+    g.fillText(C.won, w / 2, h * 0.24, w * 0.92);
     g.globalAlpha = 1;
   }
 }
