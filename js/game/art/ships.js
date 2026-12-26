@@ -640,64 +640,122 @@ function reconDraw(g, c0, skin) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
 
-  // · Antenas en la raíz de los brazos de los paneles
-  // izquierda: mástil de comunicaciones con travesaños y baliza
-  rod([-0.84, -0.14, -0.84, -0.74], 0.028);
-  g.beginPath();
-  g.moveTo(-0.91, -0.5);
-  g.lineTo(-0.77, -0.5);
-  g.moveTo(-0.89, -0.62);
-  g.lineTo(-0.79, -0.62);
-  g.strokeStyle = '#a8b5c6';
-  g.lineWidth = 0.02;
-  g.stroke();
-  // derecha: poste corto con mini plato de telemetría y su alimentador
-  rod([0.84, -0.14, 0.84, -0.44], 0.028);
+  // · Antenas sobre los brazos de los paneles, cada una con su zapata y su soporte
   g.lineCap = 'butt';
-  g.save();
-  g.translate(0.86, -0.5);
-  g.rotate(0.45);
-  g.fillStyle = 'rgba(15,23,42,.7)';
-  g.beginPath();
-  g.ellipse(0, 0.012, 0.13, 0.055, 0, 0, Math.PI);
-  g.fill();
-  g.fillStyle = lin(g, -0.12, 0, 0.12, 0, [[0, '#64748b'], [0.5, '#f1f5f9'], [1, '#475569']]);
-  g.beginPath();
-  g.ellipse(0, 0, 0.12, 0.05, 0, 0, Math.PI);
-  g.fill();
-  g.fillStyle = mix('#334155', c.a, 0.35);
-  g.beginPath();
-  g.ellipse(0, 0, 0.12, 0.024, 0, 0, TAU);
-  g.fill();
-  g.strokeStyle = '#e2e8f0';
-  g.lineWidth = 0.012;
-  g.stroke();
-  g.strokeStyle = '#cbd5e1';
-  g.beginPath();
-  g.moveTo(0, 0);
-  g.lineTo(0, -0.09);
-  g.stroke();
-  g.restore();
-  // collares de cobre y zapatas de montaje sobre el armazón
   for (const s of [-1, 1]) {
-    g.fillStyle = '#d97706';
-    g.fillRect(s * 0.84 - 0.026, -0.3, 0.052, 0.024);
-    roundRect(g, s * 0.84 - 0.06, -0.165, 0.12, 0.07, 0.02);
-    g.fillStyle = steel(s * 0.84 - 0.06, 0, s * 0.84 + 0.06, 0);
+    // zapata atornillada a la viga
+    roundRect(g, s * 0.84 - 0.09, -0.17, 0.18, 0.075, 0.02);
+    g.fillStyle = steel(s * 0.84 - 0.09, 0, s * 0.84 + 0.09, 0);
     g.fill();
-    g.strokeStyle = 'rgba(15,23,42,.7)';
-    g.lineWidth = 0.01;
+    g.strokeStyle = 'rgba(15,23,42,.75)';
+    g.lineWidth = 0.012;
+    g.stroke();
+    g.fillStyle = '#1e293b';
+    for (const k of [-0.06, 0.06]) g.fillRect(s * 0.84 + k - 0.01, -0.143, 0.02, 0.02);
+  }
+  // izquierda: antena plana de haz electrónico (hexágono de celdas) sobre una horquilla corta
+  const hex = (x, y, r) => {
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    g.closePath();
+  };
+  rod([-0.9, -0.17, -0.94, -0.33], 0.034);
+  rod([-0.78, -0.17, -0.74, -0.33], 0.034);
+  const HX = -0.84;
+  const HY = -0.47;
+  hex(HX, HY, 0.215); // canto oscuro
+  g.fillStyle = '#0f172a';
+  g.fill();
+  hex(HX, HY, 0.2); // marco metálico
+  g.fillStyle = metalGrad(g, '#cbd5e1', HX - 0.2, HY - 0.2, HX + 0.2, HY + 0.2);
+  g.fill();
+  hex(HX, HY, 0.163); // cara hundida
+  g.fillStyle = '#071425';
+  g.fill();
+  // siete celdas: la del centro, encendida con el color de la nave
+  for (let i = -1; i < 6; i++) {
+    const a = Math.PI / 6 + (i / 6) * TAU;
+    const x = i < 0 ? HX : HX + Math.cos(a) * 0.093;
+    const y = i < 0 ? HY : HY + Math.sin(a) * 0.093;
+    hex(x, y, 0.047);
+    g.fillStyle = i < 0 ? rgba(c.a, 0.95) : lin(g, x - 0.04, y - 0.04, x + 0.04, y + 0.04, [[0, mix('#1e3a5f', c.a, 0.45)], [1, mix('#0b1f3a', c.a, 0.12)]]);
+    g.fill();
+    g.strokeStyle = rgba(c.a, 0.45);
+    g.lineWidth = 0.008;
     g.stroke();
   }
-  // baliza del mástil (la luz que parpadea va encima)
-  g.fillStyle = '#e2e8f0';
+  // filo de luz arriba a la izquierda del marco
+  g.strokeStyle = 'rgba(255,255,255,.75)';
+  g.lineWidth = 0.014;
   g.beginPath();
-  g.arc(-0.84, -0.78, 0.034, 0, TAU);
+  for (let i = 3; i <= 5; i++) g.lineTo(HX + Math.cos((i / 6) * TAU) * 0.192, HY + Math.sin((i / 6) * TAU) * 0.192);
+  g.stroke();
+
+  // derecha: plato de alta ganancia sobre brazo articulado, con trípode y receptor
+  rod([0.84, -0.17, 0.78, -0.27, 0.835, -0.48], 0.05);
+  g.fillStyle = '#e2e8f0'; // articulación
+  g.beginPath();
+  g.arc(0.78, -0.27, 0.036, 0, TAU);
   g.fill();
+  g.fillStyle = '#d97706';
+  g.beginPath();
+  g.arc(0.78, -0.27, 0.018, 0, TAU);
+  g.fill();
+  g.save();
+  g.translate(0.835, -0.52);
+  g.rotate(0.5);
+  g.scale(0.92, 0.92);
+  g.fillStyle = '#0f172a'; // canto y espesor del plato
+  g.beginPath();
+  g.ellipse(0, 0.022, 0.217, 0.163, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = metalGrad(g, '#e2e8f0', -0.2, -0.15, 0.2, 0.15);
+  g.beginPath();
+  g.ellipse(0, 0, 0.205, 0.15, 0, 0, TAU);
+  g.fill();
+  const bowl = g.createRadialGradient(0.03, 0.03, 0.01, 0, 0, 0.19);
+  bowl.addColorStop(0, '#334155');
+  bowl.addColorStop(0.55, '#94a3b8');
+  bowl.addColorStop(1, '#e8eef5');
+  g.fillStyle = bowl;
+  g.beginPath();
+  g.ellipse(0, 0, 0.183, 0.13, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.35)'; // gajos y aro interior
+  g.lineWidth = 0.008;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + 0.2;
+    g.moveTo(Math.cos(a) * 0.05, Math.sin(a) * 0.036);
+    g.lineTo(Math.cos(a) * 0.183, Math.sin(a) * 0.13);
+  }
+  g.moveTo(0.115, 0);
+  g.ellipse(0, 0, 0.115, 0.082, 0, 0, TAU);
+  g.stroke();
+  // trípode y receptor, adelantados hacia arriba
+  g.strokeStyle = '#1e293b';
+  g.lineWidth = 0.018;
+  g.beginPath();
+  for (const [x, y] of [[-0.15, 0.05], [0.15, 0.05], [0, -0.12]]) {
+    g.moveTo(x, y);
+    g.lineTo(0, -0.045);
+  }
+  g.stroke();
+  g.fillStyle = '#f1f5f9';
+  g.beginPath();
+  g.arc(0, -0.045, 0.042, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#0f172a';
+  g.lineWidth = 0.01;
+  g.stroke();
   g.fillStyle = rgba(c.a, 0.95);
   g.beginPath();
-  g.arc(-0.84, -0.78, 0.017, 0, TAU);
+  g.arc(0, -0.045, 0.021, 0, TAU);
   g.fill();
+  g.restore();
 
   // · Horquilla colectora: púas desde los hombros del bus, emisores enfrentados en las puntas
   for (const s of [-1, 1]) {
@@ -3000,8 +3058,8 @@ export const MODELS = {
   recon: {
     ext: [3, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, glint: (skin) => panelPath(skin.style.panels),
     engines: [[0, 1.08, 0.27, 1]],
-    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.84, -0.78, 'a', 0.8, 0, 0.24],
-      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3], [0.9, -0.62, 'a', 1.3, 0.3, 0.14],
+    lights: [[-2.66, 0, '#f43f5e', 1.25, 0, 0.8], [2.66, 0, '#34d399', 1.25, 0.5, 0.8], [-0.84, -0.47, 'a', 0.8, 0, 0.24],
+      [-0.6, -1.12, '#f43f5e', 1.6, 0, 0.3], [0.6, -1.12, '#34d399', 1.6, 0.5, 0.3], [0.855, -0.556, 'a', 1.3, 0.3, 0.14],
       [0.12, -0.69, '#facc15', 0.9, 0.1, 0.07], [0.165, -0.69, '#34d399', 1.4, 0.6, 0.07], [0.21, -0.69, '#f43f5e', 0.7, 0.35, 0.07]],
     core: [0, 0.72, 0.5],
     dmg: [[-1.8, 0.2], [0.35, -0.35], [1.7, -0.25]],
