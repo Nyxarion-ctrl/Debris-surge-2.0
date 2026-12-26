@@ -482,6 +482,9 @@ export function createScreens(cb, G) {
     resetGoals(go);
     renderGoals(go, cb.getSave());
     show('over');
+    // medio segundo sin tocar: quien venía pulsando no reinicia ni sale sin querer
+    o.style.pointerEvents = 'none';
+    setTimeout(() => { o.style.pointerEvents = ''; }, 500);
     register.maybe();
   }
 
@@ -489,6 +492,8 @@ export function createScreens(cb, G) {
     show,
     rankUp: (g) => toast(`${t('rank.up', { name: RANKS[g.rank].n[getLang()] ?? RANKS[g.rank].n.en })} · ${t('rank.scrap', { n: g.n })}`),
     showOver,
+    // partida cerrada sin perder (salir desde la pausa) o recuperada tras cerrarse el juego
+    banked: (r, back) => toast(t(back ? 'run.back' : 'run.saved', { n: r.score.toLocaleString(), s: r.scrap })),
     refresh,
     back() { if (brief.isOpen) return brief.close(); if (current && !['menu', 'over'].includes(current)) actions.back(); },
     tick(rt) {

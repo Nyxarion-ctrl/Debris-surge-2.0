@@ -55,10 +55,11 @@ function reverb(ctx, secs, decay, out, wet) {
 }
 
 // Desbloqueo con el primer gesto: si el grafo ya se preparó durante la carga, solo se
-// reanuda (instantáneo, sin tirón al tocar «Comenzar»).
+// reanuda (instantáneo, sin tirón al tocar «Comenzar»). Cualquier estado que no sea «en
+// marcha»: en iPhone una llamada lo deja en 'interrupted' y el juego se quedaba mudo.
 export function unlock() {
   if (!A.ctx) prepareAudio();
-  if (A.ctx && A.ctx.state === 'suspended' && !document.hidden && !A.adHold) A.ctx.resume();
+  if (A.ctx && A.ctx.state !== 'running' && !document.hidden && !A.adHold) A.ctx.resume();
 }
 
 // Anuncios: todo el audio se detiene mientras dura (lo exigen CrazyGames y Poki)

@@ -78,6 +78,9 @@ export const BALANCE = Object.freeze({
       // s para eliminar las amenazas que queden tras lanzarlo todo. Si se acaban, el jefe
       // ESCAPA: la partida sigue, pero sin premio (ni puntos, ni reparación, ni logro)
       clear: 40,
+      // remate: con `left` amenazas o menos se señala la más cercana y, al agotarse el tiempo,
+      // hay una prórroga de `t` s (una sola vez por jefe)
+      last: { left: 2, t: 12 },
       escapeRest: 4, // respiro (s) tras un jefe que escapa
       // FASE DE RECUPERACIÓN tras cada jefe: `rest` s sin ninguna aparición nueva
       rest: 10,

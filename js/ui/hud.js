@@ -188,6 +188,7 @@ export function createHud(root, G) {
     }
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
+  on('bossLast', (e) => toast(t('toast.bossLast', { n: e.t }), 'warn'));
   on('repaired', () => toast(t('toast.repaired'), 'ok'));
   // Señal del día: al empezar, la transmisión presenta la nave y la anomalía de hoy (4 s)
   on('dailyStart', (sig) => {
@@ -282,7 +283,17 @@ export function createHud(root, G) {
   on('hit', () => G.opt?.flashes !== false && el.flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }));
   on('lang', () => { prev = {}; });
 
+  // cuenta atrás al volver de la pausa (0 = ocultar)
+  const countEl = root.querySelector('[data-hud="count"]');
+  function count(n) {
+    countEl.hidden = !n;
+    if (!n) return;
+    countEl.textContent = n;
+    countEl.animate([{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1, offset: 0.35 }, { opacity: 1, scale: 1 }], { duration: 420, easing: 'ease-out' });
+  }
+
   return {
+    count,
     update,
     reset() {
       prev = {};

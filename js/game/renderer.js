@@ -288,7 +288,8 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     world();
     drawParticles(ctx, G);
     drawPulseWave(ctx, 1 / G.S); // onda del pulso propia de cada nave (pulsewave.js)
-    if (G.tut?.target) drawTutTarget(ctx, G.tut.target, rt);
+    const aim = G.tut?.target ?? (G.phase === 'playing' ? G.bossMark : null); // tutorial · remate del jefe
+    if (aim) drawTutTarget(ctx, aim, rt);
   }
 
   // Coloca un objeto del mundo en (x, y) con giro propio y escala (sin save/restore).

@@ -44,6 +44,7 @@ export const bossOpt = (G, k) => mp(G)[k] ?? BOSS[k];
 
 export function updateWaves(G, dt) {
   const w = G.wave;
+  G.bossMark = null;
   w.t -= dt;
   w.spawnT -= dt;
 
@@ -93,7 +94,17 @@ export function updateWaves(G, dt) {
     // acaba el tiempo, o si nadie está jugando, escapa y no da premio
     const left = threatsLeft(G);
     if (!left && !afk(G)) bossDown(G, !orbitBusy(G));
-    else if (!left || w.t <= 0) bossEscape(G);
+    else if (!left || (w.t <= 0 && (w.last || left > BOSS.last.left || afk(G)))) bossEscape(G);
+    else {
+      // REMATE: queda muy poco. Se señala la amenaza más cercana y, si se acaba el tiempo, hay
+      // una última prórroga (antes el jefe escapaba por una sola pieza rebelde)
+      if (left <= BOSS.last.left) G.bossMark = nearestThreat(G);
+      if (w.t <= 0) {
+        w.last = true;
+        w.t = BOSS.last.t;
+        emit('bossLast', { n: left, t: BOSS.last.t });
+      }
+    }
   } else if (!orbitBusy(G)) {
     onClean(G);
     cleanTime(G);
@@ -289,6 +300,7 @@ function bossEscape(G) {
 function nextWave(G) {
   const w = G.wave;
   w.n++;
+  w.last = false;
   w.drip = 0;
   w.boss = isBossWave(w.n);
   w.theme = waveTheme(w.n, mp(G));
@@ -312,12 +324,24 @@ function ringLeft(G) {
 }
 
 // Amenazas vivas (meteoro, tóxico, casco o núcleo) entrando o en el anillo
+const isThreat = (d) => inRing(d) && (d.type.group === 'meteor' || d.type.group === 'toxic' || d.type.heavy);
 function threatsLeft(G) {
   let n = 0;
-  for (const d of G.debris) {
-    if (inRing(d) && (d.type.group === 'meteor' || d.type.group === 'toxic' || d.type.heavy)) n++;
-  }
+  for (const d of G.debris) if (isThreat(d)) n++;
   return n;
+}
+function nearestThreat(G) {
+  let best = null;
+  let bd = Infinity;
+  for (const d of G.debris) {
+    if (!isThreat(d)) continue;
+    const k = Math.hypot(d.x - G.sat.x, d.y - G.sat.y);
+    if (k < bd) {
+      bd = k;
+      best = d;
+    }
+  }
+  return best;
 }
 
 // Lo que queda por limpiar en la oleada (por aparecer + en el anillo), para el HUD

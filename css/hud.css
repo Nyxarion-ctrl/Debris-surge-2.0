@@ -942,3 +942,11 @@ body[data-hand='left'].is-touch .ctrl-tag { right: auto; left: 0; }
   .hud-toasts { top: calc(66px + var(--sat)); left: calc(12px + var(--sal)); transform: none; justify-items: start; gap: 6px; }
   .toast { max-width: 32vw; padding: 7px 12px; border-radius: 16px; font-size: 11px; line-height: 1.35; letter-spacing: .05em; white-space: normal; }
 }
+
+/* cuenta atrás al volver de la pausa (js/main.js · resume): número al centro, sin tapar el mundo */
+.hud-count {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  font-size: clamp(64px, 18vmin, 128px); font-weight: 700; line-height: 1; color: #fff;
+  text-shadow: 0 2px 14px rgba(3, 5, 14, .85);
+}
+.hud-count[hidden] { display: none; }

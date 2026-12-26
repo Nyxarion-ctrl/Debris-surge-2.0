@@ -36,6 +36,8 @@ import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runU
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { snapGoals } from './ui/goals.js';
 import { runScrap, payRanks, applyShop, trailOf } from './game/economy.js';
+import { RUN_SCRAP } from './config/economy.js';
+import { RUN_XP } from './config/missions.js';
 import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
 import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip } from './game/clip.js';
@@ -107,7 +109,7 @@ const ui = createScreens({
   play: playRun,
   pause,
   resume,
-  restart: () => playRun(G.mode),
+  restart: () => { leaveRun(); playRun(G.mode); },
   trial: trialRun,
   canRewarded,
   // Informe: «Duplicar XP» con un anuncio (la misma XP de la partida otra vez)
@@ -139,7 +141,7 @@ const ui = createScreens({
     store.save();
     if (G.skin?.id === id) wear(getSkin(id));
   },
-  quit: toMenu,
+  quit: () => { const r = leaveRun(); toMenu(); if (r) ui.banked(r); },
   equip,
   getSave: () => save,
   persist: () => store.save(),
@@ -245,6 +247,8 @@ const MUSIC = { normal: 'normal', caos: 'caos', blitz: 'blitz', tutorial: 'norma
 const ownShip = () => G.skin?.id !== save.skin && wear(getSkin(save.skin));
 
 function startRun(mode) {
+  stopCount();
+  dropDraft();
   document.activeElement?.blur?.();
   stopAbility(G);
   clearAll(G);
@@ -300,6 +304,10 @@ function startRun(mode) {
 }
 
 function pause() {
+  if (count) { // interrumpida a media cuenta atrás: vuelve al panel de pausa
+    stopCount();
+    return ui.show('pause');
+  }
   if (G.phase !== 'playing') return;
   G.phase = 'paused';
   gameplay(false);
@@ -309,8 +317,27 @@ function pause() {
   stopEngine();
 }
 
+// Al volver de la pausa, cuenta atrás corta con el mundo quieto y a la vista: da tiempo a
+// ubicar la nave y a poner el dedo (antes se reanudaba de golpe, con un meteoro encima)
+const COUNT_MS = 450;
+let count = 0; // temporizador de la cuenta atrás (0 = no hay)
+function stopCount() {
+  clearInterval(count);
+  count = 0;
+  hud.count(0);
+}
 function resume() {
-  if (G.phase !== 'paused' || G.picking) return; // eligiendo mejora: solo la tarjeta la cierra
+  if (G.phase !== 'paused' || G.picking || count) return; // eligiendo mejora: solo la tarjeta la cierra
+  ui.show(null);
+  let n = 3;
+  hud.count(n);
+  count = setInterval(() => {
+    if (--n > 0) return hud.count(n);
+    stopCount();
+    go();
+  }, COUNT_MS);
+}
+function go() {
   G.phase = 'playing';
   gameplay(true);
   flush();
@@ -332,11 +359,13 @@ function holdForUpgrade(v) {
     stopEngine();
   } else if (G.picking) {
     G.picking = false;
-    resume();
+    go();
   }
 }
 
 function toMenu() {
+  stopCount();
+  dropDraft();
   gameplay(false);
   stopTutorial();
   stopAbility(G);
@@ -357,29 +386,77 @@ function toMenu() {
   playMusic('menu');
 }
 
-function finalize() {
-  const before = openModes(save);
+// Lo que suma una partida a la cuenta, como datos sueltos (sirve también para el borrador)
+const runData = () => ({
+  mode: G.mode, score: G.score, wave: G.wave.n, combo: G.combo.max, expelled: G.stats.expelled,
+  absorbed: G.stats.absorbed, dist: G.stats.dist, key: G.signal?.key ?? '',
+});
+function bankRun(r) {
   const s = save.stats;
   s.games++;
-  s.expelled += G.stats.expelled;
-  s.absorbed += G.stats.absorbed;
-  s.bestCombo = Math.max(s.bestCombo, G.combo.max);
-  s.bestWave = Math.max(s.bestWave, G.wave.n);
-  if (G.mode === 'caos') s.caosWave = Math.max(s.caosWave, G.wave.n);
-  s.distance += G.stats.dist * 100; // 1 u de mundo = 100 km de órbita
-  let record = G.score > (save.best[G.mode] ?? 0);
-  if (record) save.best[G.mode] = G.score;
+  s.expelled += r.expelled;
+  s.absorbed += r.absorbed;
+  s.bestCombo = Math.max(s.bestCombo, r.combo);
+  s.bestWave = Math.max(s.bestWave, r.wave);
+  if (r.mode === 'caos') s.caosWave = Math.max(s.caosWave, r.wave);
+  s.distance += r.dist * 100; // 1 u de mundo = 100 km de órbita
+  let record = r.score > (save.best[r.mode] ?? 0);
+  if (record) save.best[r.mode] = r.score;
   // Señal del día: cuenta el MEJOR de hoy (intentos ilimitados); al cambiar de día empieza de 0
-  let best = save.best[G.mode];
-  if (G.mode === 'daily' && G.signal) {
+  let best = save.best[r.mode];
+  if (r.mode === 'daily' && r.key) {
     const d = save.daily;
-    if (d.key !== G.signal.key) Object.assign(d, { key: G.signal.key, best: 0, tries: 0 });
+    if (d.key !== r.key) Object.assign(d, { key: r.key, best: 0, tries: 0 });
     d.tries++;
-    record = G.score > d.best;
-    if (record) d.best = G.score;
+    record = r.score > d.best;
+    if (record) d.best = r.score;
     best = d.best;
   }
-  noteRun(save, G.mode, G.score, G.wave.n, G.combo.max); // marcas para desbloquear unidades
+  noteRun(save, r.mode, r.score, r.wave, r.combo); // marcas para desbloquear unidades
+  return { best, record };
+}
+
+// ─── Partidas que no terminan perdiendo ───
+// Salir o reiniciar desde la pausa cierra la partida como cualquier otra: cuentan el récord,
+// la chatarra, la XP, los logros y las misiones. Las de menos de RUN_SCRAP.minT s, o sin
+// jugar, no cuentan.
+const counts = () => (G.phase === 'playing' || G.phase === 'paused' || G.phase === 'revive') && !G.modeCfg?.tutorial && G.acted && G.t >= RUN_SCRAP.minT;
+function leaveRun() {
+  if (!counts()) return null;
+  const r = closeRun();
+  G.phase = 'over';
+  return r;
+}
+
+// BORRADOR. En el celular el sistema puede cerrar el juego mientras está en segundo plano (una
+// llamada, otra app). Al ocultarse se apunta la partida en curso y, si el juego se cerró, la
+// próxima vez se cobra. Si el jugador vuelve y sigue, el borrador se borra al terminar.
+const DRAFT = 'ds2:run';
+function dropDraft() {
+  try { localStorage.removeItem(DRAFT); } catch { /* sin almacenamiento */ }
+}
+function saveDraft() {
+  if (!counts()) return;
+  const xp = Math.min(RUN_XP.max, RUN_XP.base + Math.floor(G.score / RUN_XP.per));
+  try { localStorage.setItem(DRAFT, JSON.stringify({ ...runData(), scrap: runScrap(G, save), xp })); } catch { /* cuota llena o modo privado */ }
+}
+function claimDraft() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(DRAFT)); } catch { /* dañado: se descarta */ }
+  dropDraft();
+  if (!r || !(r.mode in save.best) || !['score', 'wave', 'combo', 'expelled', 'absorbed', 'dist', 'scrap', 'xp'].every((k) => Number.isFinite(r[k]))) return null;
+  bankRun(r);
+  save.scrap += r.scrap;
+  save.mis.xp += r.xp;
+  save.tutorial = true;
+  refreshUnlocks(save);
+  store.save();
+  return r;
+}
+
+function finalize() {
+  const before = openModes(save);
+  const { best, record } = bankRun(runData());
   const fresh = refreshUnlocks(save); // desbloqueos persistentes (sin duplicados)
   store.save();
   return {
@@ -405,8 +482,8 @@ on('rankUp', () => {
   ui.rankUp(g);
 });
 
-on('gameover', () => {
-  gameplay(false);
+// Cierra las cuentas de la partida (récord, logros, XP, chatarra) y devuelve su informe
+function closeRun() {
   if (!save.tutorial) store.set('tutorial', true); // ya jugó: la próxima vez, al menú
   played = true;
   stopAbility(G);
@@ -426,6 +503,13 @@ on('gameover', () => {
     syncUnits(); // logros de «unidades desbloqueadas»
     store.save();
   }
+  dropDraft();
+  return result;
+}
+
+on('gameover', () => {
+  gameplay(false);
+  const result = closeRun();
   if (result.record || result.unlocked.length) happy();
   // Si la nave se destruye, el informe final espera a que termine su secuencia
   setTimeout(() => {
@@ -442,12 +526,25 @@ on('input:pause', () => {
   else ui.back();
 });
 
-document.addEventListener('visibilitychange', () => document.hidden && pause());
+// INTERRUPCIONES: pestaña o app oculta, otra ventana delante (también la cortina de avisos del
+// celular) o teléfono girado a media partida → pausa. Al ocultarse, además, borrador.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  saveDraft();
+  pause();
+});
+addEventListener('pagehide', saveDraft);
+addEventListener('blur', pause);
+let tall = innerHeight > innerWidth;
 document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   press(b.dataset.press);
 }));
 addEventListener('resize', () => {
+  if (tall !== innerHeight > innerWidth) {
+    tall = !tall;
+    if (isTouch) pause();
+  }
   renderer.resize();
   redraw = true; // el lienzo se vacía al cambiar de tamaño: hay que repintarlo aunque esté cubierto
 });
@@ -597,6 +694,7 @@ async function start() {
   await step(0.92, 's5');
   initAchievements(G, save, () => store.save());
   initMissions(G, save, () => store.save());
+  const saved = claimDraft(); // partida que el sistema cerró a medias: se cobra ahora
   if (payRanks(save)) store.save(); // quien ya tenía rango recibe sus premios una vez
   setTrailTint(trailOf(save));
   initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -629,8 +727,12 @@ async function start() {
   ui.show(save.tutorial || firstVisit ? 'menu' : 'howto');
   loop.start();
   // Bienvenida: el toque/tecla desbloquea el audio y arranca la música del menú
-  const go = () => (firstVisit ? playRun('normal') : playMusic('menu'));
-  if (boot) boot.ready(go, { prep: firstVisit }); // jugador nuevo: barra de preparación antes de lanzar
-  else go();
+  const enter = () => {
+    if (firstVisit) return playRun('normal');
+    playMusic('menu');
+    if (saved) ui.banked(saved, true);
+  };
+  if (boot) boot.ready(enter, { prep: firstVisit }); // jugador nuevo: barra de preparación antes de lanzar
+  else enter();
 }
 start();

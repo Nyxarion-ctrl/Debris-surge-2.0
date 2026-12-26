@@ -537,6 +537,8 @@ body[data-mode='caos'] .record b { color: var(--danger); }
 /* ---------- Game over ---------- */
 .over { justify-items: center; text-align: center; margin: auto 0; }
 .over > .btn, .over__side > .btn { width: 100%; }
+/* «Reintentar» siempre a la vista: en pantallas cortas se queda pegado abajo al desplazar */
+.over [data-action="restart"] { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; }
 /* contenedores de las dos columnas en horizontal; en vertical no existen (display: contents) */
 .over__info, .over__side { display: contents; }
 .over__title {
@@ -1877,3 +1879,11 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
   .day__head, .day__shop { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .day, .day__card, .ws__up, .ws__tr { animation-duration: .01s !important; } }
+/* Celulares estrechos: los hitos de combo no caben de cinco en fila y ensanchaban todo el
+   manual (se cortaba por la derecha); los logros, igual con su ancho mínimo de 300 px */
+.ht-sec, .ht-combo { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 420px) { .ht-ms { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; } }
+.ach-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+@media (max-width: 420px) { .day-strip small { white-space: normal; line-height: 1.25; } }
+.ach__body { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 420px) { .ach__name { white-space: normal; line-height: 1.2; } }

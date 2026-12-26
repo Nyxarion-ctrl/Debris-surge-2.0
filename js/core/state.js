@@ -152,5 +152,6 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.firstRun = false; // primera partida de la vida del jugador (main.startRun)
   G.earlyUp = false; // primeras 5 partidas: mejoras desde la oleada 2 (main.startRun)
   G.graceUsed = false;
+  G.bossMark = null; // amenaza señalada en el remate del jefe (waves.js)
   G.chains.clear();
 }
