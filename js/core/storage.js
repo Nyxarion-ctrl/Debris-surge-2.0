@@ -20,6 +20,9 @@ const DEFAULTS = {
   unlocked: [], // unidades del hangar ganadas (persistente)
   owned: [], // compras y ediciones: 'founder' (Pack Fundador)
   fins: [], // acabados elegidos: 'unidad:acabado'
+  finsOwn: [], // acabados comprados en el taller: 'unidad:acabado'
+  pulses: [], // colores de pulso comprados y el elegido
+  pulse: '',
   seen: [], // novedades ya presentadas (avisos de una sola vez: game/coach.js)
   modesAll: false, // todos los modos abiertos (jugadores de antes de los modos progresivos)
   modesV1: false, // migración de modos progresivos ya aplicada
@@ -33,10 +36,10 @@ const DEFAULTS = {
   mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
   // perfil: indicativo, fecha de alta, título mostrado (índice de rango; -1 = el actual) y
   // racha de días seguidos abriendo el juego (como la racha diaria de la V1)
-  pilot: { name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0, gift: '' }, // gift: último día con premio de racha recogido
+  pilot: { name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0, gift: '', grace: '' }, // gift: último día con premio de racha recogido · grace: último día perdonado
   // chatarra (game/economy.js): saldo, niveles del taller, estelas propias y elegida, y rangos ya premiados
   scrap: 0,
-  shop: { field: 0, regen: 0, armor: 0, surge: 0, scrap: 0 },
+  shop: { field: 0, regen: 0, armor: 0, surge: 0, scrap: 0, cut: 0 },
   mods: { recon: 0, nova: 0, phantom: 0, aurora: 0, chrono: 0, warden: 0, volt: 0, quantum: 0, titan: 0, seraph: 0 }, // nivel del módulo de cada nave
   flown: { recon: 0, nova: 0, phantom: 0, aurora: 0, chrono: 0, warden: 0, volt: 0, quantum: 0, titan: 0, seraph: 0 }, // partidas voladas con cada una
   trails: [],

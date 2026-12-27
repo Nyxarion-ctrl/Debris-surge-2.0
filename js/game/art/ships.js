@@ -2,7 +2,7 @@
 // Unidad: 1 = radio de colisión de la nave (igual para todas: el juego es justo), pero cada
 // modelo tiene su propia silueta, proporciones, motores, luces y puntos de daño.
 // Las partes animadas (llamas, luces, auras, rotores…) se dibujan en js/game/ship.js.
-import { rgba, mix } from '../color.js';
+import { rgba, mix, tintCanvas } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
 
@@ -2936,6 +2936,7 @@ function wingSprite(c, i, L, u, torn) {
   const g = cv.getContext('2d');
   g.setTransform(u, 0, 0, u, -WX0 * u + 1, -WY0 * u + 1);
   wingBody(g, c, L, torn);
+  tintCanvas(cv, c.tint);
   if (WING.size > 48) WING.clear();
   WING.set(key, cv);
   return cv;

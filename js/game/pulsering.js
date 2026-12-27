@@ -14,6 +14,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { mod } from './modifiers.js';
 import { TAU } from './physics.js';
 import { rgba } from './color.js';
+import { pulseColor } from './pulsewave.js';
 
 const TOP = -Math.PI / 2; // la carga arranca arriba y gira como un reloj
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -31,7 +32,7 @@ export function drawPulseRing(ctx, G, rt, cx, cy, r, lw) {
   if (fade <= 0.012) return;
 
   const ready = s.energy >= B.pulse.cost * mod(G, 'cost');
-  const col = ready ? G.skin.colors.b : '#64748b';
+  const col = ready ? pulseColor(G.skin) : '#64748b';
   // Cuando no te alcanza para disparar se marca más: es cuando hace falta mirarlo
   const aMain = fade * (ready ? 0.85 : 1);
   const end = TOP + e * TAU;

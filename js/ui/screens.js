@@ -67,14 +67,15 @@ export function createScreens(cb, G) {
   pilotChip();
   const persist = () => cb.persist();
   const coin = () => emit('ui');
-  const workshop = createWorkshop(screens.workshop, { getSave: cb.getSave, persist, setTrail: cb.setTrail, sound: coin });
+  const workshop = createWorkshop(screens.workshop, { getSave: cb.getSave, persist, setTrail: cb.setTrail, setPulse: cb.setPulse, setFinish: cb.setFinish, trial: cb.trial, sound: coin });
   const brief = createDayBrief({
-    getSave: cb.getSave, persist, sound: coin,
+    getSave: cb.getSave, persist, sound: coin, setTrail: cb.setTrail,
     go: (name) => actions.open({ dataset: { target: name } }),
     play: (m) => { setMode(m); cb.play(m); },
   });
   let wipeArmed = 0;
   let current = null;
+  let look = ''; // nave que se miraba en el hangar al ir al taller
   // Pila de navegación: cada «abrir» apila la pantalla actual y «volver» la desapila.
   // Con una sola variable, Ajustes → Manual → volver → volver se quedaba atrapado en Ajustes.
   const stack = [];
@@ -190,7 +191,10 @@ export function createScreens(cb, G) {
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
     if (name === 'profile') profile.open();
-    if (name === 'workshop') workshop.open();
+    if (name === 'workshop') {
+      workshop.open(look);
+      look = '';
+    }
     if (name !== 'menu' && brief.isOpen) brief.close();
     if (name === 'settings') screens.settings.scrollTop = 0;
     if (name === 'menu') {
@@ -266,6 +270,7 @@ export function createScreens(cb, G) {
     },
     open: (b) => {
       if (current && current !== b.dataset.target) stack.push(current);
+      look = b.dataset.look ?? '';
       show(b.dataset.target);
     },
     back: () => {

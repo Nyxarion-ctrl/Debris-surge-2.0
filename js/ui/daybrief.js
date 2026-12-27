@@ -3,8 +3,7 @@
 // Se abre sola una vez al día, desde la 1.ª partida jugada, mientras haya premio por recoger.
 // Solo HTML y CSS.
 import { t, getLang } from '../core/i18n.js';
-import { GIFT } from '../config/economy.js';
-import { giftReady, giftDay, claimGift, canSpend } from '../game/economy.js';
+import { giftReady, giftDay, giftsOf, claimGift, canSpend, extra, dayKey, graceReady, hasStreakTrail, streakTrail } from '../game/economy.js';
 import { missionList } from '../game/missions.js';
 import { dailySignal } from '../game/daily.js';
 import { getSkin } from '../config/skins.js';
@@ -15,12 +14,14 @@ import { scrapTag } from './workshop.js';
 
 const num = (n) => Math.round(n).toLocaleString();
 
-export function createDayBrief({ getSave, persist, go, play, sound }) {
+export function createDayBrief({ getSave, persist, go, play, sound, setTrail }) {
   const strip = document.querySelector('[data-day-strip]');
   const tut = document.querySelector('[data-menu-tut]');
   const el = document.querySelector('[data-day]');
   let auto = false; // ya se abrió sola en esta visita
   let back = null; // foco anterior
+  let shown = ''; // día de la tarjeta abierta
+  let won = ''; // estela recién ganada
 
   function renderStrip() {
     const save = getSave();
@@ -43,6 +44,10 @@ export function createDayBrief({ getSave, persist, go, play, sound }) {
     const { daily } = missionList();
     const ready = giftReady(save);
     const today = giftDay(save);
+    const gifts = giftsOf(save).map((g) => extra(save, g)); // con «Bodega ampliada»
+    const star = !hasStreakTrail(save); // la primera semana completa regala una estela
+    const name = t(`trail.${streakTrail.id}`);
+    shown = dayKey();
     const sig = dailySignal();
     const sigOpen = modeOpen('daily', save);
     const best = save.daily.key === sig.key ? save.daily.best : 0;
@@ -51,12 +56,13 @@ export function createDayBrief({ getSave, persist, go, play, sound }) {
       <header class="day__head"><div><span class="label mono">O.R.B.I.T. · ${t('day.kicker')}</span><h2 id="day-title">${t('day.title')}</h2></div>
         ${scrapTag(save.scrap, 'scrap--big')}<button class="icon-btn" data-day-close aria-label="${t('common.back')}"><svg viewBox="0 0 24 24" class="i day__x"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>
       <section class="day__sec">
-        <p class="day__h"><b>${t('day.streak', { n: save.pilot.streak || 1 })}</b><small>${t(ready ? 'day.streakD' : 'day.tomorrow', { n: GIFT[(today + 1) % GIFT.length] })}</small></p>
-        <ol class="day__week">${GIFT.map((g, i) => {
+        <p class="day__h"><b>${t('day.streak', { n: save.pilot.streak || 1 })}</b><small>${ready ? (star ? t('day.star', { name }) : t('day.streakD')) : t('day.tomorrow', { n: today === 6 ? extra(save, giftsOf({ pilot: { streak: 8 } })[0]) : gifts[today + 1] })}</small></p>
+        <ol class="day__week">${gifts.map((g, i) => {
     const st = i < today || (i === today && !ready) ? 'got' : i === today ? 'now' : '';
-    return `<li class="${st}"><i>${st === 'got' ? '<svg class="i"><use href="#i-check"/></svg>' : i + 1}</i><small class="mono">${g}</small></li>`;
+    return `<li class="${st}${i === 6 && (star || won) ? ' is-star' : ''}" ${i === 6 ? `style="--ta:${streakTrail.a};--tb:${streakTrail.b}"` : ''}><i>${st === 'got' ? '<svg class="i"><use href="#i-check"/></svg>' : i + 1}</i><small class="mono">${g}</small></li>`;
   }).join('')}</ol>
-        ${ready ? `<button class="btn btn--primary day__claim" data-day-claim>${t('day.claim')} ${scrapTag(GIFT[today])}</button>` : ''}
+        ${ready ? `<button class="btn btn--primary day__claim" data-day-claim>${t('day.claim')} ${scrapTag(gifts[today])}</button>` : ''}
+        ${won ? `<p class="day__won"><b>${t('day.won', { name })}</b><button class="btn btn--ghost" data-day-trail>${t('ws.use')}</button></p>` : `<p class="day__grace mono">${t(save.pilot.grace === shown ? 'day.graceNow' : graceReady(save) ? 'day.graceOk' : 'day.graceUsed')}</p>`}
       </section>
       <section class="day__sec">
         <p class="day__h"><b>${t('mis.daily')}</b><button class="day__link mono" data-day-go="missions">${t('day.see')}</button></p>
@@ -82,6 +88,7 @@ export function createDayBrief({ getSave, persist, go, play, sound }) {
   }
   function close() {
     el.hidden = true;
+    won = '';
     el.innerHTML = '';
     renderStrip();
     back?.focus?.({ preventScroll: true });
@@ -94,12 +101,21 @@ export function createDayBrief({ getSave, persist, go, play, sound }) {
     if (!b) return;
     if (b.dataset.dayClose !== undefined) close();
     else if (b.dataset.dayClaim !== undefined) {
-      if (!claimGift(getSave())) return;
+      const r = claimGift(getSave(), shown);
+      if (!r) return;
+      won = r.trail;
+      if (shown !== dayKey()) touchStreak(getSave()); // pasó la medianoche: el de hoy sigue por recoger
       persist();
       sound?.();
       render();
       el.querySelector('.day__card').classList.add('is-claimed');
-      el.querySelector('[data-day-close]').focus({ preventScroll: true });
+      el.querySelector('[data-day-trail], [data-day-claim], [data-day-close]').focus({ preventScroll: true });
+    } else if (b.dataset.dayTrail !== undefined) {
+      setTrail(won);
+      persist();
+      sound?.();
+      b.disabled = true;
+      b.textContent = t('ws.on');
     } else if (b.dataset.dayGo) {
       close();
       go(b.dataset.dayGo);

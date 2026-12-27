@@ -1812,6 +1812,12 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 .day__week .got .i { width: 14px; height: 14px; }
 .day__week .now i { color: #1c1304; border-color: #fcd34d; background: #fcd34d; }
 .day__week .now small { color: #fcd34d; }
+.day__week .is-star i { position: relative; border-color: transparent; background: linear-gradient(#0b1024, #0b1024) padding-box, linear-gradient(135deg, var(--ta), var(--tb)) border-box; }
+.day__week .is-star i::after { content: '★'; position: absolute; top: -7px; right: -5px; font-size: 12px; color: var(--ta); }
+.day__week .is-star.now i { color: #1c1304; background: linear-gradient(135deg, var(--ta), var(--tb)); }
+.day__grace { margin: 0; font-size: 10px; line-height: 1.4; color: var(--ink-3); }
+.day__won { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: 13px; color: #fef08a; }
+.day__won .btn { flex: none; min-height: 36px; padding: 6px 14px; }
 .day__claim { width: 100%; justify-content: center; }
 .day__claim .scrap { color: inherit; }
 .day__card.is-claimed .scrap--big { animation: ws-hit .5s var(--ease); }
@@ -1867,6 +1873,15 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 .ws__rank { font-size: 10.5px; color: var(--ink-2); text-align: center; }
 .ws__rank .i { width: 12px; height: 12px; flex: none; }
 .ws__swatch { width: 100%; height: 26px; border-radius: 99px; background: linear-gradient(90deg, transparent, var(--ta) 55%, var(--tb) 92%, #fff); }
+.ws__tr canvas { width: 84px; height: 84px; }
+.ws__pulse { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ta); box-shadow: 0 0 14px -2px var(--ta), inset 0 0 12px -4px var(--ta); position: relative; }
+.ws__pulse::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid var(--ta); opacity: .5; }
+.ws__tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 14px; padding: 4px; border-radius: 13px; border: 1px solid var(--line); background: rgba(2, 6, 23, .5); }
+.ws__tabs button { min-height: 40px; padding: 6px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-size: 11.5px; line-height: 1.2; cursor: pointer; }
+.ws__tabs [aria-pressed='true'] { color: #fff; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ws__ships { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 12px; }
+.ws__ships button { min-height: 36px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface, rgba(15, 23, 42, .5)); color: var(--ink-2); font-size: 11px; cursor: pointer; }
+.ws__ships .is-on { color: #fff; border-color: var(--c); }
 .ws__up.is-hit, .ws__tr.is-hit { animation: ws-hit .45s var(--ease); }
 @keyframes ws-hit { 30% { transform: scale(1.025); } }
 

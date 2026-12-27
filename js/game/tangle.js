@@ -106,7 +106,7 @@ export function strike(g, x, y, k = 1, chain = 0) {
 // Suma daño; cada unidad entera arranca un trozo (o agrieta el núcleo si ya está destapado)
 function wound(w, x, y, chain) {
   const K = G.tangle;
-  K.sum += w * (K.wake > 0 ? T.shell : 1);
+  K.sum += w * mod(G, 'cut') * (K.wake > 0 ? T.shell : 1); // cut: «Cortacables» (taller)
   const n = Math.floor(K.sum);
   if (n < 1) return;
   K.sum -= n;
@@ -524,7 +524,11 @@ export function tickTangle(g, dt, feed) {
       d.vx += nx * vn * 1.5;
       d.vy += ny * vn * 1.5;
       d.torn = g.t;
-      tear(n, d.x, d.y, d.chain);
+      // «Cortacables»: la fracción de más se acumula hasta valer un trozo
+      K.sum += n * (mod(g, 'cut') - 1);
+      const more = Math.floor(K.sum);
+      K.sum -= more;
+      tear(n + more, d.x, d.y, d.chain);
       if (K.done) return '';
     } else if (d.type.cat && d.pushT <= 0 && K.items.length > T.core && (K.wake > 0 ? K.room-- > 0 : K.stickT <= 0) && K.items.length < K.n0) {
       // suelta y lenta: se le pega
@@ -715,7 +719,7 @@ function abilityTick(g, dt) {
 function hurt(g, n) {
   const how = tangleShip(g.skin).how;
   burst(g.tangle.x, g.tangle.y, g.skin.colors.a, 5, 0.3, 0.009, 0.4);
-  g.tangle.sum += n * (g.tangle.wake > 0 ? T.shell : 1);
+  g.tangle.sum += n * mod(g, 'cut') * (g.tangle.wake > 0 ? T.shell : 1);
   const k = Math.floor(g.tangle.sum);
   if (k < 1) return;
   g.tangle.sum -= k;

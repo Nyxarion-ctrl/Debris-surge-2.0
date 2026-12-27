@@ -18,3 +18,26 @@ export function mix(h1, h2, k) {
   const ch = (s) => Math.round(((a >> s) & 255) + ((((b >> s) & 255) - ((a >> s) & 255)) * k));
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
 }
+
+// ACABADO DEL CASCO: tiñe una imagen ya horneada conservando sus luces, sombras y detalles.
+// t: { c: color, k: cuánto, op: 'multiply' (oscurece) o 'screen' (aclara), s: color, a: cuánto }.
+// Se hace una vez, al hornear: por fotograma no cuesta nada.
+export function tintCanvas(cv, t) {
+  if (!t) return cv;
+  const src = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height });
+  src.getContext('2d').drawImage(cv, 0, 0);
+  const g = cv.getContext('2d');
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [op, col, a] of [['color', t.c, t.k], [t.op, t.s, t.a]]) {
+    g.globalCompositeOperation = op;
+    g.globalAlpha = a;
+    g.fillStyle = col;
+    g.fillRect(0, 0, cv.width, cv.height);
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(src, 0, 0);
+  g.restore();
+  return cv;
+}

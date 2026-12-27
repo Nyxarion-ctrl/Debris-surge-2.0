@@ -36,7 +36,7 @@ import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
 import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, runHitless, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { snapGoals } from './ui/goals.js';
-import { runScrap, payRanks, applyShop, trailOf, modLevel } from './game/economy.js';
+import { runScrap, payRanks, applyShop, trailOf, pulseOf, trialCost, modLevel } from './game/economy.js';
 import { RUN_SCRAP } from './config/economy.js';
 import { RUN_XP } from './config/missions.js';
 import { MOD_RUNS } from './config/modules.js';
@@ -52,7 +52,7 @@ import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
 import { initPowerFx } from './game/pufx.js';
-import { initPulseWave, updatePulseWave, clearPulseWave } from './game/pulsewave.js';
+import { initPulseWave, updatePulseWave, clearPulseWave, setPulseTint } from './game/pulsewave.js';
 import { drainPlanets, planetReady } from './game/space/planets.js';
 import { initAbsorb } from './game/absorb.js';
 import { initTangle, clearTangle } from './game/tangle.js';
@@ -93,8 +93,18 @@ async function playRun(mode, invited = false) {
 }
 // Prueba de una unidad bloqueada: el jugador elige ver un anuncio y la vuela UNA partida
 let trialId = null;
-async function trialRun(id) {
-  const free = !save.seen.includes(`try:${id}`); // la primera prueba de cada unidad es gratis
+// (o con chatarra: pay)
+async function trialRun(id, pay = false) {
+  const cost = trialCost(save, id); // la primera prueba de cada unidad es gratis
+  const free = !cost;
+  if (pay && !free) {
+    if (busy || save.scrap < cost) return false;
+    save.scrap -= cost;
+    store.save();
+    trialId = id;
+    startRun('normal');
+    return true;
+  }
   if (busy || (!free && !canRewarded())) return false;
   busy = true;
   let ok = free;
@@ -153,6 +163,10 @@ const ui = createScreens({
   setTrail: (id) => {
     save.trail = id;
     setTrailTint(trailOf(save));
+  },
+  setPulse: (id) => {
+    save.pulse = id;
+    setPulseTint(pulseOf(save));
   },
   setLang: (l) => { setLang(l); store.set('lang', l); },
   toggleSound: () => { store.set('sound', !save.sound); setSound(save.sound); },
@@ -724,6 +738,7 @@ async function start() {
   const saved = claimDraft(); // partida que el sistema cerró a medias: se cobra ahora
   if (payRanks(save)) store.save(); // quien ya tenía rango recibe sus premios una vez
   setTrailTint(trailOf(save));
+  setPulseTint(pulseOf(save));
   initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
   initTutorial(G, {
     done: (ok) => { store.set('tutorial', true); if (ok) store.set('tutorialDone', true); },

@@ -9,7 +9,7 @@
 // enlaces externos los botones se ocultan.
 /* global TextDecoder, URLSearchParams, File */
 import { SHARE } from '../config/share.js';
-import { SKINS, RARITY } from '../config/skins.js';
+import { SKINS, RARITY, dressed } from '../config/skins.js';
 import { rankOf } from '../config/missions.js';
 import { t, getLang } from '../core/i18n.js';
 import { drawSatellite } from '../game/ship.js';
@@ -247,7 +247,7 @@ export async function runCard(r, save) {
   cv.width = W;
   cv.height = H;
   const g = cv.getContext('2d');
-  const skin = SKINS.find((k) => k.id === r.skin) ?? SKINS[0];
+  const skin = dressed(SKINS.find((k) => k.id === r.skin) ?? SKINS[0], save);
   const L = getLang();
   background(g, skin.colors, r.score + r.wave * 977);
   ship(g, skin, 270, 262, 180, 0.3);
@@ -331,7 +331,7 @@ export async function inviteCard(save, skinId) {
   cv.width = W;
   cv.height = H;
   const g = cv.getContext('2d');
-  const skin = SKINS.find((k) => k.id === skinId) ?? SKINS[0];
+  const skin = dressed(SKINS.find((k) => k.id === skinId) ?? SKINS[0], save);
   background(g, skin.colors, 2189);
   ship(g, skin, 300, 315, 230);
   const X = 600;

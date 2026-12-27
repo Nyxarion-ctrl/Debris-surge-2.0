@@ -2,9 +2,8 @@
 // recompensa que se reclama, cambio de una misión diaria y bonos por completarlas todas.
 import { t, getLang } from '../core/i18n.js';
 import { achIcon } from './achIcons.js';
-import { missionList, claim, reroll, canReroll, pilot, resetsIn, bonusGot } from '../game/missions.js';
+import { missionList, claim, reroll, canReroll, pilot, resetsIn, bonusGot, bonusScrap } from '../game/missions.js';
 import { XP, RANKS } from '../config/missions.js';
-import { MISSION_SCRAP } from '../config/economy.js';
 import { pilotHead, pilotStats } from './profile.js';
 
 const TIER_COL = ['#34d399', '#38bdf8', '#f472b6', '#fbbf24'];
@@ -119,7 +118,7 @@ export function createMissions(root, getSave) {
           <span class="mis-timer mono"><svg class="i"><use href="#i-clock"/></svg><span data-mis-t="day">${fmtT(R.day)}</span></span>
         </header>
         <ul class="mis-grid">${daily.map(card).join('')}</ul>
-        ${bonus(daily, 'db', XP.dailyBonus, claimedD, MISSION_SCRAP.dailyBonus)}
+        ${bonus(daily, 'db', XP.dailyBonus, claimedD, bonusScrap('db'))}
         <p class="mis-hint">${t(canReroll() ? 'mis.rerollHint' : 'mis.rerollUsed')}</p>
       </section>
       <section class="mis-sec">
@@ -128,7 +127,7 @@ export function createMissions(root, getSave) {
           <span class="mis-timer mono"><svg class="i"><use href="#i-clock"/></svg><span data-mis-t="week">${fmtT(R.week)}</span></span>
         </header>
         <ul class="mis-grid">${weekly.map(card).join('')}</ul>
-        ${bonus(weekly, 'wb', XP.weeklyBonus, claimedW, MISSION_SCRAP.weeklyBonus)}
+        ${bonus(weekly, 'wb', XP.weeklyBonus, claimedW, bonusScrap('wb'))}
       </section>`;
     const P = pilot();
     chip.textContent = `${num(P.xp)} XP`;

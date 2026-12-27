@@ -14,6 +14,7 @@ import { proxOf, strike } from './tangle.js';
 import { tangleShip } from '../config/tangleShips.js';
 import { fieldShape, fieldMaxK, noseOf } from './field.js';
 import { ramHeavy, hitHulk } from './heavyhit.js';
+import { pulseColor } from './pulsewave.js';
 
 const S = B.sat;
 const F = B.field;
@@ -354,7 +355,7 @@ export function firePulse(G, opts = {}) {
     // un pulso bien cargado y cercano es un golpe para el casco (cuenta 1, como una embestida)
     if (d.type.id === 'hulk' && dv >= PULSE.hulkHit) hitHulk(G, d, d.x - (dx / dist) * d.r, d.y - (dy / dist) * d.r, Math.atan2(-dy, -dx), dx / dist, dy / dist, dv);
   }
-  emit('pulse', { x: s.x, y: s.y, r: R, hits, gifts, color: G.skin.colors.b, charge: kc }); // colors.b: el del indicador de carga
+  emit('pulse', { x: s.x, y: s.y, r: R, hits, gifts, color: pulseColor(G.skin), charge: kc }); // el del indicador de carga
   if (!opts.free) cargoRelease(); // cada unidad usa su carga a su manera
 }
 

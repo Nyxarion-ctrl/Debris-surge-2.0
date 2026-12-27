@@ -6,7 +6,7 @@
 // luces, núcleo, destello de paneles, partes móviles propias (rotores, cristales, manecillas,
 // drones en sus bahías), animación de reposo y los DAÑOS acumulados por vida perdida.
 import { glowDot } from './sprites.js';
-import { rgba } from './color.js';
+import { rgba, tintCanvas } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
 import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK, RECON_ANT, reconDish, reconSweep } from './art/ships.js';
@@ -47,6 +47,7 @@ function staticSprite(skin, ppu, full = false) {
   g.scale(bucket, bucket);
   if (full) M.under?.(g, skin.colors, null);
   M.draw(g, skin.colors, skin, full); // full: también las piezas que se mueven en vivo
+  tintCanvas(spr, skin.colors.tint); // acabado del casco (config/skins.js · FINISHES)
   if (cache.size > 60) cache.clear();
   cache.set(key, spr);
   return spr;
@@ -1313,13 +1314,14 @@ function gloryRays(c) {
 const BARREL_BOX = [-0.04, -0.52, 0.08, 0.42]; // caja del tubo en unidades del cañón
 const CHEST_BOX = [-0.16, -0.17, 0.32, 0.34]; // caja del cofre
 const REST_BOX = [-0.18, -0.53, 0.36, 0.72]; // torreta completa en reposo
+let hull = null; // tinte del acabado de la nave que se está dibujando
 const titanCache = new Map();
 function titanPart(name, ppu, box, paint) {
   // resolución en escalones de ~19 %, siempre igual o mayor que la de pantalla (nítido)
   // 1,3x por encima de la resolución de pantalla: los bordes quedan tan nítidos como al
   // dibujarlos a mano, aunque el tamaño en pantalla no caiga justo en la rejilla del sprite
   const P = Math.max(8, 2 ** (Math.ceil(Math.log2(Math.max(1, ppu) * 1.3) * 4) / 4));
-  const key = `${name}:${P}`;
+  const key = `${name}:${P}${hull?.c ?? ''}`;
   let spr = titanCache.get(key);
   if (spr) return spr;
   const [x0, y0, w, h] = box;
@@ -1328,6 +1330,7 @@ function titanPart(name, ppu, box, paint) {
   g.scale(spr.width / w, spr.height / h);
   g.translate(-x0, -y0);
   paint(g);
+  tintCanvas(spr, hull);
   if (titanCache.size > 16) titanCache.clear();
   titanCache.set(key, spr);
   return spr;
@@ -1452,6 +1455,7 @@ function droneSprite(c, ppu) {
   g.scale(spr.width / w, spr.height / h);
   g.translate(-x0, -y0);
   droneBody(g, c);
+  tintCanvas(spr, c.tint);
   if (droneCache.size > 24) droneCache.clear();
   droneCache.set(key, spr);
   return spr;
@@ -3283,6 +3287,7 @@ function idle(g, kind, t) {
 // -------------------------------------------------------------------------------------
 export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {}) {
   const c = skin.colors;
+  hull = c.tint ?? null;
   const M = modelOf(skin);
   const dmg = o.dmg ?? 0;
   const m = g.getTransform();

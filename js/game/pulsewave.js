@@ -29,7 +29,10 @@ const waves = [];
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 // color de la energía del pulso: el del indicador de carga (unificado)
-export const pulseColor = (skin) => skin.colors.b;
+// (o el comprado en el taller, para todas las naves)
+let tint = '';
+export const setPulseTint = (c) => { tint = c; };
+export const pulseColor = (skin) => tint || skin.colors.b;
 
 export function initPulseWave() {
   on('pulse', (e) => {

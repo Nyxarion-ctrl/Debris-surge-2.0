@@ -1,7 +1,9 @@
 // Hangar · Estación orbital: bahía central con la unidad en su plataforma (o su demostración),
 // expediente técnico (clase, rareza, descripción, habilidad, características, requisitos) y
 // la rejilla con las 10 unidades. Todo sale de js/config/skins.js (fuente única).
-import { SKINS, RARITY, getSkin, isUnlocked, reqValue, dressed, hasFounder, finishOf } from '../config/skins.js';
+import { SKINS, RARITY, getSkin, isUnlocked, reqValue, dressed, hasFounder, finishOf, ownsFinish } from '../config/skins.js';
+import { FINISH_SHOP } from '../config/economy.js';
+import { trialCost } from '../game/economy.js';
 import { canBuy, priceOf, canLink } from '../core/platform.js';
 import { SUPPORT_URL } from '../config/edition.js';
 import { t } from '../core/i18n.js';
@@ -259,12 +261,12 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
     btn.disabled = locked || equipped;
     btn.textContent = t(locked ? 'hangar.locked' : equipped ? 'hangar.equipped' : 'hangar.equip');
     // Prueba de una unidad bloqueada: la primera de cada una es gratis; las demás, con
-    // anuncio (donde la plataforma lo permite)
     const tb = q('trial');
-    const free = !save.seen.includes(`try:${id}`);
-    tb.hidden = !(locked && (free || canRewarded()));
-    q('trialCost').textContent = t(free ? 'hangar.trialFree' : 'hangar.trialAd');
-    tb.disabled = false;
+    // anuncio (donde la plataforma lo permite) o con chatarra
+    const cost = trialCost(save, id);
+    tb.hidden = !locked;
+    q('trialCost').textContent = cost && !canRewarded() ? t('hangar.trialPay', { n: cost }) : t(cost ? 'hangar.trialAd' : 'hangar.trialFree');
+    tb.disabled = !!cost && !canRewarded() && save.scrap < cost;
     q('trialHint').hidden = tb.hidden;
     renderShop(sk, locked);
     grid.querySelectorAll('.skin-card').forEach((b) => {
@@ -281,15 +283,25 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
 
   // Pack Fundador y acabados: compra (CrazyGames), apoyo (itch/web) o selector si ya lo tiene
   function renderShop(sk, locked) {
+    renderFounder(sk, locked);
+    const box = q('shop');
+    const save = getSave();
+    // acabados que tiene de esta nave (los del taller y el Fundador) y el camino para conseguir más
+    if (locked) return;
+    const fin = finishOf(sk.id, save);
+    const own = ['', ...FINISH_SHOP.map((x) => x.id), 'fundador'].filter((f) => !f || ownsFinish(save, sk.id, f));
+    box.hidden = false;
+    box.insertAdjacentHTML('beforeend', `<div class="shop__fin"><span class="mono">${t('shop.finish')}</span>
+      ${own.length > 1 ? `<div class="seg">${own.map((f) => `<button class="seg__btn" data-action="finish" data-fin="${f}" aria-pressed="${fin === f}">${t(`shop.fin.${f || 'orig'}`)}</button>`).join('')}</div>` : ''}
+      <button class="day__link mono" data-action="open" data-target="workshop" data-look="${sk.id}">${t('shop.more')}</button></div>`);
+  }
+  function renderFounder(sk, locked) {
     const box = q('shop');
     const save = getSave();
     const owned = hasFounder(save);
     if (owned) {
-      const fin = finishOf(sk.id, save);
       box.hidden = locked;
-      box.innerHTML = `<p class="shop__own mono">★ ${t('shop.owned')}</p><p>${t('shop.ownedD')}</p>
-        <div class="shop__fin"><span class="mono">${t('shop.finish')}</span>
-        <div class="seg">${['', 'fundador'].map((f) => `<button class="seg__btn" data-action="finish" data-fin="${f}" aria-pressed="${fin === f}">${t(`shop.fin.${f || 'orig'}`)}</button>`).join('')}</div></div>`;
+      box.innerHTML = `<p class="shop__own mono">★ ${t('shop.owned')}</p><p>${t('shop.ownedD')}</p>`;
       return;
     }
     if (canBuy()) {
@@ -325,7 +337,7 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
     async trial() {
       const b = q('trial');
       b.disabled = true;
-      if (!(await trial(sel))) {
+      if (!(await trial(sel, !canRewarded()))) {
         b.disabled = false;
         toast?.('ad.none');
       }

@@ -250,10 +250,30 @@ export const FINISHES = {
     glow: '#f59e0b',
     flame: '#fde68a',
     leak: '#fbbf24',
+    tint: sk.id === 'seraph' ? { c: '#cbd5e1', k: 0.85, op: 'multiply', s: '#e2e8f0', a: 0.3 } : { c: '#e0a72c', k: 0.8, op: 'multiply', s: '#b59a68', a: 0.35 },
+  }),
+  // Se compran en el taller con chatarra (config/economy.js · FINISH_SHOP)
+  grafito: (sk) => ({
+    body: mixHex(sk.colors.body, '#101318', 0.7), a: '#cbd5e1', b: '#8ea0b8', glow: '#94a3b8', flame: '#e2e8f0', leak: '#fdba74',
+    tint: { c: '#8b95a7', k: 0.92, op: 'multiply', s: '#7d8798', a: 0.6 },
+  }),
+  cobre: (sk) => ({
+    body: mixHex(sk.colors.body, '#3a1d10', 0.7), a: '#e8ab7c', b: '#f7dcc0', glow: '#d08a58', flame: '#fcd9a8', leak: '#fcd34d',
+    tint: { c: '#d2743c', k: 0.85, op: 'multiply', s: '#e8bd9c', a: 0.45 },
+  }),
+  hielo: (sk) => ({
+    body: mixHex(sk.colors.body, '#0b3350', 0.7), a: '#a5e8ff', b: '#ffffff', glow: '#7dd3fc', flame: '#e0f7ff', leak: '#bae6fd',
+    tint: { c: '#4fc3ff', k: 0.82, op: 'screen', s: '#1f5f8f', a: 0.45 },
   }),
 };
 const FIN_CACHE = new Map();
-export const finishOf = (id, save) => (hasFounder(save) && save.fins?.includes(`${id}:fundador`) ? 'fundador' : '');
+export const ownsFinish = (save, id, fin) => (fin === 'fundador' ? hasFounder(save) : !!save.finsOwn?.includes(`${id}:${fin}`));
+export const finishOf = (id, save) => {
+  const fin = save.fins?.find((f) => f.startsWith(`${id}:`))?.slice(id.length + 1) ?? '';
+  return fin in FINISHES && ownsFinish(save, id, fin) ? fin : '';
+};
+// La unidad con un acabado concreto (para verlo antes de comprarlo)
+export const withFinish = (sk, fin) => (fin ? { ...sk, fin, colors: FINISHES[fin](sk) } : sk);
 // La unidad tal como se ve (con su acabado). Misma id: el juego la trata igual.
 export function dressed(sk, save) {
   const fin = finishOf(sk.id, save);

@@ -15,7 +15,7 @@ import { RANKS, rankOf } from '../config/missions.js';
 import { SKINS, getSkin, isUnlocked } from '../config/skins.js';
 import { ACHIEVEMENTS } from '../config/achievements.js';
 import { lifeIcon } from './lifeIcons.js';
-import { dayKey } from '../game/economy.js';
+import { touchDay } from '../game/economy.js';
 import { MODES, OLD_MODES, uiCol, bestText } from '../config/modes.js';
 
 export const MAX = 16;
@@ -80,17 +80,8 @@ export function titleOf(save) {
 
 // ─── Racha diaria (de la V1: DailyStreak.check al abrir el juego) ─────────────────────
 export function touchStreak(save) {
-  const p = save.pilot;
-  const now = new Date();
-  const today = dayKey(now);
-  if (p.day === today) return p;
-  const y = new Date(now);
-  y.setDate(now.getDate() - 1);
-  p.streak = p.day === dayKey(y) ? p.streak + 1 : 1;
-  p.day = today;
-  p.bestStreak = Math.max(p.bestStreak, p.streak);
-  persist();
-  return p;
+  if (touchDay(save)) persist();
+  return save.pilot;
 }
 
 // Cifras rápidas de carrera (en Misiones; el Ranking ya muestra las suyas)

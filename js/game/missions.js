@@ -6,6 +6,7 @@ import { afk } from '../core/state.js';
 import { MISSION_SCRAP } from '../config/economy.js';
 import { MISSION_TEMPLATES, MISSION_BY_ID, MISSION_GROUPS, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
 import { OLD_MODES, hasMark } from '../config/modes.js';
+import { extra } from './economy.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
 const KINDS = new Set(['satellite', 'military', 'special', 'ancient', 'legendary']);
@@ -80,8 +81,8 @@ function weeklyIds() {
 // Lista de misiones activas con su estado
 export function missionList() {
   roll();
-  const D = dailyIds().map((id, i) => ({ key: `d${i}`, slot: i, kind: 'day', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].goals[i], xp: XP.day[i], scrap: MISSION_SCRAP.day[i], tier: i }));
-  const W = weeklyIds().map((id, i) => ({ key: `w${i}`, slot: i, kind: 'week', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].week, xp: XP.week[i], scrap: MISSION_SCRAP.week, tier: 3 }));
+  const D = dailyIds().map((id, i) => ({ key: `d${i}`, slot: i, kind: 'day', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].goals[i], xp: XP.day[i], scrap: extra(save, MISSION_SCRAP.day[i]), tier: i }));
+  const W = weeklyIds().map((id, i) => ({ key: `w${i}`, slot: i, kind: 'week', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].week, xp: XP.week[i], scrap: extra(save, MISSION_SCRAP.week), tier: 3 }));
   for (const m of [...D, ...W]) {
     m.value = Math.min(m.goal, S[m.key] ?? 0);
     m.done = m.value >= m.goal;
@@ -296,6 +297,9 @@ export function runsOf(mode) {
     .sort(order);
 }
 
+// Chatarra del bono por completar las 3 diarias ('db') o las 3 semanales ('wb')
+export const bonusScrap = (key) => extra(save, key === 'db' ? MISSION_SCRAP.dailyBonus : MISSION_SCRAP.weeklyBonus);
+
 // Reclamar recompensa de una misión o de un bono
 export function claim(key) {
   roll();
@@ -307,7 +311,7 @@ export function claim(key) {
     if (S[key] || !list.every((m) => m.claimed)) return 0;
     S[key] = 1;
     gain = key === 'db' ? XP.dailyBonus : XP.weeklyBonus;
-    save.scrap += key === 'db' ? MISSION_SCRAP.dailyBonus : MISSION_SCRAP.weeklyBonus;
+    save.scrap += bonusScrap(key);
   } else {
     const m = all.find((x) => x.key === key);
     if (!m || !m.done || m.claimed) return 0;
