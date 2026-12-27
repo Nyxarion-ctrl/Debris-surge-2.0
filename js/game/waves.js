@@ -13,11 +13,11 @@
 // una vez al entrar en `surge`, el número de oleada solo sube en nextWave y nada de una
 // oleada terminada puede seguir saliendo (el plan se vacía al cambiar de fase).
 //
-// PLAN de una oleada normal: piezas recogibles, mejoras y SOLO meteoros y tóxicos, en
-// cantidades fijas que crecen con la oleada (con tope). Orden aleatorio pero ordenado:
+// PLAN de una oleada normal: piezas recogibles, mejoras, meteoros y tóxicos, y uno o pocos
+// pesados (cascos y núcleos, por turnos: balance.js → waves.heavy), en cantidades fijas que
+// crecen con la oleada (con tope). Orden aleatorio pero ordenado:
 //   · los peligros, intercalados de forma pareja entre las piezas · las mejoras, por el medio
-// PLAN de un jefe: además, cascos pesados y núcleos inestables (los ÚNICOS momentos en que
-// salen), lanzados por tramos: piezas y peligros, un pesado, más piezas, otro pesado…
+// PLAN de un jefe: muchos más cascos pesados y núcleos inestables, lanzados por tramos: piezas y peligros, un pesado, más piezas, otro pesado…
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { spawn, spawnCluster, pickType, pickOf, directShare } from './entities.js';
@@ -32,6 +32,9 @@ const BOSS = W.boss;
 const HEAVY = new Set(['hulk', 'unstable']);
 const TJ = W.traj;
 const LATE = W.late;
+const DEEP = W.deep;
+// 0 hasta la oleada DEEP.from; después sube siempre hacia 1, cada vez más despacio
+export const depth = (n) => (n <= DEEP.from ? 0 : 1 - Math.exp(-(n - DEEP.from) / DEEP.span));
 
 const mp = (G) => G.modeCfg.plan ?? {};
 // Señal del día: semilla de cada decisión de la oleada (plan, cada aparición, cada goteo).
@@ -74,7 +77,7 @@ export function updateWaves(G, dt) {
     if (w.t <= 0) setPhase(G, 'surge');
   } else if (w.phase === 'surge') {
     // aforo: con el anillo lleno, la siguiente aparición espera su turno
-    if (w.spawnT <= 0 && (w.held ?? 0) < W.crowd.wait && ringLeft(G) >= W.crowd.n) {
+    if (w.spawnT <= 0 && (w.held ?? 0) < W.crowd.wait && ringLeft(G) >= (G.touch ? W.crowd.touch : W.crowd.n)) {
       w.held = (w.held ?? 0) + dt;
       return;
     }
@@ -143,7 +146,7 @@ function cleanTime(G) {
 // Ritmo de aparición: sube poco a poco con la oleada y con tope (config: waves.pace)
 function spawnRamp(G, n) {
   const p = G.touch ? W.pace.touch : W.pace.desk;
-  return 1 + Math.min(p.spawnMax, Math.max(0, n - 1) * p.spawn);
+  return (1 + Math.min(p.spawnMax, Math.max(0, n - 1) * p.spawn)) / (1 - DEEP.pace * depth(n));
 }
 
 function interval(G, base, ramp) {
@@ -153,7 +156,7 @@ function interval(G, base, ramp) {
 
 // Trayectorias de los meteoros de un plan: los directos crecen con la oleada
 function meteors(n, k) {
-  const nDirect = Math.round(k * directShare(n));
+  const nDirect = Math.round(k * Math.min(0.85, directShare(n) + DEEP.direct * depth(n)));
   const nGraze = Math.round((k - nDirect) * TJ.grazeShare);
   return [...rep('meteor:direct', nDirect), ...rep('meteor:graze', nGraze), ...rep('meteor:cross', k - nDirect - nGraze)];
 }
@@ -161,7 +164,7 @@ const rep = (tok, k) => Array.from({ length: Math.max(0, k) }, () => tok);
 
 // Cantidad de peligros (meteoros + tóxicos) de una oleada normal
 export function normalHazards(n, mode = {}) {
-  const raw = (P.haz0 + Math.max(0, n - 1) * P.hazGrow) * (mode.haz ?? 1);
+  const raw = (P.haz0 + Math.min(n - 1, P.hazKnee - 1) * P.hazGrow + Math.max(0, n - P.hazKnee) * P.hazGrow2) * (mode.haz ?? 1);
   const cap = (mode.hazMax ?? P.hazMax) * (1 + Math.min(LATE.max, Math.max(0, n - LATE.from) * LATE.grow));
   return Math.max(1, Math.min(Math.round(cap), Math.round(raw)));
 }
@@ -174,19 +177,35 @@ export function waveTheme(n, mode = {}) {
   return LATE.themes[n % LATE.themes.length];
 }
 
+// Cascos o núcleos de la oleada normal n (0 si no le toca o el modo no los usa)
+export function heavyCount(id, n, mode = {}) {
+  const H = W.heavy[id];
+  if (mode.heavy === false || n < H.from || n % H.every !== H.at) return 0;
+  return Math.min(H.max, 1 + Math.floor((n - H.from) / H.more));
+}
+// Parte de meteoros: solo ellos hasta `toxicFrom`; los tóxicos entran poco a poco
+const meteorShare = (n) => 1 - (1 - P.meteorShare) * Math.min(1, Math.max(0, n - P.toxicFrom + 1) / (P.toxicFull - P.toxicFrom + 1));
+
 // Plan de la oleada normal n según el modo
 export function buildPlan(n, mode = {}) {
   const th = LATE[waveTheme(n, mode)] ?? {};
-  const total = Math.round(Math.min(P.max, Math.round((P.base + n * P.grow) * (mode.count ?? 1))) * (th.count ?? 1));
-  const nHaz = Math.min(normalHazards(n, mode), total);
-  const nMet = Math.round(nHaz * (mode.meteorShare ?? th.share ?? P.meteorShare));
+  const total = Math.round(Math.min(P.max, Math.round((P.base + Math.min(n, P.knee) * P.grow + Math.max(0, n - P.knee) * P.grow2) * (mode.count ?? 1))) * (th.count ?? 1));
+  const nHulk = heavyCount('hulk', n, mode);
+  const nCore = heavyCount('unstable', n, mode);
+  // los pesados sustituyen a otros peligros: la oleada cambia de forma, no de tamaño
+  const nHaz = Math.max(1, Math.min(normalHazards(n, mode), total) - nHulk * W.heavy.hulk.cost - nCore * W.heavy.unstable.cost);
+  const nMet = Math.round(nHaz * (mode.meteorShare ?? th.share ?? meteorShare(n)));
   const nTox = nHaz - nMet;
   const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) : 0;
-  const nCol = Math.max(0, total - nHaz - nPu);
+  const nCol = Math.max(n > DEEP.from ? DEEP.min : 0, Math.round((total - nHaz - nPu - nHulk - nCore) * (1 - DEEP.common * depth(n))));
   // en grupos: las mismas piezas, repartidas en racimos de `cluster` (menos entradas, cada
   // una trae varias piezas juntas)
   const col = mode.cluster ? rep('cluster', Math.max(1, Math.round(nCol / mode.cluster))) : rep('collect', nCol);
   const list = weave([...meteors(n, nMet), ...rep('toxic', nTox)], col);
+  // pesados, separados entre sí y nunca al principio ni al final. Los primeros cascos entran
+  // siempre al anillo; desde la 12 alguno puede venir directo al planeta (entities.spawn)
+  const heavies = [...rep(n < 12 ? 'hulk:ring' : 'hulk', nHulk), ...rep('unstable', nCore)];
+  heavies.forEach((h, i) => list.splice(Math.round(list.length * (0.25 + (0.55 * (i + 0.5)) / heavies.length)), 0, h));
   // mejoras repartidas por el medio de la oleada
   for (let i = 0; i < nPu; i++) list.splice(Math.floor(list.length * (0.3 + (0.4 * (i + 1)) / (nPu + 1))), 0, 'pu');
   return list;
@@ -278,7 +297,7 @@ function setPhase(G, phase) {
   } else if (phase === 'clear') {
     w.plan = [];
     w.planI = 0;
-    w.t = w.boss ? BOSS.clear : (mp(G).clear ?? W.clearTimeout) + (mp(G).clear ? 0 : Math.min(8, w.n * 0.6));
+    w.t = w.boss ? BOSS.clear : (mp(G).clear ?? W.clearTimeout) + (mp(G).clear ? 0 : Math.min(8, w.n * 0.6) - DEEP.clear * depth(w.n));
   }
   emit('wave', { n: w.n, phase, boss: w.boss });
 }

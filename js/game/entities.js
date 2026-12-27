@@ -2,7 +2,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { rand, pickWeighted, TAU } from './physics.js';
-import { CATEGORIES, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
+import { CATEGORIES, shareAt, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js';
 import { HULK_ANIM, CORE_ANIM, HULKS } from './art/heavy.js';
 import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
@@ -127,6 +127,7 @@ const pool = createPool(() => reset({}), reset, 60);
 const TJ = B.waves.traj;
 // Trayectoria de un meteoro según la oleada: la parte de directos crece con la oleada
 export function directShare(n) {
+  if (n < TJ.meteorFrom) return TJ.early;
   return Math.min(TJ.directMax, TJ.direct0 + Math.max(0, n - TJ.meteorFrom) * TJ.directGrow);
 }
 export function meteorTraj(n) {
@@ -230,7 +231,7 @@ function pickCollectible(G) {
     n >= c.minWave && (fixed || ((counts[id] ?? 0) < c.cap && G.t - (lastRare[id] ?? -1e9) >= c.cooldown)));
   // Debut: una categoría recién desbloqueada se adelanta para que se vea pronto
   const debut = cats.find(([id, c]) => c.debut && !seen.has(id));
-  const [cat] = debut && Math.random() < DEBUT_CHANCE ? debut : pickWeighted(cats, ([, c]) => c.share);
+  const [cat] = debut && Math.random() < DEBUT_CHANCE ? debut : pickWeighted(cats, ([, c]) => shareAt(c, n));
   seen.add(cat);
   if (CATEGORIES[cat].cooldown) lastRare[cat] = G.t;
   return pickVaried(cat, BY_CAT[cat]);
@@ -244,7 +245,7 @@ function pickVaried(key, list) {
   return t;
 }
 
-// heavy = false: sin cascos ni núcleos (solo salen en las oleadas de jefe, waves.js)
+// heavy = false: sin cascos ni núcleos (salen contados, en el plan de cada oleada: waves.js)
 export function pickType(G, surge = false, heavy = true) {
   const n = G.wave.n;
   const hz = G.modeCfg.hazardMul * (surge ? 1.3 : 1);

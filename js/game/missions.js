@@ -36,7 +36,10 @@ function rnd(seed) {
 
 // Plantilla estable (misma semilla → misma misión) de un grupo, apta para la ranura
 // (slot 0 fácil · 1 media · 2 difícil · -1 semanal) y sin repetir las de `avoid`
-const fits = (m, slot) => (slot < 0 ? m.week != null : (m.slots ?? [0, 1, 2]).includes(slot));
+// Solo entran las que el jugador ya puede cumplir: `wave` es la oleada en la que se estrena lo
+// que piden. Su mejor oleada se anota al empezar el día y la semana (S.bd, S.bw), así la lista
+// no cambia a mitad. Sin anotar (guardado de antes): todas, como hasta ahora
+const fits = (m, slot) => (m.wave ?? 0) <= ((slot < 0 ? S.bw : S.bd) ?? 99) && (slot < 0 ? m.week != null : (m.slots ?? [0, 1, 2]).includes(slot));
 function pickIn(r, group, slot, avoid) {
   const pool = MISSION_TEMPLATES.filter((m) => m.group === group && fits(m, slot) && !avoid.includes(m.id));
   return pool.length ? pool[Math.floor(r() * pool.length)].id : null;
@@ -86,18 +89,22 @@ export function missionList() {
   return { daily: D, weekly: W };
 }
 
+const bestWave = () => Math.max(1, save.stats.bestWave ?? 0, save.lockBest?.wave ?? 0, save.lockBest?.caosWave ?? 0);
+
 // Cambio de día / semana: reinicia lo que corresponde
 function roll() {
   const d = today();
   if (S.day !== d) {
     for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db)$/.test(k)) delete S[k];
     S.day = d;
+    S.bd = bestWave();
     dirty = 0.01;
   }
   const w = weekOf(d);
   if (S.week !== w) {
     for (const k of Object.keys(S)) if (/^(w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
     S.week = w;
+    S.bw = bestWave();
     dirty = 0.01;
   }
 }

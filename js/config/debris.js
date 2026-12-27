@@ -2,8 +2,11 @@
 // Solo datos: el arte vive en js/game/art/ y las animaciones se describen aquí (anim).
 //
 // CONTROL DE SALIDA (para no regalar puntos altos):
-//  · share   probabilidad de la categoría dentro del debris recolectable
-//  · minWave oleada mínima en la que puede aparecer
+//  · share   [al estrenarse, desde la oleada MIX_FULL]: probabilidad dentro del debris
+//            recolectable. Pasa de una a otra poco a poco (shareAt): cuanto más lejos se
+//            llega, menos chatarra común y más piezas valiosas, sin poner más en pantalla
+//  · minWave oleada en la que se estrena. Una novedad cada vez, repartidas: 3 militar ·
+//            5 especial · 8 ancestral · 11 legendario (los peligros: balance.js → waves.plan)
 //  · cap     máximo de piezas de esa categoría a la vez en pantalla
 //  · cooldown segundos sin volver a salir después de aparecer una (solo raras)
 //  · debut   se adelanta la primera vez que se desbloquea, para que se vea pronto
@@ -21,15 +24,19 @@
 //  sweep  [color, hz] destello que barre la pieza (vidrio, metal pulido)
 
 export const CATEGORIES = {
-  normal: { name: 'Normal', color: '#cbd5e1', share: 0.42, minWave: 1, cap: 99, cooldown: 0 },
-  satellite: { name: 'Satélite', color: '#fb923c', share: 0.26, minWave: 1, cap: 99, cooldown: 0 },
-  military: { debut: true, name: 'Militar', color: '#60a5fa', share: 0.16, minWave: 2, cap: 6, cooldown: 0 },
-  special: { debut: true, name: 'Especial', color: '#22d3ee', share: 0.1, minWave: 2, cap: 3, cooldown: 3 },
-  ancient: { debut: true, name: 'Ancestral', color: '#c084fc', share: 0.045, minWave: 3, cap: 2, cooldown: 10 },
-  legendary: { name: 'Legendario', color: '#fbbf24', share: 0.015, minWave: 5, cap: 1, cooldown: 35 },
+  normal: { name: 'Normal', color: '#cbd5e1', share: [0.58, 0.26], minWave: 1, cap: 99, cooldown: 0 },
+  satellite: { name: 'Satélite', color: '#fb923c', share: [0.32, 0.22], minWave: 1, cap: 99, cooldown: 0 },
+  military: { debut: true, name: 'Militar', color: '#60a5fa', share: [0.12, 0.25], minWave: 3, cap: 6, cooldown: 0 },
+  special: { debut: true, name: 'Especial', color: '#22d3ee', share: [0.07, 0.17], minWave: 5, cap: 3, cooldown: 3 },
+  ancient: { debut: true, name: 'Ancestral', color: '#c084fc', share: [0.03, 0.08], minWave: 8, cap: 2, cooldown: 10 },
+  legendary: { name: 'Legendario', color: '#fbbf24', share: [0.01, 0.03], minWave: 11, cap: 1, cooldown: 35 },
   // rarezas: basura insólita (guante, inodoro, patito…), muy poco frecuente y con su rótulo
-  oddity: { name: 'Rareza', color: '#f472b6', share: 0.012, minWave: 2, cap: 1, cooldown: 45 },
+  oddity: { name: 'Rareza', color: '#f472b6', share: [0.012, 0.016], minWave: 3, cap: 1, cooldown: 45 },
 };
+
+// Oleada en la que cada categoría llega a su reparto final
+export const MIX_FULL = 30;
+export const shareAt = (c, n) => c.share[0] + (c.share[1] - c.share[0]) * Math.min(1, Math.max(0, n - c.minWave) / (MIX_FULL - c.minWave));
 
 // Debut (categorías con debut: true): al desbloquearse, cada tirada tiene esta
 // probabilidad de forzarla hasta que salga una vez. El legendario no tiene debut:

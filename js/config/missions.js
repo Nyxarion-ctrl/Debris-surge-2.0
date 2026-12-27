@@ -7,6 +7,7 @@
 
 // group: recolección · combate · técnica · progreso. Las 3 diarias salen de 3 grupos
 // distintos (y las 3 semanales también): nunca tres misiones del mismo tipo.
+// wave: oleada en la que se estrena lo que pide. Solo sale a quien ya llegó ahí
 // slots: en qué diarias puede salir (0 fácil · 1 media · 2 difícil); [] = solo semanal.
 // Metas calibradas con el puntaje y las oleadas de la v2 (jefe cada 10 oleadas).
 export const MISSION_GROUPS = ['collect', 'combat', 'skill', 'progress'];
@@ -19,11 +20,11 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Absorbe {n} restos de satélite', en: 'Absorb {n} satellite parts', pt: 'Absorva {n} restos de satélite', ja: '衛星の残骸を{n}個回収する' } },
   { id: 'mil', group: 'collect', stat: 'military', type: 'sum', icon: 'c_military', goals: [10, 25, 50], week: 180,
     d: { es: 'Absorbe {n} piezas militares', en: 'Absorb {n} military pieces', pt: 'Absorva {n} peças militares', ja: '軍事パーツを{n}個回収する' } },
-  { id: 'special', group: 'collect', stat: 'special', type: 'sum', icon: 'c_special', goals: [4, 10, 20], week: 70,
+  { id: 'special', wave: 5, group: 'collect', stat: 'special', type: 'sum', icon: 'c_special', goals: [4, 10, 20], week: 70,
     d: { es: 'Absorbe {n} piezas especiales', en: 'Absorb {n} special pieces', pt: 'Absorva {n} peças especiais', ja: 'スペシャルパーツを{n}個回収する' } },
-  { id: 'ancient', group: 'collect', stat: 'ancient', type: 'sum', icon: 'c_ancient', goals: [1, 3, 6], week: 20,
+  { id: 'ancient', wave: 8, group: 'collect', stat: 'ancient', type: 'sum', icon: 'c_ancient', goals: [1, 3, 6], week: 20,
     d: { es: 'Recupera {n} reliquias ancestrales', en: 'Recover {n} ancient relics', pt: 'Recupere {n} relíquias ancestrais', ja: '古代の遺物を{n}個回収する' } },
-  { id: 'legend', group: 'collect', stat: 'legendary', type: 'sum', icon: 'c_legendary', goals: [1, 1, 1], slots: [2], week: 4,
+  { id: 'legend', wave: 11, group: 'collect', stat: 'legendary', type: 'sum', icon: 'c_legendary', goals: [1, 1, 1], slots: [2], week: 4,
     d: { es: 'Absorbe {n} piezas legendarias', en: 'Absorb {n} legendary pieces', pt: 'Absorva {n} peças lendárias', ja: '伝説のパーツを{n}個回収する' } },
   { id: 'power', group: 'collect', stat: 'power', type: 'sum', icon: 'power', goals: [3, 6, 12], week: 45,
     d: { es: 'Recoge {n} mejoras', en: 'Collect {n} power-ups', pt: 'Colete {n} melhorias', ja: 'パワーアップを{n}個取る' } },
@@ -36,9 +37,9 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Desvía {n} meteoros antes del impacto', en: 'Deflect {n} meteors before impact', pt: 'Desvie {n} meteoros antes do impacto', ja: '衝突前に隕石を{n}個そらす' } },
   { id: 'toxic', group: 'combat', stat: 'toxic', type: 'sum', icon: 'toxic', goals: [4, 10, 20], week: 75,
     d: { es: 'Expulsa {n} residuos tóxicos', en: 'Expel {n} toxic hazards', pt: 'Expulse {n} resíduos tóxicos', ja: '有毒物を{n}個排出する' } },
-  { id: 'hulk', group: 'combat', stat: 'hulk', type: 'sum', icon: 'hulk', goals: [1, 2, 4], slots: [1, 2], week: 12,
+  { id: 'hulk', wave: 6, group: 'combat', stat: 'hulk', type: 'sum', icon: 'hulk', goals: [1, 2, 4], slots: [1, 2], week: 12,
     d: { es: 'Rompe o expulsa {n} cascos pesados', en: 'Break or expel {n} heavy hulks', pt: 'Quebre ou expulse {n} cascos pesados', ja: '重い残骸を{n}個破壊または排出する' } },
-  { id: 'core', group: 'combat', stat: 'unstable', type: 'sum', icon: 'unstable', goals: [1, 2, 3], slots: [1, 2], week: 8,
+  { id: 'core', wave: 11, group: 'combat', stat: 'unstable', type: 'sum', icon: 'unstable', goals: [1, 2, 3], slots: [1, 2], week: 8,
     d: { es: 'Expulsa {n} núcleos inestables antes de que estallen', en: 'Expel {n} unstable cores before they blow', pt: 'Expulse {n} núcleos instáveis antes que explodam', ja: '不安定コアを爆発前に{n}個排出する' } },
   { id: 'caroms', group: 'combat', stat: 'caroms', type: 'sum', icon: 'carom', goals: [4, 12, 25], week: 90,
     d: { es: 'Provoca {n} reacciones en cadena', en: 'Set off {n} chain reactions', pt: 'Provoque {n} reações em cadeia', ja: '連鎖反応を{n}回起こす' } },

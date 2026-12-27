@@ -43,7 +43,7 @@ export const RARITY = {
 //   warden   matriarca del enjambre: 6 jefes y 8 000 absorciones
 //   volt     interceptor de tormenta: 12 000 pts en Reacción en cadena y combo x60
 //   quantum  núcleo de vacío: 15 000 pts en Blitz, 300 habilidades y 8 000 XP
-//   titan    crucero pesado: oleada 15 en Caos, 15 jefes y 12 cascos (en Normal solo salen en 20, 40…)
+//   titan    crucero pesado: oleada 15 en Caos, 15 jefes y 30 cascos (salen desde la oleada 6, waves.heavy)
 //   seraph   las otras 9, 120 logros y oleada 30
 // Orden del hangar: por rareza y, dentro de cada rareza, de menor a mayor poder (medido en
 // partida: piezas despejadas y puntos con la habilidad y con la carga).
@@ -146,7 +146,7 @@ export const SKINS = [
     charge: 0.72,
     ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.9, life: 1.6, blast: 0.075, force: 0.85 },
     death: 'reactor', voice: 'titan', trail: 'exhaust',
-    req: [{ kind: 'caosWave', n: 15 }, { kind: 'bosses', n: 15 }, { kind: 'hulk', n: 12 }],
+    req: [{ kind: 'caosWave', n: 15 }, { kind: 'bosses', n: 15 }, { kind: 'hulk', n: 30 }],
   },
   {
     id: 'seraph', name: 'Seraph Ascendant', cls: 'entity', rarity: 'mythic', model: 'seraph',

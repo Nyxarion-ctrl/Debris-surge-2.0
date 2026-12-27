@@ -46,28 +46,45 @@ export const BALANCE = Object.freeze({
     calmDur: 4, calmInterval: 1.8, surgeInterval: 0.65,
     surgeBase: 8, surgeGrow: 3, clearTimeout: 10,
     intervalFloor: 0.22,
-    // OLEADAS NORMALES (waves.js · buildPlan). Sus ÚNICOS peligros son meteoros y tóxicos:
-    // cascos pesados y núcleos inestables solo salen en las oleadas de jefe.
-    //  piezas = base + grow·n (tope max) · peligros = haz0 + hazGrow·(n−1) (tope hazMax)
-    //  Los meteoros y tóxicos ocupan el hueco que dejaron cascos y núcleos: el total de
-    //  peligros por oleada es el mismo que antes (con pesados incluidos), tope 24.
-    //  Oleada 1: 16 piezas, 3 peligros · 5: 32 / 10 · 9: 48 / 17 · 11: 56 / 20 · desde la 13: 60 / 24
-    plan: { base: 12, grow: 4, max: 60, haz0: 3, hazGrow: 1.75, hazMax: 24, meteorShare: 0.56 },
+    // OLEADAS NORMALES (waves.js · buildPlan). Todo entra por orden, una cosa nueva cada vez:
+    //   1 meteoros · 2 tóxicos · 3 militar · 5 especial · 6 casco pesado · 8 ancestral
+    //   11 núcleo inestable y legendario   (categorías: config/debris.js)
+    //  piezas = base + grow·n hasta `knee`; después, grow2 por oleada (tope max). Con menos
+    //  relleno común y más piezas raras la pantalla no se llena más y cada una vale más.
+    //  peligros = haz0 + hazGrow por oleada hasta `hazKnee`; después, hazGrow2. Tope hazMax
+    //  (que además crece: waves.late). Los pesados cuentan dentro de ese total
+    //  meteorShare: parte de meteoros · los tóxicos van de 0 (antes de toxicFrom) a su parte
+    //  completa (toxicFull). Con solo meteoros más tiempo, un principiante perdía el planeta
+    plan: { base: 12, grow: 4, knee: 6, grow2: 2, max: 50, haz0: 2, hazGrow: 1.8, hazKnee: 7, hazGrow2: 1, hazMax: 26, meteorShare: 0.56, toxicFrom: 2, toxicFull: 2 },
+    // CASCOS Y NÚCLEOS en oleadas normales. Se turnan (cada 3 oleadas uno) y la tercera queda
+    // sin pesados: es la que abre con la tarjeta de mejora (4, 7, 13, 16…), un respiro.
+    //  from: primera · every/at: en cuáles (n % every === at) · more: uno más cada tantas
+    //  oleadas (tope max) · cost: peligros normales que sustituye cada uno, para no sumar carga
+    heavy: {
+      hulk: { from: 6, every: 3, at: 0, more: 15, max: 3, cost: 2 },
+      unstable: { from: 11, every: 3, at: 2, more: 15, max: 3, cost: 2 },
+    },
     // OLEADAS AVANZADAS (desde `from`): el total de piezas ya no crece (mismo coste de dibujo),
     // pero el tope de peligros sube `grow` por oleada (hasta `max`) y cada oleada tiene un
     // carácter propio, en rotación (waves.js · waveTheme). share: parte de meteoros entre los
     // peligros · pace: ritmo de salida · count: piezas
     late: {
-      from: 13, grow: 0.025, max: 0.5,
+      from: 13, grow: 0.025, max: 0.75,
       themes: [null, 'meteors', 'toxic', 'rush'],
-      meteors: { share: 0.85 }, toxic: { share: 0.25, count: 0.85 }, rush: { pace: 0.85, count: 0.8 },
+      meteors: { share: 0.7 }, toxic: { share: 0.38 }, rush: { pace: 0.85, count: 0.85 },
     },
+    // SIN TECHO: a partir de `from`, la oleada aprieta cada vez más sin poner más piezas en
+    // pantalla. k = 1 − e^(−(n − from)/span): sube siempre, cada vez más despacio (va de 0 a 1).
+    //  pace: cuánto se acorta el hueco entre piezas · direct: más meteoros directos al planeta
+    //  common: cuántas piezas recogibles menos (nunca menos de `min`: son tu munición) · clear: s
+    //  menos de barrido
+    deep: { from: 18, span: 32, pace: 0.5, direct: 0.22, common: 0.2, min: 10, clear: 5 },
     // REMATE: cuando en el barrido queda poco (piezas y peligros), la espera se acorta a t s.
     // Desde la oleada `from`: antes la espera ya es corta y hace falta para dejarla limpia
     finish: { from: 6, left: 6, t: 7 },
     // AFORO: con el anillo tan lleno, la siguiente aparición espera (como mucho `wait` s).
-    // Evita picos de piezas en pantalla (dibujo y legibilidad, sobre todo en celular)
-    crowd: { n: 24, wait: 6 },
+    // Evita picos de piezas en pantalla (dibujo y legibilidad, sobre todo en celular: `touch`)
+    crowd: { n: 22, touch: 19, wait: 6 },
     // OLEADA DE JEFE cada `every` oleadas (10, 20, 30…). Composición controlada por jefe k
     // (1.º, 2.º…): [base, +por jefe, tope]. Se lanza por tramos: entre cada pesado van
     // meteoros, tóxicos y piezas; termina cuando no queda ninguna amenaza (o a los `clear` s).
@@ -127,6 +144,7 @@ export const BALANCE = Object.freeze({
     //  DIRECTO al planeta: cada casco del plan tiene hulk0 (25 %) de probabilidad, +3 % por
     //  oleada, tope 50 %. Fuera del plan (goteo): `hulkCalm` de probabilidad.
     traj: {
+      early: 0.25, // directos antes de `meteorFrom` (oleadas de aprendizaje)
       direct0: 0.35, directGrow: 0.03, directMax: 0.6, meteorFrom: 4,
       grazeShare: 0.55, // de los no directos: rasantes (el resto, cruzados)
       off: { direct: [0, 0.05], graze: [0.12, 0.22], cross: [0.24, 0.36] },
@@ -201,7 +219,7 @@ export const BALANCE = Object.freeze({
     // BLITZ: contrarreloj de puntos. Muchas piezas que recoger y pocos peligros, barridos
     // cortos (6 s) y +4 s de tiempo por cada oleada limpia o casi (≤ cleanLeft piezas). Un golpe resta 6 s. Sin vidas:
     // vencer a un jefe da puntos; su recuperación dura 5 s con el reloj detenido.
-    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { count: 1.25, haz: 0.6, hazMax: 12, clear: 6, cleanTime: 4, cleanLeft: 3, rest: 5 } },
+    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { heavy: false, count: 1.25, haz: 0.6, hazMax: 12, clear: 6, cleanTime: 4, cleanLeft: 3, rest: 5 } },
     // REACCIÓN EN CADENA: solo puntúan las piezas que salen en cadena (2.ª, 3.ª… de un mismo
     // pulso); expulsar una sola no da puntos. Las piezas llegan EN GRUPOS (cluster) para que
     // las cadenas se busquen a propósito. Pulsos LIMITADOS: cada cadena de 3 devuelve uno (y
@@ -211,7 +229,7 @@ export const BALANCE = Object.freeze({
       lives: 3, spawnMul: 0.9, hazardMul: 0.7, time: 0,
       chainOnly: true, chainMul: 1.6,
       pulses: 15, pulsesMax: 30, refundAt: 3, refundEvery: 2, cleanPulses: 2,
-      plan: { count: 0.8, haz: 0.55, hazMax: 9, cluster: 5, clusterTouch: 4, clusterGap: 2.4 },
+      plan: { heavy: false, count: 0.8, haz: 0.55, hazMax: 9, cluster: 5, clusterTouch: 4, clusterGap: 2.4 },
     },
   },
 });
