@@ -8,7 +8,7 @@ import { createHowtoAnim } from './howtoAnim.js';
 
 // Pieza representativa de cada familia
 const CATS = [['normal', 'n_hull'], ['satellite', 's_cubesat'], ['military', 'm_drone'], ['special', 'x_qchip'], ['ancient', 'a_mask'], ['legendary', 'l_heart'], ['oddity', 'o_duck']];
-const HAZ = [['toxic', 't_drum', '#a3e635'], ['meteor', 'h_magma', '#fb923c'], ['hulk', 'hulk', '#a78bfa'], ['unstable', 'unstable', '#f43f5e']];
+const HAZ = [['toxic', 't_drum', '#b4ff1f'], ['meteor', 'h_magma', '#ff5a0a'], ['hulk', 'hulk', '#a78bfa'], ['unstable', 'unstable', '#f43f5e']];
 const TOX = ['t_biobag', 't_canister', 't_drum', 't_nano', 't_coolant', 't_sludge', 't_rtg', 't_rod'];
 const MET = ['h_pebble', 'h_iron', 'h_pallasite', 'h_carbon', 'h_comet', 'h_magma', 'h_binary', 'h_bolide'];
 // Química de los choques: par de piezas y clave del texto (chemistry.js)
