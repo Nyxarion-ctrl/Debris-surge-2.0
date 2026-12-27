@@ -465,6 +465,10 @@ export function createScreens(cb, G) {
     const tr = o.querySelector('[data-over="trial"]');
     tr.hidden = !r.trial;
     if (r.trial) tr.textContent = t('over.trialEnd', { name: r.trial });
+    // El Eco: la nave con la que caíste (o la señal de Okafor) y dónde volverá
+    const ec = o.querySelector('[data-over="eco"]');
+    ec.hidden = !r.eco;
+    if (r.eco) ec.textContent = t(r.eco.first ? 'over.ecoSig' : 'over.eco', { ship: r.eco.name, n: r.eco.at });
     // por qué terminó y un consejo para la próxima. Blitz: tiempo perdido por golpes;
     // Cadena: también quedarse sin pulsos
     const wy = o.querySelector('[data-over="why"]');

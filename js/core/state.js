@@ -162,6 +162,7 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.graceUsed = false;
   G.modLv = 0; // nivel del módulo de la nave en uso (main.startRun)
   G.tangle = null; // La Maraña en curso (tangle.js)
+  G.eco = null; // nave perdida en pantalla (echo.js)
   G.bossMark = null; // amenaza señalada en el remate del jefe (waves.js)
   G.chains.clear();
 }

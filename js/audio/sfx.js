@@ -407,6 +407,25 @@ export const SFX = {
     voice(WET, t, { wave: 'sawtooth', f: 300, f2: 40, pt: 1, flt: ['lowpass', 2000, 200, 1], d: 1.1, vol: 0.12, drive: 3 });
     rumble(t, 1, 0.3, 0);
   },
+  // El Eco: la misma llamada de dos notas en todo su recorrido (llega, se completa, se va)
+  eco(k, e) {
+    if (!ok() || !gate(`eco:${k}`, 0.08, 4)) return;
+    const t = now();
+    const p = panOf(e.x);
+    if (k === 'found') {
+      hiss(t, 3500, 1.1, 0.05, p, HALL);
+      [69, 76, 69, 76].forEach((n, i) => voice(HALL, t + 0.25 + i * 0.3, { wave: 'sine', n, d: 0.5, vol: i < 2 ? 0.12 : 0.06, pan: p, vib: [5, 8] }));
+    } else if (k === 'link') blip(t, ladder(Math.round(e.k * 7)), 0.14, 0.09, 'sine', p, WET);
+    else if (k === 'saved') {
+      [69, 76, 81, 88].forEach((n, i) => bell(t + i * 0.08, n, 1.3, 0.08, p, HALL));
+      voice(HALL, t, { wave: 'sawtooth', uni: [3, 14], n: 45, flt: ['lowpass', 500, 2600, 0.5, 1], a: 0.05, d: 1.1, vol: 0.07, pan: p });
+    } else if (k === 'pulse') voice(WET, t, { wave: 'sine', f: 420, f2: 130, pt: 0.2, d: 0.26, vol: 0.13, pan: p });
+    else if (k === 'leave') [76, 69].forEach((n, i) => voice(HALL, t + i * 0.3, { wave: 'sine', n, d: 0.9, vol: 0.1, pan: p, vib: [5, 8] }));
+    else {
+      rumble(t, 0.9, 0.22, p, 1100);
+      [76, 72, 64].forEach((n, i) => voice(HALL, t + i * 0.22, { wave: 'triangle', n, d: 0.7, vol: 0.08, pan: p }));
+    }
+  },
   // Alarma de riesgo Kessler: pitido doble que sube de tono al acercarse al colapso
   kessler(k = 0) {
     if (!ok() || !gate('kessler', 0.2)) return;

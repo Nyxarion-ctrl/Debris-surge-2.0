@@ -3303,7 +3303,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   g.globalCompositeOperation = 'source-over';
   AURAS[skin.style?.aura]?.(g, c, t);
 
-  flames(g, M, c, t, thrust, dmg >= 2);
+  if (!o.off) flames(g, M, c, t, thrust, dmg >= 2); // off: motores apagados (echo.js)
   rcs(g, M, c, side, t);
   // Cuerpo + daños (recortados a la silueta). Nova gira despacio: sus heridas giran con ella.
   const spr = staticSprite(skin, ppu);

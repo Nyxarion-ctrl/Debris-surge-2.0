@@ -1866,6 +1866,8 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 .over__gain .over__xp { margin: 0; }
 .over__scrap { display: inline-flex; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 99px; cursor: pointer; font: 700 12px var(--font-mono); color: #fcd34d; border: 1px solid rgba(252, 211, 77, .4); background: rgba(252, 211, 77, .08); }
 .over__scrap[hidden] { display: none; }
+/* El Eco: tu nave espera en la Costura (motivo para la próxima partida) */
+.over__eco { margin: 0; padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(167, 139, 250, .4); background: rgba(139, 92, 246, .12); font-size: 13px; line-height: 1.4; text-align: center; text-wrap: balance; color: #ddd6fe; }
 .over__rank { margin: 0; font-size: 13px; text-align: center; color: #fde68a; }
 .skin-card.is-locked canvas { opacity: .5; }
 @media (max-width: 520px) {

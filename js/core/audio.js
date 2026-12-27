@@ -64,6 +64,9 @@ export function initAudio(sound, music) {
   on('tangleBare', (e) => SFX.shove(e.x, 0.7));
   on('tangleBreak', (e) => SFX.explode(e.x));
   on('tangleFall', (e) => { SFX.destroy('hulk', e.x, 0.06, 1.4, 'hulk'); SFX.planetHit(e.x, 0.06, 'large'); });
+  // El Eco: nave perdida que vuelve, se engancha, se salva, repite tu pulso o se pierde
+  for (const [ev, k] of [['ecoFound', 'found'], ['ecoLink', 'link'], ['ecoSaved', 'saved'], ['ecoPulse', 'pulse'], ['ecoLeave', 'leave'], ['ecoLost', 'lost']]) on(ev, (e) => SFX.eco(k, e));
+  on('ecoHit', (e) => SFX.clank(e.x));
   on('hulkCrack', (e) => SFX.hulkCrack(e.x, e.stage));
   on('hulkBreak', (e) => SFX.hulkBreak(e.x));
   on('coreJolt', (e) => SFX.coreJolt(e.x));

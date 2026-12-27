@@ -207,6 +207,7 @@ export function initAchievements(game, saveData, saveFn) {
     if (!run.bossHit) maxR('bossFlawless', 1);
     if (G.mode === 'caos') maxR('bossCaos', 1);
   });
+  on('ecoSaved', () => playing() && addL('ecos')); // naves rescatadas de la Costura (echo.js)
   on('repaired', () => playing() && addL('repairs'));
   on('hulkBreak', () => playing() && addL('hulk'));
   on('overload', () => { run.overloaded = true; });

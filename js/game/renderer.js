@@ -3,6 +3,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { setViewport, updateCamera, DV } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
 import { drawTangle } from './tangle.js';
+import { drawEcho } from './echo.js';
 import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
@@ -266,6 +267,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
       drawAbility(ctx, ABILITY_VIEW, G.ability, rt, 1 / G.S);
     }
     if (G.phase === 'playing' || G.phase === 'paused') {
+      drawEcho(ctx, place, world, rt, 1 / G.S);
       if (G.phase === 'playing') {
         const [tx, ty] = nozzle();
         pushTrail(tx, ty, Math.hypot(G.sat.hvx ?? G.sat.vx, G.sat.hvy ?? G.sat.vy), dt, modelOf(G.skin).engines.length ? G.sat.rot : null);

@@ -44,6 +44,8 @@ import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip, holdClip } from './game/clip.js';
 import { initRevive } from './game/revive.js';
 import { initUpgrades } from './game/upgrades.js';
+import { initEcho, resetEcho, clearEcho, tickEcho, leaveEcho } from './game/echo.js';
+import { initRadio, tickRadio, resetRadio } from './ui/radio.js';
 import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
@@ -282,6 +284,8 @@ function startRun(mode) {
   if (G.firstRun) startCoach();
   else stopCoach();
   resetCargo();
+  resetEcho();
+  resetRadio();
   clearHazardFx();
   clearPlanetHits();
   stopTutorial();
@@ -378,6 +382,8 @@ function toMenu() {
   G.death = null;
   resetCargo();
   clearHazardFx();
+  clearEcho();
+  resetRadio();
   clearTangle();
   clearAll(G);
   clearParticles();
@@ -504,6 +510,7 @@ function closeRun() {
   result.xp = endRunMissions(result);
   result.scrap = runScrap(G, save);
   save.scrap += result.scrap;
+  result.eco = leaveEcho(); // tu nave queda en la Costura (game/echo.js)
   result.rank = payRanks(save); // rango nuevo: su premio sale en el informe
   store.save();
   // Requisitos que dependen de lo que se suma al cerrar la partida (días de la Señal, logros
@@ -574,10 +581,12 @@ function update(rawDt) {
     if (G.modeCfg.tutorial) updateTutorial(G, dt);
     else updateWaves(G, dt);
     tickRepair(G, dt);
+    tickEcho(dt);
     updateOrbits(G, dt);
     tickScoring(G, dt);
     tickCoach(rawDt);
     tickKessler(rawDt);
+    tickRadio(rawDt);
   } else if (G.phase === 'over') {
     updateOrbits(G, dt); // el campo sigue moviéndose detrás del informe final
   }
@@ -723,6 +732,8 @@ async function start() {
   initKessler(G, document.getElementById('hud'));
   initClip(G, canvas);
   initRevive(G, document.getElementById('hud'), { rewarded, canRewarded, gameplay, best: () => save.best[G.mode] ?? 0 });
+  initRadio(document.getElementById('hud'));
+  initEcho(G, save);
   initUpgrades(G, document.getElementById('hud'), { hold: holdForUpgrade });
   initInput(canvas);
   await plat; // como mucho unos segundos; sin SDK el juego sigue igual

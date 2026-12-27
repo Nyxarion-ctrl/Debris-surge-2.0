@@ -104,6 +104,8 @@ la **Estación Umbral**, la base de operaciones del Sector 7. Su trabajo: conten
 | 11 | CLS-5-KRONOS | KRONOS | Llegar a la oleada 20 | Archivo clasificado |
 | 12 | ICARUS-02 | Lo que hay al otro lado | Derrotar 5 oleadas jefe | Okafor |
 | 13 | S7-013 | Expediente 13 | **Cifrado** (siguiente parte) | — |
+| 15 | ECO-01 | La nave vacía | Rescatar la nave de Okafor (El Eco) | Cmdte. Varga |
+| 16 | ECO-11 | El otro piloto | Rescatar 11 naves de la Costura | VESPER-7 |
 
 Los personajes aparecen en la **Tripulación** cuando se abre su primer expediente
 (Varga 1, VESPER 4, Hara 5, Okafor 7, Vell 10).
@@ -136,3 +138,9 @@ Los personajes aparecen en la **Tripulación** cuando se abre su primer expedien
   emocional), documentos corporativos y clasificados (fríos).
 - Nunca se explica todo: cada respuesta abre una pregunta nueva.
 - Escribir siempre en los 4 idiomas (es, en, pt, ja) dentro de `js/config/lore.js`.
+
+## 9. El Eco (en la partida)
+
+La Costura devuelve la nave con la que caes. La primera es la Recon de Okafor, vacía. Con cada
+rescate la radio avanza la historia (js/config/echo.js): Okafor empuja las naves hacia ti y, al
+otro lado, hay un piloto con tu voz que cae donde tú caes. Cada nave que salvas, él la pierde.

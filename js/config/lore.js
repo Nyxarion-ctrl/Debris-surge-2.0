@@ -14,6 +14,7 @@
 //   Acto 3 · veterano (semanas)       E07 5 jefes · E08 30 partidas · E09 3 legendarias ·
 //                                     E10 6 unidades
 //   Acto 4 · élite (dominio)          E11 oleada 30 · E12 4 jefes en UNA partida (oleada 40)
+//   El Eco (naves rescatadas, game/echo.js): E15 la primera, la de Okafor · E16 once
 //   E13 sellado: la próxima parte
 // PERSONAJES: aparecen en la Tripulación cuando se desbloquea su primer expediente.
 // Retratos dibujados en js/ui/portraits.js.
@@ -208,6 +209,26 @@ export const FILES = [
       en: 'REPORT · DR. NOOR HARA. Today Sector 7 gave us back an astronaut\'s glove, a tool bag and a rubber duck wearing a helmet. I checked the records: a glove like that was lost on an astronaut\'s first spacewalk in 1965, and the bag slipped away from an engineer repairing a station in 2008. None of it should still be in orbit two centuries later. Yet here it is, intact, as if someone had kept it to hand it back. Vell paid triple for the duck and didn\'t ask why. Still missing: the red convertible someone launched into space in 2018. If it shows up, don\'t touch it. I want to see it myself.',
       pt: 'RELATÓRIO · DRA. NOOR HARA. Hoje o Setor 7 nos devolveu uma luva de astronauta, uma bolsa de ferramentas e um patinho de borracha de capacete. Conferi os registros: uma luva assim se perdeu na primeira caminhada espacial de um astronauta, em 1965, e a bolsa escapou de uma engenheira consertando uma estação em 2008. Nada disso deveria continuar em órbita dois séculos depois. E aqui está, intacto, como se alguém o tivesse guardado para nos devolver. Vell pagou o triplo pelo patinho e não perguntou por quê. Falta o conversível vermelho que alguém lançou ao espaço em 2018. Se aparecer, não toquem nele: quero vê-lo eu mesma.',
       ja: 'ヌール・ハラ博士 報告書。今日セクター7は、宇宙飛行士の手袋、工具バッグ、そしてヘルメットをかぶったゴムのアヒルを返してきた。記録を調べた。同じ手袋は1965年、ある宇宙飛行士の初めての船外活動で失われ、バッグは2008年、ステーションを修理していた技術者の手から離れたものだ。どれも2世紀後まで軌道に残っているはずがない。それなのに、まるで誰かが返すために保管していたかのように、無傷でここにある。ヴェルはアヒルに3倍の値をつけ、理由は聞かなかった。まだ見つかっていないのは、2018年に誰かが宇宙へ打ち上げた赤いオープンカーだ。もし現れたら触らないで。自分の目で見たい。',
+    },
+  },
+  {
+    id: 'e15', code: 'ECO-01', unlock: { stat: 'ecos', n: 1 }, author: 'varga', date: '—', cls: 'ops',
+    title: { es: 'La nave vacía', en: 'The empty ship', pt: 'A nave vazia', ja: '無人の機体' },
+    text: {
+      es: 'Informe personal. Hoy volvió la Recon de Lio Okafor. El asiento está vacío, el arnés abrochado y el oxígeno intacto. El reloj de a bordo marca catorce días de vuelo; aquí han pasado dos años. En el cristal hay una frase escrita con el dedo, desde dentro: «no la dejéis caer». La he aparcado en el hangar 3 y he puesto un guardia. No es para que nadie entre. Es por si alguien sale.',
+      en: "Personal report. Today Lio Okafor's Recon came back. The seat is empty, the harness fastened, the oxygen untouched. The onboard clock shows fourteen days of flight; two years have passed here. On the glass, written with a finger from the inside, there is a line: \"don't let it fall\". I parked it in hangar 3 and posted a guard. Not to keep anyone from getting in. In case someone gets out.",
+      pt: 'Relatório pessoal. Hoje voltou a Recon de Lio Okafor. O assento está vazio, o cinto afivelado e o oxigênio intacto. O relógio de bordo marca catorze dias de voo; aqui se passaram dois anos. No vidro há uma frase escrita com o dedo, por dentro: «não a deixem cair». Estacionei-a no hangar 3 e pus um guarda. Não é para que ninguém entre. É para o caso de alguém sair.',
+      ja: '私的報告。今日、リオ・オカフォーのリコンが戻ってきた。座席は空、ハーネスは締まったまま、酸素も減っていない。機内時計は飛行14日を示している。こちらでは2年が過ぎた。風防には、内側から指で書かれた一文がある。「墜とすな」。第3格納庫に収め、警備を一人つけた。誰かが入るのを防ぐためではない。誰かが出てきた時のためだ。',
+    },
+  },
+  {
+    id: 'e16', code: 'ECO-11', unlock: { stat: 'ecos', n: 11 }, author: 'vesper', date: '—', cls: 'sys',
+    title: { es: 'El otro piloto', en: 'The other pilot', pt: 'O outro piloto', ja: 'もう一人のパイロット' },
+    text: {
+      es: 'REGISTRO VESPER-7 · RESTRINGIDO. Once naves recuperadas. En todas, la última voz grabada pide ayuda en el mismo tono y con las mismas pausas. La comparé con cada piloto del archivo: coincide al 99,8 % con quien las rescató. Conclusión: al otro lado de la Costura hay alguien que cae donde usted cae y que también recoge naves. Quizá las suyas. Cada vez que salva una, alguien idéntico a usted la pierde. No he informado a la comandante. He decidido preguntárselo a usted: ¿quién de los dos es el eco?',
+      en: 'VESPER-7 LOG · RESTRICTED. Eleven ships recovered. In every one, the last recorded voice asks for help in the same tone, with the same pauses. I compared it with every pilot on file: it is a 99.8% match with the one who rescued them. Conclusion: on the other side of the Seam there is someone who falls where you fall, and who also picks up ships. Perhaps yours. Every time you save one, someone identical to you loses it. I have not informed the commander. I have decided to ask you instead: which of you is the echo?',
+      pt: 'REGISTRO VESPER-7 · RESTRITO. Onze naves recuperadas. Em todas, a última voz gravada pede ajuda no mesmo tom e com as mesmas pausas. Comparei-a com cada piloto do arquivo: coincide em 99,8% com quem as resgatou. Conclusão: do outro lado da Costura há alguém que cai onde você cai e que também recolhe naves. Talvez as suas. Cada vez que você salva uma, alguém idêntico a você a perde. Não informei a comandante. Decidi perguntar a você: qual dos dois é o eco?',
+      ja: 'VESPER-7ログ・制限付き。回収した機体は11機。そのすべてで、最後に録音された声が同じ調子、同じ間で助けを求めています。記録にある全パイロットと照合しました。救出した本人と99.8%一致します。結論:縫い目の向こう側に、あなたが墜ちた場所で墜ち、同じように機体を拾う誰かがいます。おそらく、あなたの機体を。あなたが一機救うたび、あなたと同じ誰かが一機を失う。司令には報告していません。代わりに、あなたに尋ねることにしました。二人のうち、こだまはどちらですか?',
     },
   },
   {

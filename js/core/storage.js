@@ -42,6 +42,9 @@ const DEFAULTS = {
   trail: '',
   rankPaid: 0,
   runs: [], // mejores partidas por modo: "modo|puntaje|oleada|combo|skin|fecha"
+  // El Eco (game/echo.js): ¿rescatada la nave de Okafor?, naves propias rescatadas, y la nave
+  // perdida que espera en la Costura con la oleada en la que cayó
+  eco: { first: false, n: 0, ship: '', wave: 0 },
   // Ajustes
   musicVol: 0.8,
   sfxVol: 0.9,
