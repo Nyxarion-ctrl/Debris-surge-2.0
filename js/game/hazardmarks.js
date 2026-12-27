@@ -46,7 +46,7 @@ const VISION = {
 
 export function threatOf(d) {
   if (d.type.fuse) return 'unstable';
-  if (d.type.group === 'meteor' || (d.ballistic && !d.type.heavy)) return 'meteor';
+  if (d.type.group === 'meteor' || (d.ballistic && !d.type.heavy && !d.spit)) return 'meteor';
   if (d.type.group === 'toxic') return 'toxic';
   return null;
 }

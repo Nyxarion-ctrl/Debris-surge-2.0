@@ -15,7 +15,7 @@
 export const TANGLE_SHIP = {
   recon: { how: 'net', w: 0.75, ab: { start: 5, range: 0.42 } },
   nova: { how: 'melt', w: 15, ab: { every: 0.55, n: 1, range: 0.24 } },
-  phantom: { how: 'pierce', w: 1.3, wTouch: 0.85, ab: { every: 0.4, n: 1, range: 0.05, through: true } },
+  phantom: { how: 'pierce', w: 1.8, wTouch: 0.85, ab: { every: 0.4, n: 1, range: 0.05, through: true } },
   aurora: { how: 'refract', w: 0.65, ab: { hold: true, end: 6, range: 0.42 } },
   chrono: { how: 'rewind', w: 0.65, ab: { hold: true, end: 6, range: 0.5 } },
   warden: { how: 'bite', w: 0.9, ab: { n: 0.7 } },

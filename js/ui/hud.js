@@ -84,12 +84,12 @@ export function createHud(root, G) {
     // fase + lo que queda por limpiar en la oleada (por aparecer + en el anillo)
     const left = waveLeft(G);
     // (en la oleada de jefe la fase se lee «Jefe»; tras él, «Recuperación»)
-    const ph = G.wave.boss && G.wave.phase !== 'rest' && G.wave.phase !== 'calm' ? 'boss' : G.wave.phase;
+    const ph = G.wave.boss && G.wave.phase !== 'rest' && G.wave.phase !== 'calm' ? (G.wave.tangle || G.tangle ? 'boss' : 'rain') : G.wave.phase;
     // jefe, tras lanzarlo todo: segundos que quedan antes de que escape
-    const esc = ph === 'boss' && G.wave.phase === 'clear' ? Math.max(0, Math.ceil(G.wave.t)) : -1;
+    const esc = (ph === 'boss' || ph === 'rain') && G.wave.phase === 'clear' ? Math.max(0, Math.ceil(G.wave.t)) : -1;
     put('phase', `${ph}:${left}:${esc}`, () => {
       el.phase.textContent = left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}${esc >= 0 ? ` · ${esc} s` : ''}` : t(`phase.${ph}`);
-      el.pill.dataset.phase = ph;
+      el.pill.dataset.phase = ph === 'rain' ? 'boss' : ph;
     });
     // cuenta atrás de la recuperación, en tiempo real
     if (G.wave.phase === 'rest') put('rest', Math.max(0, Math.ceil(G.wave.t)), (v) => { el.wbCount.textContent = t('wb.rest.next', { n: v }); });
@@ -190,11 +190,13 @@ export function createHud(root, G) {
       }
     } else if (e.phase === 'rest') {
       if (e.escaped) banner('escape', t(e.tangle ? 'wb.tan.eye' : 'wb.esc.eye'), t(e.tangle ? 'wb.tan.esc' : 'wb.esc.title'), t(e.tangle ? 'wb.tan.escSub' : 'wb.esc.sub'));
-      else banner('rest', t('wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
+      else banner('rest', t(e.tangle ? 'wb.tan.win' : 'wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
     }
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
   on('tangleWake', () => toast(t('toast.wake'), 'danger'));
+  on('tangleAim', () => toast(t('toast.whip'), 'danger'));
+  on('tangleSpit', () => toast(t('toast.spit'), 'danger'));
   on('tangleBare', () => toast(t('toast.bare'), 'warn'));
   on('bossLast', (e) => toast(t('toast.bossLast', { n: e.t }), 'warn'));
   on('repaired', () => toast(t('toast.repaired'), 'ok'));

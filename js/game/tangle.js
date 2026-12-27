@@ -1,7 +1,7 @@
 // LA MARAÑA — el jefe hecho con la basura que quedó en el anillo.
 //
 // Al llegar su oleada, los restos sueltos se juntan en una masa que orbita y va CAYENDO hacia
-// el planeta. No dispara ni persigue a la nave: su único peligro es llegar abajo (−1 vida).
+// el planeta: si llega abajo, −1 vida.
 //   1. CORTEZA  cada pieza LANZADA que choca le arranca trozos (que quedan en el anillo y sirven
 //      para seguir golpeándola), y la carga y la habilidad de cada nave, a SU manera
 //      (config/tangleShips.js). El pulso por sí solo únicamente la aleja del planeta. Lo que la roza
@@ -10,6 +10,12 @@
 //   3. GOLPE FINAL  con el núcleo destapado hacen falta 3 impactos: se agrieta y estalla, con
 //      un remate propio de cada nave.
 //
+// ATAQUES (config: waves.tangle.atk). Todo lo MAGENTA es suyo y hace daño:
+//   LATIGAZO  marca una línea hacia la nave y la cruza con un cable: quien siga en ella, −1 vida.
+//   TROZO     desde la 2.ª aparición: escupe una pieza que rodea el anillo y cae al planeta. El
+//             pulso (o cualquier pieza lanzada) la desvía; devuelta a la masa hace más daño.
+// Cada aparición ataca más seguido y avisa menos, hasta un límite que siempre deja reaccionar.
+//
 // Mientras dura no hay meteoros ni tóxicos: una sola cosa que vigilar (waves.js la lanza y
 // decide el final: 'bossDown' o 'bossEscape').
 //
@@ -17,7 +23,8 @@
 // VIVO (una esfera de energía con su anillo de contención roto, que se va destapando al
 // romperla) · corteza · bordes al rojo cuando cae. Todo va HORNEADO en capas que giran a
 // distinto ritmo y solo se rehacen al perder o ganar un trozo: por fotograma son 6 imágenes
-// (7 con los bordes al rojo) y ningún trazo, igual en PC y en celular.
+// (7 con los bordes al rojo) y ningún trazo, igual en PC y en celular. Un ataque añade 2 o 3
+// imágenes mientras dura (la línea y el cable son una tira horneada una sola vez).
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { DV } from '../core/state.js';
@@ -36,6 +43,8 @@ const LID = 4; // piezas que tapan el núcleo al empezar
 const GOLD = Math.PI * (3 - Math.sqrt(5));
 let G = null;
 let cv = null; // capas horneadas: [dentro, corteza, cables, bordes al rojo]
+const HOT = '#ff2e7e'; // el color de La Maraña
+let strip = null; // tiras horneadas del latigazo: [aviso, cable]
 let core = null; // núcleo: { px, ball, cage } (una vez por tamaño de pantalla)
 
 export const tangleLeft = (g) => (g.tangle ? Math.max(0, g.tangle.items.length - T.core) + g.tangle.hp : 0);
@@ -118,9 +127,11 @@ export function startTangle(g, k) {
   const K = (g.tangle = {
     x: Math.cos(a) * r0, y: Math.sin(a) * r0, a, r: r0, r0, R: 0.05, items, n0: n, form: 0,
     spin: [0, 0], hit: 0, stickT: 0, grab: 0, emberT: 0, feedT: 1.2, dirty: true, fall: 0, done: '',
-    prox: { type: { id: 'tangle', heavy: true, r: 0.03, color: '#22d3ee' }, state: 'orbit', dead: false, mass: 9, prox: true },
+    prox: { type: { id: 'tangle', heavy: true, r: 0.03, color: HOT }, state: 'orbit', dead: false, mass: 9, prox: true },
     sum: 0, quill: 0, quillT: 0, jam: 0, ab: null, // daño acumulado y estado de armas
     wakes: k > 1 ? 2 : 1, wake: 0, room: 0, hp: T.hp, hpT: 0,
+    // ataques: j apariciones anteriores · whip/aim: s desde que empezó el aviso (−1 = nada)
+    j: Math.floor((k - 1) / 2), atkT: T.atk.first, atkN: 0, whip: -1, wa: 0, wl: 0, struck: false, aim: -1, shot: null, sa: 0, sd: 1, sr: 0, su: 0, told: 0,
   });
   // los peligros que quedaran de la oleada anterior salen del anillo (sin puntos): durante el
   // combate solo hay que vigilar la masa
@@ -146,9 +157,10 @@ export function startTangle(g, k) {
     d.dead = true;
   }
   measure();
-  // cae hasta tocar el planeta en T.time segundos (sin contar lo que la alejen los pulsos)
+  // cae hasta tocar el planeta en T.time segundos (sin contar lo que la alejen los pulsos);
+  // cada aparición algo antes, sin bajar nunca de T.timeMin
   K.end = (g.planetR ?? GEO.planetR) + K.R * 0.55;
-  K.fall = ((r0 - K.end) / T.time) * (1 + T.hurry * (k - 1)); // cada jefe, un poco más rápido
+  K.fall = (r0 - K.end) / (T.timeMin + (T.time - T.timeMin) * 0.7 ** K.j);
   emit('tangleForm', { x: K.x, y: K.y, r: K.R });
 }
 
@@ -230,7 +242,7 @@ function tear(n, fx, fy, chain, gone = '') {
     // corteza deshecha: queda el núcleo al aire
     K.wake = 0;
     K.hpT = 0.7;
-    ring(K.x, K.y, '#67e8f9', 0.02, 0.6, 0.5, 0.008);
+    ring(K.x, K.y, '#ff8ab8', 0.02, 0.6, 0.5, 0.008);
     emit('tangleBare', { x: K.x, y: K.y });
   } else if (K.wakes > 0 && share <= (K.wakes === 2 ? 0.66 : 0.42)) {
     K.wakes--;
@@ -249,8 +261,8 @@ function crack(x, y) {
   K.hit = 1;
   K.r = Math.min(K.r0, K.r + 0.012);
   bonus(G, T.pts * 3);
-  ring(K.x, K.y, '#cffafe', 0.02, 0.5, 0.35, 0.007);
-  burst(x, y, '#a5f3fc', G.touch ? 5 : 10, 0.4, 0.009, 0.5);
+  ring(K.x, K.y, '#ffe4ef', 0.02, 0.5, 0.35, 0.007);
+  burst(x, y, '#ff9ec4', G.touch ? 5 : 10, 0.4, 0.009, 0.5);
   emit('tangleHit', { x, y, n: 3, left: K.hp - 1 });
   if (--K.hp <= 0) finish('down');
 }
@@ -328,6 +340,7 @@ function finish(how) {
   const K = G.tangle;
   if (K.done) return;
   K.done = how;
+  dropShot(K);
   const { x, y } = K;
   const chain = newChain(G);
   // al caer entera, casi todo se consume en el impacto: soltar sus ~30 piezas juntas las hacía
@@ -403,10 +416,10 @@ export function tickTangle(g, dt, feed) {
     K.wake -= dt;
     if ((K.wakeT -= dt) <= 0) {
       K.wakeT = 0.45;
-      ring(K.x, K.y, '#22d3ee', T.wakeR * 0.8, -T.wakeR * 1.4, 0.5, 0.006); // onda hacia dentro
+      ring(K.x, K.y, HOT, T.wakeR * 0.8, -T.wakeR * 1.4, 0.5, 0.006); // onda hacia dentro
     }
     for (const d of g.debris) {
-      if (d.dead || d.state !== 'orbit' || !d.type.cat || d.pushT > 0) continue;
+      if (d.dead || d.state !== 'orbit' || !d.type.cat || d.pushT > 0 || d.spit === 1) continue;
       if (Math.hypot(d.x - K.x, d.y - K.y) < T.wakeR) attract(d, K.x, K.y, T.pull, dt);
     }
   }
@@ -424,6 +437,8 @@ export function tickTangle(g, dt, feed) {
     const a = K.a + (Math.random() - 0.5) * 1.5;
     burst(K.x + Math.cos(a) * K.R * 0.85, K.y + Math.sin(a) * K.R * 0.85, Math.random() < 0.5 ? '#fb923c' : '#fde047', 1, 0.12, 0.009, 0.55, Math.cos(K.a) * 0.1, Math.sin(K.a) * 0.1);
   }
+  attacks(g, K, ts, hold);
+  if (K.done || g.phase !== 'playing') return '';
   // munición: chatarra que sigue llegando, con aforo
   if ((K.feedT -= dt) <= 0) {
     // en celular vertical las piezas entran desde más lejos: llegan más seguidas para que no
@@ -433,7 +448,7 @@ export function tickTangle(g, dt, feed) {
   }
   K.stickT -= dt;
   for (const d of g.debris) {
-    if (d.dead || d.state !== 'orbit' || (d.torn && g.t - d.torn < 0.7)) continue;
+    if (d.dead || d.state !== 'orbit' || d.spit === 1 || (d.torn && g.t - d.torn < 0.7)) continue;
     const dx = d.x - K.x;
     const dy = d.y - K.y;
     const D = Math.hypot(dx, dy) || 1e-6;
@@ -443,7 +458,11 @@ export function tickTangle(g, dt, feed) {
     const vn = -(d.vx * nx + d.vy * ny); // velocidad de choque
     if (d.pushT > 0 && d.chain && vn > T.hitV) {
       // pieza lanzada por el jugador: arranca más cuanto más rápida y pesada
-      const n = 1 + (vn > T.hardV ? 1 : 0) + (matOf(d) !== 'metal' ? 1 : 0);
+      const n = 1 + (vn > T.hardV ? 1 : 0) + (matOf(d) !== 'metal' ? 1 : 0) + (d.spit ? T.atk.back : 0);
+      if (d.spit) {
+        d.spit = 0;
+        ring(d.x, d.y, HOT, 0.02, 0.6, 0.4, 0.008);
+      }
       d.vx += nx * vn * 1.5;
       d.vy += ny * vn * 1.5;
       d.torn = g.t;
@@ -456,7 +475,7 @@ export function tickTangle(g, dt, feed) {
       const s = Math.sin(-K.spin[1]);
       const q = K.R * 0.9;
       // el cable que la atrapa se tensa y chispea
-      burst(d.x, d.y, '#67e8f9', 6, 0.2, 0.007, 0.35);
+      burst(d.x, d.y, '#ff8ab8', 6, 0.2, 0.007, 0.35);
       burst(d.x, d.y, '#ffffff', 2, 0.1, 0.01, 0.18);
       K.grab = 1;
       K.items.push({ type: d.type, variant: d.variant, r: d.r, ox: (nx * c - ny * s) * q, oy: (nx * s + ny * c) * q, rot: d.rot });
@@ -483,6 +502,122 @@ export function tickTangle(g, dt, feed) {
     s.y = K.y + (sy / D) * min;
   }
   return '';
+}
+
+// ─── ataques ───
+const lim = ([a, b], j) => a + b * T.atk.ease ** j;
+export const tangleGap = (j, touch) => lim((touch ? T.atk.touch : T.atk.desk).gap, j);
+// El trozo en vuelo deja de ser una amenaza (la masa cayó o se rompió)
+function dropShot(K) {
+  const d = K.shot;
+  K.shot = null;
+  if (d && !d.dead && d.spit === 1) {
+    d.spit = 0;
+    d.ballistic = false;
+  }
+}
+function attacks(g, K, ts, hold) {
+  const A = T.atk;
+  const m = g.touch ? A.touch : A.desk;
+  if (K.shot && (K.shot.dead || K.shot.spit !== 1)) K.shot = null;
+  if (K.shot && !K.shot.frozen) fly(K, ts, lim(m.fly, K.j));
+  if (hold) return; // tiempo detenido o prisma: no puede atacar
+  if (K.jam > 0) ts *= 0.4; // paralizada por los rayos de Volt: ataca más lento
+  const warn = lim(m.warn, K.j);
+  if (K.whip >= 0) lash(g, K, ts, warn);
+  if (K.done || g.phase !== 'playing') return;
+  if (K.aim >= 0 && (K.aim += ts) >= warn) spit(g, K);
+  // al despertar tira de la chatarra: la primera vez (y siempre en táctil) no ataca a la vez
+  if (K.wake > 0 && (g.touch || !K.j)) return;
+  if ((K.atkT -= ts) > 0) return;
+  if (K.whip >= 0 || K.aim >= 0 || (K.shot && g.touch)) return;
+  K.atkT = lim(m.gap, K.j);
+  const n = K.atkN++;
+  const can = K.j >= A.spitFrom && K.items.length > T.core && !K.shot;
+  const throws = can && (K.j === A.spitFrom ? n % 3 === 1 : n % 2 === 1);
+  if (throws) {
+    K.aim = 0;
+    K.sd = Math.random() < 0.5 ? -1 : 1;
+    if (!(K.told & 2)) emit('tangleSpit', { x: K.x, y: K.y });
+    K.told |= 2;
+  }
+  if (!throws || (K.j >= m.both && n % 4 === 3)) {
+    // la línea se fija al empezar el aviso: basta con salirse de ella
+    K.whip = 0;
+    K.struck = false;
+    K.wa = Math.atan2(g.sat.y - K.y, g.sat.x - K.x);
+    K.wl = Math.hypot(g.sat.x - K.x, g.sat.y - K.y) + A.reach;
+    if (!(K.told & 1)) emit('tangleAim', { x: K.x, y: K.y });
+    K.told |= 1;
+  }
+  emit('tangleWarn', { x: K.x, y: K.y });
+}
+// Latigazo: aviso y, al acabar, el cable cruza la línea durante A.lash s
+function lash(g, K, ts, warn) {
+  const A = T.atk;
+  const before = K.whip < warn;
+  K.whip += ts;
+  if (K.whip < warn) return;
+  if (before) emit('tangleWhip', { x: K.x, y: K.y });
+  if (K.whip > warn + A.lash) {
+    K.whip = -1;
+    return;
+  }
+  if (K.struck) return;
+  const s = g.sat;
+  const c = Math.cos(K.wa);
+  const n = Math.sin(K.wa);
+  const along = (s.x - K.x) * c + (s.y - K.y) * n;
+  const off = Math.abs((s.y - K.y) * c - (s.x - K.x) * n);
+  if (along < 0 || along > K.wl || off > A.w * g.ES + B.sat.r * g.ES * 0.8) return;
+  K.struck = true;
+  burst(s.x, s.y, HOT, g.touch ? 6 : 12, 0.4, 0.01, 0.45);
+  damage(g, s.x, s.y);
+}
+// Escupe el trozo de fuera más cercano a la salida: rodea el anillo y cae al otro lado
+function spit(g, K) {
+  K.aim = -1;
+  if (K.items.length <= T.core) return;
+  const [p] = K.items.splice(K.items.length - 1, 1);
+  measure();
+  const d = spawn(g, p.type, true, true);
+  if (!d) return;
+  d.variant = p.variant;
+  d.r = p.r;
+  d.x = K.x;
+  d.y = K.y;
+  d.vx = d.vy = 0;
+  d.spit = 1;
+  d.ballistic = true; // sin gravedad ni órbita: lo lleva fly()
+  d.pushT = 0;
+  K.shot = d;
+  K.sa = K.a;
+  K.sr = K.r;
+  K.su = 0;
+  K.hit = Math.max(K.hit, 0.5);
+  emit('tangleShot', { x: K.x, y: K.y });
+}
+// Recorrido del trozo: su sitio en el tramo u (0 en la masa, 1 en el planeta)
+function fly(K, ts, T0) {
+  const d = K.shot;
+  const u = Math.min(1, (K.su += ts / T0));
+  const rp = G.planetR;
+  const top = Math.min(GEO.ringOut, G.halfW - 0.05); // sin salirse de la pantalla
+  const r = Math.min(top, K.sr + (rp - K.sr) * u ** 2.2 + 0.06 * Math.sin(Math.PI * u));
+  const a = K.sa + K.sd * T.atk.turn * u;
+  const x = Math.cos(a) * r;
+  const y = Math.sin(a) * r;
+  if (ts > 0) {
+    d.vx = (x - d.x) / ts;
+    d.vy = (y - d.y) / ts;
+    const v = Math.hypot(d.vx, d.vy);
+    if (v > 0.6) {
+      d.vx *= 0.6 / v;
+      d.vy *= 0.6 / v;
+    }
+  }
+  d.x = x;
+  d.y = y;
 }
 
 // La habilidad de la nave contra la masa (config/tangleShips.js · ab). Los drones de Warden y los
@@ -550,16 +685,16 @@ function bakeCore(px, ES) {
   };
   const orb = (crk) => make((g) => {
     let gr = g.createRadialGradient(0, 0, 0.6, 0, 0, 1.5); // halo pegado a la esfera
-    gr.addColorStop(0, 'rgba(34,211,238,.75)');
-    gr.addColorStop(1, 'rgba(34,211,238,0)');
+    gr.addColorStop(0, 'rgba(255,46,126,.75)');
+    gr.addColorStop(1, 'rgba(255,46,126,0)');
     g.fillStyle = gr;
     g.fillRect(-1.55, -1.55, 3.1, 3.1);
     gr = g.createRadialGradient(-0.12, -0.14, 0, 0, 0, 1);
     gr.addColorStop(0, '#ffffff');
-    gr.addColorStop(0.22, '#cffafe');
-    gr.addColorStop(0.5, '#22d3ee');
-    gr.addColorStop(0.8, '#0e7490');
-    gr.addColorStop(1, '#062a3d');
+    gr.addColorStop(0.22, '#ffe4ef');
+    gr.addColorStop(0.5, HOT);
+    gr.addColorStop(0.8, '#9d174d');
+    gr.addColorStop(1, '#3b0620');
     g.fillStyle = gr;
     g.beginPath();
     g.arc(0, 0, 0.96, 0, TAU);
@@ -568,7 +703,7 @@ function bakeCore(px, ES) {
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 9; i++) {
       const a = i * GOLD;
-      g.strokeStyle = i % 3 ? 'rgba(165,243,252,.5)' : 'rgba(255,255,255,.75)';
+      g.strokeStyle = i % 3 ? 'rgba(255,190,215,.5)' : 'rgba(255,255,255,.75)';
       g.lineWidth = i % 3 ? 0.035 : 0.055;
       g.beginPath();
       g.moveTo(Math.cos(a) * 0.86, Math.sin(a) * 0.86);
@@ -576,7 +711,7 @@ function bakeCore(px, ES) {
       g.stroke();
     }
     g.globalCompositeOperation = 'source-over';
-    g.strokeStyle = 'rgba(207,250,254,.8)';
+    g.strokeStyle = 'rgba(255,228,239,.8)';
     g.lineWidth = 0.04;
     g.beginPath();
     g.arc(0, 0, 0.95, 0, TAU);
@@ -586,7 +721,7 @@ function bakeCore(px, ES) {
       const a0 = i * 2.1 + 0.5;
       const pts = [];
       for (let k = 0; k <= 4; k++) pts.push([Math.cos(a0 + (k % 2 ? 0.16 : -0.1)) * (0.98 - k * 0.2), Math.sin(a0 + (k % 2 ? 0.16 : -0.1)) * (0.98 - k * 0.2)]);
-      for (const [w, col] of [[0.12, '#052e3f'], [0.05, '#fef9c3']]) {
+      for (const [w, col] of [[0.12, '#3b0620'], [0.05, '#fef9c3']]) {
         g.lineWidth = w;
         g.strokeStyle = col;
         g.lineJoin = 'round';
@@ -666,7 +801,7 @@ function bake(K, px, ES) {
         const my = (p.oy + q.oy) / 2;
         const L = Math.hypot(mx, my) || 1;
         const b = 1 + (0.016 * ES) / L; // comba hacia fuera
-        cable(g, [p.ox, p.oy, mx * b, my * b, mx * b, my * b, q.ox, q.oy], 0.0016 * ES, i % 2 ? '#f59e0b' : '#0891b2');
+        cable(g, [p.ox, p.oy, mx * b, my * b, mx * b, my * b, q.ox, q.oy], 0.0016 * ES, i % 2 ? '#f59e0b' : '#db2777');
       }
     }
   }
@@ -679,10 +814,10 @@ function bake(K, px, ES) {
     const w = i % 2 ? 0.5 : -0.55; // hacia qué lado se curva
     const at2 = (r, o) => [Math.cos(a + o) * r, Math.sin(a + o) * r];
     const e = at2(K.R + L * 0.9, w * 0.55);
-    cable(g, [...at2(K.R * 0.55, 0), ...at2(K.R, 0), ...at2(K.R + L, w * 0.15), ...e], 0.0018 * ES, i % 2 ? '#f59e0b' : '#22d3ee');
+    cable(g, [...at2(K.R * 0.55, 0), ...at2(K.R, 0), ...at2(K.R + L, w * 0.15), ...e], 0.0018 * ES, i % 2 ? '#f59e0b' : HOT);
     const z = 0.011 * ES;
     g.globalCompositeOperation = 'lighter';
-    g.drawImage(glowDot(i % 2 ? '#fbbf24' : '#67e8f9'), e[0] - z, e[1] - z, z * 2, z * 2);
+    g.drawImage(glowDot(i % 2 ? '#fbbf24' : '#ff8ab8'), e[0] - z, e[1] - z, z * 2, z * 2);
     g.globalCompositeOperation = 'source-over';
   }
   // bordes al rojo: la silueta de la corteza, teñida solo hacia fuera
@@ -697,6 +832,101 @@ function bake(K, px, ES) {
   h.fillStyle = gr;
   h.fillRect(-K.half, -K.half, K.half * 2, K.half * 2);
   K.dirty = false;
+}
+
+// Tiras del latigazo, a lo largo de x (una vez): el AVISO, una franja con sus bordes marcados,
+// y el CABLE ya tenso, trenzado y con su alma encendida
+function bakeStrip() {
+  const make = (draw) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 256, height: 48 });
+    draw(c.getContext('2d'));
+    return c;
+  };
+  strip = [
+    make((g) => {
+      const gr = g.createLinearGradient(0, 0, 256, 0);
+      gr.addColorStop(0, 'rgba(255,46,126,.3)');
+      gr.addColorStop(1, 'rgba(255,46,126,.75)');
+      g.fillStyle = gr;
+      g.fillRect(0, 8, 256, 32);
+      g.fillStyle = '#ff8ab8';
+      g.fillRect(0, 6, 256, 3);
+      g.fillRect(0, 39, 256, 3);
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      for (let x = 14; x < 250; x += 30) { // puntas de flecha: hacia dónde va
+        g.beginPath();
+        g.moveTo(x, 15);
+        g.lineTo(x + 11, 24);
+        g.lineTo(x, 33);
+        g.lineTo(x + 4, 24);
+        g.fill();
+      }
+    }),
+    make((g) => {
+      const wave = (w, col, amp, ph) => {
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.beginPath();
+        for (let x = 0; x <= 256; x += 4) g.lineTo(x, 24 + Math.sin(x * 0.075 + ph) * amp * (1 - x / 400));
+        g.stroke();
+      };
+      g.lineJoin = 'round';
+      wave(26, 'rgba(255,46,126,.28)', 5, 0);
+      wave(15, '#1a0410', 6, 0);
+      wave(9, HOT, 6, 0);
+      wave(5, '#f59e0b', 6, Math.PI);
+      wave(3, '#ffffff', 6, 0);
+    }),
+  ];
+}
+// Ataques en curso: 2 imágenes el latigazo (tira y punta) y 2 el trozo (halo y dónde cae)
+function drawAttacks(ctx, g, K, rt) {
+  const m = g.touch ? T.atk.touch : T.atk.desk;
+  const dot = glowDot(HOT);
+  const spot = (x, y, r, k) => {
+    ctx.globalAlpha = k;
+    ctx.drawImage(dot, x - r, y - r, r * 2, r * 2);
+  };
+  if (K.whip >= 0) {
+    if (!strip) bakeStrip();
+    const warn = lim(m.warn, K.j);
+    const p = Math.min(1, K.whip / warn);
+    const on = K.whip >= warn;
+    const q = on ? Math.min(1, (K.whip - warn) / 0.07) : 1 - (1 - p) ** 3; // la franja se extiende y el cable la recorre
+    const x0 = K.R * 0.7;
+    const len = Math.max(0.01, (K.wl - x0) * q);
+    const w = (T.atk.w + (on ? 0.012 : 0.004)) * g.ES;
+    ctx.save();
+    ctx.translate(K.x, K.y);
+    ctx.rotate(K.wa);
+    ctx.globalAlpha = on ? 1 - Math.max(0, (K.whip - warn) / T.atk.lash - 0.55) * 2 : 0.6 + 0.4 * p * (0.6 + 0.4 * Math.sin(rt * 28));
+    ctx.drawImage(strip[on ? 1 : 0], x0, -w, len, w * 2);
+    const tip = (on ? 0.045 : 0.02 + 0.012 * p) * g.ES;
+    spot(x0 + len, 0, tip, on ? 1 : 0.5 + 0.5 * p);
+    ctx.restore();
+  }
+  const d = K.shot;
+  const rp = g.planetR * 0.98;
+  const beat = 0.6 + 0.4 * Math.sin(rt * 14);
+  if (K.aim >= 0) {
+    // va a escupir: el planeta marca dónde caerá
+    const a = K.a + K.sd * T.atk.turn;
+    spot(Math.cos(a) * rp, Math.sin(a) * rp, 0.075 * g.ES * beat, 1);
+  } else if (d && !d.dead && d.spit === 1) {
+    const a = K.sa + K.sd * T.atk.turn;
+    spot(Math.cos(a) * rp, Math.sin(a) * rp, 0.075 * g.ES * beat, 1);
+    // halo con cola, en el sentido contrario a su marcha
+    const v = Math.atan2(d.vy, d.vx);
+    const h = d.r * 3.2 + 0.012;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(v);
+    ctx.globalAlpha = 0.95;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(dot, -h * 2, -h, h * 3.2, h * 2);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
 }
 
 // Coordenadas de mundo ya puestas en ctx
@@ -743,7 +973,9 @@ export function drawTangle(ctx, g, rt) {
   ctx.globalAlpha = 1;
   const z = 1 + K.hit * 0.07 + 0.012 * beat;
   // cables: se mecen, y se encogen de golpe al atrapar una pieza
-  put(cv[2], K.reach, K.spin[1] + Math.sin(rt * 1.7) * 0.09, z * (1 + 0.025 * Math.sin(rt * 2.3) - 0.09 * K.grab));
+  // (y se recogen mientras prepara un ataque)
+  const coil = Math.max(0, Math.min(1, Math.max(K.whip < 0 ? 0 : K.whip, K.aim) * 1.4));
+  put(cv[2], K.reach, K.spin[1] + Math.sin(rt * 1.7) * 0.09, z * (1 + 0.025 * Math.sin(rt * 2.3) - 0.09 * K.grab - 0.13 * coil));
   put(cv[0], K.half, K.spin[0], z);
   // núcleo: crece y late más fuerte cuanto más destapado queda
   const bare = 1 - (K.items.length - T.core) / Math.max(1, K.n0 - T.core);
@@ -761,4 +993,5 @@ export function drawTangle(ctx, g, rt) {
     put(cv[3], K.half, K.spin[1], z);
     ctx.globalAlpha = 1;
   }
+  drawAttacks(ctx, g, K, rt);
 }

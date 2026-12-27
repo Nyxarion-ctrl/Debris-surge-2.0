@@ -206,7 +206,7 @@ function interact(G, dt) {
     }
 
     const dist = Math.hypot(s.x - d.x, s.y - d.y);
-    if (d.type.absorb) {
+    if (d.type.absorb && d.spit !== 1) {
       if (G.tut?.hold) continue; // paso del tutorial en el que el campo no recoge
       // fragmentos recién partidos: se ven separarse antes de que el campo los recoja
       if (d.bornT && G.t - d.bornT < 0.45) continue;
@@ -231,14 +231,15 @@ function interact(G, dt) {
       continue;
     }
 
-    if (d.type.hazard && dist < fieldMax * 1.4) danger = true;
+    const bad = d.type.hazard || d.spit === 1; // el trozo escupido por La Maraña no se recoge
+    if (bad && dist < fieldMax * 1.4) danger = true;
     // Contacto. Con peligros en táctil hay margen de tolerancia (el dedo tapa lo que se
     // toca): el choque cuenta un poco más cerca. El margen se aplica al CHOQUE entero, no
     // solo al daño: antes el rebote ocurría al tocar el borde y apartaba el meteoro o el
     // tóxico antes de llegar a la distancia de daño, así que en celular nunca hacían daño.
-    const reach = (S.r * G.ES * 1.1 + d.r) * (d.type.hazard && G.touch ? TOUCH_HAZARD : 1);
+    const reach = (S.r * G.ES * 1.1 + d.r) * (bad && G.touch ? TOUCH_HAZARD : 1);
     if (dist < reach) {
-      if (d.type.hazard) damage(G, s.x, s.y);
+      if (bad) damage(G, s.x, s.y);
       bounce(G, d, dist);
     }
   }

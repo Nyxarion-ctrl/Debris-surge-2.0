@@ -322,7 +322,7 @@ function bossDown(G, clean) {
   w.spawnT = Infinity;
   G.spawnTraj = null;
   emit('bossDown', { n: w.n, k: w.bosses });
-  emit('wave', { n: w.n, phase: 'rest', boss: true });
+  emit('wave', { n: w.n, phase: 'rest', boss: true, tangle: w.tangle });
   w.tangle = false;
 }
 

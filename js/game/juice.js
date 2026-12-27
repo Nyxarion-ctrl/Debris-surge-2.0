@@ -36,6 +36,7 @@ export function initJuice(reduced = false) {
   on('impact', () => add(0.42));
   on('tangleHit', (e) => add(0.05 + 0.04 * e.n));
   on('tangleWake', () => add(0.3));
+  on('tangleWhip', () => add(0.12));
   on('tangleBreak', () => { add(0.5); freeze(0.06); flash(0.22, '#fde68a'); });
   on('tangleFall', () => add(0.5));
   on('explode', () => { add(0.45); freeze(0.05); flash(0.2, '#fb923c'); });

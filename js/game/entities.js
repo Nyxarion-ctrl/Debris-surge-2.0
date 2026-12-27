@@ -119,6 +119,7 @@ function reset(d) {
   d.shattered = d.exploded = false;
   d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
   d.traj = '';
+  d.spit = 0; // trozo escupido por La Maraña: 1 hacia el planeta · 2 devuelto (tangle.js)
   return d;
 }
 
