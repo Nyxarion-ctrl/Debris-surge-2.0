@@ -454,6 +454,7 @@ export default {
   'req.absorbed': 'Absorva {n} fragmentos no total',
   'req.wave': 'Chegue à onda {n}',
   'req.caosWave': 'Sobreviva até a onda {n} no Caos',
+  'req.hitless': 'Chegue à onda {n} no Normal sem perder vidas',
   'req.combo': 'Faça um combo de {n}',
   'req.games': 'Jogue {n} partidas',
   'req.distance': 'Percorra {n} km de órbita',

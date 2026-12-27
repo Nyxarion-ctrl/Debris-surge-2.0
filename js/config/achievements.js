@@ -1,4 +1,4 @@
-// 159 logros. Datos puros: el progreso lo lleva js/game/achievements.js y la pantalla
+// 163 logros. Datos puros: el progreso lo lleva js/game/achievements.js y la pantalla
 // js/ui/achievements.js.
 //
 // Cada logro: id · cat (categoría) · tier 1 bronce · 2 plata · 3 oro · 4 órbita (platino)
@@ -48,15 +48,15 @@ export const DESC = {
   pulseHits: { es: 'Golpea {n} piezas con un solo pulso.', en: 'Hit {n} pieces with a single pulse.', pt: 'Acerte {n} peças com um só pulso.', ja: '1回のパルスで{n}個に当てる。' },
   abilityKills: { es: 'Destruye {n} piezas con una sola habilidad.', en: 'Destroy {n} pieces with a single ability.', pt: 'Destrua {n} peças com uma só habilidade.', ja: '1回の能力で{n}個破壊する。' },
   shieldSave: { es: 'Deja que el escudo te salve de un golpe.', en: 'Let the shield save you from a hit.', pt: 'Deixe o escudo salvar você de um golpe.', ja: 'シールドで被弾を防ぐ。' },
-  lastLife: { es: 'Sobrevive una oleada completa con tu última vida.', en: 'Survive a full wave on your last life.', pt: 'Sobreviva a uma onda inteira com sua última vida.', ja: '残り1機でウェーブを1つ生き延びる。' },
+  lastLife: { es: 'Sobrevive una oleada completa con tu última vida, de la 8 en adelante.', en: 'Survive a full wave on your last life, wave 8 or later.', pt: 'Sobreviva a uma onda inteira com sua última vida, da 8 em diante.', ja: 'ウェーブ8以降、残り1機でウェーブを1つ生き延びる。' },
   hitless: { es: 'Llega a la oleada {n} sin perder ninguna vida.', en: 'Reach wave {n} without losing a life.', pt: 'Chegue à onda {n} sem perder nenhuma vida.', ja: 'ノーミスでウェーブ{n}に到達する。' },
   legendFirst: { es: 'Absorbe tu primera pieza legendaria.', en: 'Absorb your first legendary piece.', pt: 'Absorva sua primeira peça lendária.', ja: '初めて伝説のパーツを吸収する。' },
   legendAll: { es: 'Absorbe las 5 piezas legendarias distintas.', en: 'Absorb all 5 different legendary pieces.', pt: 'Absorva as 5 peças lendárias diferentes.', ja: '5種の伝説パーツをすべて吸収する。' },
   surgeX25: { es: 'Desata el combo SURGE x25.', en: 'Unleash the x25 SURGE combo.', pt: 'Libere o combo SURGE x25.', ja: 'x25 SURGEコンボを発動する。' },
   overloadSurvive: { es: 'Sobrevive a una sobrecarga orbital y sigue jugando.', en: 'Survive an orbital overload and keep going.', pt: 'Sobreviva a uma sobrecarga orbital e continue.', ja: '軌道オーバーロードを生き延びる。' },
-  zeroSat: { es: 'Termina una oleada con la saturación por debajo del 10 %.', en: 'Finish a wave with saturation under 10%.', pt: 'Termine uma onda com saturação abaixo de 10%.', ja: '飽和度10%未満でウェーブを終える。' },
-  speedrun: { es: 'Llega a la oleada 5 en menos de 3 minutos.', en: 'Reach wave 5 in under 3 minutes.', pt: 'Chegue à onda 5 em menos de 3 minutos.', ja: '3分以内にウェーブ5へ到達する。' },
-  marathon: { es: 'Aguanta 10 minutos en una sola partida.', en: 'Last 10 minutes in a single run.', pt: 'Resista 10 minutos em uma só partida.', ja: '1回のプレイで10分間生き残る。' },
+  zeroSat: { es: 'Termina la oleada 8 o una posterior con la saturación por debajo del 10 %.', en: 'Finish wave 8 or later with saturation under 10%.', pt: 'Termine a onda 8 ou uma posterior com saturação abaixo de 10%.', ja: 'ウェーブ8以降を飽和度10%未満で終える。' },
+  speedrun: { es: 'Llega a la oleada 10 en menos de 5 minutos.', en: 'Reach wave 10 in under 5 minutes.', pt: 'Chegue à onda 10 em menos de 5 minutos.', ja: '5分以内にウェーブ10へ到達する。' },
+  marathon: { es: 'Aguanta {n} minutos en una sola partida.', en: 'Last {n} minutes in a single run.', pt: 'Resista {n} minutos em uma só partida.', ja: '1回のプレイで{n}分間生き残る。' },
   allModes: { es: 'Juega {n} modos de juego distintos.', en: 'Play {n} different game modes.', pt: 'Jogue {n} modos de jogo diferentes.', ja: '{n}種類のモードを遊ぶ。' },
   // Reacción en cadena
   chainScore: { es: 'Consigue {n} puntos en Reacción en cadena.', en: 'Score {n} points in Chain Reaction.', pt: 'Faça {n} pontos em Reação em cadeia.', ja: 'チェインリアクションで{n}点獲得する。' },
@@ -95,9 +95,10 @@ export const DESC = {
 const L = [];
 // Serie: varias metas de la misma medida, cada una con su propio nombre
 // Nombres en japonés (por el nombre en inglés de cada logro)
-const JA = {"Five Paths": "5つの道", "Spark Plug": "点火プラグ", "Chain Breaker": "連鎖の達人", "Critical Mass": "臨界質量", "Domino Run": "ドミノ走行", "Fission": "核分裂", "Long Fuse": "長い導火線", "Perpetual Motion": "永久機関", "Recycled Pulse": "再生パルス", "Self-Sustaining": "自己持続", "First Signal": "最初の信号", "Regular Listener": "常連の受信者", "Signal Keeper": "信号の守り手", "Weekly Frequency": "週の周波数", "Okafor's Ear": "オカフォーの耳", "Three-Day Link": "3日間の通信", "Unbroken Signal": "途切れぬ信号", "Clear Reception": "良好な受信", "Strong Signal": "強い信号", "Signal Peak": "信号のピーク", "Anomaly Hunter": "異常ハンター", "Orbital Sweeper": "軌道の掃除人", "Steady Collector": "堅実な回収者", "Stellar Vacuum": "星間掃除機", "Clear Skies": "澄みわたる空", "Keeper of the Void": "虚空の守り手", "Good Shift": "いい仕事", "Double Shift": "二交代", "No Rest": "休みなし", "Wormhole": "ワームホール", "Spotless Orbit": "汚れなき軌道", "Perfectionist": "完璧主義者", "Absolute Silence": "完全なる静寂", "First Push": "最初のひと押し", "Get Out": "出ていけ", "Orbital Bouncer": "軌道の用心棒", "Escape Velocity": "脱出速度", "Event Horizon": "事象の地平線", "Quick Sweep": "速攻掃除", "Eviction": "立ち退き", "Shockfront": "衝撃波面", "Supernova": "超新星", "Decontaminator": "除染係", "Hazmat Suit": "防護服", "Rock Deflector": "岩はじき", "Planetary Shield": "惑星の盾", "Tugboat": "タグボート", "Heavy Salvage": "重量サルベージ", "Bomb Tech": "爆弾処理班", "Nerves of Steel": "鋼の神経", "On a Roll": "絶好調", "Fired Up": "燃え上がる", "Unstoppable": "止められない", "Off the Charts": "計測不能", "Singularity": "特異点", "Space Billiards": "宇宙ビリヤード", "Bank Shot": "バンクショット", "Rebound Master": "跳ね返しの達人", "Warming Up": "ウォーミングアップ", "Stable Orbit": "安定軌道", "Veteran": "ベテラン", "Containment Wall": "封じ込めの壁", "Last Line": "最終防衛線", "Unbreakable": "不屈", "Chaos Tamer": "混沌の調教師", "Eye of the Storm": "嵐の目", "Lord of Entropy": "エントロピーの支配者", "Untouchable": "無傷", "Orbital Ghost": "軌道の幽霊", "Flight Hours": "飛行時間", "Career Pilot": "職業パイロット", "Life in Orbit": "軌道の人生", "Reinforced Plating": "強化装甲", "Fortress": "要塞", "First Credits": "初めての報酬", "Profitable Contract": "儲かる契約", "Hazard Pay": "危険手当", "Big Haul": "大漁", "Stellar Fortune": "星の財産", "O.R.B.I.T. Legend": "O.R.B.I.T.の伝説", "Orbital Savings": "軌道の貯金", "Millionaire": "百万長者", "Orbital Empire": "軌道帝国", "Lightning": "電光石火", "Time Attack": "タイムアタック", "Ninety Seconds of Glory": "栄光の90秒", "Liftoff": "リフトオフ", "Recruit": "新兵", "Duty Pilot": "当直パイロット", "Commander": "司令官", "Living Legend": "生ける伝説", "Trigger Finger": "早撃ち", "Steady Pulse": "安定したパルス", "Shockwaves": "衝撃波", "First Deployment": "初出撃", "Specialist": "スペシャリスト", "Tactician": "戦術家", "Living Arsenal": "歩く兵器庫", "Upgrade Online": "強化オンライン", "Power Hunter": "パワーハンター", "Overcharged": "オーバーチャージ", "Around the World": "世界一周", "Navigator": "航海士", "Interstellar Voyager": "星間航行者", "Growing Fleet": "成長する艦隊", "Squadron": "飛行隊", "Admiral": "提督", "Unleashed": "解き放たれた力", "Sixfold": "6倍", "Triple Bank": "トリプルバンク", "Domino Effect": "ドミノ効果", "On the Edge": "ギリギリ", "Emergency Reboot": "緊急再起動", "Orbital Marathon": "軌道マラソン", "Saved by the Bell": "間一髪", "New Record": "新記録", "Wide Sweep": "広範囲掃討", "Detonator": "起爆係", "Pacifist": "平和主義者", "Master Stroke": "会心の一撃", "Ultimate Weapon": "究極兵器", "Endless Recharge": "無限チャージ", "Perfect Trio": "完璧な3つ", "Orbital Speedrun": "軌道スピードラン", "Scrapper": "スクラップ屋", "Satellite Graveyard": "衛星の墓場", "Orbital Disarmament": "軌道軍縮", "Rare Tech": "希少技術", "Star Archaeologist": "星の考古学者", "Legend Collector": "伝説コレクター", "Legendary Find": "伝説の発見", "Legendary Pantheon": "伝説のパンテオン", "Full Sample": "完全サンプル", "Exclusion Zone": "立入禁止区域", "Crystal Clear": "一点の曇りもなく", "Order in Chaos": "混沌の中の秩序", "All-Rounder": "万能選手", "Full Arsenal": "全兵装", "Three Paths": "3つの道", "Orbital Legend": "軌道の伝説", "Newton's Table": "ニュートンのテーブル", "Fourfold": "4倍", "Boss Hunter": "ボスハンター", "Wavebreaker": "波砕き", "Orbital Warlord": "軌道の覇王", "Triple Crown": "三冠", "Not a Scratch": "かすり傷なし", "Chaos Overlord": "混沌の覇者", "Orbital Workshop": "軌道の工房", "Mechanic on Duty": "当直メカニック", "Phoenix": "不死鳥", "Deflector": "はじき屋", "Wave Shield": "波の盾", "Rebound Wall": "跳ね返しの壁", "Counterstrike": "カウンター", "Odd Find": "珍品発見", "Museum of Oddities": "珍品博物館", "Orbital Firefighter": "軌道の消防士", "Mid-air Recharge": "空中充電", "Lightning Rod": "避雷針"};
+const JA = {"Beyond the Seam": "縫い目の彼方", "The Surge Knows You": "潮に知られし者", "Quarter Million": "25万点の壁", "Eternal Orbit": "永遠の軌道", "Five Paths": "5つの道", "Spark Plug": "点火プラグ", "Chain Breaker": "連鎖の達人", "Critical Mass": "臨界質量", "Domino Run": "ドミノ走行", "Fission": "核分裂", "Long Fuse": "長い導火線", "Perpetual Motion": "永久機関", "Recycled Pulse": "再生パルス", "Self-Sustaining": "自己持続", "First Signal": "最初の信号", "Regular Listener": "常連の受信者", "Signal Keeper": "信号の守り手", "Weekly Frequency": "週の周波数", "Okafor's Ear": "オカフォーの耳", "Three-Day Link": "3日間の通信", "Unbroken Signal": "途切れぬ信号", "Clear Reception": "良好な受信", "Strong Signal": "強い信号", "Signal Peak": "信号のピーク", "Anomaly Hunter": "異常ハンター", "Orbital Sweeper": "軌道の掃除人", "Steady Collector": "堅実な回収者", "Stellar Vacuum": "星間掃除機", "Clear Skies": "澄みわたる空", "Keeper of the Void": "虚空の守り手", "Good Shift": "いい仕事", "Double Shift": "二交代", "No Rest": "休みなし", "Wormhole": "ワームホール", "Spotless Orbit": "汚れなき軌道", "Perfectionist": "完璧主義者", "Absolute Silence": "完全なる静寂", "First Push": "最初のひと押し", "Get Out": "出ていけ", "Orbital Bouncer": "軌道の用心棒", "Escape Velocity": "脱出速度", "Event Horizon": "事象の地平線", "Quick Sweep": "速攻掃除", "Eviction": "立ち退き", "Shockfront": "衝撃波面", "Supernova": "超新星", "Decontaminator": "除染係", "Hazmat Suit": "防護服", "Rock Deflector": "岩はじき", "Planetary Shield": "惑星の盾", "Tugboat": "タグボート", "Heavy Salvage": "重量サルベージ", "Bomb Tech": "爆弾処理班", "Nerves of Steel": "鋼の神経", "On a Roll": "絶好調", "Fired Up": "燃え上がる", "Unstoppable": "止められない", "Off the Charts": "計測不能", "Singularity": "特異点", "Space Billiards": "宇宙ビリヤード", "Bank Shot": "バンクショット", "Rebound Master": "跳ね返しの達人", "Warming Up": "ウォーミングアップ", "Stable Orbit": "安定軌道", "Veteran": "ベテラン", "Containment Wall": "封じ込めの壁", "Last Line": "最終防衛線", "Unbreakable": "不屈", "Chaos Tamer": "混沌の調教師", "Eye of the Storm": "嵐の目", "Lord of Entropy": "エントロピーの支配者", "Untouchable": "無傷", "Orbital Ghost": "軌道の幽霊", "Flight Hours": "飛行時間", "Career Pilot": "職業パイロット", "Life in Orbit": "軌道の人生", "Reinforced Plating": "強化装甲", "Fortress": "要塞", "First Credits": "初めての報酬", "Profitable Contract": "儲かる契約", "Hazard Pay": "危険手当", "Big Haul": "大漁", "Stellar Fortune": "星の財産", "O.R.B.I.T. Legend": "O.R.B.I.T.の伝説", "Orbital Savings": "軌道の貯金", "Millionaire": "百万長者", "Orbital Empire": "軌道帝国", "Lightning": "電光石火", "Time Attack": "タイムアタック", "Ninety Seconds of Glory": "栄光の90秒", "Liftoff": "リフトオフ", "Recruit": "新兵", "Duty Pilot": "当直パイロット", "Commander": "司令官", "Living Legend": "生ける伝説", "Trigger Finger": "早撃ち", "Steady Pulse": "安定したパルス", "Shockwaves": "衝撃波", "First Deployment": "初出撃", "Specialist": "スペシャリスト", "Tactician": "戦術家", "Living Arsenal": "歩く兵器庫", "Upgrade Online": "強化オンライン", "Power Hunter": "パワーハンター", "Overcharged": "オーバーチャージ", "Around the World": "世界一周", "Navigator": "航海士", "Interstellar Voyager": "星間航行者", "Growing Fleet": "成長する艦隊", "Squadron": "飛行隊", "Admiral": "提督", "Unleashed": "解き放たれた力", "Sixfold": "6倍", "Triple Bank": "トリプルバンク", "Domino Effect": "ドミノ効果", "On the Edge": "ギリギリ", "Emergency Reboot": "緊急再起動", "Orbital Marathon": "軌道マラソン", "Saved by the Bell": "間一髪", "New Record": "新記録", "Wide Sweep": "広範囲掃討", "Detonator": "起爆係", "Pacifist": "平和主義者", "Master Stroke": "会心の一撃", "Ultimate Weapon": "究極兵器", "Endless Recharge": "無限チャージ", "Perfect Trio": "完璧な3つ", "Orbital Speedrun": "軌道スピードラン", "Scrapper": "スクラップ屋", "Satellite Graveyard": "衛星の墓場", "Orbital Disarmament": "軌道軍縮", "Rare Tech": "希少技術", "Star Archaeologist": "星の考古学者", "Legend Collector": "伝説コレクター", "Legendary Find": "伝説の発見", "Legendary Pantheon": "伝説のパンテオン", "Full Sample": "完全サンプル", "Exclusion Zone": "立入禁止区域", "Crystal Clear": "一点の曇りもなく", "Order in Chaos": "混沌の中の秩序", "All-Rounder": "万能選手", "Full Arsenal": "全兵装", "Three Paths": "3つの道", "Orbital Legend": "軌道の伝説", "Newton's Table": "ニュートンのテーブル", "Fourfold": "4倍", "Boss Hunter": "ボスハンター", "Wavebreaker": "波砕き", "Orbital Warlord": "軌道の覇王", "Triple Crown": "三冠", "Not a Scratch": "かすり傷なし", "Chaos Overlord": "混沌の覇者", "Orbital Workshop": "軌道の工房", "Mechanic on Duty": "当直メカニック", "Phoenix": "不死鳥", "Deflector": "はじき屋", "Wave Shield": "波の盾", "Rebound Wall": "跳ね返しの壁", "Counterstrike": "カウンター", "Odd Find": "珍品発見", "Museum of Oddities": "珍品博物館", "Orbital Firefighter": "軌道の消防士", "Mid-air Recharge": "空中充電", "Lightning Rod": "避雷針"};
 function series(cat, stat, scope, icon, list) {
-  list.forEach(([goal, tier, es, en, pt]) => L.push({ id: `${stat}_${goal}`, cat, stat, scope, goal, tier, icon, name: { es, en, pt, ja: JA[en] }, desc: stat }));
+  // was: meta con la que se publicó. Mantiene el id: quien ya lo ganó lo conserva
+  list.forEach(([goal, tier, es, en, pt, was = goal]) => L.push({ id: `${stat}_${was}`, cat, stat, scope, goal, tier, icon, name: { es, en, pt, ja: JA[en] }, desc: stat }));
 }
 // Hazaña: una sola meta
 function feat(cat, id, stat, scope, goal, tier, icon, es, en, pt) {
@@ -113,10 +114,10 @@ series('clean', 'absorbed', 'life', 'absorb', [
   [100000, 4, 'Guardián del vacío', 'Keeper of the Void', 'Guardião do vácuo'],
 ]);
 series('clean', 'rAbsorbed', 'run', 'absorb', [
-  [50, 1, 'Buena jornada', 'Good Shift', 'Bom turno'],
-  [150, 2, 'Turno doble', 'Double Shift', 'Turno duplo'],
-  [300, 3, 'Sin descanso', 'No Rest', 'Sem descanso'],
-  [600, 4, 'Agujero de gusano', 'Wormhole', 'Buraco de minhoca'],
+  [80, 1, 'Buena jornada', 'Good Shift', 'Bom turno', 50],
+  [200, 2, 'Turno doble', 'Double Shift', 'Turno duplo', 150],
+  [400, 3, 'Sin descanso', 'No Rest', 'Sem descanso', 300],
+  [800, 4, 'Agujero de gusano', 'Wormhole', 'Buraco de minhoca', 600],
 ]);
 series('clean', 'clean', 'life', 'clean', [
   [1, 1, 'Órbita impecable', 'Spotless Orbit', 'Órbita impecável'],
@@ -126,25 +127,25 @@ series('clean', 'clean', 'life', 'clean', [
 
 // ─── EXPULSIÓN ───────────────────────────────────────────────────────────────────
 series('expel', 'expelled', 'life', 'expel', [
-  [50, 1, 'Primer empujón', 'First Push', 'Primeiro empurrão'],
+  [100, 1, 'Primer empujón', 'First Push', 'Primeiro empurrão', 50],
   [500, 1, 'Fuera de aquí', 'Get Out', 'Fora daqui'],
   [2500, 2, 'Portero orbital', 'Orbital Bouncer', 'Porteiro orbital'],
   [10000, 3, 'Velocidad de escape', 'Escape Velocity', 'Velocidade de escape'],
   [50000, 4, 'Horizonte de sucesos', 'Event Horizon', 'Horizonte de eventos'],
 ]);
 series('expel', 'rExpelled', 'run', 'expel', [
-  [25, 1, 'Limpieza rápida', 'Quick Sweep', 'Limpeza rápida'],
-  [75, 2, 'Desalojo', 'Eviction', 'Despejo'],
-  [150, 3, 'Onda expansiva', 'Shockfront', 'Onda de choque'],
-  [300, 4, 'Supernova', 'Supernova', 'Supernova'],
+  [40, 1, 'Limpieza rápida', 'Quick Sweep', 'Limpeza rápida', 25],
+  [100, 2, 'Desalojo', 'Eviction', 'Despejo', 75],
+  [200, 3, 'Onda expansiva', 'Shockfront', 'Onda de choque', 150],
+  [400, 4, 'Supernova', 'Supernova', 'Supernova', 300],
 ]);
 series('expel', 'toxic', 'life', 'toxic', [
-  [25, 1, 'Descontaminador', 'Decontaminator', 'Descontaminador'],
-  [250, 3, 'Traje NBQ', 'Hazmat Suit', 'Traje antirrisco'],
+  [50, 1, 'Descontaminador', 'Decontaminator', 'Descontaminador', 25],
+  [500, 3, 'Traje NBQ', 'Hazmat Suit', 'Traje antirrisco', 250],
 ]);
 series('expel', 'meteor', 'life', 'meteor', [
-  [25, 1, 'Desviador de rocas', 'Rock Deflector', 'Desviador de rochas'],
-  [250, 3, 'Escudo planetario', 'Planetary Shield', 'Escudo planetário'],
+  [50, 1, 'Desviador de rocas', 'Rock Deflector', 'Desviador de rochas', 25],
+  [500, 3, 'Escudo planetario', 'Planetary Shield', 'Escudo planetário', 250],
 ]);
 // (cascos y núcleos solo salen en las oleadas jefe: metas acordes)
 series('expel', 'hulk', 'life', 'hulk', [
@@ -158,19 +159,19 @@ series('expel', 'unstable', 'life', 'unstable', [
 
 // ─── COMBO ───────────────────────────────────────────────────────────────────────
 series('combo', 'combo', 'run', 'combo', [
-  [10, 1, 'En racha', 'On a Roll', 'Na sequência'],
-  [25, 2, 'Encendido', 'Fired Up', 'Em chamas'],
-  [50, 3, 'Imparable', 'Unstoppable', 'Imparável'],
-  [100, 3, 'Fuera de serie', 'Off the Charts', 'Fora de série'],
-  [200, 4, 'Singularidad', 'Singularity', 'Singularidade'],
+  [15, 1, 'En racha', 'On a Roll', 'Na sequência', 10],
+  [30, 2, 'Encendido', 'Fired Up', 'Em chamas', 25],
+  [60, 3, 'Imparable', 'Unstoppable', 'Imparável', 50],
+  [120, 3, 'Fuera de serie', 'Off the Charts', 'Fora de série', 100],
+  [250, 4, 'Singularidad', 'Singularity', 'Singularidade', 200],
 ]);
 series('combo', 'caroms', 'life', 'carom', [
-  [10, 1, 'Billar espacial', 'Space Billiards', 'Bilhar espacial'],
-  [100, 2, 'Tiro de banda', 'Bank Shot', 'Tabela perfeita'],
-  [500, 3, 'Maestro del rebote', 'Rebound Master', 'Mestre do rebote'],
-  [2000, 4, 'Mesa de Newton', "Newton's Table", 'Mesa de Newton'],
+  [25, 1, 'Billar espacial', 'Space Billiards', 'Bilhar espacial', 10],
+  [250, 2, 'Tiro de banda', 'Bank Shot', 'Tabela perfeita', 100],
+  [1000, 3, 'Maestro del rebote', 'Rebound Master', 'Mestre do rebote', 500],
+  [4000, 4, 'Mesa de Newton', "Newton's Table", 'Mesa de Newton', 2000],
 ]);
-feat('combo', 'surgeX25', 'surgeX25', 'run', 1, 3, 'surge', 'Desatado', 'Unleashed', 'Libertado');
+feat('combo', 'surgeX25', 'surgeX25', 'run', 1, 2, 'surge', 'Desatado', 'Unleashed', 'Libertado');
 feat('combo', 'multMax', 'multMax', 'run', 1, 2, 'mult', 'Cuatro veces', 'Fourfold', 'Quatro vezes');
 feat('combo', 'caromMax_3', 'caromMax', 'run', 3, 2, 'carom', 'Triple banda', 'Triple Bank', 'Tripla tabela');
 feat('combo', 'caromMax_5', 'caromMax', 'run', 5, 3, 'carom', 'Efecto dominó', 'Domino Effect', 'Efeito dominó');
@@ -184,17 +185,19 @@ series('survive', 'wave', 'run', 'wave', [
   [15, 3, 'Muro de contención', 'Containment Wall', 'Muralha de contenção'],
   [20, 3, 'Última línea', 'Last Line', 'Última linha'],
   [30, 4, 'Inquebrantable', 'Unbreakable', 'Inquebrável'],
+  [40, 4, 'Más allá de la Costura', 'Beyond the Seam', 'Além da Costura'],
+  [50, 4, 'La Marea te conoce', 'The Surge Knows You', 'A Maré te conhece'],
 ]);
 series('modes', 'caosWave', 'run', 'chaos', [
-  [5, 2, 'Domador del caos', 'Chaos Tamer', 'Domador do caos'],
-  [10, 3, 'Ojo del huracán', 'Eye of the Storm', 'Olho do furacão'],
+  [7, 2, 'Domador del caos', 'Chaos Tamer', 'Domador do caos', 5],
+  [12, 3, 'Ojo del huracán', 'Eye of the Storm', 'Olho do furacão', 10],
   [20, 4, 'Señor de la entropía', 'Lord of Entropy', 'Senhor da entropia'],
 ]);
 // Oleadas jefe y reparación de la nave
 series('survive', 'bosses', 'life', 'crown', [
   [1, 2, 'Cazajefes', 'Boss Hunter', 'Caçador de chefes'],
-  [5, 3, 'Rompeoleadas', 'Wavebreaker', 'Quebra-ondas'],
-  [20, 4, 'Señor de la guerra orbital', 'Orbital Warlord', 'Senhor da guerra orbital'],
+  [10, 3, 'Rompeoleadas', 'Wavebreaker', 'Quebra-ondas', 5],
+  [40, 4, 'Señor de la guerra orbital', 'Orbital Warlord', 'Senhor da guerra orbital', 20],
 ]);
 feat('survive', 'rBosses_3', 'rBosses', 'run', 3, 4, 'crown', 'Triple corona', 'Triple Crown', 'Coroa tripla');
 feat('survive', 'bossFlawless', 'bossFlawless', 'run', 1, 3, 'shield', 'Sin un rasguño', 'Not a Scratch', 'Sem um arranhão');
@@ -210,36 +213,38 @@ series('survive', 'hitless', 'run', 'shield', [
 ]);
 feat('survive', 'lastLife', 'lastLife', 'run', 1, 2, 'heart', 'Al filo', 'On the Edge', 'Por um fio');
 feat('survive', 'overloadSurvive', 'overloadSurvive', 'run', 1, 2, 'overload', 'Reinicio de emergencia', 'Emergency Reboot', 'Reinício de emergência');
-feat('survive', 'marathon', 'runMinutes', 'run', 10, 3, 'time', 'Maratón orbital', 'Orbital Marathon', 'Maratona orbital');
+feat('survive', 'marathon', 'runMinutes', 'run', 15, 3, 'time', 'Maratón orbital', 'Orbital Marathon', 'Maratona orbital');
 series('survive', 'minutes', 'life', 'time', [
   [30, 1, 'Horas de vuelo', 'Flight Hours', 'Horas de voo'],
   [120, 2, 'Piloto de carrera', 'Career Pilot', 'Piloto de carreira'],
   [600, 3, 'Vida en órbita', 'Life in Orbit', 'Vida em órbita'],
 ]);
 series('survive', 'shields', 'life', 'shield', [
-  [10, 1, 'Placas reforzadas', 'Reinforced Plating', 'Placas reforçadas'],
-  [100, 3, 'Fortaleza', 'Fortress', 'Fortaleza'],
+  [20, 1, 'Placas reforzadas', 'Reinforced Plating', 'Placas reforçadas', 10],
+  [150, 3, 'Fortaleza', 'Fortress', 'Fortaleza', 100],
 ]);
 feat('survive', 'shieldSave', 'shieldSave', 'run', 1, 1, 'shield', 'Salvado por la campana', 'Saved by the Bell', 'Salvo pelo gongo');
 
 // ─── PUNTAJE ─────────────────────────────────────────────────────────────────────
 // Puntaje nuevo (balance.js → score): oleada 5 ≈ 6–8 mil · 10 ≈ 20–30 mil · 20 ≈ 80–110 mil
 series('score', 'score', 'run', 'score', [
-  [2500, 1, 'Primeros créditos', 'First Credits', 'Primeiros créditos'],
-  [8000, 1, 'Contrato rentable', 'Profitable Contract', 'Contrato rentável'],
-  [20000, 2, 'Prima de riesgo', 'Hazard Pay', 'Adicional de risco'],
-  [40000, 3, 'Gran botín', 'Big Haul', 'Grande espólio'],
-  [75000, 3, 'Fortuna estelar', 'Stellar Fortune', 'Fortuna estelar'],
-  [120000, 4, 'Leyenda de O.R.B.I.T.', 'O.R.B.I.T. Legend', 'Lenda da O.R.B.I.T.'],
+  [5000, 1, 'Primeros créditos', 'First Credits', 'Primeiros créditos', 2500],
+  [12000, 1, 'Contrato rentable', 'Profitable Contract', 'Contrato rentável', 8000],
+  [30000, 2, 'Prima de riesgo', 'Hazard Pay', 'Adicional de risco', 20000],
+  [60000, 3, 'Gran botín', 'Big Haul', 'Grande espólio', 40000],
+  [100000, 3, 'Fortuna estelar', 'Stellar Fortune', 'Fortuna estelar', 75000],
+  [150000, 4, 'Leyenda de O.R.B.I.T.', 'O.R.B.I.T. Legend', 'Lenda da O.R.B.I.T.', 120000],
+  [250000, 4, 'Cuarto de millón', 'Quarter Million', 'Um quarto de milhão'],
+  [500000, 4, 'Órbita eterna', 'Eternal Orbit', 'Órbita eterna'],
 ]);
 series('score', 'scoreTotal', 'life', 'score', [
-  [15000, 1, 'Ahorros orbitales', 'Orbital Savings', 'Poupança orbital'],
-  [150000, 3, 'Millonario', 'Millionaire', 'Milionário'],
-  [1500000, 4, 'Imperio orbital', 'Orbital Empire', 'Império orbital'],
+  [50000, 1, 'Ahorros orbitales', 'Orbital Savings', 'Poupança orbital', 15000],
+  [1000000, 3, 'Millonario', 'Millionaire', 'Milionário', 150000],
+  [10000000, 4, 'Imperio orbital', 'Orbital Empire', 'Império orbital', 1500000],
 ]);
 series('modes', 'blitzScore', 'run', 'blitz', [
-  [3000, 1, 'Relámpago', 'Lightning', 'Relâmpago'],
-  [8000, 2, 'Contrarreloj', 'Time Attack', 'Contra o relógio'],
+  [5000, 1, 'Relámpago', 'Lightning', 'Relâmpago', 3000],
+  [10000, 2, 'Contrarreloj', 'Time Attack', 'Contra o relógio', 8000],
   [15000, 4, 'Noventa segundos de gloria', 'Ninety Seconds of Glory', 'Noventa segundos de glória'],
 ]);
 feat('score', 'record', 'record', 'run', 1, 1, 'record', 'Nuevo récord', 'New Record', 'Novo recorde');
@@ -257,13 +262,13 @@ feat('modes', 'allModes_5', 'allModes', 'life', 5, 2, 'modes', 'Cinco caminos', 
 // Reacción en cadena: solo puntúan las cadenas (una cadena de 3 ≈ 200–350 puntos con combo
 // bajo; una buena partida de 6–8 oleadas ronda los 6–10 mil)
 series('modes', 'chainScore', 'run', 'chain', [
-  [2000, 1, 'Bujía', 'Spark Plug', 'Vela de ignição'],
-  [6000, 2, 'Rompecadenas', 'Chain Breaker', 'Quebra-correntes'],
-  [15000, 3, 'Masa crítica', 'Critical Mass', 'Massa crítica'],
+  [4000, 1, 'Bujía', 'Spark Plug', 'Vela de ignição', 2000],
+  [9000, 2, 'Rompecadenas', 'Chain Breaker', 'Quebra-correntes', 6000],
+  [20000, 3, 'Masa crítica', 'Critical Mass', 'Massa crítica', 15000],
 ]);
 series('modes', 'chainWave', 'run', 'chain', [
-  [4, 1, 'Mecha larga', 'Long Fuse', 'Pavio longo'],
-  [8, 3, 'Fisión', 'Fission', 'Fissão'],
+  [5, 1, 'Mecha larga', 'Long Fuse', 'Pavio longo', 4],
+  [10, 3, 'Fisión', 'Fission', 'Fissão', 8],
 ]);
 series('modes', 'chainLink', 'run', 'chain', [
   [6, 2, 'Carrera de dominós', 'Domino Run', 'Corrida de dominós'],
@@ -288,47 +293,47 @@ series('modes', 'dailyStreak', 'life', 'signal', [
   [7, 3, 'Señal ininterrumpida', 'Unbroken Signal', 'Sinal ininterrupto'],
 ]);
 series('modes', 'dailyScore', 'run', 'signal', [
-  [5000, 1, 'Recepción limpia', 'Clear Reception', 'Recepção limpa'],
-  [15000, 2, 'Señal fuerte', 'Strong Signal', 'Sinal forte'],
+  [8000, 1, 'Recepción limpia', 'Clear Reception', 'Recepção limpa', 5000],
+  [20000, 2, 'Señal fuerte', 'Strong Signal', 'Sinal forte', 15000],
   [40000, 3, 'Pico de señal', 'Signal Peak', 'Pico de sinal'],
 ]);
 feat('modes', 'dailyAnoms', 'dailyAnoms', 'life', 4, 3, 'signal', 'Cazador de anomalías', 'Anomaly Hunter', 'Caçador de anomalias');
 
 // ─── TÉCNICA (pulso, habilidad, mejoras) ─────────────────────────────────────────
 series('tech', 'pulses', 'life', 'pulse', [
-  [100, 1, 'Dedo en el gatillo', 'Trigger Finger', 'Dedo no gatilho'],
-  [1000, 2, 'Pulso firme', 'Steady Pulse', 'Pulso firme'],
-  [5000, 3, 'Ondas de choque', 'Shockwaves', 'Ondas de choque'],
+  [250, 1, 'Dedo en el gatillo', 'Trigger Finger', 'Dedo no gatilho', 100],
+  [2000, 2, 'Pulso firme', 'Steady Pulse', 'Pulso firme', 1000],
+  [10000, 3, 'Ondas de choque', 'Shockwaves', 'Ondas de choque', 5000],
 ]);
-feat('tech', 'pulseHits_5', 'pulseHits', 'run', 5, 2, 'pulse', 'Barrido amplio', 'Wide Sweep', 'Varredura ampla');
-feat('tech', 'pulseHits_8', 'pulseHits', 'run', 8, 3, 'pulse', 'Detonador', 'Detonator', 'Detonador');
+feat('tech', 'pulseHits_5', 'pulseHits', 'run', 6, 2, 'pulse', 'Barrido amplio', 'Wide Sweep', 'Varredura ampla');
+feat('tech', 'pulseHits_8', 'pulseHits', 'run', 10, 3, 'pulse', 'Detonador', 'Detonator', 'Detonador');
 feat('tech', 'pacifist', 'pacifist', 'run', 1, 2, 'peace', 'Pacifista', 'Pacifist', 'Pacifista');
 series('tech', 'abilities', 'life', 'ability', [
   [1, 1, 'Primer despliegue', 'First Deployment', 'Primeiro desdobramento'],
-  [25, 1, 'Especialista', 'Specialist', 'Especialista'],
-  [150, 2, 'Táctico', 'Tactician', 'Tático'],
-  [500, 3, 'Arsenal vivo', 'Living Arsenal', 'Arsenal vivo'],
+  [50, 1, 'Especialista', 'Specialist', 'Especialista', 25],
+  [300, 2, 'Táctico', 'Tactician', 'Tático', 150],
+  [1000, 3, 'Arsenal vivo', 'Living Arsenal', 'Arsenal vivo', 500],
 ]);
 feat('tech', 'abilityKills_10', 'abilityKills', 'run', 10, 2, 'ability', 'Golpe maestro', 'Master Stroke', 'Golpe de mestre');
 feat('tech', 'abilityKills_25', 'abilityKills', 'run', 25, 3, 'ability', 'Arma definitiva', 'Ultimate Weapon', 'Arma definitiva');
-feat('tech', 'rAbilities_5', 'rAbilities', 'run', 5, 3, 'ability', 'Recarga infinita', 'Endless Recharge', 'Recarga infinita');
+feat('tech', 'rAbilities_5', 'rAbilities', 'run', 10, 3, 'ability', 'Recarga infinita', 'Endless Recharge', 'Recarga infinita');
 series('tech', 'powerups', 'life', 'power', [
-  [10, 1, 'Mejora en marcha', 'Upgrade Online', 'Melhoria ativa'],
-  [100, 2, 'Cazador de mejoras', 'Power Hunter', 'Caçador de melhorias'],
-  [500, 3, 'Sobrealimentado', 'Overcharged', 'Sobrecarregado'],
+  [25, 1, 'Mejora en marcha', 'Upgrade Online', 'Melhoria ativa', 10],
+  [200, 2, 'Cazador de mejoras', 'Power Hunter', 'Caçador de melhorias', 100],
+  [800, 3, 'Sobrealimentado', 'Overcharged', 'Sobrecarregado', 500],
 ]);
 feat('tech', 'puTrio', 'puTrio', 'run', 3, 2, 'power', 'Trío perfecto', 'Perfect Trio', 'Trio perfeito');
 series('tech', 'km', 'life', 'distance', [
-  [10000, 1, 'Vuelta al mundo', 'Around the World', 'Volta ao mundo'],
-  [100000, 2, 'Navegante', 'Navigator', 'Navegador'],
-  [1000000, 3, 'Viajero interestelar', 'Interstellar Voyager', 'Viajante interestelar'],
+  [40000, 1, 'Vuelta al mundo', 'Around the World', 'Volta ao mundo', 10000],
+  [400000, 2, 'Navegante', 'Navigator', 'Navegador', 100000],
+  [2000000, 3, 'Viajero interestelar', 'Interstellar Voyager', 'Viajante interestelar', 1000000],
 ]);
 feat('tech', 'speedrun', 'speedrun', 'run', 1, 3, 'speed', 'Contrarreloj orbital', 'Orbital Speedrun', 'Corrida orbital');
 // el pulso desvía lo que sueltan los peligros · el meteoro de energía · fuego contra hielo
 series('tech', 'deflects', 'life', 'pulse', [
-  [25, 1, 'Desviador', 'Deflector', 'Desviador'],
-  [200, 2, 'Escudo de onda', 'Wave Shield', 'Escudo de onda'],
-  [1000, 3, 'Muro de rebote', 'Rebound Wall', 'Muro de rebote'],
+  [50, 1, 'Desviador', 'Deflector', 'Desviador', 25],
+  [400, 2, 'Escudo de onda', 'Wave Shield', 'Escudo de onda', 200],
+  [2000, 3, 'Muro de rebote', 'Rebound Wall', 'Muro de rebote', 1000],
 ]);
 feat('tech', 'deflectMax_6', 'deflectMax', 'run', 6, 2, 'pulse', 'Contraataque', 'Counterstrike', 'Contra-ataque');
 series('tech', 'energyCatch', 'life', 'surge', [
@@ -350,7 +355,7 @@ feat('collect', 'runCats', 'runCats', 'run', 6, 3, 'collection', 'Muestrario com
 // rarezas (basura insólita): cuentan atrapadas o expulsadas
 feat('collect', 'oddityFirst', 'oddityAll', 'life', 1, 1, 'collection', 'Hallazgo insólito', 'Odd Find', 'Achado insólito');
 feat('collect', 'oddityAll', 'oddityAll', 'life', 5, 3, 'collection', 'Museo de rarezas', 'Museum of Oddities', 'Museu de raridades');
-feat('collect', 'rHazards_10', 'rHazards', 'run', 10, 2, 'toxic', 'Zona de exclusión', 'Exclusion Zone', 'Zona de exclusão');
+feat('collect', 'rHazards_10', 'rHazards', 'run', 25, 2, 'toxic', 'Zona de exclusión', 'Exclusion Zone', 'Zona de exclusão');
 feat('collect', 'zeroSat', 'zeroSat', 'run', 1, 2, 'clean', 'Cristalino', 'Crystal Clear', 'Cristalino');
 feat('modes', 'caosClean', 'caosClean', 'run', 1, 3, 'chaos', 'Orden en el caos', 'Order in Chaos', 'Ordem no caos');
 

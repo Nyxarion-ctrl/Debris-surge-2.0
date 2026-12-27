@@ -159,7 +159,6 @@ export function resetRun(mode, cfg = B.modes[mode] ?? B.modes.normal) {
   G.acted = false; // ¿ha jugado algo en esta partida?
   G.hits = {}; // vidas perdidas por causa: planet · ship · overload (scoring.damage)
   G.firstRun = false; // primera partida de la vida del jugador (main.startRun)
-  G.earlyUp = false; // primeras 5 partidas: mejoras desde la oleada 2 (main.startRun)
   G.graceUsed = false;
   G.modLv = 0; // nivel del módulo de la nave en uso (main.startRun)
   G.tangle = null; // La Maraña en curso (tangle.js)

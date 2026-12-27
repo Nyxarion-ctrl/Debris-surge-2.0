@@ -32,7 +32,7 @@ import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
 import { resetTrail, setTrailTint } from './game/trail.js';
 import { initFx } from './game/fx.js';
 import { initShipFx, tickShipFx, deathTime } from './game/shipfx.js';
-import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, syncUnits } from './game/achievements.js';
+import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runUnlocks, runHitless, syncUnits } from './game/achievements.js';
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { snapGoals } from './ui/goals.js';
 import { runScrap, payRanks, applyShop, trailOf, modLevel } from './game/economy.js';
@@ -275,7 +275,6 @@ function startRun(mode) {
   resetTrail(G.sat.x, G.sat.y);
   // primera partida de la vida del jugador: avisos cortos y el grupo de chatarra del «¡wow!»
   G.firstRun = mode === 'normal' && !sig && !trial && save.stats.games === 0;
-  G.earlyUp = mode === 'normal' && !sig && save.stats.games < 5;
   // mejoras permanentes del taller: en todos los modos menos la Señal del día (igual para
   // todos) y el tutorial
   if (!sig && mode !== 'tutorial') applyShop(G, save);
@@ -397,6 +396,7 @@ function toMenu() {
 const runData = () => ({
   mode: G.mode, score: G.score, wave: G.wave.n, combo: G.combo.max, expelled: G.stats.expelled,
   absorbed: G.stats.absorbed, dist: G.stats.dist, key: G.signal?.key ?? '',
+  hitless: runHitless(),
   ship: G.signal || G.trial ? '' : G.skin.id, // nave propia: suma para abrir su módulo
 });
 function bankRun(r) {
@@ -421,7 +421,7 @@ function bankRun(r) {
     if (record) d.best = r.score;
     best = d.best;
   }
-  noteRun(save, r.mode, r.score, r.wave, r.combo); // marcas para desbloquear unidades
+  noteRun(save, r.mode, r.score, r.wave, r.combo, r.hitless); // marcas para desbloquear unidades
   return { best, record };
 }
 

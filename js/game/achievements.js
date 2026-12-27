@@ -225,12 +225,13 @@ export function initAchievements(game, saveData, saveFn) {
       }
     }
     if (!run.hit) maxR('hitless', e.n);
-    if (e.n >= 5 && G.t < 180) maxR('speedrun', 1);
+    if (e.n >= 10 && G.t < 300) maxR('speedrun', 1);
     if (e.n >= 3 && run.rPulses === 0 && run.rAbsorbed >= 25) maxR('pacifist', 1);
     // Fin de oleada (empieza la calma de la siguiente)
     if (e.phase === 'calm' && e.n > 1) {
-      if (G.lives === 1 && !G.modeCfg.time) maxR('lastLife', 1);
-      if (G.saturation < 0.1) maxR('zeroSat', 1);
+      const late = e.n > 8; // en las primeras oleadas salían solos
+      if (late && G.lives === 1 && !G.modeCfg.time) maxR('lastLife', 1);
+      if (late && G.saturation < 0.1) maxR('zeroSat', 1);
       if (run.overloaded && G.lives > 0) maxR('overloadSurvive', 1);
     }
   });
@@ -295,7 +296,7 @@ export function endRun(result) {
       setL('dailyStreak', Math.max(life.dailyStreak ?? 0, life.dailyRun));
     }
   }
-  if (result.record && result.score > 0) maxR('record', 1);
+  if (result.record && result.score > 0 && life.games > 1) maxR('record', 1); // la primera partida no supera nada
   // Mejores marcas de partida: muestran el progreso de los logros "en una sola partida"
   for (const k of Object.keys(run)) {
     const v = run[k];
@@ -312,3 +313,5 @@ export function achState(a) {
 }
 
 export const runUnlocks = () => runNew;
+// Última oleada a la que se llegó sin perder ninguna vida (requisito de Phantom)
+export const runHitless = () => run.hitless;

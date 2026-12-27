@@ -454,6 +454,7 @@ export default {
   'req.absorbed': '累計{n}個の破片を吸収',
   'req.wave': 'ウェーブ{n}に到達',
   'req.caosWave': 'カオスでウェーブ{n}まで生き残る',
+  'req.hitless': 'ノーマルでノーミスのままウェーブ{n}に到達',
   'req.combo': '{n}コンボを達成',
   'req.games': '{n}回プレイ',
   'req.distance': '軌道を{n} km移動',

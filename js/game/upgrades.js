@@ -1,4 +1,4 @@
-// MEJORAS ENTRE OLEADAS (datos en config/upgrades.js): al cerrar cada oleada par (2, 4, 6…), la partida se detiene y
+// MEJORAS ENTRE OLEADAS (datos en config/upgrades.js): cada 3 oleadas (FIRST), la partida se detiene y
 // O.R.B.I.T. ofrece 3 mejoras al azar; el jugador elige 1 y sigue. Duran solo esa partida,
 // así cada partida se arma distinta.
 //
@@ -14,10 +14,14 @@ import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { ring, popup } from './particles.js';
+import { isBossWave } from './waves.js';
 import { UPGRADES, ABILITY_UP } from '../config/upgrades.js';
 
 const MODES = ['normal', 'caos'];
-const EVERY = 2; // cada cuántas oleadas
+const EVERY = 3; // cada cuántas oleadas
+// Oleada en la que sale la primera. Las de antes son solo para aprender a absorber y pulsar
+// (Caos, una antes: sus partidas son más cortas)
+const FIRST = { normal: 4, caos: 3 };
 const PICK_S = 10; // s de pausa para elegir; al acabarse se toma la recomendada
 const GUARD_MS = 400; // la tarjeta ignora toques recién abierta (el dedo aún estaba jugando)
 
@@ -176,12 +180,12 @@ export function initUpgrades(G, hud, { hold }) {
     emit('repairStart', { skin: G.skin, dur });
   }
 
-  // al cerrar una oleada par: un instante después de que empiece la calma de la siguiente
+  // un instante después de empezar la calma. Si toca justo en un jefe, espera a después de él:
+  // el aviso del jefe queda limpio y la mejora sabe a premio
+  const turn = (n) => n >= FIRST[G.mode] && (n - FIRST[G.mode]) % EVERY === 0;
   on('wave', ({ n, phase }) => {
-    // primeras 5 partidas del jugador y Caos (partidas cortas): desde la oleada 2 (pares), para
-    // que lleguen antes de perder; en el resto, al cerrar las oleadas pares (3, 5, 7…)
-    const due = G.earlyUp || G.mode === 'caos' ? n >= 2 && n % EVERY === 0 : n >= EVERY + 1 && (n - 1) % EVERY === 0;
-    if (phase !== 'calm' || !due || !allowed()) return;
+    if (phase !== 'calm' || !allowed()) return;
+    if (isBossWave(n) || !(turn(n) || (isBossWave(n - 1) && turn(n - 1)))) return;
     clearTimeout(pend);
     pend = setTimeout(open, 350);
   });
