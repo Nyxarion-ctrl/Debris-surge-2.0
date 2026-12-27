@@ -936,6 +936,15 @@
         <header class="console__head">
           <span class="label mono" data-i18n="menu.modeLabel">Modo de misión</span>
         </header>
+        <!-- «Rescátame»: auxilio de un amigo (?sos=) o aviso de que rescató tu nave (?gracias=) -->
+        <aside class="challenge challenge--sos" data-sos hidden>
+          <span class="challenge__ico"><svg class="i"><use href="#i-signal"/></svg></span>
+          <div class="challenge__body"><b class="mono" data-sos-t></b><p data-sos-x></p></div>
+          <div class="challenge__acts">
+            <button class="btn btn--primary" data-action="sosGo"><span data-sos-go></span></button>
+            <button class="btn btn--ghost" data-action="sosDismiss"><span data-i18n="sos.no"></span></button>
+          </div>
+        </aside>
         <!-- Reto recibido por enlace (?reto=) -->
         <aside class="challenge" data-challenge hidden>
           <span class="challenge__ico"><svg class="i"><use href="#i-target"/></svg></span>
@@ -1467,7 +1476,10 @@
       <p class="over__rank" data-over="rank" hidden></p>
       <button class="btn btn--ad" data-action="doubleXp" data-over="dxp" hidden><svg class="i"><use href="#i-play"/></svg><span data-i18n="over.doubleXp"></span></button>
       <p class="over__trial" data-over="trial" hidden></p>
+      <p class="over__eco over__eco--ok" data-over="told" hidden></p>
+      <button class="btn btn--sos btn--ok" data-action="sosThanks" data-share-ui hidden><svg class="i"><use href="#i-share"/></svg><span data-i18n="sos.tell"></span></button>
       <p class="over__eco" data-over="eco" hidden></p>
+      <button class="btn btn--sos" data-action="sosAsk" data-share-ui hidden><svg class="i"><use href="#i-signal"/></svg><span data-i18n="sos.ask"></span></button>
       <div class="over__goals" data-over="goals" hidden></div>
       <button class="btn btn--clip" data-action="saveClip" data-over="clip" hidden><svg class="i"><use href="#i-share"/></svg><span></span></button>
       <div class="over__ach" data-over="ach" hidden></div>

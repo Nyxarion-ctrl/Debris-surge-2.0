@@ -44,7 +44,12 @@ const DEFAULTS = {
   runs: [], // mejores partidas por modo: "modo|puntaje|oleada|combo|skin|fecha"
   // El Eco (game/echo.js): ¿rescatada la nave de Okafor?, naves propias rescatadas, y la nave
   // perdida que espera en la Costura con la oleada en la que cayó
-  eco: { first: false, n: 0, ship: '', wave: 0 },
+  // Rescates entre amigos (game/sos.js): id de esa nave, auxilios enviados y aún sin respuesta,
+  // el auxilio recibido, el rescate que falta avisar, los ya hechos y el tope diario del premio
+  eco: {
+    first: false, n: 0, ship: '', wave: 0, id: '', sent: [], done: [], day: '', paid: 0,
+    sos: { id: '', name: '', ship: '', wave: 0 }, tell: { id: '', name: '', ship: '', wave: 0 },
+  },
   // Ajustes
   musicVol: 0.8,
   sfxVol: 0.9,

@@ -25,7 +25,7 @@ export function initRadio(root) {
   R.coach.after(R.el);
 }
 
-// line: { who, es, en, pt, ja } · vars: { ship, n } · hint: ayuda corta (solo la primera vez)
+// line: { who, es, en, pt, ja } · vars: { ship, n, name } · hint: ayuda corta (solo la primera vez)
 export function say(line, vars = {}, hint = '') {
   if (R.queue.length > 2) R.queue.shift();
   R.queue.push({ line, vars, hint });
@@ -33,7 +33,7 @@ export function say(line, vars = {}, hint = '') {
 
 function show({ line, vars, hint }) {
   const c = CHAR[line.who];
-  const text = tx(line).replace('{ship}', vars.ship ?? '').replace('{n}', vars.n ?? '');
+  const text = tx(line).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
   R.el.style.setProperty('--rc', c.col);
   R.el.querySelector('.radio__face').innerHTML = FACE[c.id] ??= portrait(c.id);
   R.el.querySelector('b').textContent = tx(c.name);
@@ -52,6 +52,9 @@ function hide() {
   R.el.classList.add('is-out');
   R.wait = 0.5; // un respiro antes de la siguiente (y lo que dura la salida)
 }
+
+// ¿Hay alguien hablando? (la guía espera a que termine: un texto a la vez)
+export const radioOn = () => R.left > 0;
 
 export function tickRadio(dt) {
   if (R.left > 0) {

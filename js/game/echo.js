@@ -7,13 +7,13 @@
 //   escort rescatada: vuela contigo y repite tus pulsos
 //   leave  vuelve a su tiempo por el mismo desgarro
 // Perderla no cuesta vidas. Una por partida. La primera es siempre la de Okafor, y vuelve
-// en cada partida hasta que se rescata.
+// en cada partida hasta que se rescata. La de un amigo (game/sos.js) pasa delante de todas.
 //
 // Coste: la nave se hornea dos veces (herida y reparada) al empezar la partida y en el lienzo
 // solo se pegan esas imágenes: de 4 a 8 órdenes por fotograma, solo mientras está en pantalla.
 // Igual en PC y en celular. No está en G.debris: no cuenta para la saturación ni la oleada.
 import { BALANCE as B } from '../config/balance.js';
-import { ECO, RADIO } from '../config/echo.js';
+import { ECO, SOS, RADIO } from '../config/echo.js';
 import { getSkin } from '../config/skins.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
@@ -25,6 +25,7 @@ import { launch } from './orbital.js';
 import { newChain } from './scoring.js';
 import { burst, ring, popup } from './particles.js';
 import { isBossWave } from './waves.js';
+import { newId, rescued } from './sos.js';
 import { say, cutRadio } from '../ui/radio.js';
 
 const TAU = Math.PI * 2;
@@ -34,17 +35,22 @@ const HIST = 24; // posiciones pasadas (una cada 0,05 s): la doble imagen del ec
 
 const E = {
   ph: '', t: 0, x: 0, y: 0, a: 0, r: 0, rot: 0, k: 0, near: 0, hp: 0, hitT: 0, heal: 0, side: 1,
-  px: 0, py: 0, rx: 0, ry: 0, ra: 0, rt: 0, pt: 0, used: false, who: null, skin: null, img: [null, null], ppu: 0,
+  px: 0, py: 0, rx: 0, ry: 0, ra: 0, rt: 0, pt: 0, used: false, who: null, skin: null, img: [null, null], tag: null, ppu: 0,
   hx: new Float32Array(HIST), hy: new Float32Array(HIST), hi: 0, ht: 0,
 };
 let G = null;
 let save = null;
 
-// La próxima que devolverá la Costura: { first, skin, wave (donde cayó), at (donde vuelve) } o null
+// La de un amigo que pidió rescate, si la hay
+function friendEcho() {
+  const q = save.eco.sos;
+  return q.id ? { kind: 'sos', name: q.name, skin: getSkin(q.ship), wave: q.wave, at: SOS.at } : null;
+}
+// La próxima que devolverá la Costura: { kind, skin, wave (donde cayó), at (donde vuelve) } o null
 export function nextEcho(sv = save) {
-  if (!sv.eco.first) return { first: true, skin: OKAFOR, wave: 0, at: ECO.first };
+  if (!sv.eco.first) return { kind: 'first', skin: OKAFOR, wave: 0, at: ECO.first };
   if (!sv.eco.ship) return null;
-  return { first: false, skin: getSkin(sv.eco.ship), wave: sv.eco.wave, at: Math.max(ECO.from, Math.min(ECO.last, sv.eco.wave - ECO.back)) };
+  return { kind: 'own', skin: getSkin(sv.eco.ship), wave: sv.eco.wave, at: Math.max(ECO.from, Math.min(ECO.last, sv.eco.wave - ECO.back)) };
 }
 // La Recon de Okafor: la misma nave con la luz violeta de su señal
 const base = getSkin('recon');
@@ -56,9 +62,9 @@ const allowed = () => ECO.modes.includes(G.mode) && !G.modeCfg.tutorial && !G.si
 // (main.closeRun), o null. No guarda por su cuenta: closeRun guarda justo después.
 export function leaveEcho() {
   if (!allowed() || G.lives > 0 || G.wave.n < (save.eco.first ? ECO.from : 3)) return null;
-  if (save.eco.first) Object.assign(save.eco, { ship: G.skin.id, wave: G.wave.n });
+  if (save.eco.first) Object.assign(save.eco, { ship: G.skin.id, wave: G.wave.n, id: newId() });
   const e = nextEcho();
-  return { first: e.first, name: e.skin.name, at: e.at };
+  return { first: e.kind === 'first', name: e.skin.name, at: e.at };
 }
 
 export function initEcho(game, sv) {
@@ -77,7 +83,7 @@ export function initEcho(game, sv) {
 export function resetEcho() {
   clearEcho();
   E.used = false;
-  E.who = allowed() ? nextEcho() : null;
+  E.who = allowed() ? friendEcho() ?? nextEcho() : null;
   E.img[0] = E.img[1] = null;
   if (E.who) bake();
 }
@@ -99,6 +105,28 @@ function bake() {
     drawSatellite(g, E.skin, 1.7, 0, 0, 0, { dmg: i ? 0 : 2, off: true });
     E.img[i] = c;
   }
+  E.tag = E.who.name ? nameTag(E.who.name) : null;
+}
+// Nombre del amigo, ya pintado: en el lienzo es una imagen más, no un texto por fotograma
+function nameTag(name) {
+  const k = G.dpr;
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  const font = `700 ${12 * k}px "JetBrains Mono", monospace`;
+  g.font = font;
+  const w = Math.ceil(g.measureText(name).width + 18 * k);
+  c.width = w;
+  c.height = Math.ceil(21 * k);
+  g.font = font;
+  g.fillStyle = 'rgba(2, 6, 23, .72)';
+  g.beginPath();
+  g.roundRect(0, 0, w, c.height, 7 * k);
+  g.fill();
+  g.fillStyle = E.skin.colors.a;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(name, w / 2, c.height / 2 + k * 0.5);
+  return c;
 }
 
 function openRift(x, y) {
@@ -123,8 +151,8 @@ function arrive() {
   openRift(E.x, E.y);
   const seen = save.seen.includes('eco');
   if (!seen) save.seen.push('eco');
-  say(E.who.first ? RADIO.first.found : RADIO.own.found, { ship: E.skin.name, n: E.who.wave }, seen ? '' : t('eco.hint'));
-  emit('ecoFound', { x: E.x, first: E.who.first });
+  say(RADIO[E.who.kind].found, { ship: E.skin.name, n: E.who.wave, name: E.who.name }, seen ? '' : t('eco.hint'));
+  emit('ecoFound', { x: E.x });
 }
 
 export function tickEcho(dt) {
@@ -199,19 +227,19 @@ function lost(burned) {
   ring(x, y, '#fdba74', 0.01, 0.3, 0.6, 0.006);
   clearEcho();
   cutRadio();
-  say(who.first ? RADIO.first.lost : RADIO.own.lost, { ship: who.skin.name });
-  if (!who.first) save.eco.ship = ''; // la de Okafor volverá en otra partida
+  say(RADIO[who.kind].lost, { ship: who.skin.name, name: who.name });
+  if (who.kind === 'own') save.eco.ship = ''; // la de Okafor y la de un amigo vuelven en otra partida
   emit('ecoLost', { x, burned });
 }
 
 function saved() {
-  const first = E.who.first;
+  const { kind, name } = E.who;
   const e = save.eco;
   E.ph = 'escort';
   E.t = 0;
   E.side = E.x >= G.sat.x ? 1 : -1;
   const pts = ECO.pts * G.wave.n;
-  const scrap = first ? ECO.scrapFirst : ECO.scrap;
+  const scrap = kind === 'first' ? ECO.scrapFirst : kind === 'sos' ? SOS.scrap : ECO.scrap;
   cutRadio(); // lo que se estaba diciendo ya no viene al caso
   G.score += pts;
   save.scrap += scrap;
@@ -220,16 +248,19 @@ function saved() {
   ring(E.x, E.y, '#ffffff', 0.01, 0.26, 0.5, 0.004);
   burst(E.x, E.y, c.a, 18, 0.35, 0.01, 0.8);
   popup(E.x, E.y - 0.06, `${t('eco.saved')} +${pts.toLocaleString()}`, c.b, 17);
-  if (first) {
+  if (kind === 'first') {
     e.first = true;
     say(RADIO.first.saved);
+  } else if (kind === 'sos') {
+    rescued(save);
+    say(RADIO.sos.saved, { name });
   } else {
     const S = RADIO.story;
     say(e.n < S.length ? S[e.n] : RADIO.more[(e.n - S.length) % RADIO.more.length]);
     e.n++;
     e.ship = '';
   }
-  emit('ecoSaved', { x: E.x, first, scrap });
+  emit('ecoSaved', { x: E.x, sos: kind === 'sos' });
 }
 
 function fly(s, dt) {
@@ -262,7 +293,8 @@ function fly(s, dt) {
     E.py = E.y;
     const d = 0.17;
     openRift(clampX(E.x + Math.cos(a) * d), clampY(E.y + Math.sin(a) * d));
-    if (E.who.first) say(RADIO.first.leave);
+    const bye = RADIO[E.who.kind].leave;
+    if (bye) say(bye);
     emit('ecoLeave', { x: E.x });
     return;
   }
@@ -414,6 +446,14 @@ export function drawEcho(ctx, place, world, rt, lw) {
       ctx.drawImage(glowDot(fl ? '#fdba74' : c.a), -q, -q, q * 2, q * 2);
       ctx.globalCompositeOperation = 'source-over';
     }
+  }
+  if (E.tag) {
+    // el nombre, siempre derecho y por encima de la nave
+    const h = 21 * lw;
+    const w = (E.tag.width / E.tag.height) * h;
+    world();
+    ctx.globalAlpha = Math.min(1, size) * (free ? 0.95 : 0.8);
+    ctx.drawImage(E.tag, clampX(E.x) - w / 2, E.y - u * 2.7 - h, w, h);
   }
   ctx.globalAlpha = 1;
   world();

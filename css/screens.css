@@ -1483,6 +1483,15 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
   animation: ch-in .5s var(--ease) both;
 }
 .challenge[hidden] { display: none; }
+/* «Rescátame»: violeta al pedir ayuda, verde cuando un amigo rescató tu nave */
+.challenge--sos { border-color: rgba(167, 139, 250, .5); background: linear-gradient(100deg, rgba(76, 29, 149, .5), rgba(10, 14, 34, .6) 70%); box-shadow: 0 0 24px rgba(139, 92, 246, .18); }
+.challenge--sos .challenge__ico { color: #ddd6fe; background: rgba(167, 139, 250, .18); }
+.challenge--sos .challenge__body b { color: #c4b5fd; }
+.challenge--sos.is-back { border-color: rgba(52, 211, 153, .5); background: linear-gradient(100deg, rgba(6, 78, 59, .55), rgba(10, 14, 34, .6) 70%); box-shadow: 0 0 24px rgba(16, 185, 129, .16); }
+.challenge--sos.is-back .challenge__ico { color: #a7f3d0; background: rgba(52, 211, 153, .16); }
+.challenge--sos.is-back .challenge__body b { color: #6ee7b7; }
+.challenge--sos.is-back .challenge__acts { grid-template-columns: 1fr; }
+.challenge__acts [hidden] { display: none; }
 @keyframes ch-in { from { opacity: 0; transform: translateY(-6px); } }
 .challenge__ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: #fde68a; background: rgba(251, 191, 36, .14); }
 .challenge__body b { font-size: 10px; color: #fde68a; }
@@ -1868,6 +1877,12 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 .over__scrap[hidden] { display: none; }
 /* El Eco: tu nave espera en la Costura (motivo para la próxima partida) */
 .over__eco { margin: 0; padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(167, 139, 250, .4); background: rgba(139, 92, 246, .12); font-size: 13px; line-height: 1.4; text-align: center; text-wrap: balance; color: #ddd6fe; }
+.over__eco--ok { border-color: rgba(52, 211, 153, .4); background: rgba(16, 185, 129, .1); color: #d1fae5; }
+.btn--sos { color: #ddd6fe; border-color: rgba(167, 139, 250, .55); background: linear-gradient(180deg, rgba(139, 92, 246, .24), rgba(139, 92, 246, .08)); }
+.btn--sos:hover { border-color: #c4b5fd; color: #fff; }
+.btn--ok { color: #d1fae5; border-color: rgba(52, 211, 153, .55); background: linear-gradient(180deg, rgba(16, 185, 129, .22), rgba(16, 185, 129, .07)); }
+.btn--ok:hover { border-color: #6ee7b7; }
+.btn--sos[hidden] { display: none; }
 .over__rank { margin: 0; font-size: 13px; text-align: center; color: #fde68a; }
 .skin-card.is-locked canvas { opacity: .5; }
 @media (max-width: 520px) {

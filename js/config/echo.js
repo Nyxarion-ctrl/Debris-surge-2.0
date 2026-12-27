@@ -22,8 +22,16 @@ export const ECO = {
   scrap: 10, scrapFirst: 30,
 };
 
+// La nave de un amigo (game/sos.js)
+export const SOS = {
+  at: 2, // aparece pronto: quien abre el enlace puede estar jugando por primera vez
+  scrap: 20, // para quien rescata
+  scrapBack: 40, // para el rescatado, al abrir el enlace de vuelta…
+  perDay: 3, // …hasta tantas veces al día
+};
+
 const v = (who, es, en, pt, ja) => ({ who, es, en, pt, ja });
-// Lo que se oye por radio. {ship}: la nave · {n}: oleada en la que cayó
+// Lo que se oye por radio. {ship}: la nave · {n}: oleada en la que cayó · {name}: el amigo
 export const RADIO = {
   first: {
     found: v('vesper', 'Señal de 2187. Es una Recon sin piloto: indicativo ÍCARO.', 'Signal from 2187. A Recon with no pilot: callsign ICARUS.', 'Sinal de 2187. É uma Recon sem piloto: indicativo ÍCARO.', '2187年の信号。無人のリコン、コールサインは〈イカロス〉。'),
@@ -34,6 +42,12 @@ export const RADIO = {
   own: {
     found: v('vesper', 'La Costura devuelve tu {ship}. Cayó en la oleada {n}.', 'The Seam returns your {ship}. It fell on wave {n}.', 'A Costura devolve sua {ship}. Ela caiu na onda {n}.', '縫い目があなたの{ship}を返しました。ウェーブ{n}で墜ちた機体です。'),
     lost: v('vesper', 'Perdimos tu {ship}. Esta vez no volverá.', "We lost your {ship}. This time it won't come back.", 'Perdemos sua {ship}. Desta vez ela não volta.', 'あなたの{ship}を失いました。今度は戻りません。'),
+  },
+  sos: {
+    found: v('vesper', 'Auxilio de {name}: su {ship} cayó en la oleada {n}.', 'Distress call from {name}: their {ship} fell on wave {n}.', 'Pedido de socorro de {name}: sua {ship} caiu na onda {n}.', '{name}からの救難信号。{ship}はウェーブ{n}で墜ちました。'),
+    saved: v('vesper', 'A salvo. {name} te debe una.', 'Safe. {name} owes you one.', 'A salvo. {name} te deve uma.', '救出完了。{name}はあなたに借りができました。'),
+    leave: v('varga', 'Nadie se queda atrás. Avísale cuando aterrices.', 'No one gets left behind. Let them know when you land.', 'Ninguém fica para trás. Avise quando pousar.', '誰も置いていかない。着いたら知らせてやれ。'),
+    lost: v('vesper', 'Se perdió, pero el auxilio de {name} sigue activo.', "It was lost, but {name}'s call is still active.", 'Ela se perdeu, mas o pedido de {name} continua ativo.', '失われましたが、{name}の救難信号はまだ続いています。'),
   },
   // La historia avanza con cada nave propia rescatada
   story: [

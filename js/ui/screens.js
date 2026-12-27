@@ -20,7 +20,8 @@ import { modeOpen, modeReq } from '../config/unlocks.js';
 import { createWorkshop, scrapTag } from './workshop.js';
 import { createDayBrief } from './daybrief.js';
 import { RANKS } from '../config/missions.js';
-import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
+import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, sosCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
+import { readLinks, askLink, thanksLink, claimThanks, dropSos } from '../game/sos.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -91,17 +92,56 @@ export function createScreens(cb, G) {
       el.querySelector('[data-ch="text"]').textContent = t('ch.text', { name: challenge.name, score: challenge.score.toLocaleString(), mode: t(`mode.${challenge.mode}`), wave: challenge.wave });
     }
   }
+  // «Rescátame» (game/sos.js): auxilio recibido, o aviso de que un amigo rescató tu nave
+  let sosIn = readLinks(cb.getSave());
+  let told = ''; // rescate del que ya se avisó al amigo
+  cb.persist();
+  function sosBanner() {
+    const el = $('[data-sos]');
+    const save = cb.getSave();
+    const q = save.eco.sos;
+    const th = sosIn?.thanks;
+    el.hidden = !th && !q.id;
+    el.classList.toggle('is-back', !!th);
+    if (sosIn?.note) {
+      // la pantalla de carga aún lo taparía: se dice cuando ya no está
+      const k = sosIn.note;
+      sosIn = null;
+      const tell = () => (document.getElementById('boot') ? setTimeout(tell, 400) : toast(t(k)));
+      tell();
+    }
+    if (el.hidden) return false;
+    el.querySelector('[data-sos-t]').textContent = t(th ? 'sos.back' : 'sos.in');
+    el.querySelector('[data-sos-x]').textContent = th ? t('sos.backText', { name: th.name, ship: th.skin.name }) : t('sos.inText', { name: q.name, ship: getSkin(q.ship).name, n: q.wave });
+    el.querySelector('[data-sos-go]').textContent = t(th ? 'sos.claim' : 'sos.go');
+    el.querySelector('[data-action="sosDismiss"]').hidden = !!th;
+    return true;
+  }
+  // Panel de compartir de un rescate: 'sos' (pedirlo) o 'thanks' (avisar de que está hecho)
+  function sosShare(kind) {
+    const save = cb.getSave();
+    const d = kind === 'sos' ? askLink(save) : thanksLink(save);
+    if (!d) return null;
+    if (kind === 'thanks') told = save.eco.tell.id;
+    cb.persist();
+    return {
+      url: d.url, text: t(`sos.text.${kind}`, { ship: d.skin.name, n: d.wave, name: d.name }), title: t(`sos.title.${kind}`), link: t(`sos.link.${kind}`),
+      file: 'debris-surge-sos.png', card: () => sosCard(kind, d, save),
+    };
+  }
   async function openShare(kind) {
     const save = cb.getSave();
+    const S = kind === 'sos' || kind === 'thanks' ? sosShare(kind) : null;
+    if ((kind === 'sos' || kind === 'thanks') && !S) return;
     const run = kind === 'run' && lastRun ? lastRun : null;
-    const url = run ? challengeUrl(run, save.pilot?.name ?? 'PILOT') : gameUrl();
+    const url = S ? S.url : run ? challengeUrl(run, save.pilot?.name ?? 'PILOT') : gameUrl();
     if (!url) return;
-    const text = run ? runText(run) : inviteText();
-    const ctx = { kind, url, text, blob: null, file: run ? `debris-surge-${run.score}.png` : 'debris-surge-2.png' };
+    const text = S ? S.text : run ? runText(run) : inviteText();
+    const ctx = { kind, url, text, blob: null, file: S ? S.file : run ? `debris-surge-${run.score}.png` : 'debris-surge-2.png' };
     shareCtx = ctx;
-    sh('title').textContent = t(run ? 'share.title.run' : 'share.title.invite');
+    sh('title').textContent = S ? S.title : t(run ? 'share.title.run' : 'share.title.invite');
     sh('text').textContent = text;
-    sh('linkLbl').textContent = t(run ? 'share.link.run' : 'share.link.invite');
+    sh('linkLbl').textContent = S ? S.link : t(run ? 'share.link.run' : 'share.link.invite');
     sh('url').value = url;
     sh('hint').textContent = '';
     sh('img').removeAttribute('src');
@@ -109,7 +149,7 @@ export function createScreens(cb, G) {
     sh('social').innerHTML = socialLinks(text, url).map(([n, h]) => `<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('');
     if (current && current !== 'share') stack.push(current);
     show('share');
-    const cv = run ? await runCard(run, save) : await inviteCard(save, G.skin.id);
+    const cv = S ? await S.card() : run ? await runCard(run, save) : await inviteCard(save, G.skin.id);
     if (shareCtx !== ctx) return;
     sh('img').src = cv.toDataURL('image/png');
     sh('load').textContent = '';
@@ -157,7 +197,8 @@ export function createScreens(cb, G) {
       pilotChip();
       challengeBanner();
       lockModes();
-      brief.menu(!!challenge); // con un reto recibido, la tarjeta no se abre sola
+      // con un reto o un rescate recibido, la tarjeta no se abre sola
+      brief.menu(sosBanner() || !!challenge);
     }
     if (name === 'archive') arcTab('units');
   }
@@ -166,6 +207,25 @@ export function createScreens(cb, G) {
     arcTab: (b) => arcTab(b.dataset.tab),
     shareRun: () => openShare('run'),
     invite: () => openShare('invite'),
+    sosAsk: () => openShare('sos'),
+    sosThanks: () => openShare('thanks'),
+    // tarjeta del menú: ir al rescate, o recoger el premio del amigo que te rescató
+    sosGo: () => {
+      const th = sosIn?.thanks;
+      if (!th) return cb.play(['normal', 'caos'].includes(mode) ? mode : 'normal');
+      sosIn = null;
+      const n = claimThanks(cb.getSave(), th);
+      persist();
+      emit('ui');
+      sosBanner();
+      brief.menu(true);
+      toast(n ? t('sos.claimed', { n }) : t('sos.claimed0'));
+    },
+    sosDismiss: () => {
+      dropSos(cb.getSave());
+      persist();
+      sosBanner();
+    },
     shareNative: async () => {
       const c = shareCtx;
       if (!c) return;
@@ -469,6 +529,14 @@ export function createScreens(cb, G) {
     const ec = o.querySelector('[data-over="eco"]');
     ec.hidden = !r.eco;
     if (r.eco) ec.textContent = t(r.eco.first ? 'over.ecoSig' : 'over.eco', { ship: r.eco.name, n: r.eco.at });
+    // «Rescátame»: avisar al amigo al que rescataste o, si no, pedir que rescaten la tuya
+    const tell = cb.getSave().eco.tell;
+    if (tell.id && tell.id === told) tell.id = ''; // ya se le avisó tras la partida anterior
+    const tp = o.querySelector('[data-over="told"]');
+    tp.hidden = !tell.id;
+    if (tell.id) tp.textContent = t('sos.done', { name: tell.name, ship: getSkin(tell.ship).name });
+    o.querySelector('[data-action="sosThanks"]').hidden = !tell.id;
+    o.querySelector('[data-action="sosAsk"]').hidden = !!tell.id || !r.eco || r.eco.first;
     // por qué terminó y un consejo para la próxima. Blitz: tiempo perdido por golpes;
     // Cadena: también quedarse sin pulsos
     const wy = o.querySelector('[data-over="why"]');

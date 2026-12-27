@@ -53,6 +53,26 @@ export const canShareLinks = () => !!gameUrl();
 const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 
+// Enlace al juego con datos dentro (los mismos para retos y rescates)
+export function linkWith(param, data) {
+  const base = gameUrl();
+  return base && `${base}${base.includes('?') ? '&' : '?'}${param}=${b64(JSON.stringify(data))}`;
+}
+// Lee los datos de un enlace y los quita de la barra de direcciones. null si no hay o no valen
+export function takeParam(param) {
+  try {
+    const q = new URLSearchParams(location.search);
+    const raw = q.get(param);
+    if (!raw) return null;
+    q.delete(param);
+    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    const o = JSON.parse(unb64(raw.slice(0, 600)));
+    return o && typeof o === 'object' ? o : null;
+  } catch {
+    return null;
+  }
+}
+
 export function challengeUrl(r, name) {
   const base = gameUrl();
   if (!base) return null;
@@ -146,7 +166,7 @@ function frame(g, col) {
   }
 }
 
-function ship(g, skin, cx, cy, size, thrust = 0.6) {
+function ship(g, skin, cx, cy, size, thrust = 0.6, o = {}) {
   const c = skin.colors;
   // anillo orbital y halo
   const halo = g.createRadialGradient(cx, cy, 0, cx, cy, size * 1.25);
@@ -173,7 +193,7 @@ function ship(g, skin, cx, cy, size, thrust = 0.6) {
   const s = size / 3.1;
   g.scale(s, s);
   g.rotate(-0.12);
-  drawSatellite(g, skin, 1.7, 0, thrust, 0);
+  drawSatellite(g, skin, 1.7, 0, thrust, 0, o);
   g.restore();
 }
 
@@ -216,7 +236,7 @@ function fmtTime(s) {
 
 async function fonts() {
   try {
-    await Promise.all([document.fonts.load('700 62px "Space Grotesk"'), document.fonts.load('700 20px "JetBrains Mono"'), document.fonts.load('500 20px "JetBrains Mono"')]);
+    await Promise.all([document.fonts.load('700 62px "Space Grotesk"'), document.fonts.load('500 28px "Space Grotesk"'), document.fonts.load('700 20px "JetBrains Mono"'), document.fonts.load('500 20px "JetBrains Mono"')]);
   } catch { /* sin fuentes web: se usan las del sistema */ }
 }
 
@@ -330,6 +350,56 @@ export async function inviteCard(save, skinId) {
   g.fillStyle = '#c4b5fd';
   g.fillText(t('card.by', { name: save.pilot?.name ?? 'PILOT' }), X, 566);
   frame(g, skin.colors.a);
+  return cv;
+}
+
+// Rescate entre amigos: kind 'sos' (tu nave herida, a la deriva) o 'thanks' (ya a salvo)
+export async function sosCard(kind, { skin, wave, name }, save) {
+  await fonts();
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const ask = kind === 'sos';
+  const col = ask ? '#fb7185' : '#34d399';
+  background(g, skin.colors, 2187 + wave * 31);
+  if (ask) {
+    // el desgarro de la Costura, detrás de la nave
+    g.save();
+    g.translate(300, 300);
+    g.rotate(0.35);
+    g.scale(0.16, 1);
+    const r = g.createRadialGradient(0, 0, 0, 0, 0, 330);
+    r.addColorStop(0, '#ffffff');
+    r.addColorStop(0.18, skin.colors.glow);
+    r.addColorStop(1, `${skin.colors.glow}00`);
+    g.fillStyle = r;
+    g.fillRect(-330, -330, 660, 660);
+    g.restore();
+  }
+  ship(g, skin, 300, 300, 200, 0.4, ask ? { dmg: 2, off: true } : {});
+  g.textAlign = 'center';
+  g.font = '700 26px "Space Grotesk", sans-serif';
+  g.fillStyle = skin.colors.a;
+  g.fillText(skin.name.toUpperCase(), 300, 566);
+  g.textAlign = 'left';
+  const X = 600;
+  g.font = '500 18px "JetBrains Mono", monospace';
+  g.fillStyle = '#67e8f9';
+  g.fillText('O.R.B.I.T. · SECTOR 7 · 2189', X, 104);
+  title(g, X, 176, 54);
+  chip(g, X, 206, t(ask ? 'sos.card.askTag' : 'sos.card.okTag').toUpperCase(), col, true);
+  g.textBaseline = 'alphabetic';
+  g.font = '700 58px "Space Grotesk", sans-serif';
+  g.fillStyle = '#ffffff';
+  g.fillText(t(ask ? 'sos.card.ask' : 'sos.card.ok'), X, 336, 550);
+  g.font = '500 28px "Space Grotesk", sans-serif';
+  g.fillStyle = '#cbd5e1';
+  wrap(g, t(ask ? 'sos.card.askSub' : 'sos.card.okSub', { ship: skin.name, n: wave, name }), X, 396, 545, 40);
+  g.font = '700 24px "JetBrains Mono", monospace';
+  g.fillStyle = '#c4b5fd';
+  g.fillText(save.pilot?.name || 'PILOT', X, 566);
+  frame(g, col);
   return cv;
 }
 

@@ -207,7 +207,9 @@ export function initAchievements(game, saveData, saveFn) {
     if (!run.bossHit) maxR('bossFlawless', 1);
     if (G.mode === 'caos') maxR('bossCaos', 1);
   });
-  on('ecoSaved', () => playing() && addL('ecos')); // naves rescatadas de la Costura (echo.js)
+  // naves rescatadas de la Costura (echo.js): las tuyas y las de amigos van aparte
+  on('ecoSaved', (e) => playing() && addL(e.sos ? 'sos' : 'ecos'));
+  onEvent('sosBack', () => addL('sosBack')); // un amigo rescató la tuya (sos.js)
   on('repaired', () => playing() && addL('repairs'));
   on('hulkBreak', () => playing() && addL('hulk'));
   on('overload', () => { run.overloaded = true; });

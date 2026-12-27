@@ -16,6 +16,7 @@ import { t } from '../core/i18n.js';
 import { spawn, pickOf } from './entities.js';
 import { cargoFill } from './cargo.js';
 import { threatsNear } from './hazardfx.js';
+import { radioOn } from '../ui/radio.js';
 
 const GEO = B.geo;
 const C = { G: null, grace: false, urgT: 0, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, chainT: Infinity, outT: 0, gap: 0 };
@@ -200,7 +201,7 @@ function tickNews(dt) {
     if ((C.shown += dt) > C.life) hide();
     return;
   }
-  if (C.step >= 0 || C.gap > 0 || (C.newsT -= dt) > 0) return;
+  if (C.step >= 0 || C.gap > 0 || radioOn() || (C.newsT -= dt) > 0) return;
   C.newsT = 0.5;
   const seen = C.save.seen;
   for (const n of NEWS) {
@@ -222,7 +223,7 @@ export function tickCoach(dt) {
     if (C.shown > C.life) hide();
     return;
   }
-  if (C.gap > 0) return;
+  if (C.gap > 0 || radioOn()) return;
   for (let i = 0; i < STEPS.length; i++) {
     if (!C.done.has(STEPS[i].id) && STEPS[i].show()) return show(i);
   }
