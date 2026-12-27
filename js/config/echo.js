@@ -5,7 +5,7 @@
 export const ECO = {
   modes: ['normal', 'caos'], // nunca en la Señal del día (igual para todos), Blitz, Cadena ni pruebas
   from: 5, // desde esta oleada, la nave con la que caes queda en la Costura
-  first: 6, // oleada en la que aparece la de Okafor
+  first: 5, // oleada en la que aparece la de Okafor (una después de la primera mejora)
   back: 2, // la tuya vuelve 2 oleadas antes de donde caíste…
   last: 12, // …pero nunca más allá de esta (siempre al alcance)
   r: 0.25, // órbita en la que queda a la deriva
