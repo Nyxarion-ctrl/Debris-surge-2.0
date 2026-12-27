@@ -21,7 +21,9 @@ export function rr(g, x, y, w, h, r) {
 
 export function circle(g, x, y, r) {
   g.beginPath();
-  g.arc(x, y, r, 0, TAU);
+  // en un dibujo diminuto (pieza dentro de la carga) un radio menos el grosor de su línea podía
+  // salir negativo: el lienzo da error y se perdía el resto del fotograma
+  g.arc(x, y, Math.max(0, r), 0, TAU);
 }
 
 export function jag(rnd, n, rough, sx = 1, sy = 1) {

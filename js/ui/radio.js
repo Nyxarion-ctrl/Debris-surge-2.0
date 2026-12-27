@@ -65,7 +65,7 @@ export function tickRadio(dt) {
     if ((R.wait -= dt) <= 0) R.el.hidden = true;
     return;
   }
-  if (R.queue.length && !R.coach.classList.contains('is-on')) show(R.queue.shift());
+  if (R.queue.length && R.coach.hidden) show(R.queue.shift());
 }
 
 // La frase en pantalla termina ya: lo que acaba de pasar importa más

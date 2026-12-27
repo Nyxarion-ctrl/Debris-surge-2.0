@@ -165,7 +165,7 @@ export function initAchievements(game, saveData, saveFn) {
     if (!playing()) return;
     addL('pulses');
     run.rPulses++;
-    maxR('pulseHits', e.hits);
+    maxR('pulseHits', e.hits - (e.gifts ?? 0));
   });
   on('combo', (n) => maxR('combo', n));
   on('comboMult', (m) => m >= B.combo.multMax && maxR('multMax', 1));

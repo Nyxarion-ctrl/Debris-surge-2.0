@@ -746,6 +746,8 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
 @media (orientation: portrait) {
   .radio { --rx: -50%; left: 50%; top: calc(var(--sat, 0px) + 176px); max-width: min(92vw, 430px); }
   .hud:has(.coach.is-on) .radio { visibility: hidden; }
+  /* el «¡BIEN!» del combo y las rarezas, debajo */
+  .hud:has(.radio.is-on) .ms, .is-touch .hud:has(.radio.is-on) .oddpop { top: calc(var(--sat, 0px) + 292px); }
 }
 @media (max-height: 500px) and (orientation: landscape) { .radio { top: calc(var(--sat, 0px) + 78px); } .radio p, .is-touch .radio p { font-size: 12px; } .radio__face { width: 32px; height: 38px; } }
 @media (prefers-reduced-motion: reduce) { .radio.is-on, .radio.is-out { animation-duration: .01s; } .radio.is-on .radio__sig i { animation: none; transform: scaleY(.6); } }

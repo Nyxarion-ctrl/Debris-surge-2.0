@@ -337,6 +337,7 @@ export function firePulse(G, opts = {}) {
   const force = P.force * (opts.force ?? 1) * G.skin.stats.pulse * mod(G, 'pulseForce') * kc * ks;
   const id = newChain(G);
   let hits = 0;
+  let gifts = 0; // del grupo de bienvenida (coach.js): no cuentan para logros
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
     const dx = d.x - s.x;
@@ -348,10 +349,11 @@ export function firePulse(G, opts = {}) {
     d.vy += (dy / dist) * dv;
     launch(d, id, 'pulse');
     hits++;
+    if (d.gift) gifts++;
     // un pulso bien cargado y cercano es un golpe para el casco (cuenta 1, como una embestida)
     if (d.type.id === 'hulk' && dv >= PULSE.hulkHit) hitHulk(G, d, d.x - (dx / dist) * d.r, d.y - (dy / dist) * d.r, Math.atan2(-dy, -dx), dx / dist, dy / dist, dv);
   }
-  emit('pulse', { x: s.x, y: s.y, r: R, hits, color: G.skin.colors.b, charge: kc }); // colors.b: el del indicador de carga
+  emit('pulse', { x: s.x, y: s.y, r: R, hits, gifts, color: G.skin.colors.b, charge: kc }); // colors.b: el del indicador de carga
   if (!opts.free) cargoRelease(); // cada unidad usa su carga a su manera
 }
 
