@@ -152,14 +152,17 @@ function lookOf(j) {
 }
 
 // k: número de jefe (1.º, 2.º…): crece con cada uno y con lo sucio que esté el anillo
-export function startTangle(g, k) {
+// hunt: La Cacería (cada una es la siguiente aparición y pesa más lo sucio que esté el anillo)
+export function startTangle(g, k, hunt = false) {
   const items = [];
   // aparece por un lado (nunca arriba, donde la taparían los avisos)
   const a = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.7;
   const j = Math.floor((k - 1) / 2);
   const look = lookOf(j);
   const loose = g.debris.filter((d) => !d.dead && d.type.cat && (d.state === 'orbit' || d.state === 'incoming'));
-  const n = Math.min(T.max, T.base + T.grow * (k - 1) + Math.min(T.dirt, loose.length));
+  const H = T.hunt;
+  const fat = loose.length;
+  const n = hunt ? Math.min(H.top, H.base + H.grow * j) + Math.min(H.dirt, fat) : Math.min(T.max, T.base + T.grow * (k - 1) + Math.min(T.dirt, loose.length));
   const r0 = Math.min(GEO.ringOut * 0.98, g.halfW - 0.1);
   const K = (g.tangle = {
     x: Math.cos(a) * r0, y: Math.sin(a) * r0, a, r: r0, r0, R: 0.05, items, n0: n, form: 0,
@@ -205,7 +208,7 @@ export function startTangle(g, k) {
   // cada aparición algo antes, sin bajar nunca de T.timeMin
   K.end = (g.planetR ?? GEO.planetR) + K.R * 0.55;
   K.fall = (r0 - K.end) / (T.timeMin + (T.time - T.timeMin) * 0.7 ** K.j);
-  emit('tangleForm', { x: K.x, y: K.y, r: K.R });
+  emit('tangleForm', { x: K.x, y: K.y, r: K.R, fat });
 }
 
 export function clearTangle() {
@@ -397,7 +400,8 @@ function finish(how) {
   const chain = newChain(G);
   // al caer entera, casi todo se consume en el impacto: soltar sus ~30 piezas juntas las hacía
   // chocar unas con otras y triplicaba el dibujo durante medio segundo
-  const keep = K.items.slice(-T.debris);
+  const hunt = !!G.modeCfg.hunt && how === 'down';
+  const keep = K.items.slice(-(hunt ? T.hunt.debris : T.debris));
   for (const [i, p] of keep.entries()) {
     const d = spawn(G, p.type, true, true);
     if (!d) break;
@@ -408,7 +412,7 @@ function finish(how) {
     d.y = y + p.oy;
     // al caer, los restos rebotan hacia fuera; al vencerla, salen en todas direcciones
     const r = Math.hypot(d.x, d.y) || 1;
-    const v = how === 'down' ? 0.45 : 0.3;
+    const v = hunt ? T.hunt.out : how === 'down' ? 0.45 : 0.3;
     d.vx = Math.cos(a) * v * 0.6 + (d.x / r) * v;
     d.vy = Math.sin(a) * v * 0.6 + (d.y / r) * v;
     d.bornT = G.t;

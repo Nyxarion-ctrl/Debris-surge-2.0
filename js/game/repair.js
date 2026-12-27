@@ -3,7 +3,7 @@
 //   · +1 vida y se cierra la ÚLTIMA herida, con la animación y el sonido de cada nave
 //     (ship.js · REPAIRS, audio/shipsfx.js · REPAIR). La nave es invulnerable mientras dura.
 //   · Nunca más del máximo de vidas: con las vidas completas, bonus·k puntos.
-//   · Caos: solo repara en uno de cada dos jefes (en el resto, puntos). Blitz: sin vidas,
+//   · La Cacería: solo repara en una de cada dos (en el resto, puntos). Sin vidas,
 //     siempre puntos.
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
@@ -26,8 +26,8 @@ export function initRepair(G) {
       emit('repairStart', { skin: G.skin, dur });
       return;
     }
-    // sin reparación (vidas completas, Blitz o turno sin reparación en Caos): puntos
-    const pts = R.bonus * k;
+    // sin reparación (vidas completas o turno sin reparación en La Cacería): puntos
+    const pts = bossOpt(G, 'bonus') * k;
     G.score += pts;
     popup(s.x, s.y - 0.07, `+${pts.toLocaleString()}`, '#fde68a', 18);
     emit('repairBonus', { pts, full: turn || (max > 0 && G.lives >= max) });

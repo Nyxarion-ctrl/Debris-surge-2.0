@@ -6,7 +6,7 @@
 // termina como siempre (la nave estalla y sale el informe).
 //
 // Solo donde hay anuncios con recompensa (CrazyGames, Poki o ?adtest=1). Nunca en la Señal
-// del día (el récord del día es igual para todos), en Blitz (se acaba el tiempo, no las
+// del día (el récord del día es igual para todos), con tiempo límite (se acaba el tiempo, no las
 // vidas), en la Cadena si se acabaron los pulsos, en el tutorial ni en una prueba de unidad.
 //
 // Al volver, la nave se repara con SU animación y SU sonido (los mismos de vencer a un jefe:
@@ -27,7 +27,7 @@ export function initRevive(G, hud, { rewarded, canRewarded, gameplay, best }) {
   G.canRevive = () =>
     !G.revived && G.lives <= 0 && canRewarded() &&
     !G.modeCfg.time && !G.modeCfg.tutorial && !G.signal && !G.trial && G.mode !== 'daily' &&
-    !(G.modeCfg.pulses && G.pulses <= 0);
+    !(G.modeCfg.pulses && G.pulses <= 0) && !G.modeCfg.kess; // Kessler: el récord es el tiempo
 
   const el = document.createElement('div');
   el.className = 'revive';

@@ -1,8 +1,7 @@
 // Modos que se abren jugando (no abrumar el menú la primera vez): Normal desde el inicio,
-// la Señal del día tras 1 partida, Blitz tras 2, Cadena tras 4 y Caos al llegar a la
-// oleada 8. Los jugadores que ya habían jugado antes de esta versión los tienen todos.
-export const MODE_REQ = { normal: null, daily: { games: 1 }, blitz: { games: 2 }, chain: { games: 4 }, caos: { wave: 8 } };
-export const MODE_ORDER = ['normal', 'daily', 'blitz', 'chain', 'caos'];
+// la Señal del día tras 1 partida, Kessler tras 2, La Cacería tras 3 y Cadena tras 4. Los jugadores que ya habían jugado antes de esta versión los tienen todos.
+export const MODE_REQ = { normal: null, daily: { games: 1 }, kessler: { games: 2 }, hunt: { games: 3 }, chain: { games: 4 } };
+export const MODE_ORDER = ['normal', 'daily', 'kessler', 'hunt', 'chain'];
 
 export function modeOpen(m, save) {
   if (save.modesAll) return true;

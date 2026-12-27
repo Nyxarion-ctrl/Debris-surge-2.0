@@ -3,7 +3,7 @@
 // La Costura devuelve lo que pierdes: la nave con la que caíste vuelve a la deriva en otra
 // partida y se puede rescatar. La primera que aparece es siempre la de Okafor («ÍCARO»).
 export const ECO = {
-  modes: ['normal', 'caos'], // nunca en la Señal del día (igual para todos), Blitz, Cadena ni pruebas
+  modes: ['normal'], // nunca en la Señal del día (igual para todos), los demás modos ni pruebas
   from: 5, // desde esta oleada, la nave con la que caes queda en la Costura
   first: 5, // oleada en la que aparece la de Okafor (una después de la primera mejora)
   back: 2, // la tuya vuelve 2 oleadas antes de donde caíste…

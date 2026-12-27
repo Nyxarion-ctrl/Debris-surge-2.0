@@ -26,7 +26,7 @@ function shipsOf(save) {
   return out;
 }
 // Modo que hay que tener abierto para avanzar en cada tipo de requisito
-const NEEDS = { blitz: 'blitz', chain: 'chain', caosWave: 'caos', dailyDays: 'daily' };
+const NEEDS = { kessler: 'kessler', chain: 'chain', hunt: 'hunt', dailyDays: 'daily' };
 const reachable = (sk, save) => sk.req.every((r) => r.kind !== 'skins' && (!NEEDS[r.kind] || modeOpen(NEEDS[r.kind], save)));
 // La próxima nave: entre las 3 primeras del hangar que ya se pueden conseguir, la de más
 // avance (nunca una que pida un modo aún cerrado)

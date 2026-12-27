@@ -827,6 +827,8 @@
     <symbol id="i-orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.2 2.3-5 3.5-7.8.7 1.6 1.5 2.4 2.6 2.9C12 6.6 13 4.4 15 3c-.3 3.1 3.5 5.7 3.5 11.2 0 3.9-2.6 6.8-6.5 6.8z"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l9-12h-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-tangle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M8.500 9.500C6 9 5 6.500 6.500 4M15 8.800c1-2.300 3.500-3 5.500-1.300M15.500 14.500c2.500.5 3.500 3 2 5.500M9 15.200c-1 2.300-3.500 3-5.500 1.300" stroke-linecap="round"/></symbol>
+    <symbol id="i-kessler" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 1 1-8.600 6.300" stroke-linecap="round"/><path d="M5 4.500l1.500 1.500M8 3l.5 1M3.500 7l1.200.3" stroke-linecap="round"/></symbol>
     <symbol id="i-chain" viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="2.6"/><circle cx="12" cy="10.5" r="2.6"/><circle cx="18.5" cy="5" r="2.6"/><path d="M7.4 15.1l2.7-2.7M14 8.7l2.6-2"/><path d="M15.5 15.5l3.5 3.5M19 15.5V19h-3.5" stroke-linecap="round"/></symbol>
     <symbol id="i-signal" viewBox="0 0 24 24"><circle cx="12" cy="11" r="1.8" fill="currentColor" stroke="none"/><path d="M8.3 7.3a5.2 5.2 0 0 0 0 7.4M15.7 7.3a5.2 5.2 0 0 1 0 7.4M5.4 4.4a9.3 9.3 0 0 0 0 13.2M18.6 4.4a9.3 9.3 0 0 1 0 13.2M12 13v8M9.5 21h5"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5a10.5 10.5 0 0 1 0 21a10.5 10.5 0 0 1 0-21" stroke-dasharray="3 3"/></symbol>
@@ -856,7 +858,6 @@
         <div class="hud-status">
           <div class="hud-lives" data-hud="lives"></div>
           <div class="hud-time" data-hud="time" hidden>1:30</div>
-          <span class="time-tag mono" data-hud="timeTag"></span>
           <div class="hud-ammo" data-hud="ammo" hidden data-i18n-aria="hud.pulses"><svg class="i"><use href="#i-pulse"/></svg><b data-hud="ammoN">15</b></div>
         </div>
         <button class="hud-pause" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
@@ -962,17 +963,17 @@
             <b class="mode__name" data-i18n="mode.normal"></b>
             <span class="mode__tag mono">♥ ×3</span>
           </button>
-          <button class="mode" data-action="mode" data-mode="caos" style="--c:var(--danger)">
+          <button class="mode" data-action="mode" data-mode="hunt" style="--c:#ff2e7e">
             <i class="mode__check"></i>
-            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-flame"/></svg></span>
-            <b class="mode__name" data-i18n="mode.caos"></b>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-tangle"/></svg></span>
+            <b class="mode__name" data-i18n="mode.hunt"></b>
             <span class="mode__tag mono">♥ ×3</span>
           </button>
-          <button class="mode" data-action="mode" data-mode="blitz" style="--c:var(--warn)">
+          <button class="mode" data-action="mode" data-mode="kessler" style="--c:var(--warn)">
             <i class="mode__check"></i>
-            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-bolt"/></svg></span>
-            <b class="mode__name" data-i18n="mode.blitz"></b>
-            <span class="mode__tag mono">⏱ 90s</span>
+            <span class="mode__ico tile-ico"><svg class="i"><use href="#i-kessler"/></svg></span>
+            <b class="mode__name" data-i18n="mode.kessler"></b>
+            <span class="mode__tag mono">100 %</span>
           </button>
         </div>
         <!-- Modos especiales: botones anchos y compactos (icono · nombre · etiqueta) -->
@@ -1402,8 +1403,8 @@
         <h3 class="ht-h"><span class="mono">09</span><b data-i18n="ht.modes"></b></h3>
         <ul class="ht-modes">
           <li style="--c:#a78bfa"><b data-i18n="mode.normal"></b><p data-i18n="mode.normal.d"></p></li>
-          <li style="--c:#f43f5e"><b data-i18n="mode.caos"></b><p data-i18n="mode.caos.d"></p></li>
-          <li style="--c:#fbbf24"><b data-i18n="mode.blitz"></b><p data-i18n="mode.blitz.d"></p></li>
+          <li style="--c:#ff2e7e"><b data-i18n="mode.hunt"></b><p data-i18n="mode.hunt.d"></p></li>
+          <li style="--c:#fbbf24"><b data-i18n="mode.kessler"></b><p data-i18n="mode.kessler.d"></p></li>
           <li style="--c:#34d399"><b data-i18n="mode.chain"></b><p data-i18n="mode.chain.d"></p></li>
           <li style="--c:#22d3ee"><b data-i18n="mode.daily"></b><p data-i18n="ht.daily.d"></p></li>
         </ul>
@@ -1458,12 +1459,12 @@
       <h2 class="over__title" data-over="title"></h2>
       <p class="over__record mono" data-over="record" data-i18n="over.record" hidden></p>
       <div class="over__score">
-        <span class="mono" data-i18n="over.score"></span>
+        <span class="mono" data-over="scoreLbl"></span>
         <strong data-over="score">0</strong>
         <span class="mono over__best"><span data-i18n="over.best"></span> <b data-over="best">0</b></span>
       </div>
       <dl class="over__grid">
-        <div><dt data-i18n="over.wave"></dt><dd data-over="wave"></dd></div>
+        <div><dt data-over="waveLbl"></dt><dd data-over="wave"></dd></div>
         <div><dt data-i18n="over.combo"></dt><dd data-over="combo"></dd></div>
         <div><dt data-i18n="over.expelled"></dt><dd data-over="expelled"></dd></div>
         <div><dt data-i18n="over.absorbed"></dt><dd data-over="absorbed"></dd></div>

@@ -15,10 +15,11 @@ import { initInput, poll, press, flush, releaseHold, setInputOpts } from './core
 import * as store from './core/storage.js';
 import { on, emit } from './core/events.js';
 import { initAudio, setSound, setMusic, playMusic, muffleMusic, resetMusicState, startEngine, stopEngine, holdAudio } from './core/audio.js';
-import { setLang, detectLang } from './core/i18n.js';
+import { setLang, detectLang, t } from './core/i18n.js';
 import { updatePlayer, stopAbility } from './game/player.js';
 import { updateOrbits } from './game/orbital.js';
-import { updateWaves } from './game/waves.js';
+import { updateWaves, startMode } from './game/waves.js';
+import { hasMark, markOf, bestText } from './config/modes.js';
 import { initRepair, tickRepair } from './game/repair.js';
 import { tickScoring } from './game/scoring.js';
 import { tickMods } from './game/modifiers.js';
@@ -246,7 +247,7 @@ function wear(base) {
 }
 
 // Pista de cada modo (los que no tienen la suya usan la de Normal)
-const MUSIC = { normal: 'normal', caos: 'caos', blitz: 'blitz', tutorial: 'normal', chain: 'normal', daily: 'normal' };
+const MUSIC = { normal: 'normal', hunt: 'caos', kessler: 'blitz', tutorial: 'normal', chain: 'normal', daily: 'normal' };
 // la nave del jugador vuelve a estar en uso (tras volar la prestada de la Señal del día)
 const ownShip = () => G.skin?.id !== save.skin && wear(getSkin(save.skin));
 
@@ -296,7 +297,7 @@ function startRun(mode) {
   releaseHold();
   hud.reset();
   // en la Señal del día, el mejor DE HOY (cada señal empieza de cero)
-  hud.setBest(sig ? (save.daily.key === sig.key ? save.daily.best : 0) : save.best[mode] ?? 0);
+  hud.setBest(sig ? (save.daily.key === sig.key ? save.daily.best : 0) : bestText(t, mode, save));
   hud.show(true);
   ui.show(null);
   loop.setPaused(false);
@@ -306,6 +307,7 @@ function startRun(mode) {
   if (save.engine) startEngine(G.skin);
   if (mode === 'tutorial') startTutorial();
   if (sig) emit('dailyStart', sig);
+  startMode(G);
   gameplay(true);
 }
 
@@ -402,7 +404,7 @@ function toMenu() {
 const runData = () => ({
   mode: G.mode, score: G.score, wave: G.wave.n, combo: G.combo.max, expelled: G.stats.expelled,
   absorbed: G.stats.absorbed, dist: G.stats.dist, key: G.signal?.key ?? '',
-  hitless: runHitless(),
+  hitless: runHitless(), mark: markOf(G),
   ship: G.signal || G.trial ? '' : G.skin.id, // nave propia: suma para abrir su módulo
 });
 function bankRun(r) {
@@ -412,11 +414,16 @@ function bankRun(r) {
   s.expelled += r.expelled;
   s.absorbed += r.absorbed;
   s.bestCombo = Math.max(s.bestCombo, r.combo);
-  s.bestWave = Math.max(s.bestWave, r.wave);
-  if (r.mode === 'caos') s.caosWave = Math.max(s.caosWave, r.wave);
+  if (!hasMark(r.mode)) s.bestWave = Math.max(s.bestWave, r.wave); // sus niveles no son oleadas
   s.distance += r.dist * 100; // 1 u de mundo = 100 km de órbita
-  let record = r.score > (save.best[r.mode] ?? 0);
-  if (record) save.best[r.mode] = r.score;
+  const was = save.best[r.mode] ?? 0;
+  const mark = r.mark ?? 0;
+  const top = save.marks[r.mode] ?? 0;
+  let record = hasMark(r.mode) ? mark > top || (mark === top && mark > 0 && r.score > was) : r.score > was;
+  if (record) {
+    save.best[r.mode] = r.score;
+    if (hasMark(r.mode)) save.marks[r.mode] = mark;
+  }
   // Señal del día: cuenta el MEJOR de hoy (intentos ilimitados); al cambiar de día empieza de 0
   let best = save.best[r.mode];
   if (r.mode === 'daily' && r.key) {
@@ -427,7 +434,7 @@ function bankRun(r) {
     if (record) d.best = r.score;
     best = d.best;
   }
-  noteRun(save, r.mode, r.score, r.wave, r.combo, r.hitless); // marcas para desbloquear unidades
+  noteRun(save, r.mode, r.score, r.wave, r.combo, r.hitless, mark); // marcas para desbloquear unidades
   return { best, record };
 }
 
@@ -475,9 +482,8 @@ function finalize() {
   const fresh = refreshUnlocks(save); // desbloqueos persistentes (sin duplicados)
   store.save();
   return {
-    score: G.score, best, record, wave: G.wave.n, combo: G.combo.max,
-    expelled: G.stats.expelled, absorbed: G.stats.absorbed, timed: !!G.modeCfg.time,
-    hitPenalty: G.modeCfg.hitPenalty ?? 0,
+    score: G.score, best, record, mark: markOf(G), wave: G.wave.n, combo: G.combo.max,
+    expelled: G.stats.expelled, absorbed: G.stats.absorbed,
     noPulses: !!G.modeCfg.pulses && G.pulses <= 0, // Reacción en cadena: terminó por quedarse sin pulsos
     unlocked: fresh,
     // se acaba de abrir el módulo de esta nave en el taller

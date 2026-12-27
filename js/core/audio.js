@@ -14,11 +14,12 @@ export const setMusic = setMusicOn;
 export const muffleMusic = muffle;
 export const holdAudio = adHold;
 
-// Intensidad: base por fase de oleada + "caliente" con combo alto + final de Blitz
+// Intensidad: base por fase de oleada + "caliente" con combo alto. Kessler: según lo lleno que
+// esté el anillo
 const I = { wave: 0, hot: 0, hotT: 0 };
 function refresh() {
-  const blitzEnd = G.phase === 'playing' && G.modeCfg?.time && G.timeLeft < 15;
-  setIntensity(blitzEnd ? 3 : Math.min(2, I.wave + I.hot));
+  const kess = G.phase === 'playing' && G.mode === 'kessler';
+  setIntensity(kess ? (G.saturation > 0.8 ? 3 : G.saturation > 0.5 ? 2 : 1) : Math.min(2, I.wave + I.hot));
 }
 
 export function resetMusicState() {
@@ -119,7 +120,11 @@ export function initAudio(sound, music) {
   });
   on('ui', () => SFX.ui());
 
-  // Revisión periódica barata (final de Blitz)
+  // Kessler: avalancha en camino, avalancha y respiro (con los sonidos que ya existen)
+  on('kessWarn', () => SFX.waveSurge());
+  on('kessDrop', () => SFX.shove(0, 1));
+  on('kessRelief', () => SFX.clean());
+  // Revisión periódica barata (Kessler: el anillo se llena)
   setInterval(refresh, 500);
   // Motor de la nave: propulsión según la velocidad y averías según el daño
   setInterval(() => {

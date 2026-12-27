@@ -5,7 +5,8 @@ import { BALANCE as B } from '../config/balance.js';
 import { lifeIcon } from './lifeIcons.js';
 import { getLang } from '../core/i18n.js';
 import { medal, achIcon } from './achIcons.js';
-import { waveLeft } from '../game/waves.js';
+import { waveLeft, huntFat } from '../game/waves.js';
+import { hasMark, clock } from '../config/modes.js';
 
 const BREAK = [
   { transform: 'scale(1.35)', filter: 'brightness(2.2)' },
@@ -41,7 +42,7 @@ export function createHud(root, G) {
     combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
     wb: $('wb'), wbEye: $('wbEye'), wbTitle: $('wbTitle'), wbSub: $('wbSub'), wbCount: $('wbCount'),
     toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'), pulseBtn: root.querySelector('[data-press="pulse"]'),
-    ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'), abTag: $('abTag'), timeTag: $('timeTag'),
+    ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'), abTag: $('abTag'),
   };
   let prev = {};
 
@@ -80,30 +81,29 @@ export function createHud(root, G) {
 
   function update() {
     put('score', G.score, (v) => { el.score.textContent = v.toLocaleString(); });
-    put('wave', G.wave.n, (v) => { el.wave.textContent = `${t('hud.wave')} ${v}`; });
+    const kess = G.mode === 'kessler';
+    put('wave', G.wave.n, (v) => { el.wave.textContent = `${t(hasMark(G.mode) ? `hud.wave.${G.mode}` : 'hud.wave')} ${v}`; });
     // fase + lo que queda por limpiar en la oleada (por aparecer + en el anillo)
     const left = waveLeft(G);
     // (en la oleada de jefe la fase se lee «Jefe»; tras él, «Recuperación»)
-    const ph = G.wave.boss && G.wave.phase !== 'rest' && G.wave.phase !== 'calm' ? (G.wave.tangle || G.tangle ? 'boss' : 'rain') : G.wave.phase;
+    // La Cacería, entre combates: cuánta basura llevará de más la siguiente si no se limpia
+    const fat = G.mode === 'hunt' && !G.tangle ? huntFat(G) : -1;
+    const ph = kess ? 'kess' : fat >= 0 ? (fat ? 'fat' : 'lean') : G.wave.boss && G.wave.phase !== 'rest' && G.wave.phase !== 'calm' ? (G.wave.tangle || G.tangle ? 'boss' : 'rain') : G.wave.phase;
     // jefe, tras lanzarlo todo: segundos que quedan antes de que escape
     const esc = (ph === 'boss' || ph === 'rain') && G.wave.phase === 'clear' ? Math.max(0, Math.ceil(G.wave.t)) : -1;
-    put('phase', `${ph}:${left}:${esc}`, () => {
-      el.phase.textContent = left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}${esc >= 0 ? ` · ${esc} s` : ''}` : t(`phase.${ph}`);
-      el.pill.dataset.phase = ph === 'rain' ? 'boss' : ph;
+    put('phase', `${ph}:${left}:${esc}:${fat}`, () => {
+      el.phase.textContent = kess || fat >= 0 ? t(`phase.${ph}`, { n: fat }) : left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}${esc >= 0 ? ` · ${esc} s` : ''}` : t(`phase.${ph}`);
+      el.pill.dataset.phase = ph === 'rain' || ph === 'fat' ? 'boss' : kess ? 'surge' : ph === 'lean' ? 'rest' : ph;
     });
     // cuenta atrás de la recuperación, en tiempo real
-    if (G.wave.phase === 'rest') put('rest', Math.max(0, Math.ceil(G.wave.t)), (v) => { el.wbCount.textContent = t('wb.rest.next', { n: v }); });
+    if (G.wave.phase === 'rest') put('rest', Math.max(0, Math.ceil(G.wave.t)), (v) => { el.wbCount.textContent = t(G.mode === 'hunt' ? 'wb.hunt.next' : 'wb.rest.next', { n: v }); });
     put('sat', Math.round(G.saturation * 100), (v) => {
       el.sat.textContent = `${v}%`;
       el.satFill.style.transform = `scaleX(${Math.min(1, v / 100)})`;
       el.meter.dataset.level = v >= 100 ? 'crit' : v >= 70 ? 'warn' : 'ok';
     });
-    if (G.modeCfg.time) {
-      put('time', Math.ceil(G.timeLeft), (v) => {
-        el.time.textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
-        el.time.classList.toggle('is-low', v <= 10);
-      });
-    } else {
+    if (kess) put('time', Math.floor(G.t), (v) => { el.time.textContent = clock(v); }); // tiempo aguantado
+    else {
       put('lives', `${G.lives}:${G.skin.model}`, () => renderLives(Math.max(0, G.lives), G.modeCfg.lives, G.skin.model));
     }
     // Pulsos que quedan (Reacción en cadena): en el HUD y sobre el botón de pulso del móvil
@@ -181,7 +181,7 @@ export function createHud(root, G) {
     } else if (e.phase === 'calm') {
       hideBanner('rest');
       hideBanner('escape');
-      if (e.boss) banner('boss', t('wb.boss.eye', { n: e.n }), t(e.tangle ? 'wb.tan.title' : 'wb.boss.title'), e.tangle ? t(`tan.${G.skin.model}`) : t('wb.boss.sub'));
+      if (e.boss) banner('boss', G.mode === 'hunt' ? t('wb.hunt.eye', { n: e.n }) : t('wb.boss.eye', { n: e.n }), t(e.tangle ? 'wb.tan.title' : 'wb.boss.title'), e.tangle ? t(`tan.${G.skin.model}`) : t('wb.boss.sub'));
       else if (e.n > 1) {
         // un solo aviso: oleada, su carácter (oleadas avanzadas) y el premio por órbita limpia
         const th = e.theme ? ` · ${t(`daily.${e.theme}`)}` : '';
@@ -190,7 +190,7 @@ export function createHud(root, G) {
       }
     } else if (e.phase === 'rest') {
       if (e.escaped) banner('escape', t(e.tangle ? 'wb.tan.eye' : 'wb.esc.eye'), t(e.tangle ? 'wb.tan.esc' : 'wb.esc.title'), t(e.tangle ? 'wb.tan.escSub' : 'wb.esc.sub'));
-      else banner('rest', t(e.tangle ? 'wb.tan.win' : 'wb.rest.eye'), t('wb.rest.title'), t('wb.rest.sub'));
+      else banner('rest', t(e.tangle ? 'wb.tan.win' : 'wb.rest.eye'), t(G.mode === 'hunt' ? 'wb.hunt.title' : 'wb.rest.title'), t(G.mode === 'hunt' ? 'wb.hunt.sub' : 'wb.rest.sub'));
     }
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
@@ -215,8 +215,9 @@ export function createHud(root, G) {
       cleanPts = 0;
     });
   });
-  // Blitz: segundos ganados, junto al reloj
-  on('timeBonus', (e) => abTag(`+${e.s} s`, el.timeTag));
+  // Kessler: avalancha que llega y respiro ganado
+  on('kessWarn', (e) => toast(t('toast.kessDrop'), e.n < 3 ? 'danger' : 'warn'));
+  on('kessRelief', (e) => toast(t('toast.kessRelief', { n: e.pts.toLocaleString() }), 'ok'));
   // el colapso de Kessler tiene su propio rótulo grande (game/kessler.js): aquí solo el detalle
   on('overload', () => toast(t('toast.overload'), 'danger'));
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
@@ -313,8 +314,9 @@ export function createHud(root, G) {
       achQueue.length = 0;
       el.wb.classList.remove('is-on');
       wbKind = '';
-      el.time.hidden = !G.modeCfg.time;
-      el.lives.hidden = !!G.modeCfg.time;
+      const kess = G.mode === 'kessler';
+      el.time.hidden = !kess;
+      el.lives.hidden = kess;
       el.ammo.hidden = el.ammoBtn.hidden = !G.modeCfg.pulses;
     },
     setBest(v) { el.best.textContent = v.toLocaleString(); },

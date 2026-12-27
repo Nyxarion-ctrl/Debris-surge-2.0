@@ -87,8 +87,8 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Juega {n} partidas', en: 'Play {n} runs', pt: 'Jogue {n} partidas', ja: '{n}回プレイする' } },
   { id: 'minutes', group: 'progress', stat: 'minutes', type: 'sum', icon: 'time', goals: [5, 12, 25], week: 120,
     d: { es: 'Vuela {n} minutos', en: 'Fly for {n} minutes', pt: 'Voe por {n} minutos', ja: '{n}分間飛行する' } },
-  { id: 'blitz', group: 'progress', stat: 'blitz', type: 'sum', icon: 'blitz', goals: [1, 2, 4], week: 12,
-    d: { es: 'Juega {n} partidas en modo Blitz', en: 'Play {n} Blitz runs', pt: 'Jogue {n} partidas no modo Blitz', ja: 'ブリッツモードを{n}回プレイする' } },
+  { id: 'kessler', group: 'progress', stat: 'kessRuns', type: 'sum', icon: 'kessler', goals: [1, 2, 4], week: 12,
+    d: { es: 'Juega {n} partidas de Kessler', en: 'Play {n} Kessler runs', pt: 'Jogue {n} partidas de Kessler', ja: 'ケスラーを{n}回プレイする' } },
   { id: 'chainruns', group: 'progress', stat: 'chainRuns', type: 'sum', icon: 'chain', goals: [1, 2, 4], week: 12,
     d: { es: 'Juega {n} partidas de Reacción en cadena', en: 'Play {n} Chain Reaction runs', pt: 'Jogue {n} partidas de Reação em cadeia', ja: 'チェインリアクションを{n}回プレイする' } },
   { id: 'chainscore', group: 'progress', stat: 'chainScore', type: 'max', icon: 'chain', goals: [1000, 2500, 5000], week: 10000,
@@ -97,8 +97,8 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Juega {n} partidas de la Señal del día', en: 'Play {n} Daily Signal runs', pt: 'Jogue {n} partidas do Sinal do dia', ja: 'デイリーシグナルを{n}回プレイする' } },
   { id: 'signalscore', group: 'progress', stat: 'dailyScore', type: 'max', icon: 'signal', goals: [2500, 6000, 12000], week: 25000,
     d: { es: 'Consigue {n} puntos en la Señal del día', en: 'Score {n} points in the Daily Signal', pt: 'Faça {n} pontos no Sinal do dia', ja: 'デイリーシグナルで{n}点獲得する' } },
-  { id: 'caos', group: 'progress', stat: 'caosWave', type: 'max', icon: 'chaos', goals: [2, 4, 6], week: 10,
-    d: { es: 'Llega a la oleada {n} en modo Caos', en: 'Reach wave {n} in Chaos mode', pt: 'Chegue à onda {n} no modo Caos', ja: 'カオスモードでウェーブ{n}に到達する' } },
+  { id: 'hunt', group: 'progress', stat: 'hunt', type: 'max', icon: 'tangle', goals: [1, 2, 3], week: 5,
+    d: { es: 'Vence a {n} Marañas en una partida de La Cacería', en: 'Defeat {n} Tangles in one Hunt run', pt: 'Vença {n} Emaranhados em uma partida de A Caçada', ja: 'ハントの1プレイでもつれ塊を{n}体倒す' } },
 ];
 
 export const MISSION_BY_ID = Object.fromEntries(MISSION_TEMPLATES.map((m) => [m.id, m]));

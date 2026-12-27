@@ -7,7 +7,7 @@
 // mismas claves (player.js, pulsering.js, scoring.js). «Reparación» cierra una herida.
 // La EXCLUSIVA de cada nave refuerza su habilidad especial (player.js · boostedAbility).
 //
-// Solo en Normal y Caos: nunca en la Señal del día (récord igual para todos), Blitz, Cadena,
+// Solo en Normal y La Cacería: nunca en la Señal del día (récord igual para todos), Kessler, Cadena,
 // tutorial ni en una prueba de unidad.
 // Coste: HTML y CSS (la tarjeta). En el lienzo, solo un anillo y un rótulo al elegir.
 import { BALANCE as B } from '../config/balance.js';
@@ -17,11 +17,11 @@ import { ring, popup } from './particles.js';
 import { isBossWave } from './waves.js';
 import { UPGRADES, ABILITY_UP } from '../config/upgrades.js';
 
-const MODES = ['normal', 'caos'];
+const MODES = ['normal', 'hunt'];
 const EVERY = 3; // cada cuántas oleadas
 // Oleada en la que sale la primera. Las de antes son solo para aprender a absorber y pulsar
-// (Caos, una antes: sus partidas son más cortas)
-const FIRST = { normal: 4, caos: 3 };
+// La Cacería: una por cada Maraña vencida
+const FIRST = 4;
 const PICK_S = 10; // s de pausa para elegir; al acabarse se toma la recomendada
 const GUARD_MS = 400; // la tarjeta ignora toques recién abierta (el dedo aún estaba jugando)
 
@@ -69,7 +69,7 @@ export function initUpgrades(G, hud, { hold }) {
     if (!offer.length) return;
     hold(true);
     el.innerHTML = `<div class="upg__card">
-      <p class="pill mono upg__pill"><i></i>O.R.B.I.T. · ${t('upg.kicker', { n: G.wave.n - 1 })}</p>
+      <p class="pill mono upg__pill"><i></i>O.R.B.I.T. · ${t(G.mode === 'hunt' ? 'upg.kicker.hunt' : 'upg.kicker', { n: G.wave.n - 1 })}</p>
       <h2 class="upg__title" id="upg-title">${t('upg.title')}</h2>
       ${G.firstRun && !Object.keys(G.upgLv).length ? `<p class="upg__lead">${t('upg.first')}</p>` : ''}
       <div class="upg__list">${offer.map((u, i) => `
@@ -182,10 +182,10 @@ export function initUpgrades(G, hud, { hold }) {
 
   // un instante después de empezar la calma. Si toca justo en un jefe, espera a después de él:
   // el aviso del jefe queda limpio y la mejora sabe a premio
-  const turn = (n) => n >= FIRST[G.mode] && (n - FIRST[G.mode]) % EVERY === 0;
-  on('wave', ({ n, phase }) => {
+  const turn = (n) => n >= FIRST && (n - FIRST) % EVERY === 0;
+  on('wave', ({ n, phase, again }) => {
     if (phase !== 'calm' || !allowed()) return;
-    if (isBossWave(n) || !(turn(n) || (isBossWave(n - 1) && turn(n - 1)))) return;
+    if (G.mode === 'hunt' ? n < 2 || again : isBossWave(n) || !(turn(n) || (isBossWave(n - 1) && turn(n - 1)))) return;
     clearTimeout(pend);
     pend = setTimeout(open, 350);
   });

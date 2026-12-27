@@ -4,10 +4,9 @@ import { t, getLang } from '../core/i18n.js';
 import { lifeIcon } from './lifeIcons.js';
 import { achIcon } from './achIcons.js';
 import { missionList } from '../game/missions.js';
+import { uiCol, hasMark, markOf, bestText, clock } from '../config/modes.js';
 
-const MODE_COL = { normal: 'var(--accent)', caos: '#f43f5e', blitz: '#fbbf24', chain: '#2dd4bf', daily: '#a78bfa' };
 const num = (n) => Math.round(n).toLocaleString();
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function createPause(root, G, getSave) {
   const body = root.querySelector('[data-pz="body"]');
@@ -17,7 +16,11 @@ export function createPause(root, G, getSave) {
     const save = getSave();
     const sk = G.skin;
     const best = G.mode === 'daily' ? (save.daily.key === G.signal?.key ? save.daily.best : 0) : save.best[G.mode] ?? 0;
-    const toBest = best > 0 ? Math.min(1, G.score / best) : 1;
+    // La Cacería y Kessler: se compara la marca (Marañas o tiempo), no los puntos
+    const mk = hasMark(G.mode);
+    const top = mk ? save.marks[G.mode] ?? 0 : best;
+    const now = mk ? markOf(G) : G.score;
+    const toBest = top > 0 ? Math.min(1, now / top) : 1;
     const sat = Math.round(G.saturation * 100);
     const satCol = sat > 80 ? 'var(--danger)' : sat > 55 ? 'var(--warn)' : 'var(--ok)';
     const surge = Math.round((G.sat.surge ?? 0) * 100);
@@ -29,18 +32,18 @@ export function createPause(root, G, getSave) {
     const daily = missionList().daily;
 
     mode.textContent = t(`mode.${G.mode}`);
-    mode.style.setProperty('--c', MODE_COL[G.mode]);
+    mode.style.setProperty('--c', uiCol(G.mode));
 
     body.innerHTML = `
       <div class="pz-score">
         <div><span class="label mono">${t('hud.score')}</span><b class="mono">${num(G.score)}</b></div>
-        <div class="pz-best"><span class="label mono">${t('hud.best')} · ${num(best)}</span>
+        <div class="pz-best"><span class="label mono">${t('hud.best')} · ${G.mode === 'daily' ? num(best) : bestText(t, G.mode, save)}</span>
           <div class="pz-bar"><i style="width:${(toBest * 100).toFixed(1)}%"></i></div>
-          <small class="mono">${G.score >= best && G.score > 0 ? t('pz.record') : t('pz.toBest', { n: num(best - G.score) })}</small>
+          <small class="mono">${now >= top && now > 0 ? t('pz.record') : mk ? '' : t('pz.toBest', { n: num(best - G.score) })}</small>
         </div>
       </div>
       <ul class="pz-stats">
-        <li><span class="label mono">${t('pz.wave')}</span><b class="mono">${G.wave.n}</b></li>
+        <li><span class="label mono">${t(mk ? `hud.wave.${G.mode}` : 'pz.wave')}</span><b class="mono">${G.wave.n}</b></li>
         <li><span class="label mono">${t('pz.time')}</span><b class="mono">${clock(G.t)}</b></li>
         <li><span class="label mono">${t('pz.combo')}</span><b class="mono">x${G.combo.max}</b></li>
         <li><span class="label mono">${t('pz.expelled')}</span><b class="mono">${num(G.stats.expelled)}</b></li>

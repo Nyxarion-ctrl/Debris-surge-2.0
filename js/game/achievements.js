@@ -7,11 +7,11 @@ import { afk } from '../core/state.js';
 import { ACHIEVEMENTS, BY_STAT } from '../config/achievements.js';
 import { SKINS, isUnlocked } from '../config/skins.js';
 import { ANOMALIES } from './daily.js';
+import { MODES, hasMark } from '../config/modes.js';
 
 const CATS6 = ['normal', 'satellite', 'military', 'special', 'ancient', 'legendary'];
 const LEGENDS = ['l_heart', 'l_antimatter', 'l_magnetar', 'l_dyson', 'l_quasar'];
 const ODDS = ['o_glove', 'o_toolbag', 'o_toilet', 'o_duck', 'o_car']; // rarezas (config/debris.js)
-const MODES = ['normal', 'caos', 'blitz', 'chain', 'daily'];
 const DAY = 86400000;
 const HAZARDS = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
 const bits = (n) => {
@@ -32,12 +32,12 @@ let dirtyT = 0;
 let runNew = []; // logros conseguidos en la partida actual (para el informe final)
 
 const freshRun = () => ({
-  rAbsorbed: 0, rExpelled: 0, combo: 0, wave: 0, caosWave: 0, score: 0, blitzScore: 0,
+  rAbsorbed: 0, rExpelled: 0, combo: 0, wave: 0, hunt: 0, score: 0, kessT: 0,
   caromMax: 0, pulseHits: 0, abilityKills: 0, curKills: 0, rAbilities: 0, rHazards: 0,
   hitless: 0, lastLife: 0, surgeX25: 0, multMax: 0, overloadSurvive: 0, zeroSat: 0, speedrun: 0,
   runMinutes: 0, runCats: 0, catMask: 0, puTrio: 0, puSet: new Set(), pacifist: 0, rPulses: 0,
-  caosClean: 0, shieldSave: 0, record: 0, hit: false, overloaded: false, lastDist: 0,
-  rBosses: 0, bossFlawless: 0, bossCaos: 0, bossHit: false,
+  huntClean: 0, shieldSave: 0, record: 0, hit: false, overloaded: false, lastDist: 0,
+  rBosses: 0, bossFlawless: 0, huntFlawless: 0, bossHit: false,
   chainScore: 0, chainWave: 0, chainLink: 0, dailyScore: 0,
 });
 
@@ -193,7 +193,6 @@ export function initAchievements(game, saveData, saveFn) {
   });
   on('clean', () => {
     addL('clean');
-    if (G.mode === 'caos') maxR('caosClean', 1);
   });
   on('hit', () => {
     run.hit = true;
@@ -202,11 +201,17 @@ export function initAchievements(game, saveData, saveFn) {
   // Oleadas jefe: el golpe solo cuenta para «sin un rasguño» si es durante el jefe
   on('bossDown', () => {
     if (!playing()) return;
+    // La Cacería lleva su propia cuenta: ahí salen seguidas y regalaría las naves que piden jefes
+    if (G.mode === 'hunt') {
+      maxR('hunt', G.wave.bosses);
+      if (!run.bossHit && G.wave.n >= 3) maxR('huntFlawless', 1);
+      return;
+    }
     addL('bosses');
     maxR('rBosses', run.rBosses + 1);
     if (!run.bossHit) maxR('bossFlawless', 1);
-    if (G.mode === 'caos') maxR('bossCaos', 1);
   });
+  on('tangleForm', (e) => playing() && G.mode === 'hunt' && G.wave.n >= 3 && !e.fat && maxR('huntClean', 1));
   // naves rescatadas de la Costura (echo.js): las tuyas y las de amigos van aparte
   on('ecoSaved', (e) => playing() && addL(e.sos ? 'sos' : 'ecos'));
   onEvent('sosBack', () => addL('sosBack')); // un amigo rescató la tuya (sos.js)
@@ -216,8 +221,8 @@ export function initAchievements(game, saveData, saveFn) {
   on('wave', (e) => {
     if (!playing()) return;
     if (e.boss && e.phase === 'calm') run.bossHit = false;
+    if (hasMark(G.mode)) return; // sus niveles no son oleadas
     maxR('wave', e.n);
-    if (G.mode === 'caos') maxR('caosWave', e.n);
     if (G.mode === 'chain') maxR('chainWave', e.n);
     // Señal del día: cada anomalía cuenta como superada al llegar a la oleada 5 con ella
     if (G.mode === 'daily' && e.n >= 5 && G.signal) {
@@ -285,7 +290,7 @@ export function tickAchievements(dt) {
 export function endRun(result) {
   addL('games');
   addL('scoreTotal', result.score);
-  if (G.mode === 'blitz') maxR('blitzScore', result.score);
+  if (G.mode === 'kessler') maxR('kessT', result.mark);
   if (G.mode === 'chain') maxR('chainScore', result.score);
   if (G.mode === 'daily' && G.signal) {
     maxR('dailyScore', result.score);

@@ -5,6 +5,7 @@ import { on as onEvent, emit } from '../core/events.js';
 import { afk } from '../core/state.js';
 import { MISSION_SCRAP } from '../config/economy.js';
 import { MISSION_TEMPLATES, MISSION_BY_ID, MISSION_GROUPS, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
+import { OLD_MODES, hasMark } from '../config/modes.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
 const KINDS = new Set(['satellite', 'military', 'special', 'ancient', 'legendary']);
@@ -157,7 +158,7 @@ export function initMissions(game, saveData, saveFn) {
   roll();
   // Historial: si aún no hay partidas guardadas, el mejor puntaje previo cuenta como una
   if (!save.runs.length) {
-    for (const m of ['normal', 'caos', 'blitz', 'chain']) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
+    for (const m of ['normal', 'chain', ...OLD_MODES]) if (save.best[m] > 0) save.runs.push(`${m}|${save.best[m]}|0|0||0`);
   }
   const playing = () => G.phase === 'playing' && G.mode !== 'tutorial' && !afk(G); // ni el tutorial ni una partida sin nadie jugando cuentan
   on('absorb', (e) => {
@@ -179,7 +180,7 @@ export function initMissions(game, saveData, saveFn) {
   // casco partido (a embestidas, por choque o con una habilidad)
   on('hulkBreak', () => playing() && add('hulk'));
   on('comboMult', (m) => playing() && best('mult', m));
-  on('bossDown', () => playing() && add('boss'));
+  on('bossDown', () => playing() && (G.mode === 'hunt' ? best('hunt', G.wave.bosses) : add('boss')));
   on('repaired', () => playing() && add('repair'));
   on('hit', () => { hitRun = true; });
   on('carom', (e) => {
@@ -200,8 +201,8 @@ export function initMissions(game, saveData, saveFn) {
   on('clean', () => playing() && add('clean'));
   on('wave', (e) => {
     if (!playing()) return;
+    if (hasMark(G.mode)) return; // sus niveles no son oleadas
     best('wave', e.n);
-    if (G.mode === 'caos') best('caosWave', e.n);
     if (!hitRun && !G.modeCfg.time) best('hitless', e.n);
     // fin de oleada (empieza la calma de la siguiente) con la órbita casi vacía
     if (e.phase === 'calm' && e.n > 1 && G.saturation < 0.1) add('zeroSat');
@@ -244,7 +245,7 @@ export function endRunMissions(result) {
   best('score', result.score);
   add('games');
   add('total', result.score);
-  if (G.mode === 'blitz') add('blitz');
+  if (G.mode === 'kessler') add('kessRuns');
   if (G.mode === 'chain') {
     add('chainRuns');
     best('chainScore', result.score);
@@ -255,7 +256,7 @@ export function endRunMissions(result) {
   }
   runXp = G.acted ? Math.min(RUN_XP.max, RUN_XP.base + Math.floor(result.score / RUN_XP.per)) : 0;
   save.mis.xp += runXp;
-  recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id);
+  recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id, result.mark);
   persist();
   return runXp;
 }
@@ -270,26 +271,29 @@ export function bonusXp(n) {
   return n;
 }
 
-function recordRun(mode, score, wave, combo, skin) {
+// marca|: solo en los modos que se miden por ella (van ordenados por marca y luego por puntos)
+const order = (a, b) => (b.mark - a.mark) || (b.score - a.score);
+const readRun = (r) => {
+  const [mode, score, wave, combo, skin, ts, mark] = r.split('|');
+  return { mode, score: +score, wave: +wave, combo: +combo, skin, ts: +ts, mark: +(mark ?? 0) };
+};
+function recordRun(mode, score, wave, combo, skin, mark = 0) {
   if (score <= 0) return;
-  save.runs.push(`${mode}|${score}|${wave}|${combo}|${skin}|${Date.now()}`);
+  save.runs.push(`${mode}|${score}|${wave}|${combo}|${skin}|${Date.now()}${mark ? `|${mark}` : ''}`);
   // Conserva las 10 mejores de cada modo
   const by = {};
   for (const r of save.runs) {
     const m = r.split('|')[0];
     (by[m] ??= []).push(r);
   }
-  save.runs = Object.values(by).flatMap((l) => l.sort((a, b) => +b.split('|')[1] - +a.split('|')[1]).slice(0, TOP));
+  save.runs = Object.values(by).flatMap((l) => l.sort((a, b) => order(readRun(a), readRun(b))).slice(0, TOP));
 }
 
 export function runsOf(mode) {
   return save.runs
-    .map((r) => {
-      const [m, score, wave, combo, skin, ts] = r.split('|');
-      return { mode: m, score: +score, wave: +wave, combo: +combo, skin, ts: +ts };
-    })
+    .map(readRun)
     .filter((r) => r.mode === mode)
-    .sort((a, b) => b.score - a.score);
+    .sort(order);
 }
 
 // Reclamar recompensa de una misión o de un bono

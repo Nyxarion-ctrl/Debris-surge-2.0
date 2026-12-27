@@ -16,6 +16,7 @@ import { SKINS, getSkin, isUnlocked } from '../config/skins.js';
 import { ACHIEVEMENTS } from '../config/achievements.js';
 import { lifeIcon } from './lifeIcons.js';
 import { dayKey } from '../game/economy.js';
+import { MODES, OLD_MODES, uiCol, bestText } from '../config/modes.js';
 
 export const MAX = 16;
 export const MIN = 3;
@@ -100,7 +101,7 @@ export function pilotStats(save) {
   const m = Math.floor((sec % 3600) / 60);
   const items = [
     ['games', num(a.games ?? save.stats.games ?? 0)],
-    ['best', num(Math.max(save.best.normal ?? 0, save.best.caos ?? 0, save.best.blitz ?? 0))],
+    ['best', num(Math.max(...Object.values(save.best)))],
     ['ach', num(save.ach.done.length)],
     ['time', h ? `${h}h ${m}m` : `${m}m`],
   ];
@@ -213,11 +214,8 @@ export function createProfile(root, getSave, { pilotCard, onName }) {
     const units = SKINS.filter((k) => isUnlocked(k, s)).length;
     const eq = getSkin(s.skin);
     const records = [
-      tile('mode.normal', num(s.best.normal ?? 0), '', 'var(--accent)'),
-      tile('mode.caos', num(s.best.caos ?? 0), '', '#f43f5e'),
-      tile('mode.blitz', num(s.best.blitz ?? 0), '', '#fbbf24'),
+      ...[...MODES, ...OLD_MODES.filter((m) => s.best[m] > 0)].map((m) => tile(`mode.${m}`, bestText(t, m, s), '', uiCol(m))),
       tile('rk.wave', num(Math.max(a.best_wave ?? 0, st.bestWave ?? 0))),
-      tile('pf.caosWave', num(st.caosWave ?? 0)),
       tile('rk.combo', `x${num(Math.max(a.best_combo ?? 0, st.bestCombo ?? 0))}`),
     ].join('');
     const career = [

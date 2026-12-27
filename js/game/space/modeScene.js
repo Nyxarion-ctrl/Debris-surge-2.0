@@ -28,33 +28,13 @@ function vignette(color) {
   return c;
 }
 
-// Brasas de la tormenta (posiciones fijas, se mueven en bucle): 0..1 de pantalla
-const EMBERS = Array.from({ length: 7 }, (_, i) => ({ x: (i * 0.37) % 1, y: (i * 0.61) % 1, v: 0.025 + (i % 3) * 0.012, l: 0.05 + (i % 4) * 0.02 }));
-
 // Píxeles de dispositivo, transformación identidad. Después del cielo, antes del mundo.
 export function drawModeAtmosphere(ctx, G, rt, w, h) {
   if (G.phase === 'menu' || !G.mode || G.mode === 'normal') return;
-  if (G.mode === 'caos') {
-    ctx.globalAlpha = 0.55 + 0.2 * Math.sin(rt * 0.9);
-    ctx.drawImage(vignette('#e11d48'), 0, 0, w, h);
-    if (G.quality !== 'low') {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = '#fb7185';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = Math.max(1, w / 900);
-      ctx.beginPath();
-      for (const e of EMBERS) {
-        const t = (e.x + rt * e.v) % 1.2;
-        const x = (t - 0.1) * w;
-        const y = ((e.y + t * 0.5) % 1) * h;
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - e.l * w, y - e.l * w * 0.5);
-      }
-      ctx.globalAlpha = 0.18;
-      ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.lineCap = 'butt';
-    }
+  if (G.mode === 'hunt') {
+    // La Cacería: penumbra magenta que late más fuerte con una Maraña delante
+    ctx.globalAlpha = G.tangle ? 0.5 + 0.14 * Math.sin(rt * 2.2) : 0.3 + 0.06 * Math.sin(rt * 0.8);
+    ctx.drawImage(vignette('#be185d'), 0, 0, w, h);
   } else if (G.mode === 'chain') {
     const low = G.pulses <= 3;
     ctx.globalAlpha = low ? 0.5 + 0.18 * Math.sin(rt * 6) : 0.34 + 0.08 * Math.sin(rt * 0.7);
@@ -72,30 +52,27 @@ export function drawModeAtmosphere(ctx, G, rt, w, h) {
       ctx.fillRect(0, p * h * 1.2 - h * 0.16, w, h * 0.008);
       ctx.globalCompositeOperation = 'source-over';
     }
-  } else if (G.mode === 'blitz') {
-    const late = G.timeLeft < 15;
-    const sp = late ? 3 + (15 - G.timeLeft) * 0.6 : 1.2;
-    ctx.globalAlpha = (late ? 0.6 : 0.45) + 0.15 * Math.sin(rt * sp);
-    ctx.drawImage(vignette(late ? '#ef4444' : '#f59e0b'), 0, 0, w, h);
+  } else if (G.mode === 'kessler') {
+    const k = Math.min(1, G.saturation);
+    ctx.globalAlpha = 0.28 + 0.4 * k + 0.12 * Math.sin(rt * (1.2 + k * 5));
+    ctx.drawImage(vignette(k > 0.8 ? '#ef4444' : '#f59e0b'), 0, 0, w, h);
   }
   ctx.globalAlpha = 1;
 }
 
-// Reloj orbital del Blitz (coordenadas del mundo): arco dorado que se vacía con el tiempo
-export function drawBlitzClock(ctx, G, rt, R, lw) {
-  if (G.mode !== 'blitz' || G.phase === 'menu') return;
-  const total = G.modeCfg.time || 90;
-  const k = Math.max(0, Math.min(1, G.timeLeft / total));
-  const late = G.timeLeft < 15;
-  const col = late ? '#f87171' : '#fbbf24';
+// Kessler (coordenadas del mundo): el reloj es la basura. Un arco alrededor de la órbita se
+// llena con la saturación: verde → ámbar → rojo que parpadea
+export function drawKesslerGauge(ctx, G, rt, R, lw) {
+  if (G.mode !== 'kessler' || G.phase === 'menu') return;
+  const k = Math.max(0, Math.min(1, G.saturation));
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(251,191,36,.12)';
-  ctx.lineWidth = lw * 3;
+  ctx.lineWidth = lw * 4;
   ctx.beginPath();
   ctx.arc(0, 0, R, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = col;
-  ctx.globalAlpha = late ? 0.6 + 0.4 * Math.sin(rt * 10) : 0.7;
+  ctx.strokeStyle = k > 0.8 ? '#f87171' : k > 0.45 ? '#fbbf24' : '#34d399';
+  ctx.globalAlpha = k > 0.8 ? 0.65 + 0.35 * Math.sin(rt * 11) : 0.75;
   ctx.beginPath();
   ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
   ctx.stroke();

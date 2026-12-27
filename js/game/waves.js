@@ -25,6 +25,7 @@ import { onClean } from './scoring.js';
 import { hash, withSeed } from '../core/rng.js';
 import { afk } from '../core/state.js';
 import { startTangle, tickTangle, tangleLeft, tangleTime } from './tangle.js';
+import { startKessler, tickKesslerMode } from './kesslerMode.js';
 
 const W = B.waves;
 const P = W.plan;
@@ -45,20 +46,26 @@ const seedOf = (G, ...k) => (G.modeCfg.seed ? hash(G.modeCfg.seed, ...k) : 0);
 const clusterSize = (G) => (G.touch ? mp(G).clusterTouch : 0) || mp(G).cluster;
 const every = () => BOSS.every;
 // La Maraña: jefes 1.º, 3.º, 5.º… en los modos de supervivencia
-const TANGLE_MODES = new Set(['normal', 'caos', 'daily']);
-export const isTangleWave = (G, n) => isBossWave(n) && TANGLE_MODES.has(G.mode) && Math.round(n / every()) % 2 === 1;
+const TANGLE_MODES = new Set(['normal', 'daily']);
+export const isTangleWave = (G, n) => G.modeCfg.hunt || isBossWave(n) && TANGLE_MODES.has(G.mode) && Math.round(n / every()) % 2 === 1;
 export const isBossWave = (n) => every() > 0 && n > 0 && n % every() === 0;
-// Ajustes de jefe/recuperación del modo (Caos repara menos, Blitz descansa menos)
+// Ajustes de jefe/recuperación del modo (La Cacería: menos descanso y una reparación de cada dos)
 export const bossOpt = (G, k) => mp(G)[k] ?? BOSS[k];
 
 export function updateWaves(G, dt) {
   const w = G.wave;
   G.bossMark = null;
+  if (G.modeCfg.kess) return tickKesslerMode(G, dt);
   w.t -= dt;
   w.spawnT -= dt;
 
   if (w.phase === 'rest') {
     // RECUPERACIÓN: reposo total. Ni goteo, ni plan, ni temporizadores de aparición
+    // (La Cacería: sigue llegando basura que limpiar antes de la siguiente)
+    if (G.modeCfg.hunt && (w.drip -= dt) <= 0) {
+      w.drip = G.modeCfg.drip;
+      spawn(G, pickOf(G, 'collect'));
+    }
     if (w.t <= 0) nextWave(G);
     return;
   }
@@ -125,26 +132,13 @@ export function updateWaves(G, dt) {
     }
   } else if (!orbitBusy(G)) {
     onClean(G);
-    cleanTime(G);
     nextWave(G);
   } else {
     const rest = ringLeft(G);
     // remate: queda poco, la espera se acorta
     if (w.n >= W.finish.from && rest <= W.finish.left && w.t > W.finish.t) w.t = W.finish.t;
-    if (w.t <= 0) {
-      // Blitz: casi limpia también suma tiempo
-      if (rest <= (mp(G).cleanLeft ?? -1) && !threatsLeft(G)) cleanTime(G);
-      nextWave(G);
-    }
+    if (w.t <= 0) nextWave(G);
   }
-}
-
-// Blitz: segundos extra por dejar la órbita limpia (o casi)
-function cleanTime(G) {
-  const s = mp(G).cleanTime ?? 0;
-  if (!s || !G.modeCfg.time || afk(G)) return;
-  G.timeLeft += s;
-  emit('timeBonus', { s });
 }
 
 // Ritmo de aparición: sube poco a poco con la oleada (waves.pace) y luego con la tensión
@@ -288,7 +282,7 @@ function setPhase(G, phase) {
     w.plan = [];
     w.planI = 0;
     w.budget = 0;
-    withSeed(seedOf(G, w.n, 0x7a9), () => startTangle(G, Math.round(w.n / every())));
+    withSeed(seedOf(G, w.n, 0x7a9), () => (G.modeCfg.hunt ? startTangle(G, w.n * 2 - 1, true) : startTangle(G, Math.round(w.n / every()))));
     emit('wave', { n: w.n, phase, boss: true, tangle: true });
     w.phase = 'clear'; // no hay plan que lanzar: directo a vencerla
     w.t = tangleTime(G);
@@ -333,6 +327,7 @@ function bossEscape(G) {
   if (w.phase !== 'clear') return;
   w.phase = 'rest';
   w.t = BOSS.escapeRest;
+  w.again = !!G.modeCfg.hunt;
   w.restDur = w.t;
   w.plan = [];
   w.planI = 0;
@@ -344,20 +339,35 @@ function bossEscape(G) {
   w.tangle = false;
 }
 
+// Empieza la partida en los modos con reglas propias (main.js · startRun)
+export function startMode(G) {
+  if (G.modeCfg.kess) return startKessler(G);
+  if (!G.modeCfg.hunt) return;
+  const w = G.wave;
+  w.boss = w.tangle = true;
+  w.t = G.modeCfg.start;
+  for (let i = 0; i < 6; i++) spawn(G, pickOf(G, 'collect'), true, true); // primera munición
+  emit('wave', { n: 1, phase: 'calm', boss: true, tangle: true });
+}
+// La Cacería: piezas que engordarán a la siguiente si no se limpian (HUD)
+export const huntFat = (G) => Math.min(W.tangle.hunt.dirt, G.debris.reduce((a, d) => a + (!d.dead && d.type.cat && (d.state === 'orbit' || d.state === 'incoming') ? 1 : 0), 0));
+
 function nextWave(G) {
   const w = G.wave;
-  w.n++;
+  const again = w.again; // La Cacería: la que cayó a la Tierra vuelve a salir
+  w.again = false;
+  if (!again) w.n++;
   w.last = false;
   w.drip = 0;
-  w.boss = isBossWave(w.n);
+  w.boss = isBossWave(w.n) || !!G.modeCfg.hunt;
   w.tangle = isTangleWave(G, w.n);
-  w.theme = waveTheme(w.n, mp(G));
+  w.theme = G.modeCfg.hunt ? null : waveTheme(w.n, mp(G));
   w.phase = 'calm';
   w.t = w.boss ? BOSS.warn : restOf(w.n, W.calmDur, TN.calmMin);
   w.spawnT = 1;
   w.plan = [];
   w.planI = 0;
-  emit('wave', { n: w.n, phase: 'calm', boss: w.boss, tangle: w.tangle, theme: w.theme });
+  emit('wave', { n: w.n, phase: 'calm', boss: w.boss, tangle: w.tangle, theme: w.theme, again });
 }
 
 const inRing = (d) => !d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming');

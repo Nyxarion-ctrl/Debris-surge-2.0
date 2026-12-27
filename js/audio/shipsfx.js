@@ -731,7 +731,7 @@ export const SHIP_SFX = {
     (REPAIR[skin.voice] ?? REPAIR.generic)(t, dur);
     [72, 76, 79, 84].forEach((n, i) => bell(t + dur + i * 0.07, n, 1, 0.05));
   },
-  // Sin reparación (vidas completas, Blitz o Caos): monedas de bonus
+  // Sin reparación (vidas completas o turno sin reparación): monedas de bonus
   repairBonus() {
     if (!ok()) return;
     const t = now() + 0.4;

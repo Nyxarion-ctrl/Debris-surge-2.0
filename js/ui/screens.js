@@ -22,6 +22,7 @@ import { createDayBrief } from './daybrief.js';
 import { RANKS } from '../config/missions.js';
 import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, sosCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 import { readLinks, askLink, thanksLink, claimThanks, dropSos } from '../game/sos.js';
+import { hasMark, markText, bestText } from '../config/modes.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -212,7 +213,7 @@ export function createScreens(cb, G) {
     // tarjeta del menú: ir al rescate, o recoger el premio del amigo que te rescató
     sosGo: () => {
       const th = sosIn?.thanks;
-      if (!th) return cb.play(['normal', 'caos'].includes(mode) ? mode : 'normal');
+      if (!th) return cb.play('normal');
       sosIn = null;
       const n = claimThanks(cb.getSave(), th);
       persist();
@@ -366,7 +367,7 @@ export function createScreens(cb, G) {
       const open = modeOpen(b.dataset.mode, save);
       b.classList.toggle('is-locked', !open);
       const m = b.dataset.mode;
-      b.classList.toggle('is-new', open && !!modeReq(m) && !save.modesAll && !save.best[m] && !save.seen.includes(`m:${m}`));
+      b.classList.toggle('is-new', open && !!modeReq(m) && (!save.modesAll || hasMark(m)) && !save.best[m] && !save.seen.includes(`m:${m}`));
       b.querySelector('.mode__tag').dataset.x = t('mode.new');
       b.setAttribute('aria-disabled', !open);
       const tag = b.querySelector('.mode__tag');
@@ -392,7 +393,7 @@ export function createScreens(cb, G) {
       $('[data-best]').textContent = (save.daily.key === sig.key ? save.daily.best : 0).toLocaleString();
     } else {
       $('[data-mode-desc]').textContent = t(`mode.${m}.d`);
-      $('[data-best]').textContent = (save.best[m] ?? 0).toLocaleString();
+      $('[data-best]').textContent = bestText(t, m, save);
     }
   }
 
@@ -466,10 +467,14 @@ export function createScreens(cb, G) {
   function showOver(r) {
     const o = screens.over;
     const f = (k, v) => { o.querySelector(`[data-over="${k}"]`).textContent = v; };
-    f('title', t(r.timed ? 'over.titleTime' : r.noPulses ? 'over.titleChain' : r.kessler ? 'over.titleKessler' : 'over.title'));
-    f('score', r.score.toLocaleString());
-    f('best', r.best.toLocaleString());
-    f('wave', r.wave);
+    f('title', t(r.noPulses ? 'over.titleChain' : r.kessler ? 'over.titleKessler' : 'over.title'));
+    // La Cacería y Kessler: lo grande es la marca (Marañas o tiempo) y los puntos van abajo
+    const mk = hasMark(r.mode);
+    f('scoreLbl', t(mk ? `over.mark.${r.mode}` : 'over.score'));
+    f('score', mk ? (r.mode === 'hunt' ? r.mark : markText(t, r.mode, r.mark)) : r.score.toLocaleString());
+    f('best', mk ? bestText(t, r.mode, cb.getSave()) : r.best.toLocaleString());
+    f('waveLbl', t(mk ? 'over.score' : 'over.wave'));
+    f('wave', mk ? r.score.toLocaleString() : r.wave);
     f('combo', r.combo);
     f('expelled', r.expelled);
     f('absorbed', r.absorbed);
@@ -537,8 +542,7 @@ export function createScreens(cb, G) {
     if (tell.id) tp.textContent = t('sos.done', { name: tell.name, ship: getSkin(tell.ship).name });
     o.querySelector('[data-action="sosThanks"]').hidden = !tell.id;
     o.querySelector('[data-action="sosAsk"]').hidden = !!tell.id || !r.eco || r.eco.first;
-    // por qué terminó y un consejo para la próxima. Blitz: tiempo perdido por golpes;
-    // Cadena: también quedarse sin pulsos
+    // por qué terminó y un consejo para la próxima. Cadena: también quedarse sin pulsos
     const wy = o.querySelector('[data-over="why"]');
     const h = r.hits ?? {};
     const hits = (h.planet ?? 0) + (h.ship ?? 0) + (h.overload ?? 0);
@@ -547,7 +551,7 @@ export function createScreens(cb, G) {
     if (lost) {
       const top = r.noPulses ? 'pulses' : r.kessler ? 'overload' : ['planet', 'ship', 'overload'].reduce((a, k) => ((h[k] ?? 0) > (h[a] ?? 0) ? k : a), 'planet');
       const parts = ['planet', 'ship', 'overload'].filter((k) => h[k]).map((k) => t(`why.${k}`, { n: h[k] }));
-      const head = r.timed ? t('why.time', { n: hits * r.hitPenalty }) : hits ? t('why.k') : '';
+      const head = hits ? t('why.k') : '';
       wy.innerHTML = `${r.noPulses ? `<b>${t('why.pulses')}</b> ` : ''}${head ? `<b>${head}</b> ` : ''}${parts.join(' · ')}<small>${t(`why.tip.${top}`)}</small>`;
     }
     const go = o.querySelector('[data-over="goals"]');

@@ -13,6 +13,7 @@ import { SKINS, RARITY } from '../config/skins.js';
 import { rankOf } from '../config/missions.js';
 import { t, getLang } from '../core/i18n.js';
 import { drawSatellite } from '../game/ship.js';
+import { MODES, MODE_COL, hasMark, markText, clock } from '../config/modes.js';
 
 // ─── DIRECCIÓN PÚBLICA DEL JUEGO ──────────────────────────────────────────────────
 // página que contiene el juego cuando corre dentro de un iframe (itch.io, una web propia…)
@@ -89,7 +90,7 @@ export function readChallenge() {
     q.delete(SHARE.param);
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
     const o = JSON.parse(unb64(raw.slice(0, 600)));
-    const mode = ['normal', 'caos', 'blitz', 'chain', 'daily'].includes(o.m) ? o.m : 'normal';
+    const mode = MODES.includes(o.m) ? o.m : 'normal';
     const score = Math.max(0, Math.min(1e9, Math.floor(+o.s || 0)));
     if (!score) return null;
     return {
@@ -105,6 +106,7 @@ export function readChallenge() {
 // ─── TEXTOS ───────────────────────────────────────────────────────────────────────
 export function runText(r) {
   const vars = { score: r.score.toLocaleString(), mode: t(`mode.${r.mode}`), wave: r.wave };
+  if (hasMark(r.mode)) return t(r.record ? 'share.mark.record' : 'share.mark.run', { ...vars, mark: markText(t, r.mode, r.mark) });
   return t(r.record ? 'share.text.record' : 'share.text.run', vars);
 }
 export const inviteText = () => t('share.text.invite');
@@ -112,7 +114,6 @@ export const inviteText = () => t('share.text.invite');
 // ─── TARJETA (canvas 1200×630) ────────────────────────────────────────────────────
 const W = 1200;
 const H = 630;
-const MODE_COL = { normal: '#22d3ee', caos: '#f43f5e', blitz: '#fbbf24', chain: '#2dd4bf', daily: '#a78bfa' };
 
 function rnd(seed) {
   let s = seed >>> 0 || 1;
@@ -271,16 +272,17 @@ export async function runCard(r, save) {
 
   g.font = '500 18px "JetBrains Mono", monospace';
   g.fillStyle = '#94a3b8';
-  g.fillText(t('card.points').toUpperCase(), X, 262);
+  const mk = hasMark(r.mode); // La Cacería y Kessler: lo grande es la marca
+  g.fillText(t(mk ? `over.mark.${r.mode}` : 'card.points').toUpperCase(), X, 262);
   g.font = '700 96px "Space Grotesk", sans-serif';
   g.shadowColor = skin.colors.a;
   g.shadowBlur = 28;
   g.fillStyle = '#ffffff';
-  g.fillText(r.score.toLocaleString(), X - 4, 340);
+  g.fillText(mk ? (r.mode === 'hunt' ? String(r.mark) : clock(r.mark)) : r.score.toLocaleString(), X - 4, 340);
   g.shadowBlur = 0;
 
   const stats = [
-    [t('card.wave'), r.wave],
+    mk ? [t('card.points'), r.score.toLocaleString()] : [t('card.wave'), r.wave],
     [t('card.bosses'), r.bosses],
     [t('card.combo'), `x${r.combo}`],
     [t('card.expelled'), r.expelled.toLocaleString()],

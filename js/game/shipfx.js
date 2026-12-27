@@ -206,7 +206,7 @@ let smokeT = 0;
 
 export function initShipFx(G) {
   on('gameover', () => {
-    // Blitz termina por tiempo: la nave sobrevive. Sin vidas → destrucción de la unidad
+    // con tiempo límite, termina por tiempo: la nave sobrevive. Sin vidas → destrucción de la unidad
     if (G.modeCfg.time || G.lives > 0) return;
     const type = G.skin.death in DEATHS ? G.skin.death : 'breakup';
     G.death = { type, t: 0, done: 0, x: G.sat.x, y: G.sat.y };

@@ -13,7 +13,8 @@ const DEFAULTS = {
   //           Nueva clave: con el motor aligerado cada equipo se vuelve a medir desde cero
   tutorial: false,
   tutorialDone: false, // completó el tutorial interactivo
-  best: { normal: 0, caos: 0, blitz: 0, chain: 0, daily: 0 },
+  best: { normal: 0, hunt: 0, kessler: 0, chain: 0, daily: 0, caos: 0, blitz: 0 }, // caos y blitz: modos retirados (se siguen viendo)
+  marks: { hunt: 0, kessler: 0 }, // La Cacería: Marañas vencidas · Kessler: segundos (config/modes.js)
   daily: { key: '', best: 0, tries: 0 }, // Señal del día: mejor puntaje e intentos de la señal `key` (día UTC)
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
   unlocked: [], // unidades del hangar ganadas (persistente)
@@ -27,7 +28,7 @@ const DEFAULTS = {
   skinsV4: false, // reinicio único: todas las unidades bloqueadas salvo Recon
   // progreso de desbloqueo desde ese reinicio (config/skins.js · reqValue)
   lockBase: { expelled: 0, absorbed: 0, games: 0, distance: 0, bosses: 0, dailyDays: 0, clean: 0, xp: 0, achievements: 0, abilities: 0, hulk: 0 },
-  lockBest: { score: 0, blitz: 0, wave: 0, caosWave: 0, combo: 0, chain: 0, hitless: 0 },
+  lockBest: { score: 0, blitz: 0, wave: 0, caosWave: 0, combo: 0, chain: 0, hitless: 0, hunt: 0, kessler: 0 },
   ach: { done: [], s: {} }, // logros: ids conseguidos + medidas acumuladas (s: libre, solo números)
   mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
   // perfil: indicativo, fecha de alta, título mostrado (índice de rango; -1 = el actual) y

@@ -115,7 +115,7 @@ export const BALANCE = Object.freeze({
       repairDur: 3.2,
       bonus: 1500,
     },
-    // LA MARAÑA (tangle.js): el jefe de las oleadas 10, 30, 50… en Normal, Caos y la Señal.
+    // LA MARAÑA (tangle.js): el jefe de las oleadas 10, 30, 50… en Normal y la Señal.
     // En las 20, 40… llega la LLUVIA PESADA (buildBossPlan).
     //  base/grow/dirt: trozos iniciales, más por jefe, y como mucho cuántos más por la basura
     //  que había · core: con estos trozos se rompe del todo · time: s que tarda en caer
@@ -126,6 +126,9 @@ export const BALANCE = Object.freeze({
       base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 68, timeMin: 50, formT: 1.3,
       lift: 0.0012, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, feedTouch: 0.95, ring: 9, stick: 0.8,
       debris: 9, pts: 40,
+      // En La Cacería el tamaño depende sobre todo de lo que dejes sin limpiar (`dirt`)
+      // debris/out: piezas que suelta al romperse y con qué fuerza (se quedan en el anillo)
+      hunt: { base: 20, grow: 2, top: 32, dirt: 14, debris: 13, out: 0.2 },
       // EL NÚCLEO DESPIERTA a la mitad (dos veces desde el 2.º jefe): `wakeT` s atrayendo la
       // chatarra suelta para rehacerse, hasta `regain` trozos; mientras, el daño baja a `shell`
       wakeT: 2.6, regain: 7, wakeR: 0.5, pull: 0.75, shell: 0.35,
@@ -231,13 +234,27 @@ export const BALANCE = Object.freeze({
     normal: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {} },
     // TUTORIAL: sin oleadas (tutorial.js prepara cada escena), sin perder vidas, no puntúa en récords
     tutorial: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, plan: {}, tutorial: true },
-    // CAOS: supervivencia extrema. Más piezas y muchos más meteoros y tóxicos (×1,6, tope 30
-    // por oleada); jefes más cargados (×1,3) y reparación solo en uno de cada dos jefes.
-    caos: { lives: 3, spawnMul: 1.35, hazardMul: 2, time: 0, plan: { count: 1.3, haz: 1.6, hazMax: 30, bossCount: 1.3, hulkDirectFrom: 3, repairEvery: 2 } },
-    // BLITZ: contrarreloj de puntos. Muchas piezas que recoger y pocos peligros, barridos
-    // cortos (6 s) y +4 s de tiempo por cada oleada limpia o casi (≤ cleanLeft piezas). Un golpe resta 6 s. Sin vidas:
-    // vencer a un jefe da puntos; su recuperación dura 5 s con el reloj detenido.
-    blitz: { lives: 0, spawnMul: 1.4, hazardMul: 1.2, time: 90, hitPenalty: 6, plan: { heavy: false, count: 1.25, haz: 0.6, hazMax: 12, clear: 6, cleanTime: 4, cleanLeft: 3, rest: 5 } },
+    // LA CACERÍA: una Maraña tras otra (tangle.js · waves.js). Entre combates hay `rest` s para
+    // limpiar, y sigue llegando algo de basura (una pieza cada `drip` s): la que quede en el anillo engorda a la siguiente (waves.tangle.hunt).
+    // Cada victoria da una tarjeta de mejora y, cada `repairEvery`, una reparación. Si una cae a
+    // la Tierra, cuesta una vida y hay que volver a vencer a la misma. Récord: cuántas se vencen
+    hunt: { lives: 3, spawnMul: 1, hazardMul: 1, time: 0, hunt: true, start: 5, drip: 0.75, plan: { rest: 7, repairEvery: 3, bonus: 500 } },
+    // KESSLER: el anillo empieza casi lleno y no para de llegar basura; al 100 %, fin
+    // (kesslerMode.js). Una sola vida, sin peligros. Récord: el tiempo.
+    //  fill: piezas al empezar (14 ≈ 100 %) · start: s sin goteo al empezar · rate/grow: piezas
+    //  por s y cuántas más por minuto (sin tope)
+    //  touch: goteo en táctil · frail: la órbita aguanta cada vez menos: cada pieza satura un 400 %
+    //  más por minuto, y en táctil × frailTouch (aprieta sin fin y sin llenar la pantalla) · level: s por nivel ·
+    //  drop: avalanchas (cada cuántos s, grupos, uno más cada `more` niveles, piezas por grupo) ·
+    //  relief: respiro al bajar de `at` (puntos por nivel, s sin goteo, como mucho cada `every` s)
+    kessler: {
+      lives: 1, spawnMul: 1, hazardMul: 0, time: 0, plan: {},
+      kess: {
+        fill: 10, start: 2, rate: 2, grow: 1.4, touch: 1, frail: 4, frailTouch: 1.35, level: 15, pu: 17,
+        drop: { first: 12, every: 13, groups: 1, more: 4, size: 5, touch: 4 },
+        relief: { at: 0.2, every: 8, quiet: 3, pts: 150 },
+      },
+    },
     // REACCIÓN EN CADENA: solo puntúan las piezas que salen en cadena (2.ª, 3.ª… de un mismo
     // pulso); expulsar una sola no da puntos. Las piezas llegan EN GRUPOS (cluster) para que
     // las cadenas se busquen a propósito. Pulsos LIMITADOS: cada cadena de 3 devuelve uno (y

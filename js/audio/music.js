@@ -2,7 +2,7 @@
 // se programan en el reloj de audio, así el ritmo es exacto aunque el juego vaya lento.
 //
 // Cada pista (js/audio/tracks.js) tiene capas que entran según la INTENSIDAD:
-//   0 calma · 1 oleada SURGE · 2 combo alto · 3 final de Blitz
+//   0 calma · 1 oleada SURGE · 2 combo alto · 3 Kessler a punto de colapsar
 // Los cambios de intensidad se aplican al empezar el compás siguiente (suena musical).
 import { A, onReady, channel, setDelayTime } from './engine.js';
 import { voice as liveVoice, cachedVoice } from './synth.js';

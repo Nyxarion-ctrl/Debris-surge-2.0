@@ -171,14 +171,14 @@
   background: linear-gradient(90deg, rgba(34, 211, 238, .06), transparent 60%), rgba(2, 6, 23, .5);
   transition: border-color .3s;
 }
-body[data-mode='caos'] .briefing { border-left-color: var(--danger); background: linear-gradient(90deg, rgba(244, 63, 94, .07), transparent 60%), rgba(2, 6, 23, .5); }
-body[data-mode='blitz'] .briefing { border-left-color: var(--warn); background: linear-gradient(90deg, rgba(251, 191, 36, .07), transparent 60%), rgba(2, 6, 23, .5); }
+body[data-mode='hunt'] .briefing { border-left-color: #ff2e7e; background: linear-gradient(90deg, rgba(255, 46, 126, .07), transparent 60%), rgba(2, 6, 23, .5); }
+body[data-mode='kessler'] .briefing { border-left-color: var(--warn); background: linear-gradient(90deg, rgba(251, 191, 36, .07), transparent 60%), rgba(2, 6, 23, .5); }
 .briefing__desc { min-height: 2.9em; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
 .record { display: flex; align-items: center; gap: 8px; }
 .record .i { width: 15px; height: 15px; color: var(--warn); }
 .record span { font-size: 10px; color: var(--ink-3); }
 .record b { margin-left: auto; font-size: 18px; letter-spacing: .06em; color: var(--warn); }
-body[data-mode='caos'] .record b { color: var(--danger); }
+body[data-mode='hunt'] .record b { color: #ff5c9a; }
 
 /* ---------- Botón de lanzamiento ---------- */
 /* Resplandor como capa estática difuminada detrás del botón. Un drop-shadow sobre el botón

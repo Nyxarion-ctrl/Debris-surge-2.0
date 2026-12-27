@@ -28,7 +28,7 @@ import { drawPowerupMarks } from './pumarks.js';
 import { damageAnim } from './art/hulkfrag.js';
 import { HULKS } from './art/heavy.js';
 import { CRIT } from './heavyhit.js';
-import { drawModeAtmosphere, drawBlitzClock } from './space/modeScene.js';
+import { drawModeAtmosphere, drawKesslerGauge } from './space/modeScene.js';
 import { drawPlanetHits } from './planethit.js';
 
 // El dibujo de cada pieza ocupa ~85 % de su radio de choque: se dibuja un 15 % mayor
@@ -229,7 +229,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     if (G.phase !== 'menu') {
       world();
       drawOrbitZone(ctx, G, rt);
-      drawBlitzClock(ctx, G, rt, GEO.escape, 1 / G.S);
+      drawKesslerGauge(ctx, G, rt, Math.min(GEO.escape, G.halfW - 0.02), 1 / G.S);
       if (G.ultra) planetBloom(ctx, rt);
       drawPlanet(ctx, G, rt);
       drawPlanetHits(ctx, 1 / G.S);

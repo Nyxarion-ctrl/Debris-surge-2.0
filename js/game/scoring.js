@@ -215,7 +215,7 @@ export function tickScoring(G, dt) {
     endRun(G);
     return;
   }
-  // (Blitz: el reloj se detiene durante la recuperación tras un jefe)
+  // (con tiempo límite, el reloj se detiene durante la recuperación tras un jefe)
   if (G.modeCfg.time && G.wave.phase !== 'rest' && (G.timeLeft -= dt) <= 0) {
     G.timeLeft = 0;
     endRun(G);

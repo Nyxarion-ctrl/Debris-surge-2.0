@@ -253,7 +253,7 @@ function pair(G, a, b) {
 
 function updateSaturation(G, mass, dt) {
   // Fuera de partida el anillo se ve en calma aunque haya debris decorativo.
-  const target = G.phase === 'playing' ? Math.min(1.2, mass / O.capacity) : 0;
+  const target = G.phase === 'playing' ? Math.min(1.2, (mass * G.satK) / O.capacity) : 0;
   G.saturation += (target - G.saturation) * (1 - Math.exp(-4 * dt));
   if (G.phase !== 'playing') return;
   if (G.saturation < 1) {

@@ -21,6 +21,8 @@
 //  trail    estilo de la estela al desplazarse (js/game/trail.js)
 //  voice    identidad sonora (js/audio/shipsfx.js)
 //  req      lista de condiciones (todas) — null = desbloqueada desde el inicio
+import { hasMark } from './modes.js';
+
 export const RARITY = {
   common: { color: '#94a3b8', rank: 0 },
   rare: { color: '#38bdf8', rank: 1 },
@@ -135,7 +137,7 @@ export const SKINS = [
     charge: 1.5,
     ability: { id: 'singularity', dur: 3.5, radius: 0.54, pull: 2.6, eat: 0.05 },
     death: 'collapse', voice: 'quantum', trail: 'warp',
-    req: [{ kind: 'blitz', n: 15000 }, { kind: 'abilities', n: 300 }, { kind: 'xp', n: 8000 }],
+    req: [{ kind: 'kessler', n: 120 }, { kind: 'abilities', n: 300 }, { kind: 'xp', n: 8000 }],
   },
   {
     id: 'titan', name: 'Golden Titan', cls: 'ship', rarity: 'legendary', model: 'titan',
@@ -146,7 +148,7 @@ export const SKINS = [
     charge: 0.72,
     ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.9, life: 1.6, blast: 0.075, force: 0.85 },
     death: 'reactor', voice: 'titan', trail: 'exhaust',
-    req: [{ kind: 'caosWave', n: 15 }, { kind: 'bosses', n: 15 }, { kind: 'hulk', n: 30 }],
+    req: [{ kind: 'hunt', n: 6 }, { kind: 'bosses', n: 15 }, { kind: 'hulk', n: 30 }],
   },
   {
     id: 'seraph', name: 'Seraph Ascendant', cls: 'entity', rarity: 'mythic', model: 'seraph',
@@ -170,15 +172,19 @@ export const getSkin = (id) => SKINS.find((s) => s.id === id) ?? SKINS[0];
 // los totales restan lo que había en ese momento (save.lockBase) y las marcas usan las
 // conseguidas desde entonces (save.lockBest, ver noteRun). Así, tras bloquear todas las
 // unidades, ninguna vuelve a abrirse sola con las estadísticas viejas: hay que ganarlas.
-const BEST_KINDS = ['score', 'blitz', 'wave', 'caosWave', 'combo', 'chain', 'hitless'];
+const BEST_KINDS = ['score', 'hunt', 'kessler', 'wave', 'combo', 'chain', 'hitless'];
+// Quien ya había cumplido la condición con el modo retirado la conserva: [marca vieja, meta vieja]
+const OLD_REQ = { hunt: ['caosWave', 15], kessler: ['blitz', 15000] };
 const SUM_KINDS = ['expelled', 'absorbed', 'games', 'distance', 'bosses', 'dailyDays', 'clean', 'xp', 'achievements', 'abilities', 'hulk'];
 export function reqValue(kind, save) {
+  const old = OLD_REQ[kind];
+  if (old && (save.lockBest?.[old[0]] ?? 0) >= old[1]) return Infinity;
   if (BEST_KINDS.includes(kind)) return save.lockBest?.[kind] ?? 0;
   const raw = rawValue(kind, save);
   return SUM_KINDS.includes(kind) ? Math.max(0, raw - (save.lockBase?.[kind] ?? 0)) : raw;
 }
 // Marcas de una partida terminada (main.js finalize), para el progreso de desbloqueo
-export function noteRun(save, mode, score, wave, combo, hitless = 0) {
+export function noteRun(save, mode, score, wave, combo, hitless = 0, mark = 0) {
   const b = save.lockBest;
   const up = (k, v) => {
     b[k] = Math.max(b[k] ?? 0, v);
@@ -187,21 +193,18 @@ export function noteRun(save, mode, score, wave, combo, hitless = 0) {
     up('score', score);
     up('hitless', hitless);
   }
-  if (mode === 'blitz') up('blitz', score);
+  if (hasMark(mode)) up(mode, mark);
+  else up('wave', wave);
   if (mode === 'chain') up('chain', score);
-  if (mode === 'caos') up('caosWave', wave);
-  up('wave', wave);
   up('combo', combo);
 }
 function rawValue(kind, save) {
   const s = save.stats;
   switch (kind) {
     case 'score': return save.best.normal;
-    case 'blitz': return save.best.blitz;
     case 'expelled': return s.expelled;
     case 'absorbed': return s.absorbed;
     case 'wave': return s.bestWave;
-    case 'caosWave': return s.caosWave;
     case 'combo': return s.bestCombo;
     case 'games': return s.games;
     case 'distance': return Math.floor(s.distance);

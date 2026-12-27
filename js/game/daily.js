@@ -10,7 +10,7 @@ const DAY = 86400000;
 // Señal #1: el día en que se lanzó el modo
 const EPOCH = Math.floor(Date.UTC(2026, 11, 18) / DAY);
 
-// Anomalías: retoques del modo, todos con las palancas que ya usan Normal/Caos/Blitz
+// Anomalías: retoques del modo, todos con las palancas que ya usan los demás modos
 // (cantidad de piezas, de peligros, ritmo y reparto meteoros/tóxicos)
 export const ANOMALIES = [
   // Lluvia de meteoros: muchos más meteoros (y menos tóxicos)
