@@ -32,9 +32,10 @@ const BOSS = W.boss;
 const HEAVY = new Set(['hulk', 'unstable']);
 const TJ = W.traj;
 const LATE = W.late;
-const DEEP = W.deep;
-// 0 hasta la oleada DEEP.from; después sube siempre hacia 1, cada vez más despacio
-export const depth = (n) => (n <= DEEP.from ? 0 : 1 - Math.exp(-(n - DEEP.from) / DEEP.span));
+const TN = W.tension;
+// Tensión de la oleada n: 0 mientras se estrena todo y después sube siempre, sin tope
+export const tension = (n) => Math.max(0, n - TN.from) / TN.per;
+const restOf = (n, s, min) => Math.max(Math.min(s, min), s / (1 + TN.rest * tension(n)));
 
 const mp = (G) => G.modeCfg.plan ?? {};
 // Señal del día: semilla de cada decisión de la oleada (plan, cada aparición, cada goteo).
@@ -77,7 +78,10 @@ export function updateWaves(G, dt) {
     if (w.t <= 0) setPhase(G, 'surge');
   } else if (w.phase === 'surge') {
     // aforo: con el anillo lleno, la siguiente aparición espera su turno
-    if (w.spawnT <= 0 && (w.held ?? 0) < W.crowd.wait && ringLeft(G) >= (G.touch ? W.crowd.touch : W.crowd.n)) {
+    const wait = W.crowd.wait / (1 + (G.touch ? W.crowd.push * tension(w.n) : 0));
+    if (w.spawnT <= 0 && (w.held ?? 0) < wait && ringLeft(G) >= (G.touch ? W.crowd.touch : W.crowd.n)) {
+      // táctil: con munición de sobra, otra pieza común no hace falta (la Señal no se salta nada)
+      if (G.touch && w.n > TN.from && w.plan[w.planI] === 'collect' && !G.modeCfg.seed) w.planI++;
       w.held = (w.held ?? 0) + dt;
       return;
     }
@@ -143,10 +147,10 @@ function cleanTime(G) {
   emit('timeBonus', { s });
 }
 
-// Ritmo de aparición: sube poco a poco con la oleada y con tope (config: waves.pace)
+// Ritmo de aparición: sube poco a poco con la oleada (waves.pace) y luego con la tensión
 function spawnRamp(G, n) {
   const p = G.touch ? W.pace.touch : W.pace.desk;
-  return (1 + Math.min(p.spawnMax, Math.max(0, n - 1) * p.spawn)) / (1 - DEEP.pace * depth(n));
+  return (1 + Math.min(p.spawnMax, Math.max(0, n - 1) * p.spawn)) * (1 + TN.pace * tension(n));
 }
 
 function interval(G, base, ramp) {
@@ -156,7 +160,7 @@ function interval(G, base, ramp) {
 
 // Trayectorias de los meteoros de un plan: los directos crecen con la oleada
 function meteors(n, k) {
-  const nDirect = Math.round(k * Math.min(0.85, directShare(n) + DEEP.direct * depth(n)));
+  const nDirect = Math.round(k * Math.min(0.85, directShare(n) + TN.direct * tension(n)));
   const nGraze = Math.round((k - nDirect) * TJ.grazeShare);
   return [...rep('meteor:direct', nDirect), ...rep('meteor:graze', nGraze), ...rep('meteor:cross', k - nDirect - nGraze)];
 }
@@ -165,8 +169,8 @@ const rep = (tok, k) => Array.from({ length: Math.max(0, k) }, () => tok);
 // Cantidad de peligros (meteoros + tóxicos) de una oleada normal
 export function normalHazards(n, mode = {}) {
   const raw = (P.haz0 + Math.min(n - 1, P.hazKnee - 1) * P.hazGrow + Math.max(0, n - P.hazKnee) * P.hazGrow2) * (mode.haz ?? 1);
-  const cap = (mode.hazMax ?? P.hazMax) * (1 + Math.min(LATE.max, Math.max(0, n - LATE.from) * LATE.grow));
-  return Math.max(1, Math.min(Math.round(cap), Math.round(raw)));
+  const cap = (mode.hazMax ?? Infinity) * (1 + TN.cap * tension(n)); // solo los modos con tope propio
+  return Math.max(1, Math.round(Math.min(cap, raw)));
 }
 
 // Carácter de una oleada avanzada: 'meteors' · 'toxic' · 'rush' · null (mezcla de siempre).
@@ -181,7 +185,7 @@ export function waveTheme(n, mode = {}) {
 export function heavyCount(id, n, mode = {}) {
   const H = W.heavy[id];
   if (mode.heavy === false || n < H.from || n % H.every !== H.at) return 0;
-  return Math.min(H.max, 1 + Math.floor((n - H.from) / H.more));
+  return 1 + Math.floor((n - H.from) / H.more);
 }
 // Parte de meteoros: solo ellos hasta `toxicFrom`; los tóxicos entran poco a poco
 const meteorShare = (n) => 1 - (1 - P.meteorShare) * Math.min(1, Math.max(0, n - P.toxicFrom + 1) / (P.toxicFull - P.toxicFrom + 1));
@@ -193,11 +197,11 @@ export function buildPlan(n, mode = {}) {
   const nHulk = heavyCount('hulk', n, mode);
   const nCore = heavyCount('unstable', n, mode);
   // los pesados sustituyen a otros peligros: la oleada cambia de forma, no de tamaño
-  const nHaz = Math.max(1, Math.min(normalHazards(n, mode), total) - nHulk * W.heavy.hulk.cost - nCore * W.heavy.unstable.cost);
+  const nHaz = Math.max(1, normalHazards(n, mode) - nHulk * W.heavy.hulk.cost - nCore * W.heavy.unstable.cost);
   const nMet = Math.round(nHaz * (mode.meteorShare ?? th.share ?? meteorShare(n)));
   const nTox = nHaz - nMet;
-  const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) : 0;
-  const nCol = Math.max(n > DEEP.from ? DEEP.min : 0, Math.round((total - nHaz - nPu - nHulk - nCore) * (1 - DEEP.common * depth(n))));
+  const nPu = n >= 2 ? 1 + (n % 3 === 0 ? 1 : 0) + Math.floor(nHaz / TN.pu) : 0;
+  const nCol = Math.max(Math.min(TN.ammo, total), n > TN.from ? Math.round(nHaz * TN.ammoK) : 0, total - nHaz - nPu - nHulk - nCore);
   // en grupos: las mismas piezas, repartidas en racimos de `cluster` (menos entradas, cada
   // una trae varias piezas juntas)
   const col = mode.cluster ? rep('cluster', Math.max(1, Math.round(nCol / mode.cluster))) : rep('collect', nCol);
@@ -211,12 +215,13 @@ export function buildPlan(n, mode = {}) {
   return list;
 }
 
-// Composición del jefe k (1.º, 2.º…): cantidades fijas que crecen por jefe, con tope
+// Composición del jefe k (1.º, 2.º…): cantidades fijas que crecen por jefe, siempre
 export function bossComp(k, mode = {}) {
   const m = mode.bossCount ?? 1;
   const q = (key, mul = 1) => {
-    const [b, g, mx] = BOSS.comp[key];
-    return Math.round(Math.min(mx, b + g * (k - 1)) * mul);
+    const [b, g, knee] = BOSS.comp[key];
+    const v = b + g * (k - 1);
+    return Math.round((v <= knee ? v : knee + (key === 'pu' || key === 'collect' ? 0 : (v - knee) / 2)) * mul);
   };
   return { meteor: q('meteor', m), toxic: q('toxic', m), hulk: q('hulk'), unstable: q('unstable'), collect: q('collect'), pu: q('pu') };
 }
@@ -297,7 +302,7 @@ function setPhase(G, phase) {
   } else if (phase === 'clear') {
     w.plan = [];
     w.planI = 0;
-    w.t = w.boss ? BOSS.clear : (mp(G).clear ?? W.clearTimeout) + (mp(G).clear ? 0 : Math.min(8, w.n * 0.6) - DEEP.clear * depth(w.n));
+    w.t = w.boss ? BOSS.clear : mp(G).clear ?? restOf(w.n, W.clearTimeout + Math.min(8, w.n * 0.6), TN.clearMin);
   }
   emit('wave', { n: w.n, phase, boss: w.boss });
 }
@@ -348,7 +353,7 @@ function nextWave(G) {
   w.tangle = isTangleWave(G, w.n);
   w.theme = waveTheme(w.n, mp(G));
   w.phase = 'calm';
-  w.t = w.boss ? BOSS.warn : W.calmDur;
+  w.t = w.boss ? BOSS.warn : restOf(w.n, W.calmDur, TN.calmMin);
   w.spawnT = 1;
   w.plan = [];
   w.planI = 0;

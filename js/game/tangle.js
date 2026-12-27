@@ -148,7 +148,7 @@ export function startTangle(g, k) {
   measure();
   // cae hasta tocar el planeta en T.time segundos (sin contar lo que la alejen los pulsos)
   K.end = (g.planetR ?? GEO.planetR) + K.R * 0.55;
-  K.fall = (r0 - K.end) / T.time;
+  K.fall = ((r0 - K.end) / T.time) * (1 + T.hurry * (k - 1)); // cada jefe, un poco más rápido
   emit('tangleForm', { x: K.x, y: K.y, r: K.R });
 }
 

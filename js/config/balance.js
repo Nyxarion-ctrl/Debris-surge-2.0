@@ -45,52 +45,56 @@ export const BALANCE = Object.freeze({
   waves: {
     calmDur: 4, calmInterval: 1.8, surgeInterval: 0.65,
     surgeBase: 8, surgeGrow: 3, clearTimeout: 10,
-    intervalFloor: 0.22,
+    intervalFloor: 0.16,
     // OLEADAS NORMALES (waves.js · buildPlan). Todo entra por orden, una cosa nueva cada vez:
     //   1 meteoros · 2 tóxicos · 3 militar · 5 especial · 6 casco pesado · 8 ancestral
     //   11 núcleo inestable y legendario   (categorías: config/debris.js)
-    //  piezas = base + grow·n hasta `knee`; después, grow2 por oleada (tope max). Con menos
+    //  piezas = base + grow·n hasta `knee`; después, grow2 por oleada, hasta max (de ahí en
+    //  adelante la oleada solo se alarga por los peligros). Con menos
     //  relleno común y más piezas raras la pantalla no se llena más y cada una vale más.
-    //  peligros = haz0 + hazGrow por oleada hasta `hazKnee`; después, hazGrow2. Tope hazMax
-    //  (que además crece: waves.late). Los pesados cuentan dentro de ese total
+    //  peligros = haz0 + hazGrow por oleada hasta `hazKnee`; después, hazGrow2 por oleada, SIN
+    //  tope. Los pesados cuentan dentro de ese total
     //  meteorShare: parte de meteoros · los tóxicos van de 0 (antes de toxicFrom) a su parte
     //  completa (toxicFull). Con solo meteoros más tiempo, un principiante perdía el planeta
-    plan: { base: 12, grow: 4, knee: 6, grow2: 2, max: 50, haz0: 2, hazGrow: 1.8, hazKnee: 7, hazGrow2: 1, hazMax: 26, meteorShare: 0.56, toxicFrom: 2, toxicFull: 2 },
+    plan: { base: 12, grow: 4, knee: 6, grow2: 2, max: 50, haz0: 2, hazGrow: 1.8, hazKnee: 7, hazGrow2: 1, meteorShare: 0.56, toxicFrom: 2, toxicFull: 2 },
     // CASCOS Y NÚCLEOS en oleadas normales. Se turnan (cada 3 oleadas uno) y la tercera queda
     // sin pesados: es la que abre con la tarjeta de mejora (4, 7, 13, 16…), un respiro.
     //  from: primera · every/at: en cuáles (n % every === at) · more: uno más cada tantas
-    //  oleadas (tope max) · cost: peligros normales que sustituye cada uno, para no sumar carga
+    //  oleadas, sin tope · cost: peligros normales que sustituye cada uno, para no sumar carga
     heavy: {
-      hulk: { from: 6, every: 3, at: 0, more: 15, max: 3, cost: 2 },
-      unstable: { from: 11, every: 3, at: 2, more: 15, max: 3, cost: 2 },
+      hulk: { from: 6, every: 3, at: 0, more: 15, cost: 2 },
+      unstable: { from: 11, every: 3, at: 2, more: 15, cost: 2 },
     },
-    // OLEADAS AVANZADAS (desde `from`): el total de piezas ya no crece (mismo coste de dibujo),
-    // pero el tope de peligros sube `grow` por oleada (hasta `max`) y cada oleada tiene un
-    // carácter propio, en rotación (waves.js · waveTheme). share: parte de meteoros entre los
-    // peligros · pace: ritmo de salida · count: piezas
+    // CARÁCTER de las oleadas avanzadas (desde `from`), en rotación (waves.js · waveTheme).
+    // share: parte de meteoros entre los peligros · pace: ritmo de salida · count: piezas
     late: {
-      from: 13, grow: 0.025, max: 0.75,
+      from: 13,
       themes: [null, 'meteors', 'toxic', 'rush'],
-      meteors: { share: 0.7 }, toxic: { share: 0.38 }, rush: { pace: 0.85, count: 0.85 },
+      meteors: { share: 0.62 }, toxic: { share: 0.5 }, rush: { pace: 0.85, count: 0.85 },
     },
-    // SIN TECHO: a partir de `from`, la oleada aprieta cada vez más sin poner más piezas en
-    // pantalla. k = 1 − e^(−(n − from)/span): sube siempre, cada vez más despacio (va de 0 a 1).
-    //  pace: cuánto se acorta el hueco entre piezas · direct: más meteoros directos al planeta
-    //  common: cuántas piezas recogibles menos (nunca menos de `min`: son tu munición) · clear: s
-    //  menos de barrido
-    deep: { from: 18, span: 32, pace: 0.5, direct: 0.22, common: 0.2, min: 10, clear: 5 },
+    // TENSIÓN: la única regla que manda cuando ya se estrenó todo (desde `from`). Es infinita:
+    // T = (n − from) / per, sin tope. La oleada 100 aprieta más que la 99, y la 200 más que la
+    // 100. No llena más la pantalla (de eso se ocupa el aforo): cada oleada trae más peligros,
+    // más seguidos y con menos descanso.
+    //  pace: ritmo de salida · rest: menos calma y menos barrido (nunca menos de calmMin y
+    //  clearMin) · direct: más meteoros directos · cap: más peligros en los modos con tope propio
+    //  ammo: piezas recogibles que siempre hay en una oleada (son tu munición) y, si hay muchos
+    //  peligros, al menos ammoK por cada uno · pu: un potenciador más por cada tantos peligros
+    tension: { from: 13, per: 20, pace: 0.3, rest: 0.2, calmMin: 1.5, clearMin: 6, direct: 0.22, cap: 0.4, ammo: 14, ammoK: 0.4, pu: 40 },
     // REMATE: cuando en el barrido queda poco (piezas y peligros), la espera se acorta a t s.
     // Desde la oleada `from`: antes la espera ya es corta y hace falta para dejarla limpia
     finish: { from: 6, left: 6, t: 7 },
     // AFORO: con el anillo tan lleno, la siguiente aparición espera (como mucho `wait` s).
     // Evita picos de piezas en pantalla (dibujo y legibilidad, sobre todo en celular: `touch`)
-    crowd: { n: 22, touch: 19, wait: 6 },
+    //  Táctil, con la tensión: la espera se acorta (`push`) y las piezas comunes que ya no caben
+    //  se omiten. Así la oleada aprieta más sin alargarse ni llenar la pantalla
+    crowd: { n: 22, touch: 19, wait: 6, push: 0.6 },
     // OLEADA DE JEFE cada `every` oleadas (10, 20, 30…). Composición controlada por jefe k
-    // (1.º, 2.º…): [base, +por jefe, tope]. Se lanza por tramos: entre cada pesado van
+    // (1.º, 2.º…): [base, +por jefe, codo]. Pasado el codo sigue creciendo, a la mitad. Se lanza por tramos: entre cada pesado van
     // meteoros, tóxicos y piezas; termina cuando no queda ninguna amenaza (o a los `clear` s).
     //  Jefe 1: 10 meteoros · 7 tóxicos · 2 cascos · 2 núcleos · 10 piezas · 1 mejora (21 peligros)
     //  Jefe 2: 13 · 9 · 3 · 3 (28)   Jefe 3: 16 · 11 · 4 · 4 (35)   Jefe 4: 19 · 13 · 5 · 5 (42)
-    //  Desde el 5.º: 20 · 14 · 6 · 5 (tope, 45). Siempre más peligros que la oleada normal
+    //  Desde el 5.º (20 · 14 · 6 · 5) crece más despacio, pero no para. Siempre más peligros que la oleada normal
     //  anterior y además los pesados, separados entre sí por tramos de piezas.
     boss: {
       every: 10,
@@ -115,10 +119,11 @@ export const BALANCE = Object.freeze({
     // En las 20, 40… sigue el jefe de siempre (amenazas pesadas).
     //  base/grow/dirt: trozos iniciales, más por jefe, y como mucho cuántos más por la basura
     //  que había · core: con estos trozos se rompe del todo · time: s que tarda en caer
+    //  (la primera; cada jefe siguiente cae un `hurry` más rápido)
     //  lift: cuánto la aleja cada pulso cercano (el pulso solo no la rompe) · hitV/hardV: velocidad de choque que arranca 1
     //  trozo o 2 · debris: piezas que suelta al terminar · feed/ring: cada cuánto llega chatarra y hasta cuánta · stick: s entre pegadas
     tangle: {
-      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 68, formT: 1.3,
+      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 68, hurry: 0.05, formT: 1.3,
       lift: 0.0012, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, feedTouch: 0.95, ring: 9, stick: 0.8,
       debris: 9, pts: 40,
       // EL NÚCLEO DESPIERTA a la mitad (dos veces desde el 2.º jefe): `wakeT` s atrayendo la
