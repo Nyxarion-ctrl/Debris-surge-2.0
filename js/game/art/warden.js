@@ -171,7 +171,9 @@ export function wardenDraw(g, c) {
     g.fillStyle = c.b;
     poly(g, [0.47, -0.93, 0.55, -0.74, 0.42, -0.62, 0.36, -0.82]);
     g.fill();
-    // mandíbulas de luz
+    // proa de nave: cuña blindada, toma del sensor y su filo de luz
+    plate(g, [0.02, -1.9, 0.105, -1.75, 0.185, -1.52, 0.1, -1.56, 0.05, -1.7], [0.02, -1.9, 0.07, -1.74, 0.12, -1.56, 0.1, -1.56, 0.05, -1.7], LIT, DIM, s, -1.9, -1.5);
+    wire(g, [[0.225, -1.4, 0.29, -1.26], [0.25, -1.43, 0.315, -1.29]], c.a, 0.014, 0.85);
     light(g, c.b, 0.014, (q) => {
       q.moveTo(0.055, -1.86);
       q.lineTo(0.13, -1.66);
@@ -254,22 +256,9 @@ export function wardenLive(g, c, t, o) {
   g.globalAlpha = 0.55 * Math.sin(((t * (out ? 6 : 1.6)) % 1) * Math.PI);
   g.drawImage(glowDot(eye), WARDEN_PX - 0.36, by - 0.36, 0.72, 0.72);
   g.drawImage(glowDot(eye), -WARDEN_PX - 0.36, by - 0.36, 0.72, 0.72);
-  // antenas: tantean el aire (más rápido con la colmena fuera)
-  const s1 = Math.sin(t * (out ? 5 : 1.7)) * 0.08;
-  const s2 = Math.sin(t * (out ? 5 : 1.7) + 1.1) * 0.08;
-  g.globalAlpha = 0.9;
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.03;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(-0.1, -1.72);
-  g.quadraticCurveTo(-0.2, -2.0, -0.44 + s1, -2.02 + s2);
-  g.moveTo(0.1, -1.72);
-  g.quadraticCurveTo(0.2, -2.0, 0.44 + s2, -2.02 + s1);
-  g.stroke();
-  g.lineCap = 'butt';
-  g.drawImage(glowDot(c.b), -0.53 + s1, -2.11 + s2, 0.18, 0.18);
-  g.drawImage(glowDot(c.b), 0.35 + s2, -2.11 + s1, 0.18, 0.18);
+  // sensor de proa: late en la punta, y más rápido con la colmena fuera
+  g.globalAlpha = 0.45 + 0.4 * Math.sin(t * (out ? 8 : 2.2));
+  g.drawImage(glowDot(c.b), -0.17, -1.98, 0.34, 0.4);
   g.globalAlpha = 0.5 + 0.5 * Math.sin(t * (out ? 9 : 3));
   for (const [nx, ny] of WARDEN_NODES) g.drawImage(glowDot(eye), nx - 0.11, ny - 0.11, 0.22, 0.22);
   g.globalAlpha = 1;
