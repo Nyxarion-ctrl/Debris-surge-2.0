@@ -541,7 +541,7 @@ export default {
   'rarity.legendary': 'Legendaria',
   'rarity.mythic': 'Mítica',
 
-  "skin.recon.d": "El satélite de limpieza con el que empezó todo: cabina de piloto sobre el bus con lámina térmica, horquilla colectora en la proa y paneles solares anchos sobre brazos. Fiable y equilibrado.",
+  "skin.recon.d": "El explorador con el que empezó todo: un casco en forma de diapasón que resuena para lanzar su onda de choque, con dos velas de luz que flotan a los lados. Fiable y equilibrado.",
   'skin.phantom.d': 'Caza furtivo en delta recubierto de material absorbente. Rápido, nervioso al girar y casi invisible para el radar.',
   'skin.volt.d': 'Interceptor de tormenta: fuselaje-lanza, alas en forma de rayo y dos electrodos que mantienen un arco eléctrico delante de la proa. Ágil y nervioso al girar.',
   'skin.nova.d': 'Colector solar con ocho pétalos-espejo que giran siguiendo al sol alrededor de una esfera de fusión.',
@@ -860,7 +860,7 @@ export default {
   "cargo.label": "Carga orbital · se llena al absorber",
   "ht.cargo.d": "Lo que absorbes no desaparece: se guarda como carga y se ve en tu nave (los puntitos bajo ella marcan cuánto llevas). Al lanzar un pulso usas la carga, y cada unidad la usa a su manera. Ojo: más carga pesa más, y si te golpean pierdes la mitad.",
   "cargo.recon": "Red de arrastre",
-  "cargo.recon.d": "La chatarra orbita alrededor del satélite (hasta 12). El pulso la lanza toda en abanico.",
+  "cargo.recon.d": "La chatarra orbita alrededor de la nave (hasta 12). El pulso la lanza toda en abanico.",
   "cargo.phantom": "Bodega de armas",
   "cargo.phantom.d": "Guarda 6 piezas. Cada pulso dispara una al objetivo fijado (retícula): en táctil, el mejor a tu alrededor; con ratón, el más cercano a donde apuntas. Atraviesa hasta 4 objetivos.",
   "cargo.volt": "Carga eléctrica",

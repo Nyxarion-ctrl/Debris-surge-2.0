@@ -256,11 +256,11 @@ export function tickShipFx(G, dt) {
 // Lo que suelta cada unidad dañada (acorde a su diseño y material)
 const drift = (s) => [-(s.hvx ?? s.vx) * 0.2, -(s.hvy ?? s.vy) * 0.2];
 const LEAKS = {
-  // Satélite: chispas, jirones de lámina dorada y vaho de refrigerante cian
+  // Recon: chispas de la malla de energía, lascas de cerámica y vaho cian
   recon: {
     spark: (x, y, c, s) => {
-      burst(x, y, '#fde68a', 3 + s.dmg, 0.18, 0.006, 0.3);
-      if (Math.random() < 0.5) shard(x, y, rand(-0.1, 0.1), rand(-0.1, 0.1), 0.006, '#fbbf24', 'quad', 0.9);
+      burst(x, y, c.a, 3 + s.dmg, 0.18, 0.006, 0.3);
+      if (Math.random() < 0.5) shard(x, y, rand(-0.1, 0.1), rand(-0.1, 0.1), 0.006, '#e8eef6', 'quad', 0.9);
     },
     smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, '#a5f3fc', 0.7, 0.22),
   },

@@ -51,7 +51,7 @@ export const RARITY = {
 // partida: piezas despejadas y puntos con la habilidad y con la carga).
 export const SKINS = [
   {
-    id: 'recon', name: 'Orbital Recon', cls: 'satellite', rarity: 'common', model: 'recon',
+    id: 'recon', name: 'Orbital Recon', cls: 'ship', rarity: 'common', model: 'recon',
     colors: { body: '#241044', a: '#22d3ee', b: '#a855f7', glow: '#22d3ee', flame: '#fb923c', leak: '#fb923c' },
     style: { panels: 'wide', aura: 'none' },
     motion: { follow: 1, speed: 1, bank: 1, idle: 'bob', steer: true, turn: 7 },

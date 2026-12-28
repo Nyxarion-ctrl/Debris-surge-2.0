@@ -11,20 +11,12 @@ import { rgba, tintCanvas } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
-import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK, RECON_ANT, reconDish, reconSweep } from './art/ships.js';
+import { reconLive, reconDrive, reconSails, reconBreach, reconRepair } from './art/recon.js';
+import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK, } from './art/ships.js';
 
 const cache = baked(new Map());
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 export const modelOf = (skin) => MODELS[skin.model] ?? MODELS.recon;
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
 function disc(g, x, y, r, fill) {
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
@@ -37,7 +29,7 @@ function disc(g, x, y, r, fill) {
 function staticSprite(skin, ppu, full = false) {
   const M = modelOf(skin);
   const bucket = Math.max(6, Math.ceil(ppu / 4) * 4);
-  const key = `${skin.id}${skin.fin ? `@${skin.fin}` : ''}:${bucket}${full && (M.under || M.loose) ? ':full' : ''}`;
+  const key = `${skin.id}${skin.fin ? `@${skin.fin}` : ''}:${bucket}${full && M.under ? ':full' : ''}`;
   let spr = cache.get(key);
   if (spr) return spr;
   const E = full && M.extFull ? M.extFull : M.ext; // con las alas en reposo, la caja completa
@@ -302,78 +294,6 @@ function quantumCoreSprite(c, u) {
   return cv;
 }
 
-// ANTENAS DEL RECON. Celular y PC igual: cada parte es una imagen ya horneada que solo se gira
-// o se enciende (4 imágenes en total; dos de ellas sustituyen a luces que ya existían).
-//  · plato: rastrea de lado a lado, frena y se queda un momento en cada extremo; su receptor
-//    parpadea y brilla fuerte con el pulso
-//  · hexágono: las celdas se encienden una tras otra (haz electrónico) y destella al absorber
-//  · con dos heridas: el plato va a tirones y el hexágono falla
-const ANT = baked(new Map());
-const ANT_R = 0.27; // media caja de cada imagen
-function antSprite(c, ppu, kind) {
-  const P = Math.max(64, Math.ceil((ppu * 1.5) / 16) * 16); // px por unidad
-  const key = `${c.a}${kind}${P}`;
-  let spr = ANT.get(key);
-  if (spr) return spr;
-  const n = Math.ceil(ANT_R * 2 * P);
-  spr = canvas(n, n);
-  const g = spr.getContext('2d');
-  g.setTransform(P, 0, 0, P, n / 2, n / 2);
-  (kind === 'dish' ? reconDish : reconSweep)(g, c);
-  if (ANT.size > 24) ANT.clear();
-  ANT.set(key, spr);
-  return spr;
-}
-const HEX = [0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * TAU) / 6), Math.sin((i * TAU) / 6)]);
-function reconAntennas(g, c, t, now, dmg) {
-  const A = RECON_ANT;
-  const m = g.getTransform();
-  const ppu = Math.hypot(m.a, m.b);
-  const hurt = dmg >= 2;
-  const R = ANT_R;
-  // ida y vuelta en 9 s: onda recortada (se detiene en los extremos) con frenado suave
-  const w = Math.max(-1, Math.min(1, Math.sin((t * TAU) / 9) * 1.5));
-  let q = w * (1.5 - 0.5 * w * w);
-  if (hurt) q = Math.round(q * 3) / 3 + (Math.sin(t * 23) > 0.7 ? 0.09 * Math.sin(t * 70) : 0); // atascado, a tirones
-  const a = A.rest + q * 0.55;
-  const ca = Math.cos(a);
-  const sa = Math.sin(a);
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-  g.transform(ca, sa, -sa, ca, A.dx, A.dy);
-  g.drawImage(antSprite(c, ppu, 'dish'), -R, -R, R * 2, R * 2);
-  // receptor
-  g.globalCompositeOperation = 'lighter';
-  const shot = Math.max(0, 1 - (now - reconPulseAt) / 0.6);
-  let v = Math.max(0, 1 - Math.abs(((t * 1.3 + 0.3) % 1) - 0.5) * 5);
-  if (hurt && Math.sin(t * 29) > 0.4) v *= 0.15;
-  v = Math.max(v, shot);
-  if (v > 0.02) {
-    const s = 0.07 + shot * 0.17;
-    g.globalAlpha = v;
-    g.drawImage(glowDot(c.a), A.rx - s, A.ry - s, s * 2, s * 2);
-  }
-  // hexágono: barrido de celda en celda
-  if (!hurt || Math.sin(t * 13) + Math.sin(t * 31) > -0.4) {
-    const k = Math.floor(t * 3) % 6;
-    const [hc, hs] = HEX[k];
-    g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-    g.transform(hc, hs, -hs, hc, A.hx, A.hy);
-    g.globalAlpha = hurt ? 0.45 : 0.9;
-    g.drawImage(antSprite(c, ppu, 'sweep'), -R, -R, R * 2, R * 2);
-  }
-  g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-  // centro: late despacio y destella al absorber
-  const take = Math.max(0, 1 - (now - reconTakeAt) / 0.5);
-  let b = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 5));
-  if (hurt && Math.sin(t * 29 + 2) > 0.4) b *= 0.15;
-  b = Math.max(b, take);
-  const s = 0.12 + take * 0.2;
-  g.globalAlpha = b;
-  g.drawImage(glowDot(c.a), A.hx - s, A.hy - s, s * 2, s * 2);
-  g.globalAlpha = 1;
-}
-
 // Engranajes del Chrono en celular: el mismo dibujo con los contornos, los radios y los ejes de los
 // tres en una orden cada uno, y sus degradados (fijos: el metal no gira con la rueda) guardados
 const GEARS = [[-0.62, 0.55, 0.32, 10, 1, 1], [0.7, -0.5, 0.26, 8, -1.25, 0], [0.55, 0.68, 0.2, 7, 1.6, 1]];
@@ -437,320 +357,13 @@ function chronoGears(g, t) {
   g.fill();
 }
 
-const LENS_M = [[0.16, 1, 3, '#bfe9ff']];
-// Pantallas del Recon a tamaño de partida (el radar mide 5 px y el condensador 7 × 3): el barrido
-// verde que gira, más vivo cuanta más red lleva, y la barra de energía que sube y destella
-function reconSmall(g, c, t, n, full, energy, pk) {
-  const sw = t * 2.4;
-  g.globalAlpha = 0.45 + Math.min(1, n / 10) * 0.4;
-  g.fillStyle = full ? '#d1fae5' : '#34d399';
-  g.beginPath();
-  g.moveTo(-0.47, -0.33);
-  g.arc(-0.47, -0.33, 0.11, sw - 1.5, sw);
-  g.closePath();
-  g.fill();
-  const ready = energy > 0.97;
-  const lvl = Math.max(0, energy - pk * 0.6);
-  g.globalAlpha = 0.85;
-  g.fillStyle = ready ? '#ddd6fe' : c.b;
-  g.fillRect(0.31, -0.375, 0.28 * lvl, 0.09);
-  if (ready || pk > 0) {
-    g.globalAlpha = ready ? 0.45 + 0.25 * Math.sin(t * 10) : pk;
-    g.drawImage(glowDot(ready ? '#ffffff' : c.b), 0.25, -0.45, 0.4, 0.24);
-  }
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-}
-
 const LIVE = {
-  // ORBITAL RECON · núcleo resonador del bus (ver reconDraw en art/ships.js)
-  //  · anillo de 12 celdas = chatarra en la red de arrastre (se encienden al absorber; con
-  //    la red llena laten juntas: lista para lanzarla en abanico con el pulso)
-  //  · lente con dos anillos de enfoque que giran más rápido cuanto más carga lleva
-  //  · pulso: destello del núcleo y onda que sale de la corona
-  //  · Onda de choque (habilidad): lente al blanco y frentes de onda continuos
-  //  · pantallas: telemetría (izquierda) y barras de energía del pulso (derecha)
+  // ORBITAL RECON (todo su dibujo está en art/recon.js)
   recon(g, c, t, o) {
     const now = performance.now() / 1000;
-    const ER = 0.35;
-    const cap = o.net?.cap ?? 12;
-    // sin datos de partida (hangar, manual): la red se llena y se vacía en bucle
-    const n = o.net ? Math.min(cap, o.net.n) : Math.floor((t * 1.6) % (cap + 4)) % (cap + 1);
-    const energy = o.energy ?? 0.55 + 0.45 * Math.sin(t * 0.9);
-    const boost = o.boost ?? 0;
-    const pk = Math.min(1, Math.max(0, 1 - (now - reconPulseAt) / 0.4)); // destello del pulso 0..1
-    const tk = Math.min(1, Math.max(0, 1 - (now - reconTakeAt) / 0.3)); // pieza recién absorbida
-    const full = n >= cap;
-    reconAntennas(g, c, t, now, o.dmg ?? 0);
-    g.globalCompositeOperation = 'lighter';
-    // Horquilla colectora: los dos emisores de las puntas laten (más al atrapar una pieza o con
-    // la onda activa) y entre ellos respira el campo del haz; un pulso baja por cada púa y, al
-    // absorber, un destello baja del campo al núcleo (6 imágenes como mucho, sin trazos)
-    const ea = Math.min(1, 0.45 + 0.25 * Math.sin(t * 5) + tk * 0.6 + boost * 0.3);
-    g.globalAlpha = ea;
-    g.drawImage(glowDot(c.a), -0.53, -1.56, 0.26, 0.26);
-    g.drawImage(glowDot(c.a), 0.27, -1.56, 0.26, 0.26);
-    g.globalAlpha = ea * (0.55 + 0.25 * Math.sin(t * 3.1));
-    g.drawImage(glowDot(c.a), -0.36, -1.56, 0.72, 0.2);
-    for (let k = 0; k < 2 && !MICRO; k++) {
-      const p = (t * 0.8 + k * 0.5) % 1;
-      const sx = k ? 1 : -1;
-      // de la punta al codo y del codo al hombro del bus
-      const x = p < 0.35 ? 0.43 + (0.6 - 0.43) * (p / 0.35) : 0.6 - 0.03 * ((p - 0.35) / 0.65);
-      const y = p < 0.35 ? -1.4 + 0.28 * (p / 0.35) : -1.12 + 0.56 * ((p - 0.35) / 0.65);
-      g.globalAlpha = 0.6 * Math.sin(p * Math.PI);
-      g.drawImage(glowDot(c.a), sx * x - 0.045, y - 0.045, 0.09, 0.09);
-    }
-    // propulsores de maniobra de la cabina: un soplo corto cada ~3 s, alternando lado (1 imagen)
-    const rp = (t / 3.2) % 1;
-    if (rp < 0.06) {
-      const sx = Math.floor(t / 3.2) % 2 ? 1 : -1;
-      g.globalAlpha = 0.7 * (1 - rp / 0.06);
-      g.drawImage(glowDot('#e0f2fe'), sx * 0.56 - 0.06, -0.77, 0.12, 0.12);
-    }
-    // traslado: al absorber, la carga baja como dos destellos por los canales de las púas
-    // (punta → codo → hombro) y se junta en el núcleo, donde se enciende su celda (2 imágenes)
-    const tr = (now - reconTakeAt - 0.34) / 0.55; // empieza al llegar la pieza (absorb.js · T)
-    if (tr >= 0 && tr < 1) {
-      let x;
-      let y;
-      if (tr < 0.25) {
-        const f = tr / 0.25;
-        x = 0.43 + 0.17 * f;
-        y = -1.4 + 0.28 * f;
-      } else if (tr < 0.65) {
-        const f = (tr - 0.25) / 0.4;
-        x = 0.6 - 0.03 * f;
-        y = -1.12 + 0.56 * f;
-      } else {
-        const f = (tr - 0.65) / 0.35;
-        x = 0.57 * (1 - f);
-        y = -0.56 * (1 - f);
-      }
-      // en celular la nave ocupa poco en pantalla: destello más grande y sin atenuar
-      g.globalAlpha = SHIP_PC ? 0.95 - tr * 0.3 : 1;
-      const sz = (SHIP_PC ? 0.16 : 0.3) + (tr > 0.65 ? (tr - 0.65) * (SHIP_PC ? 0.4 : 0.7) : 0);
-      g.drawImage(glowDot('#e0f2fe'), -x - sz / 2, y - sz / 2, sz, sz);
-      g.drawImage(glowDot('#e0f2fe'), x - sz / 2, y - sz / 2, sz, sz);
-    }
-    // Anillo de celdas de la red
-    // Celdas agrupadas por brillo: las encendidas (salvo la última, que destella al entrar
-    // una pieza) en un relleno, la última aparte y las apagadas en dos niveles de titileo.
-    // Antes un relleno por celda (12); ahora 2–4.
-    const cell = (i) => {
-      const a0 = -Math.PI / 2 + (i / cap) * TAU + 0.05;
-      const a1 = -Math.PI / 2 + ((i + 1) / cap) * TAU - 0.05;
-      g.moveTo(Math.cos(a0) * (ER - 0.075), Math.sin(a0) * (ER - 0.075));
-      g.arc(0, 0, ER - 0.075, a0, a1);
-      g.arc(0, 0, ER - 0.125, a1, a0, true);
-      g.closePath();
-    };
-    const dim = 1 - pk * 0.8;
-    const onV = full ? 0.65 + 0.35 * Math.sin(t * 9) : 0.85;
-    if (n > 1) {
-      g.globalAlpha = onV * dim;
-      g.fillStyle = full ? '#ffffff' : c.a;
-      g.beginPath();
-      for (let i = 0; i < n - 1; i++) cell(i);
-      g.fill();
-    }
-    if (n > 0) {
-      g.globalAlpha = Math.min(1, onV + tk * 0.8) * dim;
-      g.fillStyle = full ? '#ffffff' : c.a;
-      g.beginPath();
-      cell(n - 1);
-      g.fill();
-    }
-    g.fillStyle = c.a;
-    if (SHIP_PC) {
-      // PC: cada celda apagada titila con su brillo propio (continuo)
-      for (let i = n; i < cap; i++) {
-        g.globalAlpha = (0.08 + 0.05 * Math.sin(t * 2 + i)) * dim;
-        g.beginPath();
-        cell(i);
-        g.fill();
-      }
-    }
-    if (MICRO && n < cap) {
-      g.globalAlpha = (0.08 + 0.03 * Math.sin(t * 2)) * dim;
-      g.beginPath();
-      for (let i = n; i < cap; i++) cell(i);
-      g.fill();
-    }
-    for (let lv = 0; lv < 2 && !SHIP_PC && !MICRO; lv++) {
-      let any = false;
-      g.beginPath();
-      for (let i = n; i < cap; i++) {
-        if ((Math.sin(t * 2 + i) >= 0 ? 1 : 0) !== lv) continue;
-        cell(i);
-        any = true;
-      }
-      if (!any) continue;
-      g.globalAlpha = (lv ? 0.115 : 0.045) * dim;
-      g.fill();
-    }
-    // Lente: resplandor del núcleo (energía del pulso) y anillos de enfoque que giran
-    const core = 0.35 + energy * 0.35 + pk * 0.6 + boost * 0.5 + (full ? 0.15 * Math.sin(t * 9) : 0);
-    g.globalAlpha = Math.min(1, core);
-    g.drawImage(glowDot(boost > 0.05 || pk > 0.2 ? '#ffffff' : c.a), -0.24, -0.24, 0.48, 0.48);
-    const spin = t * (0.8 + n * 0.22 + boost * 6);
-    g.lineWidth = 0.016;
-    for (const [r, dir, segs, col] of MICRO ? LENS_M : [[0.17, 1, 3, c.a], [0.115, -1.6, 4, '#e0f2fe']]) {
-      g.strokeStyle = col;
-      g.globalAlpha = 0.75;
-      g.beginPath(); // los arcos de cada anillo en un solo trazo
-      for (let k = 0; k < segs; k++) {
-        const a = spin * dir + (k / segs) * TAU;
-        g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        g.arc(0, 0, r, a, a + (TAU / segs) * 0.55);
-      }
-      g.stroke();
-    }
-    g.globalAlpha = 0.9;
-    g.drawImage(glowDot('#ffffff'), -0.05, -0.05, 0.1, 0.1);
-    // Pulso: onda que sale de la corona
-    if (pk > 0) {
-      const r = ER - 0.1 + (1 - pk) * 0.75;
-      g.globalAlpha = pk;
-      g.strokeStyle = c.a;
-      g.lineWidth = 0.06 * pk;
-      g.beginPath();
-      g.arc(0, 0, r, 0, TAU);
-      g.stroke();
-    }
-    // Onda de choque activa: frentes de onda continuos
-    if (boost > 0.05) {
-      for (let k = 0; k < 3; k++) {
-        const f = (t * 2.2 + k / 3) % 1;
-        g.globalAlpha = boost * (1 - f) * 0.9;
-        g.strokeStyle = k % 2 ? '#ffffff' : c.a;
-        g.lineWidth = 0.05 * (1 - f) + 0.01;
-        g.beginPath();
-        g.arc(0, 0, ER * 0.6 + f * 1.1, 0, TAU);
-        g.stroke();
-      }
-    }
-    // Radar de arrastre (izquierda): barrido de fósforo; la chatarra de la red aparece como
-    // ecos y cada pieza absorbida lanza un «ping» desde el centro
-    const RX = -0.47;
-    const RY = -0.33;
-    const RR = 0.11;
-    if (MICRO) return reconSmall(g, c, t, n, full, energy, pk);
-    g.save();
-    g.beginPath();
-    g.arc(RX, RY, RR, 0, TAU);
-    g.clip();
-    const sw = t * 2.4;
-    // estela del barrido en 4 cuñas (antes 8): a este tamaño el degradado se ve igual
-    // (PC: las 8 cuñas originales, degradado más suave)
-    g.fillStyle = '#34d399';
-    const NW = SHIP_PC ? 8 : 4;
-    const WS = 0.96 / NW;
-    for (let k = 0; k < NW; k++) {
-      g.globalAlpha = 0.32 * (1 - ((k + 0.5) * (8 / NW) - 0.5) / 8);
-      g.beginPath();
-      g.moveTo(RX, RY);
-      g.arc(RX, RY, RR, sw - (k + 1) * WS, sw - k * WS);
-      g.closePath();
-      g.fill();
-    }
-    g.globalAlpha = 0.95;
-    g.strokeStyle = '#a7f3d0';
-    g.lineWidth = 0.01;
-    g.beginPath();
-    g.moveTo(RX, RY);
-    g.lineTo(RX + Math.cos(sw) * RR, RY + Math.sin(sw) * RR);
-    g.stroke();
-    for (let i = 0; i < n; i++) {
-      const a = i * 2.39996 + 0.6;
-      const r = RR * (0.3 + ((i * 0.37) % 0.6));
-      // el eco se aviva cuando el barrido pasa por encima
-      const since = (((sw - a) % TAU) + TAU) % TAU;
-      const ex = RX + Math.cos(a) * r;
-      const ey = RY + Math.sin(a) * r;
-      g.globalAlpha = 0.45 + 0.55 * Math.max(0, 1 - since / 2.2);
-      g.drawImage(glowDot(full ? '#ffffff' : '#6ee7b7'), ex - 0.035, ey - 0.035, 0.07, 0.07);
-    }
-    // núcleos de los ecos: todos en un solo relleno (antes uno por eco)
-    if (n) {
-      g.globalAlpha = 1;
-      g.fillStyle = full ? '#ffffff' : '#d1fae5';
-      g.beginPath();
-      for (let i = 0; i < n; i++) {
-        const a = i * 2.39996 + 0.6;
-        const r = RR * (0.3 + ((i * 0.37) % 0.6));
-        const ex = RX + Math.cos(a) * r;
-        const ey = RY + Math.sin(a) * r;
-        g.moveTo(ex + 0.009, ey);
-        g.arc(ex, ey, 0.009, 0, TAU);
-      }
-      g.fill();
-    }
-    if (tk > 0) {
-      g.globalAlpha = tk;
-      g.strokeStyle = '#a7f3d0';
-      g.lineWidth = 0.012;
-      g.beginPath();
-      g.arc(RX, RY, RR * (1 - tk) + 0.01, 0, TAU);
-      g.stroke();
-    }
-    g.restore();
-    // Condensador de pulso (derecha): plasma violeta que llena el tubo con la energía;
-    // ondula y burbujea, se vuelve blanco al estar lleno y se vacía de golpe al disparar
-    const CX0 = 0.31;
-    const CW = 0.28;
-    const CY0 = -0.385;
-    const CH = 0.11;
-    g.save();
-    roundRect(g, CX0, CY0, CW, CH, CH / 2);
-    g.clip();
-    const lvl = Math.max(0, energy - pk * 0.6);
-    const fx = CX0 + CW * lvl;
-    const ready = energy > 0.97;
-    g.globalAlpha = 0.85;
-    const pg = g.createLinearGradient(CX0, 0, fx, 0);
-    pg.addColorStop(0, '#4c1d95');
-    pg.addColorStop(1, ready ? '#f5f3ff' : c.b);
-    g.fillStyle = pg;
-    g.beginPath();
-    g.moveTo(CX0, CY0);
-    for (let i = 0; i <= 8; i++) {
-      const y = CY0 + (i / 8) * CH;
-      g.lineTo(fx + Math.sin(i * 1.3 + t * 8) * 0.008, y);
-    }
-    g.lineTo(CX0, CY0 + CH);
-    g.closePath();
-    g.fill();
-    // burbujas de plasma que avanzan
-    g.fillStyle = 'rgba(245,243,255,.8)';
-    for (let i = 0; i < 4; i++) {
-      const bx = CX0 + ((t * 0.12 + i * 0.27) % 1) * (fx - CX0);
-      const by = CY0 + CH * (0.25 + ((i * 0.41) % 0.5));
-      g.beginPath();
-      g.arc(bx, by, 0.009 + (i % 2) * 0.005, 0, TAU);
-      g.fill();
-    }
-    // reflejo del vidrio
-    g.globalAlpha = 0.35;
-    g.fillStyle = '#ffffff';
-    g.fillRect(CX0, CY0 + CH * 0.18, CW, CH * 0.12);
-    g.restore();
-    if (ready || pk > 0) {
-      g.globalAlpha = ready ? 0.45 + 0.25 * Math.sin(t * 10) : pk;
-      g.drawImage(glowDot(ready ? '#ffffff' : c.b), CX0 + CW / 2 - 0.2, CY0 + CH / 2 - 0.12, 0.4, 0.24);
-    }
-    // chispa entre electrodos al descargar
-    if (pk > 0.3) {
-      g.globalAlpha = pk;
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 0.01;
-      g.beginPath();
-      g.moveTo(0.32, -0.33);
-      for (let i = 1; i < 6; i++) g.lineTo(0.32 + i * 0.052, -0.33 + Math.sin(i * 7 + now * 60) * 0.025);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = 'source-over';
+    const pk = Math.min(1, Math.max(0, 1 - (now - reconPulseAt) / 0.4)); // destello del pulso
+    const tk = Math.min(1, Math.max(0, 1 - (now - reconTakeAt) / 0.4)); // pieza recién absorbida
+    reconLive(g, c, t, o, pk, tk, now - reconTakeAt, MICRO);
   },
   // Filamentos de corona solar que salen de la esfera
   nova(g, c, t) {
@@ -1929,7 +1542,7 @@ function rcs(g, M, c, side, t) {
   const x = M.ext[0] * 0.38;
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = k * (0.7 + 0.3 * Math.sin(t * 60));
-  for (const y of [-0.5, 0.5]) g.drawImage(glowDot(c.flame), -s * x - 0.45, y - 0.2, 0.9, 0.4);
+  for (const y of [-0.5, 0.5]) g.drawImage(glowDot(M.drive ? c.a : c.flame), -s * x - 0.45, y - 0.2, 0.9, 0.4);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 }
@@ -1982,7 +1595,7 @@ function glint(g, M, skin, t, spr) {
   gg.drawImage(spr, 0, 0);
   g.save();
   g.globalCompositeOperation = 'lighter';
-  g.drawImage(GL, 0, 0, spr.width, spr.height, -W, -H, W * 2, H * 2);
+  hullImage(g, M, GL, spr.width, spr.height); // el brillo sigue a las velas cuando giran
   g.restore();
 }
 
@@ -2073,31 +1686,6 @@ function breach(g, x, y, cr, r0, n, layers) {
     g.fill();
   });
 }
-function wires2(g, x, y, rnd, n, len, cols, t, i) {
-  g.lineCap = 'round';
-  for (let k = 0; k < n; k++) {
-    const a = rnd() * TAU;
-    const l = len * (0.6 + rnd() * 0.6);
-    const sway = Math.sin(t * 2.2 + k * 1.7 + i) * 0.04;
-    const ex = x + Math.cos(a) * l;
-    const ey = y + Math.sin(a) * l;
-    g.strokeStyle = 'rgba(0,0,0,.6)';
-    g.lineWidth = 0.034;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.6 + sway, y + Math.sin(a + 0.5) * l * 0.6, ex, ey);
-    g.stroke();
-    g.strokeStyle = cols[k % cols.length];
-    g.lineWidth = 0.02;
-    g.stroke();
-    g.fillStyle = '#fde68a';
-    g.beginPath();
-    g.arc(ex, ey, 0.014, 0, TAU);
-    g.fill();
-    // chispa en la punta cortada (parpadeo)
-    if (Math.sin(t * (17 + k * 3) + i * 5 + k) > 0.55) leakGlow(g, '#fef3c7', ex, ey, 0.09, t, k);
-  }
-}
 
 // Celular: las partes FIJAS de una herida (quemadura, lámina, panal, grietas, placas…) se
 // pintan UNA vez en una imagen y luego se pegan en su sitio y en el mismo orden de capas;
@@ -2132,58 +1720,24 @@ function stamp(g, cr, part, x, y, r, paint, any = false) {
 
 // Una herida PROPIA por unidad (cada vida perdida añade una, en los puntos M.dmg)
 const WOUNDS = {
-  // ORBITAL RECON (satélite): la lámina dorada MLI se rasga y se enrosca hacia fuera,
-  // asoma el panal de aluminio del bus, cables cortados que chisporrotean y fuga de
-  // refrigerante (vaho cian que late)
+  // ORBITAL RECON: la cerámica se parte y asoma la malla de energía, que parpadea y se escapa
   recon(g, x, y, i, c, t, cr) {
-    const rnd = woundRnd(cr);
-    // (las medidas de los pétalos se sacan fuera: el generador sigue igual para los cables)
-    const pet = [];
-    for (let k = 0; k < 6; k++) pet.push([(k / 6) * TAU + rnd() * 0.5, 0.13 + rnd() * 0.05, 0.22 + rnd() * 0.08]);
-    // parte fija: quemadura, pétalos de lámina dorada levantados y boquete con panal de aluminio
-    stamp(g, cr, 'recon', x, y, 0.62, (g) => {
-      scorch(g, x, y, 0.55, 0.95);
-      pet.forEach(([a, r, L], k) => {
-        g.beginPath();
-        g.moveTo(x + Math.cos(a - 0.35) * r, y + Math.sin(a - 0.35) * r);
-        g.quadraticCurveTo(x + Math.cos(a) * (L + 0.06), y + Math.sin(a) * (L + 0.06), x + Math.cos(a + 0.35) * r, y + Math.sin(a + 0.35) * r);
-        g.closePath();
-        const gr = g.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L);
-        gr.addColorStop(0, '#78350f');
-        gr.addColorStop(0.6, k % 2 ? '#fbbf24' : '#fde68a');
-        gr.addColorStop(1, '#b45309');
-        g.fillStyle = gr;
-        g.fill();
-        g.strokeStyle = 'rgba(69,26,3,.8)';
-        g.lineWidth = 0.01;
-        g.stroke();
-      });
-      jagged(g, x, y, cr, 0.12, 8);
-      g.fillStyle = '#0b0d12';
-      g.fill();
+    stamp(g, cr, 'recon', x, y, 0.5, (g) => {
       g.save();
-      g.clip();
-      g.strokeStyle = 'rgba(148,163,184,.55)';
-      g.lineWidth = 0.008;
-      for (let r = -3; r <= 3; r++) {
-        for (let q = -3; q <= 3; q++) {
-          const hx = x + q * 0.05 + (r % 2) * 0.025;
-          const hy = y + r * 0.044;
-          g.beginPath();
-          for (let k = 0; k < 6; k++) g.lineTo(hx + Math.cos((k / 6) * TAU) * 0.026, hy + Math.sin((k / 6) * TAU) * 0.026);
-          g.closePath();
-          g.stroke();
-        }
-      }
+      g.translate(x, y);
+      reconBreach(g, c, (q, r) => jagged(q, 0, 0, cr, r, 7), i * 1.3);
       g.restore();
-    });
-    g.strokeStyle = rgba('#fb923c', pulse(t, i, 5));
-    g.lineWidth = 0.02;
-    jagged(g, x, y, cr, 0.12, 8);
+    }, true);
+    const v = Math.sin(t * 19 + i * 4) + Math.sin(t * 7 + i) > -0.6 ? 1 : 0.25;
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = rgba(c.leak, (0.65 + 0.3 * Math.sin(t * 5 + i)) * v);
+    g.lineWidth = 0.022;
+    jagged(g, x, y, cr, 0.17, 7);
     g.stroke();
-    wires2(g, x, y, rnd, 3, 0.2, ['#ef4444', '#3b82f6', '#facc15'], t, i);
-    // fuga de refrigerante (cian) que late
-    leakGlow(g, '#67e8f9', x + 0.05, y - 0.04, 0.2 + 0.05 * Math.sin(t * 6 + i), t, i);
+    g.globalAlpha = 0.7 * v;
+    g.drawImage(glowDot(c.a), x - 0.16, y - 0.16, 0.32, 0.32);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
   },
 
   // SOLAR NOVA (espejos solares): el espejo se cuartea en telaraña con un trozo caído
@@ -3472,6 +3026,31 @@ function idle(g, kind, t) {
 //  boost: 0..1 habilidad activa · thrust: 0..1 velocidad · side: -1..1 giro lateral
 //  o: { dmg: vidas perdidas, deployed: drones fuera (Warden) }
 // -------------------------------------------------------------------------------------
+// Casco: una imagen. Con M.split va en tres partes (centro y dos velas, cada una con su giro)
+const SAILS = [0, 0, 0, 0];
+function hullImage(g, M, img, iw = img.width, ih = img.height) {
+  const [W, H] = M.ext;
+  if (!M.split) {
+    g.drawImage(img, 0, 0, iw, ih, -W, -H, W * 2, H * 2);
+    return;
+  }
+  const S = M.split;
+  const k = iw / (W * 2);
+  const w = (W - S) * k;
+  const Y = M.splitY; // media altura de las velas: no se pega el vacío de arriba y abajo
+  const y0 = (H - Y) * k;
+  const m = g.getTransform();
+  g.drawImage(img, w, 0, S * 2 * k, ih, -S, -H, S * 2, H * 2);
+  for (let i = 0; i < 2; i++) {
+    const co = Math.cos(SAILS[i * 2]);
+    const si = Math.sin(SAILS[i * 2]);
+    const px = i ? S : -S; // gira sobre su raíz: la separación con el casco no cambia
+    g.transform(co, si, -si, co, px - co * px, SAILS[i * 2 + 1] - si * px);
+    g.drawImage(img, i ? iw - w : 0, y0, w, Y * 2 * k, i ? S : -W, -Y, W - S, Y * 2);
+    g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+  }
+}
+
 export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {}) {
   const c = skin.colors;
   hull = c.tint ?? null;
@@ -3498,7 +3077,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   g.globalCompositeOperation = 'source-over';
   AURAS[skin.style?.aura]?.(g, c, t);
 
-  if (!o.off) flames(g, M, c, t, thrust, dmg >= 2); // off: motores apagados (echo.js)
+  if (!o.off) (M.drive ? reconDrive(g, c, t, thrust, dmg >= 2) : flames(g, M, c, t, thrust, dmg >= 2)); // off: motores apagados (echo.js)
   rcs(g, M, c, side, t);
   // Cuerpo + daños (recortados a la silueta). Nova gira despacio: sus heridas giran con ella.
   const spr = staticSprite(skin, ppu);
@@ -3506,9 +3085,10 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   g.save();
   if (spin) g.rotate(t * 0.25);
   M.under?.(g, c, t, boost, dmg);
-  g.drawImage(spr, -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+  if (M.split) reconSails(t, thrust, side, Math.max(0, 1 - (performance.now() / 1000 - reconPulseAt) / 0.45), boost, dmg, SAILS);
+  hullImage(g, M, spr);
   if (dmg) {
-    g.drawImage(damageLayer(skin, M, spr, t, dmg, o.repair), -M.ext[0], -M.ext[1], M.ext[0] * 2, M.ext[1] * 2);
+    hullImage(g, M, damageLayer(skin, M, spr, t, dmg, o.repair));
     const fx = WOUND_FX[M.dmgStyle];
     if (fx) {
       // cada efecto se coloca con UNA matriz (antes guardar/trasladar/escalar/restaurar:
@@ -3603,172 +3183,8 @@ function wardenRepairBays(i) {
 }
 
 const REPAIRS = {
-  // ORBITAL RECON: llega una CÁPSULA DE SUMINISTRO con sus propulsores, se acopla junto a
-  // la herida, despliega un BRAZO ROBÓTICO de dos tramos que suelda un PARCHE de lámina
-  // dorada (MLI) sobre el boquete, repliega el brazo y se marcha
-  recon(g, c, t, k, wx, wy) {
-    const [dx, dy] = outward(wx, wy);
-    const px = -dy;
-    const py = dx;
-    const dock = [wx + dx * 0.62 + px * 0.08, wy + dy * 0.62 - 0.12];
-    const from = [wx + dx * 3.4 + px * 1.2, wy + dy * 3.4 - 1.6];
-    const to = [wx + dx * 3.6 - px * 1.4, wy + dy * 3.0 - 2.2];
-    const arrive = smooth(k / 0.24);
-    const leave = smooth((k - 0.84) / 0.16);
-    const cx = leave > 0 ? lerp(dock[0], to[0], leave * leave) : lerp(from[0], dock[0], arrive);
-    const cy = leave > 0 ? lerp(dock[1], to[1], leave * leave) : lerp(from[1], dock[1], arrive);
-    const moving = arrive < 1 || leave > 0;
-    // la cápsula apunta a la herida (al llegar/acoplada) y hacia fuera al irse
-    const face = leave > 0 ? Math.atan2(to[1] - dock[1], to[0] - dock[0]) : Math.atan2(wy - cy, wx - cx);
-    const nose = [cx + Math.cos(face) * 0.19, cy + Math.sin(face) * 0.19];
-    // parche dorado (debajo del brazo)
-    const pk = smooth((k - 0.4) / 0.28) * (1 - smooth((k - 0.88) / 0.12));
-    if (pk > 0) {
-      g.save();
-      g.translate(wx, wy);
-      g.rotate(0.3);
-      g.scale(pk, pk);
-      g.beginPath();
-      for (let q = 0; q < 6; q++) g.lineTo(Math.cos((q / 6) * TAU) * 0.3, Math.sin((q / 6) * TAU) * 0.26);
-      g.closePath();
-      const gg = g.createLinearGradient(-0.3, -0.26, 0.3, 0.26);
-      gg.addColorStop(0, '#fef3c7');
-      gg.addColorStop(0.45, '#fbbf24');
-      gg.addColorStop(1, '#92400e');
-      g.fillStyle = gg;
-      g.fill();
-      g.strokeStyle = 'rgba(120,53,15,.9)';
-      g.lineWidth = 0.016;
-      g.stroke();
-      // arrugas de la lámina
-      g.strokeStyle = 'rgba(255,251,235,.55)';
-      g.lineWidth = 0.008;
-      g.beginPath();
-      g.moveTo(-0.2, -0.05);
-      g.lineTo(0.05, 0.08);
-      g.lineTo(0.2, -0.02);
-      g.moveTo(-0.12, 0.14);
-      g.lineTo(0.12, 0.16);
-      g.stroke();
-      // remaches de fijación
-      g.fillStyle = '#78350f';
-      for (let q = 0; q < 6; q++) {
-        g.beginPath();
-        g.arc(Math.cos((q / 6) * TAU) * 0.24, Math.sin((q / 6) * TAU) * 0.2, 0.014, 0, TAU);
-        g.fill();
-      }
-      g.restore();
-    }
-    // brazo robótico: se despliega, trabaja y se repliega
-    const ext = smooth((k - 0.25) / 0.12) * (1 - smooth((k - 0.74) / 0.1));
-    if (ext > 0) {
-      const ex = lerp(nose[0], wx, ext);
-      const ey = lerp(nose[1], wy, ext);
-      const mx = (nose[0] + ex) / 2 + px * 0.14 * ext;
-      const my = (nose[1] + ey) / 2 + py * 0.14 * ext - 0.06 * ext;
-      g.lineCap = 'round';
-      for (const [w, col] of [[0.06, '#334155'], [0.036, '#e2e8f0']]) {
-        g.strokeStyle = col;
-        g.lineWidth = w;
-        g.beginPath();
-        g.moveTo(nose[0], nose[1]);
-        g.lineTo(mx, my);
-        g.lineTo(ex, ey);
-        g.stroke();
-      }
-      // franja dorada de los segmentos
-      g.strokeStyle = '#fbbf24';
-      g.lineWidth = 0.012;
-      g.beginPath();
-      g.moveTo(lerp(nose[0], mx, 0.3), lerp(nose[1], my, 0.3));
-      g.lineTo(lerp(nose[0], mx, 0.7), lerp(nose[1], my, 0.7));
-      g.moveTo(lerp(mx, ex, 0.3), lerp(my, ey, 0.3));
-      g.lineTo(lerp(mx, ex, 0.7), lerp(my, ey, 0.7));
-      g.stroke();
-      for (const [jx, jy, r] of [[nose[0], nose[1], 0.035], [mx, my, 0.04]]) {
-        g.fillStyle = '#475569';
-        g.beginPath();
-        g.arc(jx, jy, r, 0, TAU);
-        g.fill();
-        g.fillStyle = c.a;
-        g.beginPath();
-        g.arc(jx, jy, r * 0.4, 0, TAU);
-        g.fill();
-      }
-      // pinza
-      const ga = Math.atan2(ey - my, ex - mx);
-      const open = 0.35 + 0.2 * Math.sin(t * 6);
-      g.strokeStyle = '#cbd5e1';
-      g.lineWidth = 0.02;
-      for (const sgn of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(ex, ey);
-        g.lineTo(ex + Math.cos(ga + sgn * open) * 0.07, ey + Math.sin(ga + sgn * open) * 0.07);
-        g.stroke();
-      }
-      // soldadura mientras pega el parche
-      if (ext > 0.95 && k > 0.38 && k < 0.72) weldSparks(g, wx, wy, t, '#7dd3fc');
-    }
-    // CÁPSULA
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(face);
-    // propulsor (fuerte al moverse; impulsos de control acoplada)
-    g.globalCompositeOperation = 'lighter';
-    const thr = moving ? 1 : 0.25 + 0.25 * Math.max(0, Math.sin(t * 13));
-    const fl = g.createLinearGradient(-0.2, 0, -0.2 - 0.32 * thr, 0);
-    fl.addColorStop(0, 'rgba(255,255,255,.95)');
-    fl.addColorStop(0.35, rgba(c.a, 0.8));
-    fl.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = fl;
-    g.beginPath();
-    g.moveTo(-0.19, -0.04);
-    g.quadraticCurveTo(-0.2 - 0.4 * thr, 0, -0.19, 0.04);
-    g.fill();
-    g.globalCompositeOperation = 'source-over';
-    // paneles solares plegables
-    for (const sgn of [-1, 1]) {
-      g.fillStyle = '#1e3a8a';
-      g.fillRect(-0.1, sgn * 0.08, 0.14, sgn * 0.13);
-      g.strokeStyle = '#93c5fd';
-      g.lineWidth = 0.006;
-      g.strokeRect(-0.1, sgn * 0.08, 0.14, sgn * 0.13);
-      g.beginPath();
-      g.moveTo(-0.03, sgn * 0.08);
-      g.lineTo(-0.03, sgn * 0.21);
-      g.stroke();
-    }
-    // cuerpo
-    const bg = g.createLinearGradient(0, -0.08, 0, 0.08);
-    bg.addColorStop(0, '#f8fafc');
-    bg.addColorStop(0.5, '#cbd5e1');
-    bg.addColorStop(1, '#475569');
-    g.fillStyle = bg;
-    g.beginPath();
-    g.moveTo(-0.19, -0.075);
-    g.lineTo(0.1, -0.075);
-    g.quadraticCurveTo(0.2, -0.06, 0.2, 0);
-    g.quadraticCurveTo(0.2, 0.06, 0.1, 0.075);
-    g.lineTo(-0.19, 0.075);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = 'rgba(15,23,42,.7)';
-    g.lineWidth = 0.01;
-    g.stroke();
-    // banda de lámina dorada y anillo de acople
-    g.fillStyle = '#f59e0b';
-    g.fillRect(-0.1, -0.075, 0.07, 0.15);
-    g.fillStyle = '#0f172a';
-    g.fillRect(0.17, -0.035, 0.03, 0.07);
-    // baliza (parpadea verde acoplada, ámbar en vuelo)
-    if (Math.sin(t * 8) > 0) {
-      g.globalCompositeOperation = 'lighter';
-      g.drawImage(glowDot(moving ? '#fbbf24' : '#4ade80'), -0.04 - 0.05, -0.1, 0.1, 0.1);
-      g.globalCompositeOperation = 'source-over';
-    }
-    g.restore();
-    sealRing(g, wx, wy, k, c.a);
-  },
+  // ORBITAL RECON: celdas de luz sólida que se encajan sobre la herida (art/recon.js)
+  recon: reconRepair,
 
   // SWARM MATRIARCH: dos drones salen de sus bahías, rodean la herida, la sueldan con haces
   // lima mientras una PLANCHA nueva se encaja y se remacha, y vuelven a acoplarse

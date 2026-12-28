@@ -541,7 +541,7 @@ export default {
   'rarity.legendary': 'Lendária',
   'rarity.mythic': 'Mítica',
 
-  "skin.recon.d": "O satélite de limpeza onde tudo começou: cabine de piloto sobre o corpo com manta térmica, forquilha coletora na proa e painéis solares largos em braços. Confiável e equilibrado.",
+  "skin.recon.d": "O explorador com que tudo começou: um casco em forma de diapasão que ressoa para lançar sua onda de choque, com duas velas de luz flutuando ao lado. Confiável e equilibrado.",
   'skin.phantom.d': 'Caça furtivo em delta revestido de material absorvente. Rápido, nervoso nas curvas e quase invisível ao radar.',
   'skin.volt.d': 'Interceptador de tempestade: fuselagem em lança, asas em forma de raio e dois eletrodos que mantêm um arco elétrico à frente do nariz. Ágil e nervoso nas curvas.',
   'skin.nova.d': 'Coletor solar com oito pétalas-espelho que giram seguindo o sol em volta de uma esfera de fusão.',
@@ -860,7 +860,7 @@ export default {
   "cargo.label": "Carga orbital · enche ao absorver",
   "ht.cargo.d": "O que você absorve não some: fica guardado como carga e aparece na sua nave (os pontinhos embaixo mostram quanto você leva). Ao disparar um pulso você usa a carga, e cada unidade a usa do seu jeito. Cuidado: mais carga pesa mais, e um golpe faz perder metade.",
   "cargo.recon": "Rede de arrasto",
-  "cargo.recon.d": "A sucata orbita o satélite (até 12). O pulso lança tudo em leque.",
+  "cargo.recon.d": "A sucata orbita a nave (até 12). O pulso lança tudo em leque.",
   "cargo.phantom": "Compartimento de armas",
   "cargo.phantom.d": "Guarda 6 peças. Cada pulso dispara uma no alvo travado (retícula): no toque, o melhor ao seu redor; com mouse, o mais próximo de onde você mira. Atravessa até 4 alvos.",
   "cargo.volt": "Carga elétrica",

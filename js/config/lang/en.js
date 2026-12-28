@@ -541,7 +541,7 @@ export default {
   'rarity.legendary': 'Legendary',
   'rarity.mythic': 'Mythic',
 
-  "skin.recon.d": "The cleanup satellite where it all began: a pilot cockpit atop a thermal-blanket bus, a collector fork on the nose and wide solar panels on booms. Reliable and balanced.",
+  "skin.recon.d": "The explorer that started it all: a tuning-fork hull that resonates to release its shockwave, with two light sails floating at its sides. Reliable and balanced.",
   'skin.phantom.d': 'Delta stealth fighter coated in radar-absorbing material. Fast, twitchy in turns and almost invisible to radar.',
   'skin.volt.d': 'Storm interceptor: a spear fuselage, lightning-shaped wings and two electrodes that hold an electric arc ahead of the nose. Quick and twitchy in turns.',
   'skin.nova.d': 'A solar collector with eight mirror petals that turn to follow the sun around a fusion sphere.',
@@ -860,7 +860,7 @@ export default {
   "cargo.label": "Orbital cargo · fills as you absorb",
   "ht.cargo.d": "What you absorb doesn't vanish: it's stored as cargo and shown on your ship (the dots under it show how much you carry). Firing a pulse uses the cargo, and every unit uses it its own way. Careful: more cargo is heavier, and a hit makes you lose half.",
   "cargo.recon": "Drag net",
-  "cargo.recon.d": "Scrap orbits the satellite (up to 12). The pulse flings it all out in a fan.",
+  "cargo.recon.d": "Scrap orbits the ship (up to 12). The pulse flings it all out in a fan.",
   "cargo.phantom": "Weapons bay",
   "cargo.phantom.d": "Stores 6 pieces. Each pulse fires one at the locked target (reticle): on touch, the best one around you; with a mouse, the closest to where you aim. Pierces up to 4 targets.",
   "cargo.volt": "Electric charge",

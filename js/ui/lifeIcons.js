@@ -3,13 +3,12 @@
 // (currentColor → --accent) para casco y contorno, y el secundario (--accent-2) para
 // motores, núcleos y luces. Clases: b = casco · a = acento · g = cristal · l = solo línea.
 const ICONS = {
-  // Orbital Recon: módulo con cúpula de mando, paneles solares y antena
+  // Orbital Recon: casco en diapasón con el núcleo al centro y dos velas de luz sueltas
   recon: `
-    <rect class="b" x="2" y="9.5" width="6" height="5" rx=".6"/><rect class="b" x="16" y="9.5" width="6" height="5" rx=".6"/>
-    <path class="l" d="M5 9.5v5M19 9.5v5M8 12h1.2M14.8 12H16M12 7.5V4.6"/>
-    <path class="b" d="M10.2 7.5h3.6l1.2 2v6.2L13.8 17h-3.6L9 15.7V9.5z"/>
-    <circle class="g" cx="12" cy="10.6" r="1.6"/><circle class="a" cx="12" cy="4" r="1"/>
-    <path class="a" d="M11 17h2v1.6h-2z"/>`,
+    <path class="b" d="M10.2 3.2l.7 2.2v2.6h2.2V5.4l.7-2.2 1 1.3v4.1l1.5 2.6-.9 3.6-2.2 4.4h-2.4l-2.2-4.4-.9-3.6 1.5-2.6V4.5z"/>
+    <path class="b" d="M6.8 9.6l.5 4.6-2.3.4-.6-3.4zM17.2 9.6l-.5 4.6 2.3.4.6-3.4zM3.4 11.7l.5 2.9-2.6.5zM20.6 11.7l-.5 2.9 2.6.5z"/>
+    <circle class="g" cx="12" cy="12" r="2.1"/><circle class="a" cx="12" cy="12" r="1"/>
+    <path class="a-l" d="M10.6 20.6q1.4.9 2.8 0M9.9 22.2q2.1 1.1 4.2 0"/>`,
   // Phantom Wraith: ala delta furtiva, cabina en punta y dos toberas
   phantom: `
     <path class="b" d="M12 2.5 15 11l6.5 6-6-.5-2 3.5h-3l-2-3.5-6 .5L9 11z"/>
