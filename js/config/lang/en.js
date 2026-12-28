@@ -537,6 +537,7 @@ export default {
   'cls.drone': 'Drone',
   'cls.entity': 'Entity',
   'cls.auto': 'Autonomous',
+  'cls.singularity': 'Singularity',
   'rarity.common': 'Common',
   'rarity.rare': 'Rare',
   'rarity.epic': 'Epic',
@@ -551,7 +552,7 @@ export default {
   'skin.aurora.d': 'A crystalline entity that refracts light; three shards orbit it to keep its field stable.',
   'skin.warden.d': 'Mother of the swarm: a hive ship with six floating cells, and an interceptor drone asleep in each one.',
   'skin.chrono.d': "A fortress of time: a fixed keel and three rings, each spinning at its own pace around a frozen instant. It controls the flow of local time.",
-  'skin.quantum.d': 'An eye of vacuum ringed by obsidian, with crystals running along it. Light bends all around it.',
+  'skin.quantum.d': 'A void opened by humanity and sealed inside a containment ring with four anchors. We built the ring. We did not build what looks out from inside.',
   'skin.seraph.d': 'An astral entity with blade wings and a stellar halo. It answers only to those who mastered every other unit.',
 
   'ab.shockwave': 'Shockwave',

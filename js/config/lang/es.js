@@ -537,6 +537,7 @@ export default {
   'cls.drone': 'Dron',
   'cls.entity': 'Entidad',
   'cls.auto': 'Autónoma',
+  'cls.singularity': 'Singularidad',
   'rarity.common': 'Común',
   'rarity.rare': 'Rara',
   'rarity.epic': 'Épica',
@@ -551,7 +552,7 @@ export default {
   'skin.aurora.d': 'Entidad cristalina que refracta la luz; tres esquirlas la orbitan y mantienen su campo estable.',
   'skin.warden.d': 'Matriarca del enjambre: una nave colmena con seis celdas flotantes, y en cada una duerme un dron interceptor.',
   'skin.chrono.d': "Fortaleza de tiempo: una quilla fija y tres anillos que giran cada uno a su propio ritmo alrededor de un instante detenido. Controla el paso del tiempo local.",
-  'skin.quantum.d': 'Un ojo de vacío rodeado por un aro de obsidiana y cristales que lo recorren. La luz se curva a su alrededor.',
+  'skin.quantum.d': 'Un vacío abierto por la humanidad y encerrado en un aro de contención con cuatro anclas. El aro lo construimos nosotros; lo que mira desde dentro, no.',
   'skin.seraph.d': 'Entidad astral de alas-hoja y halo estelar. Solo responde a quien ha dominado todas las demás unidades.',
 
   'ab.shockwave': 'Onda de choque',

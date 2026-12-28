@@ -151,3 +151,24 @@ Colector solar construido por la humanidad durante la expansión (2120–2180). 
 cabina: lo conduce su propia inteligencia, **NOVA**. No es VESPER-7 ni depende de ella. Tiene tres
 órdenes, en este orden: recoger la luz del Sol, fundir la chatarra y dar energía a la Estación
 Umbral.
+
+## 11. Quantum Void: la singularidad contenida
+
+Construida por la humanidad durante la expansión (2120–2180) con la tecnología de campos de vacío.
+Clase en el hangar: **Singularidad**. Es la única.
+
+- **Lo humano** es el aro: segmentos numerados, escala, un medidor que vigila el horizonte y cuatro
+  anclas que lo sujetan. Cada herida apaga un ancla: la contención falla poco a poco.
+- **Lo que no es humano** es lo de dentro. Se abrió un vacío y se encerró; nadie sabe explicar qué
+  hay ahí, solo que parece mirar hacia fuera.
+- No es una entidad (no se le conoce voluntad) ni una máquina que piense. Nadie la pilota: la
+  contención obedece al enlace del piloto y el vacío solo empuja contra ella.
+- No lleva glifos: los glifos son de los Precursores.
+- **Gancho abierto:** ¿qué mira desde dentro, y desde qué lado de la Costura?
+
+| Unidad | Qué es | Quién la conduce |
+|---|---|---|
+| Recon, Chrono, Titan, Phantom, Tempest, Matriarch | Creación humana con cabina | Un piloto |
+| Solar Nova | Creación humana autónoma | Su inteligencia, NOVA |
+| Quantum Void | Singularidad contenida por humanos | Nadie: solo se la contiene |
+| Aurora Prism, Seraph Ascendant | Entidades | Ellas mismas |

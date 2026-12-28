@@ -537,6 +537,7 @@ export default {
   'cls.drone': 'Drone',
   'cls.entity': 'Entidade',
   'cls.auto': 'Autônoma',
+  'cls.singularity': 'Singularidade',
   'rarity.common': 'Comum',
   'rarity.rare': 'Rara',
   'rarity.epic': 'Épica',
@@ -551,7 +552,7 @@ export default {
   'skin.aurora.d': 'Entidade cristalina que refrata a luz; três estilhaços a orbitam e mantêm seu campo estável.',
   'skin.warden.d': 'Matriarca do enxame: uma nave colmeia com seis células flutuantes, e em cada uma dorme um drone interceptor.',
   'skin.chrono.d': "Fortaleza do tempo: uma quilha fixa e três anéis que giram cada um no seu ritmo em volta de um instante parado. Controla a passagem do tempo local.",
-  'skin.quantum.d': 'Um olho de vácuo cercado por um aro de obsidiana e cristais que o percorrem. A luz se curva ao seu redor.',
+  'skin.quantum.d': 'Um vazio aberto pela humanidade e fechado em um anel de contenção com quatro âncoras. O anel fomos nós que construímos; o que olha lá de dentro, não.',
   'skin.seraph.d': 'Entidade astral de asas-lâmina e halo estelar. Só responde a quem dominou todas as outras unidades.',
 
   'ab.shockwave': 'Onda de choque',

@@ -44,7 +44,7 @@ export const RARITY = {
 //   chrono   estación-reloj: Señal del día en 7 días y 1 jefe
 //   warden   matriarca del enjambre: 6 jefes y 8 000 absorciones
 //   volt     interceptor de tormenta: 12 000 pts en Reacción en cadena y combo x60
-//   quantum  núcleo de vacío: 15 000 pts en Blitz, 300 habilidades y 8 000 XP
+//   quantum  singularidad contenida: 15 000 pts en Blitz, 300 habilidades y 8 000 XP
 //   titan    crucero pesado: oleada 15 en Caos, 15 jefes y 30 cascos (salen desde la oleada 6, waves.heavy)
 //   seraph   las otras 9, 120 logros y oleada 30
 // Orden del hangar: por rareza y, dentro de cada rareza, de menor a mayor poder (medido en
@@ -129,7 +129,7 @@ export const SKINS = [
     req: [{ kind: 'chain', n: 12000 }, { kind: 'combo', n: 60 }],
   },
   {
-    id: 'quantum', name: 'Quantum Void', cls: 'entity', rarity: 'legendary', model: 'quantum',
+    id: 'quantum', name: 'Quantum Void', cls: 'singularity', rarity: 'legendary', model: 'quantum',
     colors: { body: '#0d0420', a: '#a78bfa', b: '#ec4899', glow: '#8b5cf6', flame: '#c4b5fd', leak: '#ec4899' },
     style: { aura: 'orbitals' },
     motion: { follow: 0.98, speed: 0.92, bank: 0.2, idle: 'pulse' },
