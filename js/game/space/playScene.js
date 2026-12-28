@@ -12,7 +12,7 @@
 import { baked, onRebake } from '../../core/baked.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
-import { playNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
+import { playNebula, dropPlayNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
 
 const TAU = Math.PI * 2;
 
@@ -40,8 +40,6 @@ const LAYOUT = {
 };
 const ALPHA = 0.8;
 let orient = 'land';
-let belt = null;
-let rays = null;
 // Fondo de la partida horneado en UNA textura: nebulosa + velo oscuro + cinturón +
 // rayos de la estrella. Antes eran 4 capas a pantalla completa por fotograma (lo que más
 // cuesta en la GPU de un móvil); ahora es una sola. Se rehace solo al cambiar de tamaño.
@@ -360,14 +358,15 @@ export function buildPlayScene(G) {
   for (const id of ['aurelia', 'kora', 'zefira']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
   // El planeta hogar se ve en el centro del mundo
   wantPlanet('home', G.planetR * G.U * 2 * G.dpr * 1.2);
-  belt = buildBelt(G, lay);
-  rays = buildRays(Math.round(m * lay.sun.s * 2 * G.dpr));
   base = null;
 }
 
 function buildBase(G) {
   const lay = LAYOUT[orient];
   const neb = playNebula(G);
+  // Cinturón y rayos: solo hacen falta para hornearlos aquí; después se sueltan
+  const belt = buildBelt(G, lay);
+  const rays = buildRays(Math.round(Math.min(G.W, G.H) * lay.sun.s * 2 * G.dpr));
   // El fondo horneado se guarda a la resolución EXACTA de la pantalla: cada fotograma se
   // pega 1:1 en píxeles enteros (una copia directa) en vez de re-escalar una imagen de
   // pantalla completa con filtrado, que era el paso más caro del fondo en celulares.
@@ -398,6 +397,7 @@ function buildBase(G) {
   g.globalAlpha = 1;
   base = c;
   baseVer = nebulaVersion();
+  if (G.ultra) dropPlayNebula(); // en Ultra es casi del tamaño de la pantalla: se suelta
   baseW = w;
   baseH = h;
 }
@@ -408,7 +408,6 @@ let baseStars = -1;
 // Fondo horneado de la partida (nebulosa, estrellas, cinturón y rayos) en una sola copia 1:1.
 // También lo usa la transición menú ↔ partida (backdrop.js): debajo del cielo del menú.
 export function drawPlayBase(ctx, G) {
-  if (!belt) return false;
   if (!base || baseVer !== nebulaVersion() || baseStars !== starVersion() || baseW !== Math.ceil(G.W * 1.08 * G.dpr) || baseH !== Math.ceil(G.H * 1.08 * G.dpr)) buildBase(G);
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
@@ -698,29 +697,9 @@ function drawStation(ctx, x, y, s, rt, a) {
   ctx.globalAlpha = 1;
 }
 
-// based: el fondo horneado (que ya lleva los rayos y el cinturón) está pintado debajo
-export function drawPlayScene(ctx, G, rt, dt, alpha, based = false) {
-  const lay = LAYOUT[orient];
-  const m = Math.min(G.W, G.H);
-  const d = G.dpr;
-  const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
-
-  // Estrella lejana asomando por el borde (detrás de todo)
-  if (rays && !based) {
-    const [px, py] = par(0.08);
-    const S = rays.width;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = alpha * (0.62 + 0.05 * Math.sin(rt * 0.4));
-    ctx.drawImage(rays, (lay.sun.x * G.W + px) * d - S / 2, (lay.sun.y * G.H + py) * d - S / 2);
-    ctx.globalCompositeOperation = 'source-over';
-  }
-  // Cinturón de asteroides
-  if (belt) {
-    const [px, py] = par(0.2);
-    ctx.globalAlpha = alpha * 0.9;
-    if (!based) ctx.drawImage(belt, (-G.W * 0.04 + px) * d, (-G.H * 0.04 + py) * d, G.W * 1.08 * d, G.H * 1.08 * d);
-    drawRocks(ctx, G, rt, dt, alpha);
-  }
+// El fondo horneado (que ya lleva los rayos y el cinturón) está pintado debajo
+export function drawPlayScene(ctx, G, rt, dt, alpha) {
+  drawRocks(ctx, G, rt, dt, alpha);
   ctx.globalAlpha = 1;
   drawPlayBodies(ctx, G, rt, alpha);
 }
@@ -751,7 +730,7 @@ function drawPlayBodies(ctx, G, rt, alpha) {
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
-  belt = rays = base = rocks = ST = null;
+  base = rocks = ST = null;
   baseVer = -1;
   rocksKey = '';
 });

@@ -3,7 +3,7 @@ import { baked, onRebake } from '../core/baked.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
-import { G } from '../core/state.js';
+import { G, DV } from '../core/state.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU } from './physics.js';
 import { mix } from './color.js';
@@ -492,7 +492,7 @@ export function chunkify(e, o = {}) {
     bakeN = 0;
   }
   if (bakeN >= (crowd() < 0.7 ? 5 : BAKE_FRAME)) return;
-  const img = debrisSprite(type, e.d?.variant ?? e.variant ?? 0, (e.r ?? 0.015) * G.S * G.dpr);
+  const img = debrisSprite(type, e.d?.variant ?? e.variant ?? 0, (e.r ?? 0.015) * DV * G.S * G.dpr); // el mismo tamaño que se ve: no se genera otra imagen al romperse
   if (!img) return;
   const r = e.r ?? 0.015;
   const pxU = img.width / (SPRITE_PAD * 2); // px del sprite por radio

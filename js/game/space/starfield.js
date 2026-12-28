@@ -460,7 +460,8 @@ function starLayers(G) {
   const h = Math.ceil(G.H * d);
   if (deep && deep.ver === starVer && deep.w === w && deep.h === h) return deep;
   const A = atlas();
-  const L = deep && deep.w === w && deep.h === h ? deep.c : [null, canvas(w, h)];
+  deep?.bmp?.close?.();
+  const L = [null, canvas(w, h)];
   {
     const g = L[1].getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -493,8 +494,9 @@ function starLayers(G) {
   const me = deep;
   if (typeof createImageBitmap === 'function') {
     createImageBitmap(L[1]).then((b) => {
-      if (deep === me) me.bmp = b;
-      else b.close?.();
+      if (deep !== me) return b.close?.();
+      me.bmp = b;
+      L[1].width = L[1].height = 0; // ya está en la imagen: el lienzo se suelta
     }, () => {});
   }
   return deep;
@@ -625,6 +627,18 @@ export function playNebula(G) {
   return nebulaPlay;
 }
 export const nebulaVersion = () => nebVer;
+export function dropPlayNebula() {
+  nebulaPlay = null;
+}
+// Partida a pleno: el cielo del menú y su capa de estrellas (pantalla completa cada uno) no se
+// ven. Se sueltan y se vuelven a hornear al regresar al menú
+export function dropMenuSky(gl) {
+  menuSky = null;
+  if (gl && deep) {
+    deep.bmp?.close?.();
+    deep = null;
+  }
+}
 
 // Partida: solo las estrellas brillantes vivas, el polvo (Ultra) y las fugaces; el fondo
 // horneado ya lleva la nebulosa y las dos capas de estrellas (bakeStars).

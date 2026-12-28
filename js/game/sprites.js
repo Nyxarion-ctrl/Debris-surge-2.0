@@ -43,8 +43,28 @@ const BUDGET = 3; // sprites nuevos como mucho por fotograma
 // ...y como mucho ~4 ms de dibujo de sprites por fotograma (los diseños 2.0 son más
 // detallados: así generar varios a la vez nunca provoca un tirón en móvil)
 const BUDGET_MS = 4;
-export function clearSpriteCache() {
+// Memoria de los sprites: con tope. Al pasarlo se sueltan los que llevan más tiempo sin usarse
+// (tamaños de otra cámara, tipos de hace varias oleadas)
+let maxPx = 5e6;
+let px = 0;
+let tick = 0;
+function trimCache() {
+  if (px <= maxPx) return;
+  px = 0;
+  for (const c of cache.values()) px += c.width * c.height;
+  const L = [...cache].sort((a, b) => a[1].use - b[1].use);
+  for (const [k, c] of L) {
+    if (px < maxPx * 0.75 || c.use > tick - 600) break; // las de los últimos fotogramas, nunca
+    cache.delete(k);
+    if (last.get(c.lk) === c) last.delete(c.lk);
+    px -= c.width * c.height;
+  }
+}
+// screen: píxeles del lienzo (a más resolución, sprites más grandes)
+export function clearSpriteCache(screen = 0) {
   cache.clear();
+  px = 0;
+  maxPx = Math.max(3.6e6, screen * 1.6); // ≥ 14 MB
 }
 
 export function glowDot(color) {
@@ -237,7 +257,10 @@ export function debrisSprite(type, variant, pxR, dmg = 0) {
   const bucket = TOUCH ? Math.ceil(4 * 1.2 ** Math.ceil(Math.log(Math.max(4, pxR) / 4) / Math.log(1.2) - 1e-6)) : Math.max(4, Math.ceil(pxR / 3) * 3);
   const key = `${type.id}:${variant}:${dmg}:${bucket}`;
   let c = cache.get(key);
-  if (c) return c;
+  if (c) {
+    c.use = ++tick;
+    return c;
+  }
   // Presupuesto por fotograma: si ya se generaron varios en este fotograma y hay una versión
   // de otro tamaño, se usa esa (el dibujo la escala) y se genera en un fotograma siguiente
   const now = performance.now();
@@ -269,8 +292,12 @@ export function debrisSprite(type, variant, pxR, dmg = 0) {
   else if (art) art(g, rng(seed), lw, variant);
   else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
   c.trim = trimBox(c);
+  c.use = ++tick;
+  c.lk = lk;
+  px += size * size;
   cache.set(key, c);
   last.set(lk, c);
+  trimCache();
   spent += performance.now() - now;
   return c;
 }

@@ -201,9 +201,12 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const cap = G.quality === 'low' ? B.view.dprLow : G.ultra ? B.view.dprUltra : B.view.dprHigh;
     // Ligera en PC: 0,8× (en un monitor normal Alta y Ligera tenían la misma nitidez)
     const want = G.ultra ? Math.max(1.5, sys * 1.5) : G.quality === 'low' && !G.touch ? sys * B.view.pcLow : sys;
-    const dpr = Math.max(0.75, Math.min(want, cap) * (G.dprScale ?? 1));
     const w = window.innerWidth;
     const h = window.innerHeight;
+    // Tope de píxeles (PC: 4K · táctil: la nitidez propia de una tableta grande): sin él, Ultra
+    // en un monitor 4K pedía 5760×3240 por capa y más de 600 MB de gráfica en imágenes
+    const top = Math.sqrt((G.safePx ?? (G.touch ? B.view.maxPxTouch : B.view.maxPx)) / (w * h));
+    const dpr = Math.max(0.75, Math.min(want, cap, top) * (G.dprScale ?? 1));
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     if (gb) {
@@ -213,7 +216,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     }
     setViewport(w, h, dpr);
     updateCamera(0);
-    clearSpriteCache();
+    clearSpriteCache(canvas.width * canvas.height);
     buildBackdrop(G);
   }
 
@@ -387,6 +390,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
 
   function drawDebrisImg(ctx, rt, part, lw) {
     const k = M.k;
+    const kq = G.S * G.dpr; // sin el zoom de la sacudida: no pide otro tamaño de imagen por un temblor
     // Estela de entrada de los meteoros (en el sentido opuesto a su velocidad)
     ctx.globalCompositeOperation = 'lighter';
     for (const d of G.debris) {
@@ -413,7 +417,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     for (const d of G.debris) {
       if (d.dead || d.state === 'absorbing') continue; // la absorción la dibuja absorb.js
       const scale = 1;
-      const img = debrisSprite(d.type, d.variant, d.r * DV * k, d.dmg);
+      const img = debrisSprite(d.type, d.variant, d.r * DV * kq, d.dmg);
       const hs = SPRITE_PAD * scale;
       const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
       // núcleo en cuenta crítica: tiembla y late cada vez más fuerte antes de estallar

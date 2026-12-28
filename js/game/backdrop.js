@@ -7,7 +7,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { rgba, mix as mixColor } from './color.js';
 import { TAU } from './physics.js';
-import { buildStarfield, drawStarfield, warmStarfield } from './space/starfield.js';
+import { buildStarfield, drawStarfield, warmStarfield, dropMenuSky } from './space/starfield.js';
 import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
 import { buildPlayScene, drawPlayScene, drawPlayFast, drawPlayBase } from './space/playScene.js';
@@ -38,7 +38,10 @@ export function drawSky(ctx, G, rt, dt, gl = null) {
   tickPlanets(G);
   const target = G.phase === 'menu' ? 1 : 0;
   menuMix += (target - menuMix) * (1 - Math.exp(-4 * dt));
-  if (Math.abs(target - menuMix) < 0.003) menuMix = target;
+  if (menuMix !== target && Math.abs(target - menuMix) < 0.003) {
+    menuMix = target;
+    if (!target) dropMenuSky(!!gl);
+  }
   const screen = G.phase === 'menu' ? document.body.dataset.screen : '';
   let cover = 0; // cuánto tapa el fondo de sección (1 = opaco)
   const k = 1 - Math.exp(-6 * dt);
@@ -54,9 +57,9 @@ export function drawSky(ctx, G, rt, dt, gl = null) {
   } else if (cover < 1) {
     // transición menú ↔ partida: el fondo horneado de la partida debajo y el del menú
     // fundiéndose encima (los dos llevan ya sus estrellas)
-    const based = menuMix < 1 && drawPlayBase(ctx, G);
-    drawStarfield(ctx, G, rt, dt, menuMix, based);
-    if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix, based);
+    if (menuMix < 1) drawPlayBase(ctx, G);
+    drawStarfield(ctx, G, rt, dt, menuMix, menuMix < 1);
+    if (menuMix < 1) drawPlayScene(ctx, G, rt, dt, 1 - menuMix);
     if (menuMix > 0) drawMenuScene(ctx, G, rt, dt, menuMix);
   }
   for (const id of SECTION_SCENES) if (secMix[id] > 0) drawSection(ctx, G, rt, id, secMix[id]);

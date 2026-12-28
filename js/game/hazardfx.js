@@ -648,7 +648,7 @@ function drawPending(ctx, rt, lw) {
     // la roca (atenuándose al final)
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1 - k * 0.3;
-    const img = debrisSprite(s.type, s.variant, s.r * 1.15 * G.S * G.dpr);
+    const img = debrisSprite(s.type, s.variant, s.r * DV * G.S * G.dpr);
     if (img) {
       const hs = SPRITE_PAD * s.r * 1.15;
       ctx.save();

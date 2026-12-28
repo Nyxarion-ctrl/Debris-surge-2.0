@@ -587,19 +587,40 @@ document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('poi
   e.preventDefault();
   press(b.dataset.press);
 }));
+// Al arrastrar el borde de la ventana (o al esconderse la barra del navegador en el celular)
+// llegan decenas de avisos seguidos, y cada uno rehacía TODOS los fondos a pantalla completa
+// (medido: 40 avisos = 2,4 GB pedidos a la gráfica). Ahora se rehacen una vez, al terminar, y
+// solo si el tamaño cambió; mientras tanto el navegador estira la imagen que ya había
+let sized = '';
+let sizing = 0;
+const sizeNow = () => `${innerWidth}x${innerHeight}@${devicePixelRatio}`;
+sized = sizeNow();
 addEventListener('resize', () => {
   if (tall !== innerHeight > innerWidth) {
     tall = !tall;
     if (isTouch) pause();
   }
-  renderer.resize();
-  redraw = true; // el lienzo se vacía al cambiar de tamaño: hay que repintarlo aunque esté cubierto
+  clearTimeout(sizing);
+  sizing = setTimeout(() => {
+    if (sized === sizeNow()) return;
+    sized = sizeNow();
+    renderer.resize();
+    redraw = true; // el lienzo se vacía al cambiar de tamaño: hay que repintarlo aunque esté cubierto
+  }, 140);
 });
 
 // La gráfica se reinició: la partida se pausa (nadie pierde vidas a oscuras) y, al volver, se
 // rehacen todas las imágenes. Varios repintados: los planetas se montan de uno en uno
+// Si cae por segunda vez en la misma sesión, ese equipo va justo: se dibuja como mucho a 1080p
+// (en celular, 1,2 millones de píxeles) hasta recargar, para que no vuelva a pasar
+let falls = 0;
+let fellAt = -1e9;
 const gpu = watchGPU(canvas, {
-  onLost: pause,
+  onLost() {
+    pause();
+    if (performance.now() - fellAt > 4000 && ++falls === 2) G.safePx = isTouch ? 1.2e6 : 1920 * 1080;
+    fellAt = performance.now();
+  },
   onBack() {
     rebake();
     renderer.resize();

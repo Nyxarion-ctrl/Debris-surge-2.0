@@ -507,10 +507,9 @@ body.no-flash .hud__flash { display: none; }
 .tut {
   position: absolute; left: calc(14px + var(--sal, 0px)); top: calc(118px + var(--sat, 0px));
   width: min(330px, 34vw); padding: 11px 13px 10px; display: grid; gap: 6px;
-  background: linear-gradient(180deg, rgba(10, 16, 36, .84), rgba(6, 10, 26, .88));
+  background: linear-gradient(180deg, rgba(10, 16, 36, .9), rgba(6, 10, 26, .93));
   border: 1px solid var(--line-2); border-radius: 14px; pointer-events: none;
   box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   --tx: 0px;
   transform: translateX(var(--tx));
   transform-origin: top center;

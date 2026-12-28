@@ -315,7 +315,7 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
         for (let i = 4; i < h.length; i += 4) {
           const f = 1 - i / h.length;
           ctx.globalAlpha = 0.3 * f;
-          ctx.drawImage(debrisSprite(d.type, d.variant, d.r * k), h[i] - d.r * SPRITE_PAD * (1 - t * 0.6), h[i + 1] - d.r * SPRITE_PAD * (1 - t * 0.6), 2 * d.r * SPRITE_PAD * (1 - t * 0.6), 2 * d.r * SPRITE_PAD * (1 - t * 0.6));
+          ctx.drawImage(debrisSprite(d.type, d.variant, d.r * DV * k), h[i] - d.r * SPRITE_PAD * (1 - t * 0.6), h[i + 1] - d.r * SPRITE_PAD * (1 - t * 0.6), 2 * d.r * SPRITE_PAD * (1 - t * 0.6), 2 * d.r * SPRITE_PAD * (1 - t * 0.6));
         }
         ctx.globalAlpha = 0.8 * (1 - t);
         ctx.strokeStyle = c.a;

@@ -2,7 +2,7 @@
 // Unidades de mundo: 1 u = min(ancho, alto) de la pantalla. Origen = centro del planeta.
 export const BALANCE = Object.freeze({
   // dprUltra: nitidez extra en pantallas muy densas (celulares/tablets de gama alta, 4K)
-  view: { dprUltra: 2.75, dprHigh: 2, dprLow: 1.25, pcLow: 0.8, dtMax: 1 / 20 },
+  view: { maxPx: 3840 * 2160, maxPxTouch: 2048 * 2732, dprUltra: 2.75, dprHigh: 2, dprLow: 1.25, pcLow: 0.8, dtMax: 1 / 20 },
 
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 
