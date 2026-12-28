@@ -7,6 +7,7 @@
 //  settings      Sala de máquinas: anillos de engranajes que giran en silencio
 //  howto         Simulador: plano de la órbita con el planeta, los anillos y la nave en práctica
 // Cada uno hornea su base (degradado + estrellas propias) una vez y anima encima solo lo vivo.
+import { baked } from '../../core/baked.js';
 import { bakeSectionStars } from './starfield.js';
 
 const TAU = Math.PI * 2;
@@ -53,7 +54,7 @@ function bake(G, seed, c0, c1, c2, starTint, stars = 260) {
   return c;
 }
 
-const glowCache = new Map();
+const glowCache = baked(new Map());
 function glow(col) {
   let c = glowCache.get(col);
   if (c) return c;
@@ -467,7 +468,7 @@ const SCENES = {
   },
 };
 
-const bases = new Map(); // escena → base horneada (se reconstruye al cambiar tamaño)
+const bases = baked(new Map()); // escena → base horneada (se reconstruye al cambiar tamaño)
 let sizeKey = '';
 export const SECTION_SCENES = Object.keys(SCENES);
 

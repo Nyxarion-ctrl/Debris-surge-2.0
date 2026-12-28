@@ -4,6 +4,7 @@
 // fallan, trozos unidos por arcos, metal al rojo, chatarra pesada en llamas, esquirlas de
 // cristal, piezas que escapan como drones, engranajes congelados en el tiempo, restos
 // tragados por el vacío y plumas de luz que ascienden.
+import { onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { wreckSprite, modelOf, zigzag } from './ship.js';
 import { burst, cloud, shard } from './particles.js';
@@ -315,3 +316,5 @@ export function drawWreckWorld(ctx, rt, lw) {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
+
+onRebake(() => { pieces.length = 0; });

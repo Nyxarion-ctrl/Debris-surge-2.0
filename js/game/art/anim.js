@@ -1,6 +1,7 @@
 // Animaciones del debris, descritas como datos en js/config/debris.js (anim).
 // Se dibujan encima del sprite, en coordenadas locales de la pieza (1 = su radio),
 // así giran y escalan con ella. Solo drawImage con 'lighter': barato aunque haya muchas.
+import { baked, bakedWeak } from '../../core/baked.js';
 import { glowDot } from '../sprites.js';
 
 const TAU = Math.PI * 2;
@@ -12,7 +13,7 @@ const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)'
 const LOOP_N = 32;
 const COLS = 8;
 const PPU = 22; // px por radio de pieza
-const loops = new WeakMap();
+const loops = bakedWeak();
 function loopStrip(spec, kind) {
   let L = loops.get(spec);
   if (L) return L;
@@ -63,7 +64,7 @@ function drawLoop(ctx, spec, kind, t, seed, alpha) {
 const PER = 3;
 const SN = 60;
 const SCOL = 8;
-const strips = new Map();
+const strips = baked(new Map());
 const COUNT = new WeakMap();
 const parts = (a) => {
   let n = COUNT.get(a);

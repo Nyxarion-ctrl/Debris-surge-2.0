@@ -30,6 +30,7 @@
 // distinto ritmo y solo se rehacen al perder o ganar un trozo: por fotograma son 6 imágenes
 // (7 con los bordes al rojo) y ningún trazo, igual en PC y en celular. Un ataque añade 2 o 3
 // imágenes mientras dura (la línea y el cable son una tira horneada una vez por combate).
+import { onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { DV } from '../core/state.js';
@@ -1070,3 +1071,11 @@ export function drawTangle(ctx, g, rt) {
   }
   drawAttacks(ctx, g, K, rt);
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  strip = null;
+  core = null;
+  cv = null;
+  if (G?.tangle) G.tangle.dirty = true;
+});

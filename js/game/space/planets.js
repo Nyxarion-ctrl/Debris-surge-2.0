@@ -11,6 +11,7 @@
 //
 // Capas por planeta: superficie · nubes (giran a otra velocidad) · sombra/terminador ·
 // luces nocturnas o emisivas (ciudades, lava, ácido) · brillo de borde + especular + halo · anillo.
+import { baked, onRebake } from '../../core/baked.js';
 import { BALANCE as B } from '../../config/balance.js';
 import { createNoise, ramp, smooth } from './noise.js';
 import { texGet, texKey, texSaved, texMark } from '../../core/texcache.js';
@@ -189,7 +190,7 @@ const hash = (n) => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
-const glowCache = new Map();
+const glowCache = baked(new Map());
 const RING_PTS = [[], [], []]; // cristales del anillo por brillo (x, y, radio)
 const TOUCH_P = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function flushRing(ctx, alpha, col) {
@@ -1286,7 +1287,7 @@ const TYPES = {
 // Lunitas que orbitan un planeta: delante del disco se ven enteras; detrás, solo fuera de él.
 // La esfera (mismo degradado de luz que antes) va horneada: 1 drawImage por luna; el recorte
 // contra el planeta solo se hace cuando la luna está pasando por su borde
-const moonCache = new Map();
+const moonCache = baked(new Map());
 function moonSprite(col) {
   const key = col[0] + col[1];
   let c = moonCache.get(key);
@@ -1804,7 +1805,7 @@ function refresh(body, rt, frozen) {
 
 // Dibuja una capa interpolando sus dos fotogramas.
 // Lienzo auxiliar para mezclar los dos fotogramas de una capa
-const MIX = new Map();
+const MIX = baked(new Map());
 function mixCanvas(S) {
   let c = MIX.get(S);
   if (!c) {
@@ -2236,10 +2237,10 @@ function fallback() {
     body.rs?.bmp?.close();
     for (const pt of ['base', 'lights', 'front']) body.rs?.still?.[pt]?.close();
     body.rs = null;
-    if (!builds.has(body.id)) makeBody(body.id, body.S, body.quality ?? 'high');
+    if (!builds.has(body.id)) makeBody(body.id, body.S || body.S0, body.quality ?? 'high');
   }
   for (const [id, b] of builds) {
-    makeBody(id, b.S, b.quality);
+    makeBody(id, b.S || b.S0, b.quality);
     b.res();
   }
   builds.clear();
@@ -2350,3 +2351,16 @@ const TOUCH_HOME = typeof matchMedia === 'function' && matchMedia('(pointer: coa
 export function drawHomePlanet(ctx, G, rt) {
   drawPlanetBody(ctx, 'home', 0, 0, G.planetR ?? B.geo.planetR, 1, rt, TOUCH_HOME && 'still');
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  SP4 = CROSS = null;
+  // las esferas se vuelven a montar de una en una (tickPlanets); hasta entonces siguen las de antes
+  for (const b of bodies.values()) {
+    b.S0 = b.S || b.S0;
+  b.S = 0;
+    b.comp = null;
+    b.compKey = '';
+  }
+  RW?.postMessage({ t: 'rebake' }); // el hilo de planetas tiene sus propias imágenes
+});

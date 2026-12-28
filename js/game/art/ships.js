@@ -2,6 +2,7 @@
 // Unidad: 1 = radio de colisión de la nave (igual para todas: el juego es justo), pero cada
 // modelo tiene su propia silueta, proporciones, motores, luces y puntos de daño.
 // Las partes animadas (llamas, luces, auras, rotores…) se dibujan en js/game/ship.js.
+import { baked } from '../../core/baked.js';
 import { rgba, mix, tintCanvas } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
@@ -2818,7 +2819,7 @@ function feather(g, x, y, ang, len, w, c, tip = 1) {
 }
 // Pluma suelta de Seraph horneada (estela, habilidad): mismo dibujo que las del ala.
 // Unidad: la pluma va de x=0 (cañón) a x=1 (punta); caja [-0.08, -0.22, 1.16, 0.44].
-const FEATHER = new Map();
+const FEATHER = baked(new Map());
 export const FEATHER_BOX = [-0.08, -0.22, 1.16, 0.44];
 export function featherSprite(c, px) {
   const u = Math.max(16, Math.min(160, Math.ceil(px / 16) * 16));
@@ -2921,7 +2922,7 @@ function wingBody(g, c, L, torn = 0) {
 // Alas en vivo horneadas: cada ala (forma fija) se dibuja UNA vez por tamaño en pantalla y
 // se pega girada con el aleteo: 1 orden por ala, y el destello que recorre su borde es un
 // punto de luz ya horneado (antes un degradado nuevo por ala y fotograma).
-const WING = new Map();
+const WING = baked(new Map());
 const WX0 = 0;
 const WY0 = -0.6;
 const WY1 = 1.45;

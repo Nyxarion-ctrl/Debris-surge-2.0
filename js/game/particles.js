@@ -1,4 +1,5 @@
 // Partículas, ondas, esquirlas, nubes y textos flotantes desde pools.
+import { baked, onRebake } from '../core/baked.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
@@ -114,7 +115,7 @@ const bursts = [];
 const burstPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, v: 0, life: 0, max: 1, c: 1, s: 0, m: 1, tex: null }), null, 40);
 const BF = 14; // fotogramas de la tira
 const BZ = 96; // px por fotograma
-const strips = new Map();
+const strips = baked(new Map());
 const FR = 2.2; // rozamiento de las chispas (el mismo de updateParticles)
 const reach = (t) => (1 - Math.exp(-FR * t)) / FR;
 const BN = [5, 7, 10, 14, 19, 26];
@@ -319,7 +320,7 @@ const SLOT = 78;
 const PER = Math.floor(PAGE / SLOT);
 let page = null;
 let slot = 0;
-const shardTex = new Map();
+const shardTex = baked(new Map());
 function shardSprite(shape, color, mode, flat = 1) {
   // flat: aplastado del volteo en esa banda (el núcleo se hornea ya compensado: sale redondo)
   // mode: 0 cara en sombra · 1 cara iluminada · 2 plana (Ligera) · 3 brillante (solo relleno)
@@ -825,3 +826,13 @@ export function initParticles() {
     ring(0, 0, '#ffffff', 0.05, 1.6, 0.6, 0.006);
   });
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  page = null;
+  slot = 0;
+  sheet = null;
+  freeTex.length = 0;
+  texN = 0;
+  chunks.length = 0;
+});

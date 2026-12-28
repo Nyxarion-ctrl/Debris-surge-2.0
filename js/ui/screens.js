@@ -580,6 +580,11 @@ export function createScreens(cb, G) {
     // partida cerrada sin perder (salir desde la pausa) o recuperada tras cerrarse el juego
     banked: (r, back) => toast(t(back ? 'run.back' : 'run.saved', { n: r.score.toLocaleString(), s: r.scrap })),
     refresh,
+    // las miniaturas de la sección abierta se dibujan una vez: tras perder la gráfica, otra
+    repaint() {
+      if (current === 'archive') arcTab('units');
+      else ({ hangar, howto, workshop, profile })[current]?.open();
+    },
     gfx: () => gfx(), // la calidad cambió (a mano o en Automática)
     back() { if (brief.isOpen) return brief.close(); if (current && !['menu', 'over'].includes(current)) actions.back(); },
     tick(rt) {

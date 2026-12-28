@@ -11,6 +11,7 @@
 //
 // Cada habilidad: start(W, ab) → estado · update(W, st, ab, dt) → false al terminar
 //                 end?(W, st, ab) · draw(ctx, W, st, ab, rt, lw, c) en coordenadas de mundo
+import { baked } from '../core/baked.js';
 import { glowDot } from './sprites.js';
 import { ring, burst, shard } from './particles.js';
 import { rgba } from './color.js';
@@ -59,7 +60,7 @@ function shipPoint(W, model, px, py) {
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 // Estrella-ojo de la Constelación (horneada una vez por color): cuatro puntas largas,
 // cuatro cortas, anillo fino y gema rosada con su brillo
-const STAR = new Map();
+const STAR = baked(new Map());
 function starEye(c) {
   let cv = STAR.get(c.a + c.b);
   if (cv) return cv;

@@ -9,6 +9,7 @@
 //    y una lanzadera que sale y vuelve; deriva despacio en una órbita pequeña.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
+import { baked, onRebake } from '../../core/baked.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
 import { playNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
@@ -485,7 +486,7 @@ function stationFrame(K, i) {
   }
   return i;
 }
-const LIGHTS = new Map(); // destello horneado por color (mismo degradado que antes)
+const LIGHTS = baked(new Map()); // destello horneado por color (mismo degradado que antes)
 function lightDot(col, mid) {
   const key = col + mid;
   let c = LIGHTS.get(key);
@@ -747,3 +748,10 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, frozen ? 8 : rt, alpha * 0.9);
   ctx.globalAlpha = 1;
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  belt = rays = base = rocks = ST = null;
+  baseVer = -1;
+  rocksKey = '';
+});

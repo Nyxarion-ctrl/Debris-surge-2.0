@@ -14,6 +14,7 @@
 // título ya horneada (1 drawImage) y los textos con sus cadenas en caché (sin basura por
 // fotograma). El resto del tiempo, nada. Se desactiva en calidad baja y donde el navegador no
 // sabe grabar un lienzo (sin captureStream o sin MediaRecorder).
+import { onRebake } from '../core/baked.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { recordAudio } from '../audio/engine.js';
@@ -279,3 +280,8 @@ export function tickClip() {
     g.globalAlpha = 1;
   }
 }
+
+onRebake(() => { // el vídeo que se estuviera grabando ya no sirve
+  C.bandK = '';
+  stop(true);
+});

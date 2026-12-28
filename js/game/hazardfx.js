@@ -16,6 +16,7 @@
 //   biobag nube de esporas · canister reventón a presión · drum salpicadura de ácido
 //   nano nube de nanitos que se expande · coolant niebla criogénica que congela (frena)
 //   sludge goterones de lodo pesado · rtg ondas de radiación · rod campo radiactivo
+import { baked, bakedWeak } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { DV } from '../core/state.js';
 import { emit, on } from '../core/events.js';
@@ -1907,7 +1908,7 @@ export function drawHazardFx(ctx, rt, lw) {
 // Las púas y las grietas se colocan sobre la silueta verdadera del dibujo (no sobre un
 // círculo): se mide UNA vez por diseño leyendo su imagen en 64 direcciones y se guarda.
 // Distancias en «radios de dibujo»: el sprite se pinta a d.r · DV (renderer.js).
-const PROFILE = new Map();
+const PROFILE = baked(new Map());
 const SPK = Array.from({ length: 5 }, () => ({})); // púas de la roca que se está dibujando (se reutilizan)
 const NA = 64;
 function profileOf(d) {
@@ -1973,8 +1974,8 @@ function profileOf(d) {
 }
 
 // Imágenes horneadas de los meteoros especiales en celular. box: media caja en radios de la roca
-const SPIKE_SPR = new WeakMap();
-const CRACK_SPR = new WeakMap();
+const SPIKE_SPR = bakedWeak();
+const CRACK_SPR = bakedWeak();
 const FXPX = 40; // px por radio (una roca mide 10–25 px en el celular)
 function bakeFx(box, paint) {
   const n = Math.ceil(box * 2 * FXPX);

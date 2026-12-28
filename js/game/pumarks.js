@@ -7,6 +7,7 @@
 // La chincheta sale al aparecer la mejora y cuando la nave se acerca (no satura la pantalla).
 // Fuera de pantalla, un círculo con «+» en el borde indica por dónde llega.
 // Coste: 1–2 mejoras en pantalla a la vez, unos pocos arcos por cada una.
+import { baked } from '../core/baked.js';
 import { TAU } from './physics.js';
 
 const INK = 'rgba(2,6,23,.7)';
@@ -121,7 +122,7 @@ export function drawPowerupMarks(g, view, rt, lw) {
 
 // CELULAR: la órbita con sus satélites, la chincheta y el aviso de borde son imágenes horneadas
 // (una por color): 3 órdenes por mejora en pantalla en vez de 7, y 2 en el borde en vez de 5
-const SPR = new Map();
+const SPR = baked(new Map());
 function spr(kind, col, n, paint) {
   const key = kind + col;
   let cv = SPR.get(key);

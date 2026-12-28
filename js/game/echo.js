@@ -12,6 +12,7 @@
 // Coste: la nave se hornea dos veces (herida y reparada) al empezar la partida y en el lienzo
 // solo se pegan esas imágenes: de 4 a 8 órdenes por fotograma, solo mientras está en pantalla.
 // Igual en PC y en celular. No está en G.debris: no cuenta para la saturación ni la oleada.
+import { onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { ECO, SOS, RADIO } from '../config/echo.js';
 import { getSkin } from '../config/skins.js';
@@ -458,3 +459,5 @@ export function drawEcho(ctx, place, world, rt, lw) {
   ctx.globalAlpha = 1;
   world();
 }
+
+onRebake(() => { if (E.who && E.img[0]) bake(); });

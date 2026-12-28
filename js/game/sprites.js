@@ -9,6 +9,7 @@
 //             js/config/hazards.js
 //   unstable núcleo de reactor: carcasa hexagonal, franjas de peligro y núcleo rojo
 //   pu_*     mejoras: 6 módulos con silueta propia (js/game/art/powerups.js)
+import { baked } from '../core/baked.js';
 import { rgba } from './color.js';
 import { TAU } from './physics.js';
 import { NORMAL } from './art/normal.js';
@@ -27,14 +28,14 @@ import { drawDamaged, drawFragment, FRAG_N } from './art/hulkfrag.js';
 const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...ODDITY, ...TOXIC, ...METEOR };
 
 const PAD = 1.9; // margen alrededor del radio para el glow
-const glows = new Map();
-const cache = new Map();
+const glows = baked(new Map());
+const cache = baked(new Map());
 
 const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 // Al cambiar de resolución se vacía la caché, pero el último sprite de cada pieza queda
 // como reserva (ver debrisSprite): así no se regeneran decenas de golpe en un fotograma.
-const last = new Map(); // tipo:variante → último sprite generado (cualquier tamaño)
+const last = baked(new Map()); // tipo:variante → último sprite generado (cualquier tamaño)
 let budget = 0;
 let budgetAt = 0;
 let spent = 0;

@@ -4,11 +4,12 @@
 // grietas al rojo, brillos, burbujas) en 3 variantes, y en cada fotograma solo se coloca
 // con su matriz: estela (1 imagen) + halo (1) + cuerpo (1). En celular a menor resolución
 // de horneado que en PC (se ven más pequeños en píxeles); el dibujo es el mismo.
+import { baked, onRebake } from '../core/baked.js';
 import { glowDot } from './sprites.js';
 
 const TAU = Math.PI * 2;
 const R = 1.6; // radio del lienzo en unidades (deja sitio a púas y gotas alargadas)
-const TEX = new Map();
+const TEX = baked(new Map());
 let res = 64; // px por unidad (celular 64 · PC 96)
 export const setProjRes = (touch) => {
   const r = touch ? 64 : 96;
@@ -351,7 +352,7 @@ const PAINT = {
 export const projBody = (k, v) => bake(`${k}${v}`, (g) => PAINT[k](g, rng(1013 + v * 7919 + k.length * 131)));
 
 // estela afilada: transparente en la cola (−x) y del color en la cabeza (0)
-const TRAIL = new Map();
+const TRAIL = baked(new Map());
 export function projTrail(col) {
   let c = TRAIL.get(col);
   if (c) return c;
@@ -442,3 +443,8 @@ export function warmProj(touch) {
   };
   idle(next);
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  FIRE = null;
+});

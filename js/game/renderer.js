@@ -1,4 +1,5 @@
 // Orquestador del dibujado en canvas: tamaño/DPR, capas del mundo y el satélite.
+import { baked, onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { setViewport, updateCamera, DV } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
@@ -39,7 +40,7 @@ const GEO = B.geo;
 const SH = { x: 0, y: 0, r: 0, z: 0 };
 const SCR = [0, 0];
 // Cola de entrada de un meteoro horneada (color + corazón claro), una por color y tamaño
-const TAILS = new Map();
+const TAILS = baked(new Map());
 function tailSprite(col, cls, tl, tw) {
   const key = col + cls;
   let cv = TAILS.get(key);
@@ -103,7 +104,7 @@ const ABILITY_VIEW = {
 };
 let VIEW_G = null;
 
-export function createRenderer(canvas, G, { gl = true } = {}) {
+export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
   VIEW_G = G;
   const base = canvas.getContext('2d', { alpha: false });
   // Contexto activo para world()/place(): el 2D de fondo, la capa WebGL o la capa 2D superior
@@ -246,11 +247,17 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     M.e = (G.ox + SH.x) * G.dpr;
     M.f = (G.oy + SH.y) * G.dpr;
 
-    if (gb?.lost) dropGL();
+    if (gb?.lost) {
+      dropGL();
+      onGLLost?.();
+    }
     if (gb && !pick) trial();
     const ctx = base;
     cx = base;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Lienzo limpio en cada fotograma: si el fondo faltara, se ve negro y no el rastro de lo
+    // anterior. En las gráficas de celular además evita recargar el fotograma viejo
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     // FONDO POR LOTES: estrellas, polvo y chispas son solo imágenes del atlas. En vez de
     // ~205 órdenes de dibujo sueltas van al lote WebGL y se pegan aquí de una vez, en su
     // sitio exacto (encima de la nebulosa horneada, debajo de los asteroides y la estación).
@@ -767,3 +774,8 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     },
   };
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  dome = null;
+});

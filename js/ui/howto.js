@@ -1,6 +1,7 @@
 // Manual de vuelo (Cómo jugar): rellena las tarjetas con las piezas reales del juego
 // (sprites del catálogo), sus puntos y el nombre de la habilidad de la unidad equipada.
 import { t } from '../core/i18n.js';
+import { onRebake } from '../core/baked.js';
 import { TYPES, rockOf } from '../game/entities.js';
 import { SPECIAL_ROCKS } from '../config/hazards.js';
 import { drawSpecial } from '../game/hazardfx.js';
@@ -51,6 +52,7 @@ const range = (cat) => {
 export function createHowto(root, getSkin) {
   const $ = (s) => root.querySelector(s);
   let built = '';
+  onRebake(() => { built = ''; });
   // ÍNDICE: un botón por sección, siempre a la vista bajo el título; marca la que se está leyendo
   const nav = $('[data-ht="nav"]');
   const secs = [...root.querySelectorAll('.ht-sec')];

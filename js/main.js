@@ -11,6 +11,8 @@ import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js'
 import { initTutorial, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
 import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
 import { detectTier } from './core/device.js';
+import { watchGPU } from './core/gpuwatch.js';
+import { rebake } from './core/baked.js';
 import { initInput, poll, press, flush, releaseHold, setInputOpts } from './core/input.js';
 import * as store from './core/storage.js';
 import { on, emit } from './core/events.js';
@@ -72,7 +74,7 @@ refreshUnlocks(save);
 store.save();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas, G);
+const renderer = createRenderer(canvas, G, { onGLLost: () => gpu.webglLost() });
 const hud = createHud(document.getElementById('hud'), G);
 let rt = 0;
 
@@ -592,6 +594,18 @@ addEventListener('resize', () => {
   }
   renderer.resize();
   redraw = true; // el lienzo se vacía al cambiar de tamaño: hay que repintarlo aunque esté cubierto
+});
+
+// La gráfica se reinició: la partida se pausa (nadie pierde vidas a oscuras) y, al volver, se
+// rehacen todas las imágenes. Varios repintados: los planetas se montan de uno en uno
+const gpu = watchGPU(canvas, {
+  onLost: pause,
+  onBack() {
+    rebake();
+    renderer.resize();
+    ui.repaint();
+    for (let i = 0; i < 24; i++) setTimeout(() => { redraw = true; }, i * 90);
+  },
 });
 
 function update(rawDt) {

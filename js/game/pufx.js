@@ -11,6 +11,7 @@
 // Las mejoras con tiempo muestran un arco de cuenta atrás de su color junto a la nave, que
 // parpadea en los últimos 2 s; al terminar, un anillo de su color se deshace.
 // (El escudo planetario se dibuja en el planeta: renderer → drawPlanetShield.)
+import { onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { on } from '../core/events.js';
 import { glowDot } from './sprites.js';
@@ -442,3 +443,9 @@ function drawDouble(ctx, s, Rs, rt, lw, m) {
   dots(ctx, D0, '#fde68a', 0.8 * d);
   dots(ctx, D1, c, 0.8 * d);
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  SHEET = null;
+  BADGE = null;
+});

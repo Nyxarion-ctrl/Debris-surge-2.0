@@ -5,6 +5,7 @@
 // En cada frame solo se dibuja lo vivo: aura, llamas de sus motores, propulsores laterales,
 // luces, núcleo, destello de paneles, partes móviles propias (rotores, cristales, manecillas,
 // drones en sus bahías), animación de reposo y los DAÑOS acumulados por vida perdida.
+import { baked, bakedWeak, onRebake } from '../core/baked.js';
 import { glowDot } from './sprites.js';
 import { rgba, tintCanvas } from './color.js';
 import { TAU } from './physics.js';
@@ -12,7 +13,7 @@ import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK, RECON_ANT, reconDish, reconSweep } from './art/ships.js';
 
-const cache = new Map();
+const cache = baked(new Map());
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 export const modelOf = (skin) => MODELS[skin.model] ?? MODELS.recon;
 function roundRect(g, x, y, w, h, r) {
@@ -58,7 +59,7 @@ function staticSprite(skin, ppu, full = false) {
 //  Auras animadas por unidad
 // -------------------------------------------------------------------------------------
 // Anillo del halo de Seraph horneado (visto de frente; se aplasta al pegarlo)
-const HALO = new Map();
+const HALO = baked(new Map());
 function haloRing(c) {
   let cv = HALO.get(c.a + c.b);
   if (cv) return cv;
@@ -260,7 +261,7 @@ on('absorb', () => {
 const SHIP_PC = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 
 // Abrazadera del toroide del Quantum horneada
-const QCLAMP = new Map();
+const QCLAMP = baked(new Map());
 function quantumClamp(c, odd) {
   const key = c.a + c.b + odd;
   let cv = QCLAMP.get(key);
@@ -282,7 +283,7 @@ function quantumClamp(c, odd) {
 }
 
 // Núcleo del Quantum Void horneado (ver LIVE.quantum)
-const QCORE = new Map();
+const QCORE = baked(new Map());
 function quantumCoreSprite(c, u) {
   const key = c.a + c.b + u;
   let cv = QCORE.get(key);
@@ -307,7 +308,7 @@ function quantumCoreSprite(c, u) {
 //    parpadea y brilla fuerte con el pulso
 //  · hexágono: las celdas se encienden una tras otra (haz electrónico) y destella al absorber
 //  · con dos heridas: el plato va a tirones y el hexágono falla
-const ANT = new Map();
+const ANT = baked(new Map());
 const ANT_R = 0.27; // media caja de cada imagen
 function antSprite(c, ppu, kind) {
   const P = Math.max(64, Math.ceil((ppu * 1.5) / 16) * 16); // px por unidad
@@ -1322,7 +1323,7 @@ const LIVE = {
 };
 
 // Disco de acreción y horizonte de la herida del Quantum (horneados una vez por color)
-const QV = new Map();
+const QV = baked(new Map());
 function quantumVortex(c) {
   let cv = QV.get(c.a + c.b);
   if (cv) return cv;
@@ -1356,7 +1357,7 @@ function quantumVortex(c) {
   return cv;
 }
 // Chorro de materia del desgarro a la singularidad (forma fija por herida)
-const QS = new Map();
+const QS = baked(new Map());
 function qStream(c, i, ox, oy, u) {
   const key = `${c.b}${i}:${u}`;
   let cv = QS.get(key);
@@ -1378,7 +1379,7 @@ function qStream(c, i, ox, oy, u) {
   return cv;
 }
 // Anillo de lente (círculo unidad: se escala a elipse y se gira al pegarlo)
-const QL = new Map();
+const QL = baked(new Map());
 function qLens(col, u) {
   const key = `${col}:${u}`;
   let cv = QL.get(key);
@@ -1396,7 +1397,7 @@ function qLens(col, u) {
   QL.set(key, cv);
   return cv;
 }
-const QH = new Map();
+const QH = baked(new Map());
 function quantumHorizon(c) {
   let cv = QH.get(c.b);
   if (cv) return cv;
@@ -1421,7 +1422,7 @@ function quantumHorizon(c) {
 }
 
 // Rayos de gloria de Seraph (horneados una vez; se pegan girando con 'lighter')
-const GLORY = new Map();
+const GLORY = baked(new Map());
 function gloryRays(c) {
   let cv = GLORY.get(c.a);
   if (cv) return cv;
@@ -1466,7 +1467,7 @@ const REST_BOX = [-0.18, -0.53, 0.36, 0.72]; // torreta completa en reposo
 // llega a un píxel y medio se omite y lo que queda se agrupa. El hangar y el manual, completos.
 let MICRO = false;
 let hull = null; // tinte del acabado de la nave que se está dibujando
-const titanCache = new Map();
+const titanCache = baked(new Map());
 function titanPart(name, ppu, box, paint) {
   // resolución en escalones de ~19 %, siempre igual o mayor que la de pantalla (nítido)
   // 1,3x por encima de la resolución de pantalla: los bordes quedan tan nítidos como al
@@ -1593,7 +1594,7 @@ export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t, k = 1) 
 
 // Caja del cuerpo del dron (unidades del dron, con margen para los trazos)
 const DRONE_BOX = [-0.95, -1.1, 1.9, 1.82];
-const droneCache = new Map();
+const droneCache = baked(new Map());
 function droneSprite(c, ppu) {
   // resolución en escalones de ~19 % (siempre igual o mayor que la de pantalla: nítido)
   const P = Math.max(8, 2 ** (Math.ceil(Math.log2(ppu) * 4) / 4));
@@ -1614,7 +1615,7 @@ function droneSprite(c, ppu) {
 
 // Luces del dron en una sola imagen aditiva (celular)
 const LIGHT_BOX = [-1.05, -0.7, 2.1, 3];
-const lightCache = new Map();
+const lightCache = baked(new Map());
 function droneLights(c, ppu, thrust, step, nav) {
   const P = Math.max(8, 2 ** (Math.ceil(Math.log2(ppu) * 4) / 4));
   const key = `${c.a}${c.b}:${P}:${thrust}:${step}:${nav ? 1 : 0}`;
@@ -1990,7 +1991,7 @@ function glint(g, M, skin, t, spr) {
 //  (quemadura, grietas, fuga de energía de su color). Desde el 2º daño las luces fallan
 //  y los motores tosen.
 // -------------------------------------------------------------------------------------
-const CRACKS = new Map();
+const CRACKS = baked(new Map());
 function cracksFor(id, i) {
   const key = `${id}:${i}`;
   let c = CRACKS.get(key);
@@ -2103,7 +2104,7 @@ function wires2(g, x, y, rnd, n, len, cols, t, i) {
 // lo animado (brillos que laten, chispas, cables, arcos) sigue en vivo encima. Mismo
 // dibujo con muchas menos órdenes por fotograma. En PC se pinta todo en vivo, como siempre.
 // Clave: las grietas `cr` de cada nave y herida (únicas por nave y vida) + la parte.
-const STAMPS = new WeakMap();
+const STAMPS = bakedWeak();
 const STAMP_OS = 2; // sobremuestreo: la imagen guardada nunca se ve más blanda que en vivo
 // any: hornear también en PC (heridas rediseñadas que no tienen que coincidir con las de antes)
 function stamp(g, cr, part, x, y, r, paint, any = false) {
@@ -3384,7 +3385,7 @@ function wound(g, x, y, i, skin, t, style) {
 
 // Las heridas se pintan en una capa aparte y se RECORTAN con la silueta del modelo:
 // nunca sobresalen del casco aunque caigan cerca de un borde.
-const layers = new Map();
+const layers = baked(new Map());
 // Herida que se está reparando: se desvanece en la segunda mitad de la reparación
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const healA = (k) => 1 - smooth((k - 0.4) / 0.45);
@@ -3592,7 +3593,7 @@ function sealRing(g, x, y, k, col) {
 }
 
 // Swarm Matriarch: los dos drones de las bahías más cercanas a la herida
-const wbCache = new Map();
+const wbCache = baked(new Map());
 function wardenRepairBays(i) {
   if (wbCache.has(i)) return wbCache.get(i);
   const [wx, wy] = MODELS.warden.dmg[i];
@@ -4444,3 +4445,9 @@ export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,18
   const k = 0.94;
   g.drawImage(tmp, -W * k, -H * k, W * 2 * k, H * 2 * k);
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  GL = null;
+  fadeL = null;
+});

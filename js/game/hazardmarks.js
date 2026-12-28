@@ -21,6 +21,7 @@
 // Sin saturar: los 3 peligros más urgentes llevan la señal completa; el resto, un aro partido
 // de su color (2 arcos el meteoro, 3 el tóxico). El símbolo aparece al llegar o al acercarse.
 // Fuera de pantalla, una flecha en el borde avisa por dónde entra cada uno.
+import { baked } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { TAU } from './physics.js';
 
@@ -214,7 +215,7 @@ const alike = (a, b) => {
   const [p, q] = [rgb(a), rgb(b)];
   return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 190;
 };
-const MARKS = new Map();
+const MARKS = baked(new Map());
 const BOX = 1.45; // media caja, en radios de señal
 function canvasOf(w, h) {
   return Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
@@ -285,7 +286,7 @@ function putMark(g, view, img, x, y, R, rot, alpha) {
 // FRANJA DE FLECHAS que corren hacia el planeta: una tira larga de la que se copia el tramo que
 // toca; moverla es cambiar desde dónde se copia
 const FLOW = { pitch: 64, h: 40, w: 2048, unit: 0.05 }; // unit: separación entre flechas (mundo)
-const FLOWS = new Map();
+const FLOWS = baked(new Map());
 function flow(col) {
   let c = FLOWS.get(col);
   if (c) return c;
@@ -330,7 +331,7 @@ function putFlow(g, view, x, y, ang, len, col, alpha, rt, ES) {
 }
 
 // IMPACTO en el planeta: placa sobre la superficie con su mira (en radios del planeta)
-const HITS = new Map();
+const HITS = baked(new Map());
 const HIT = { x0: 0.86, x1: 1.24, y: 0.42, q: 130 };
 function putHit(g, view, ang, col, hi, alpha) {
   let c = HITS.get(col);
@@ -441,7 +442,7 @@ function chip(g, kind, x, y, t, col, alpha, lw) {
 
 // El símbolo se pinta UNA vez por amenaza, a la resolución de pantalla, y luego es una sola
 // imagen (antes 4–5 órdenes por símbolo y fotograma). Mismo dibujo.
-const CHIPS = new Map();
+const CHIPS = baked(new Map());
 const CHIP_BOX = 1.6; // media caja, en tamaños de símbolo
 function drawChip(g, kind, x, y, t, col, alpha, lw, ppu) {
   const q = Math.ceil(t * ppu * 1.15); // px del símbolo (el latido lo agranda un poco)

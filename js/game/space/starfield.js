@@ -18,6 +18,7 @@
 //    difracción, con una respiración muy sutil; algunas son VARIABLES (cambian de brillo
 //    en ciclos lentos de decenas de segundos, como las cefeidas).
 // Antes: 214 órdenes/fotograma y 6,5 ms en el menú del móvil (541 y 6,5 ms en PC).
+import { baked, onRebake } from '../../core/baked.js';
 import { createNoise, smooth } from './noise.js';
 import { G as GAME } from '../../core/state.js';
 import { pointer } from './pointer.js';
@@ -37,7 +38,7 @@ const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width
 
 let nebula = null;
 let nebulaPlay = null;
-const flares = new Map();
+const flares = baked(new Map());
 
 // ---------------------------------------------------------------------------------
 //  Sprites
@@ -926,3 +927,10 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
   drawDust(ctx, G, rt, menuMix);
   drawMeteors(ctx, G, dt, menuMix);
 }
+
+// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
+onRebake(() => {
+  nebula = nebulaPlay = ATLAS = menuSky = deep = null;
+  AT.flare.length = AT.glow.length = AT.dot.length = 0;
+  nebKey = starKey = '';
+});

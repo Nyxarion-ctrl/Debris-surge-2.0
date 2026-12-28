@@ -1,5 +1,6 @@
 // Misiles compartidos (carga del Golden Titan y andanada): guiado suave con giro limitado,
 // modelo detallado, humo y explosión rica que cambia con el material y el tamaño del blanco.
+import { baked } from '../core/baked.js';
 import { emit } from '../core/events.js';
 import { burst, ring, shard, cloud } from './particles.js';
 import { glowDot } from './sprites.js';
@@ -137,8 +138,8 @@ export function bandTrail(ctx, tr, bands, style) {
 // por color y tamaño en pantalla y se pega con una sola orden; la llama (que parpadea) va
 // encima como imagen estirada. 3 órdenes por misil en vez de ~10 (y sin crear un degradado
 // nuevo por misil y fotograma).
-const BODY = new Map();
-const FLAME = new Map();
+const BODY = baked(new Map());
+const FLAME = baked(new Map());
 const BX0 = -1.2;
 const BX1 = 1.35;
 const BY = 0.7;

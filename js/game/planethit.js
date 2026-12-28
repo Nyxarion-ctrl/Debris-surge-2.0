@@ -17,6 +17,7 @@
 // CELULAR (y PC en Ligera): el impacto entero —suelo, onda, columna, fuego y humo— se hornea en
 // una tira de dibujos la primera vez que se ve y después es UNA imagen por fotograma. En PC se
 // dibuja en vivo con la misma receta.
+import { baked } from '../core/baked.js';
 import { on } from '../core/events.js';
 import { burst } from './particles.js';
 import { glowDot } from './sprites.js';
@@ -118,7 +119,7 @@ function castOf(L, v) {
 }
 
 // Bocanada con relieve (lóbulos iluminados desde arriba): una imagen por color
-const puffs = new Map();
+const puffs = baked(new Map());
 function puff(lit, mid, dark) {
   const k = lit + mid + dark;
   let c = puffs.get(k);
@@ -442,7 +443,7 @@ function boom(g, L, C, Rd, t, lum) {
 const BX = 0.44; // medio ancho de la imagen
 const BY = 0.42; // alto hacia dentro del disco
 const BT = 0.1; // y por encima del horizonte (restos clavados)
-const scars = new Map();
+const scars = baked(new Map());
 const blobOf = (rim, m, k = 0.35) => (g) => {
   g.beginPath();
   for (const [a, R] of rim) g.lineTo(Math.cos(a) * (0.13 + (R - 0.13) * k) * m, Math.sin(a) * (0.13 + (R - 0.13) * k) * m);
@@ -769,7 +770,7 @@ const W = 0.95; // medio ancho de la caja
 const H0 = 1.3; // alto hacia fuera
 const H1 = 0.5; // hacia el suelo
 const SHEETS = 8; // recetas a la vez en memoria
-const sheets = new Map();
+const sheets = baked(new Map());
 function sheetOf(L, sk, px) {
   const key = `${L.id}:${sk}:${px}`;
   let S = sheets.get(key);

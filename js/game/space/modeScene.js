@@ -10,9 +10,10 @@
 //          de arriba abajo cada pocos segundos, como una transmisión que llega con ruido)
 // Coste mínimo: una imagen de viñeta precalculada (estirada a la pantalla), unas pocas
 // líneas y un arco. En calidad Ligera las brasas se omiten.
+import { baked } from '../../core/baked.js';
 import { rgba } from '../color.js';
 
-const vig = new Map();
+const vig = baked(new Map());
 function vignette(color) {
   let c = vig.get(color);
   if (c) return c;
