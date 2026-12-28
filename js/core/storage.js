@@ -15,7 +15,9 @@ const DEFAULTS = {
   tutorialDone: false, // completó el tutorial interactivo
   best: { normal: 0, hunt: 0, kessler: 0, chain: 0, daily: 0, caos: 0, blitz: 0 }, // caos y blitz: modos retirados (se siguen viendo)
   marks: { hunt: 0, kessler: 0 }, // La Cacería: Marañas vencidas · Kessler: segundos (config/modes.js)
-  daily: { key: '', best: 0, tries: 0 }, // Señal del día: mejor puntaje e intentos de la señal `key` (día UTC)
+  daily: { key: '', best: 0, tries: 0, wave: 0, tier: -1 }, // Señal del día: mejor puntaje, su oleada, intentos y rango de la señal `key` (día UTC)
+  table: { key: '', rows: [] }, // marcas de amigos de esa señal: "id|nombre|puntos|oleada" (game/signal.js)
+  medals: { bronze: 0, silver: 0, gold: 0, legend: 0 }, // rangos ganados en la Señal del día (uno por señal, el mejor)
   stats: { games: 0, expelled: 0, absorbed: 0, bestCombo: 0, bestWave: 0, caosWave: 0, distance: 0 },
   unlocked: [], // unidades del hangar ganadas (persistente)
   owned: [], // compras y ediciones: 'founder' (Pack Fundador)
@@ -36,7 +38,7 @@ const DEFAULTS = {
   mis: { xp: 0, s: {}, v2: 0 }, // v2: XP ya convertida a la escala nueva · misiones: XP de piloto + progreso del día/semana (s: libre, solo números)
   // perfil: indicativo, fecha de alta, título mostrado (índice de rango; -1 = el actual) y
   // racha de días seguidos abriendo el juego (como la racha diaria de la V1)
-  pilot: { name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0, gift: '', grace: '' }, // gift: último día con premio de racha recogido · grace: último día perdonado
+  pilot: { id: '', name: '', since: 0, title: -1, day: '', streak: 0, bestStreak: 0, gift: '', grace: '' }, // gift: último día con premio de racha recogido · grace: último día perdonado
   // chatarra (game/economy.js): saldo, niveles del taller, estelas propias y elegida, y rangos ya premiados
   scrap: 0,
   shop: { field: 0, regen: 0, armor: 0, surge: 0, scrap: 0, cut: 0 },

@@ -1,4 +1,5 @@
 // HUD en DOM: solo escribe cuando un valor cambia (nunca re-pinta todo por frame).
+import { TIERS, tierOf } from '../config/signalRanks.js';
 import { t } from '../core/i18n.js';
 import { on } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
@@ -79,8 +80,16 @@ export function createHud(root, G) {
     livesShown = n;
   }
 
+  let tier = -1; // rango de la señal ya anunciado en esta partida
   function update() {
-    put('score', G.score, (v) => { el.score.textContent = v.toLocaleString(); });
+    put('score', G.score, (v) => {
+      el.score.textContent = v.toLocaleString();
+      // Señal del día: rango alcanzado en plena partida
+      if (G.goals && v >= (G.goals[tier + 1] ?? Infinity)) {
+        tier = tierOf(v, G.goals);
+        toast(t('sg.reach', { tier: t(`tier.${TIERS[tier].id}`) }), 'ok');
+      }
+    });
     const kess = G.mode === 'kessler';
     put('wave', G.wave.n, (v) => { el.wave.textContent = `${t(hasMark(G.mode) ? `hud.wave.${G.mode}` : 'hud.wave')} ${v}`; });
     // fase + lo que queda por limpiar en la oleada (por aparecer + en el anillo)
@@ -202,6 +211,7 @@ export function createHud(root, G) {
   on('repaired', () => toast(t('toast.repaired'), 'ok'));
   // Señal del día: al empezar, la transmisión presenta la nave y la anomalía de hoy (4 s)
   on('dailyStart', (sig) => {
+    tier = -1;
     banner('daily', t('wb.daily.eye', { n: sig.n }), t(`daily.${sig.anomaly.id}`), t('wb.daily.sub', { ship: G.skin.name, desc: t(`daily.${sig.anomaly.id}.d`) }));
     el.wb.style.setProperty('--c', sig.anomaly.col);
     setTimeout(() => hideBanner('daily'), 4200);

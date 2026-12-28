@@ -13,6 +13,7 @@ export const SHARE = {
   portals: /(crazygames|poki|gamedistribution|gamepix|\by8\b|armorgames|newgrounds)/i,
   tag: '#DebrisSurge',
   param: 'reto', // ?reto=… lleva el récord que reta a un amigo
+  signal: 'senal', // ?senal=… lleva la tabla de amigos de la Señal del día (game/signal.js)
   sos: 'sos', // ?sos=… pide a un amigo que rescate tu nave (game/sos.js)
   thanks: 'gracias', // ?gracias=… el amigo avisa de que la rescató
 };

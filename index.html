@@ -949,9 +949,10 @@
         <!-- Reto recibido por enlace (?reto=) -->
         <aside class="challenge" data-challenge hidden>
           <span class="challenge__ico"><svg class="i"><use href="#i-target"/></svg></span>
-          <div class="challenge__body"><b class="mono" data-i18n="ch.title"></b><p data-ch="text"></p></div>
+          <div class="challenge__body"><b class="mono" data-ch="title"></b><p data-ch="text"></p></div>
+          <div class="challenge__rows" data-ch="rows"></div>
           <div class="challenge__acts">
-            <button class="btn btn--primary" data-action="chAccept"><span data-i18n="ch.accept"></span></button>
+            <button class="btn btn--primary" data-action="chAccept"><span data-ch="go"></span></button>
             <button class="btn btn--ghost" data-action="chDismiss"><span data-i18n="ch.dismiss"></span></button>
           </div>
         </aside>
@@ -995,6 +996,7 @@
         <div class="briefing">
           <p class="briefing__desc" data-mode-desc></p>
           <div class="record"><svg class="i"><use href="#i-trophy"/></svg><span class="mono" data-i18n="menu.best"></span><b class="mono" data-best>0</b></div>
+          <button class="sg-open" data-action="open" data-target="signal" data-signal data-i18n-aria="sg.title" hidden></button>
         </div>
 
         <div class="launch-wrap">
@@ -1172,6 +1174,18 @@
         <span class="chip mono panel__count" data-i18n="rk.local"></span>
       </header>
       <div class="rk-body" data-rk="body"></div>
+    </div>
+  </section>
+
+  <!-- ============ SEÑAL DEL DÍA: metas y tabla de amigos ============ -->
+  <section class="screen screen--section" data-screen="signal">
+    <div class="panel panel--wide sg-panel">
+      <header class="panel__head">
+        <button class="icon-btn" data-action="back" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
+        <div class="panel__titles"><span class="label mono" data-sg="kicker"></span><h2 class="panel__title" data-i18n="sg.title"></h2></div>
+        <span class="chip mono panel__count" data-sg="left"></span>
+      </header>
+      <div class="sg-body" data-sg="body"></div>
     </div>
   </section>
 
@@ -1507,6 +1521,7 @@
         <div><dt data-i18n="over.expelled"></dt><dd data-over="expelled"></dd></div>
         <div><dt data-i18n="over.absorbed"></dt><dd data-over="absorbed"></dd></div>
       </dl>
+      <div class="over__signal" data-over="signal" hidden></div>
       <p class="over__why" data-over="why" hidden></p>
       </div>
       <div class="over__side">

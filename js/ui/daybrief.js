@@ -6,6 +6,8 @@ import { t, getLang } from '../core/i18n.js';
 import { giftReady, giftDay, giftsOf, claimGift, canSpend, extra, dayKey, graceReady, hasStreakTrail, streakTrail } from '../game/economy.js';
 import { missionList } from '../game/missions.js';
 import { dailySignal } from '../game/daily.js';
+import { goalsOf } from '../config/signalRanks.js';
+import { nextText } from './signal.js';
 import { getSkin } from '../config/skins.js';
 import { modeOpen } from '../config/unlocks.js';
 import { touchStreak } from './profile.js';
@@ -70,7 +72,7 @@ export function createDayBrief({ getSave, persist, go, play, sound, setTrail }) 
           <span>${(m.t.d[L] ?? m.t.d.en).replace('{n}', num(m.goal))}</span><small class="mono">${m.claimed ? '✓' : `${num(m.value)}/${num(m.goal)}`}</small><i></i></li>`).join('')}</ul>
       </section>
       ${sigOpen ? `<section class="day__sec day__row"><span class="day__ico" style="--c:#a78bfa"><svg class="i"><use href="#i-signal"/></svg></span>
-        <p><b>${t('mode.daily')} #${sig.n}</b><small>${getSkin(sig.ship).name} · ${t(`daily.${sig.anomaly.id}`)} · ${best ? `${t('menu.best')} ${num(best)}` : `${sig.hoursLeft} h`}</small></p>
+        <p><b>${t('mode.daily')} #${sig.n}</b><small>${getSkin(sig.ship).name} · ${t(`daily.${sig.anomaly.id}`)} · ${best ? nextText(best, goalsOf(sig)) : `${sig.hoursLeft} h`}</small></p>
         <button class="btn btn--ghost" data-day-play="daily">${t('menu.play')}</button></section>` : ''}
       ${ship ? `<section class="day__sec day__row day__ship" style="--p:${ship.p.toFixed(3)}"><span class="day__ico" style="--c:var(--accent)"><svg class="i"><use href="#i-hangar"/></svg></span>
         <p><b>${ship.title}</b><small>${ship.sub}</small><i class="day__bar"></i></p>

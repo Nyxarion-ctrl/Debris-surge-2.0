@@ -16,12 +16,15 @@ import { createPause } from './pause.js';
 import { pendingClaims } from '../game/missions.js';
 import { renderGoals, resetGoals } from './goals.js';
 import { dailySignal } from '../game/daily.js';
+import { tableLink, tableOf, readTable, shipOf } from '../game/signal.js';
+import { goalsOf, tierOf, TIERS } from '../config/signalRanks.js';
+import { createSignal, goalsRow, tableRows, placeText, nextText, tierIcon, tierName } from './signal.js';
 import { getSkin } from '../config/skins.js';
 import { modeOpen, modeReq } from '../config/unlocks.js';
 import { createWorkshop, scrapTag } from './workshop.js';
 import { createDayBrief } from './daybrief.js';
 import { RANKS } from '../config/missions.js';
-import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, sosCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
+import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, sosCard, signalCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 import { readLinks, askLink, thanksLink, claimThanks, dropSos } from '../game/sos.js';
 import { hasMark, markText, bestText } from '../config/modes.js';
 
@@ -59,6 +62,7 @@ export function createScreens(cb, G) {
   const howto = createHowto(screens.howto, () => G.skin);
   const missions = createMissions(screens.missions, cb.getSave);
   const ranking = createRanking(screens.ranking, cb.getSave);
+  const signal = createSignal(screens.signal, cb.getSave);
   const pauseUi = createPause(screens.pause, G, cb.getSave);
   // Perfil: racha diaria (se cuenta al abrir el juego, como en la V1) y chip del menú
   touchStreak(cb.getSave());
@@ -87,11 +91,22 @@ export function createScreens(cb, G) {
   let lastRun = null;
   let challenge = readChallenge();
   let shareCtx = null;
+  let table = readTable(cb.getSave()); // tabla de amigos recibida (?senal=)
   const sh = (k) => screens.share.querySelector(`[data-share="${k}"]`);
   function challengeBanner() {
     const el = $('[data-challenge]');
-    el.hidden = !challenge;
-    if (challenge) {
+    el.hidden = !challenge && !table;
+    el.querySelector('[data-ch="title"]').textContent = t(!table ? 'ch.title' : table.old ? 'sg.oldT' : 'sg.inT', { n: table?.sig.n });
+    el.querySelector('[data-ch="go"]').textContent = t(table?.old ? 'sg.today' : 'ch.accept');
+    const rows = el.querySelector('[data-ch="rows"]');
+    rows.innerHTML = table ? tableRows(table.old ? table.rows : tableOf(cb.getSave(), table.sig.key), 4) : '';
+    if (table) {
+      const { from, sig, old } = table;
+      const now = dailySignal();
+      el.querySelector('[data-ch="text"]').textContent = old
+        ? t('sg.oldD', { name: table.rows[0].name, score: table.rows[0].score.toLocaleString(), ship: shipOf(now).name, anom: t(`daily.${now.anomaly.id}`) })
+        : t('sg.inD', { name: from.name, score: from.score.toLocaleString(), ship: shipOf(sig).name, anom: t(`daily.${sig.anomaly.id}`) });
+    } else if (challenge) {
       el.querySelector('[data-ch="text"]').textContent = t('ch.text', { name: challenge.name, score: challenge.score.toLocaleString(), mode: t(`mode.${challenge.mode}`), wave: challenge.wave });
     }
   }
@@ -132,10 +147,29 @@ export function createScreens(cb, G) {
       file: 'debris-surge-sos.png', card: () => sosCard(kind, d, save),
     };
   }
+  // Señal del día: se comparte la tabla de amigos (con mi mejor marca de esa señal)
+  function tableShare(sig) {
+    const save = cb.getSave();
+    const url = tableLink(save, sig);
+    if (!url) return null;
+    cb.persist(); // mi código de piloto, si es la primera vez
+    const rows = tableOf(save, sig.key);
+    const me = rows.find((r) => r.me);
+    const goals = goalsOf(sig);
+    const tier = me ? tierOf(me.score, goals) : -1;
+    const v = { n: sig.n, score: me?.score.toLocaleString(), tier: tier >= 0 ? ` (${tierName(tier)})` : '', name: rows[0].name, top: rows[0].score.toLocaleString() };
+    return {
+      url, text: t(me ? 'sg.text' : 'sg.textTop', v), title: t('sg.shareT'), link: t('sg.shareL'),
+      file: `debris-surge-signal-${sig.n}.png`, card: () => signalCard(sig, rows, tier, save),
+    };
+  }
   async function openShare(kind) {
     const save = cb.getSave();
-    const S = kind === 'sos' || kind === 'thanks' ? sosShare(kind) : null;
-    if ((kind === 'sos' || kind === 'thanks') && !S) return;
+    const sig = kind === 'table' ? dailySignal() : kind === 'run' && lastRun?.signal;
+    if (kind === 'table' && !tableOf(save, sig.key).length) return;
+    const own = kind === 'sos' || kind === 'thanks' || !!sig;
+    const S = sig ? tableShare(sig) : own ? sosShare(kind) : null;
+    if (own && !S) return;
     const run = kind === 'run' && lastRun ? lastRun : null;
     const url = S ? S.url : run ? challengeUrl(run, save.pilot?.name ?? 'PILOT') : gameUrl();
     if (!url) return;
@@ -191,6 +225,7 @@ export function createScreens(cb, G) {
     if (name === 'pause') pauseUi.open();
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
+    if (name === 'signal') signal.open();
     if (name === 'profile') profile.open();
     if (name === 'settings') gfx();
     if (name === 'workshop') {
@@ -205,7 +240,7 @@ export function createScreens(cb, G) {
       challengeBanner();
       lockModes();
       // con un reto o un rescate recibido, la tarjeta no se abre sola
-      brief.menu(sosBanner() || !!challenge);
+      brief.menu(sosBanner() || !!challenge || !!table);
     }
     if (name === 'archive') arcTab('units');
   }
@@ -213,6 +248,11 @@ export function createScreens(cb, G) {
   const actions = {
     arcTab: (b) => arcTab(b.dataset.tab),
     shareRun: () => openShare('run'),
+    shareTable: () => openShare('table'),
+    playSignal: () => {
+      setMode('daily', true);
+      cb.play('daily', true);
+    },
     invite: () => openShare('invite'),
     sosAsk: () => openShare('sos'),
     sosThanks: () => openShare('thanks'),
@@ -248,13 +288,20 @@ export function createScreens(cb, G) {
     shareCopyText: async () => shareCtx && hint((await copy(`${shareCtx.text} ${shareCtx.url}`)) ? 'share.copiedAll' : 'share.fail'),
     shareCopyLink: async () => shareCtx && hint((await copy(shareCtx.url)) ? 'share.copied' : 'share.fail'),
     chAccept: () => {
+      if (table) {
+        table = null; // aceptada: las marcas de hoy ya están en mi tabla
+        $('[data-challenge]').hidden = true;
+        actions.playSignal();
+        return;
+      }
       if (!challenge) return;
       setMode(challenge.mode, true);
       $('[data-challenge]').hidden = true;
       cb.play(challenge.mode, true);
     },
     chDismiss: () => {
-      challenge = null;
+      if (table) table = null;
+      else challenge = null;
       challengeBanner();
     },
     play: () => cb.play(mode),
@@ -402,6 +449,14 @@ export function createScreens(cb, G) {
       $('[data-mode-desc]').textContent = t(`mode.${m}.d`);
       $('[data-best]').textContent = bestText(t, m, save);
     }
+    // metas del día (y mi sitio entre amigos): al tocarlas se abre la pantalla de la señal
+    const sg = $('[data-signal]');
+    sg.hidden = m !== 'daily';
+    if (m === 'daily') {
+      const best = save.daily.key === sig.key ? save.daily.best : 0;
+      const place = canShareLinks() ? placeText(save, sig.key) : '';
+      sg.innerHTML = `${goalsRow(best, goalsOf(sig))}<span>${place || nextText(best, goalsOf(sig))}<svg class="i"><use href="#i-arrow"/></svg></span>`;
+    }
   }
 
   const gfx = createGfxView($('[data-gfx-view]'), $('[data-gfx-info]'), cb.getSave);
@@ -502,6 +557,16 @@ export function createScreens(cb, G) {
     // compartir: «récord» si lo es · reto recibido: ¿superado?
     lastRun = r;
     f('shareLbl', t(r.record ? 'share.btnRecord' : 'share.btn'));
+    const sg = o.querySelector('[data-over="signal"]');
+    sg.hidden = !r.signal;
+    if (r.signal) {
+      const save = cb.getSave();
+      const goals = goalsOf(r.signal);
+      const got = tierOf(r.score, goals);
+      const rows = canShareLinks() ? tableOf(save, r.signal.key) : [];
+      sg.innerHTML = `<p class="sg-got${got < 0 ? ' is-none' : ''}" style="--c:${got < 0 ? 'var(--ink-3)' : TIERS[got].col}">${tierIcon(Math.max(0, got), got >= 0)}<span><b>${got < 0 ? t('sg.none') : t('sg.got', { tier: tierName(got) })}</b><small>${nextText(r.score, goals)}</small></span></p>${rows.length > 1 ? `${tableRows(rows, 4)}<small class="sg-place">${placeText(save, r.signal.key)}</small>` : ''}`;
+      f('shareLbl', t('sg.sendS'));
+    }
     const ch = o.querySelector('[data-over="challenge"]');
     const cr = challengeResult(challenge, r);
     ch.hidden = !cr;

@@ -13,6 +13,7 @@ import { SKINS, RARITY, dressed } from '../config/skins.js';
 import { rankOf } from '../config/missions.js';
 import { t, getLang } from '../core/i18n.js';
 import { drawSatellite } from '../game/ship.js';
+import { TIERS } from '../config/signalRanks.js';
 import { MODES, MODE_COL, hasMark, markText, clock } from '../config/modes.js';
 
 // ─── DIRECCIÓN PÚBLICA DEL JUEGO ──────────────────────────────────────────────────
@@ -60,14 +61,14 @@ export function linkWith(param, data) {
   return base && `${base}${base.includes('?') ? '&' : '?'}${param}=${b64(JSON.stringify(data))}`;
 }
 // Lee los datos de un enlace y los quita de la barra de direcciones. null si no hay o no valen
-export function takeParam(param) {
+export function takeParam(param, max = 600) {
   try {
     const q = new URLSearchParams(location.search);
     const raw = q.get(param);
     if (!raw) return null;
     q.delete(param);
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
-    const o = JSON.parse(unb64(raw.slice(0, 600)));
+    const o = JSON.parse(unb64(raw.slice(0, max)));
     return o && typeof o === 'object' ? o : null;
   } catch {
     return null;
@@ -90,6 +91,7 @@ export function readChallenge() {
     q.delete(SHARE.param);
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
     const o = JSON.parse(unb64(raw.slice(0, 600)));
+    if (o.m === 'daily') return null; // no decía de qué día era: ahora va con su tabla (?senal=)
     const mode = MODES.includes(o.m) ? o.m : 'normal';
     const score = Math.max(0, Math.min(1e9, Math.floor(+o.s || 0)));
     if (!score) return null;
@@ -322,6 +324,77 @@ export async function runCard(r, save) {
   g.fillText(t('card.beat'), W - 48, 584);
   g.textAlign = 'left';
   frame(g, MODE_COL[r.mode]);
+  return cv;
+}
+
+// Señal del día: mi marca con su rango y la tabla de amigos (hasta 5)
+export async function signalCard(sig, rows, tier, save) {
+  await fonts();
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const skin = SKINS.find((k) => k.id === sig.ship);
+  const me = rows.find((r) => r.me);
+  const T = TIERS[tier];
+  background(g, skin.colors, sig.seed);
+  ship(g, skin, 270, 262, 180, 0.3);
+  g.textAlign = 'center';
+  g.font = '700 26px "Space Grotesk", sans-serif';
+  g.fillStyle = skin.colors.a;
+  g.fillText(skin.name.toUpperCase(), 270, 540);
+  g.font = '500 17px "JetBrains Mono", monospace';
+  g.fillStyle = sig.anomaly.col;
+  g.fillText(t(`daily.${sig.anomaly.id}`).toUpperCase(), 270, 570);
+  g.textAlign = 'left';
+  const X = 540;
+  g.font = '500 17px "JetBrains Mono", monospace';
+  g.fillStyle = '#67e8f9';
+  g.fillText('O.R.B.I.T. · SECTOR 7', X, 70);
+  title(g, X, 134, 56);
+  const cx = X + chip(g, X, 158, `${t('mode.daily').toUpperCase()} #${sig.n}`, MODE_COL.daily) + 12;
+  if (T) chip(g, cx, 158, `★ ${t(`tier.${T.id}`).toUpperCase()}`, T.col, true);
+  g.textBaseline = 'alphabetic';
+  const top = me ?? rows[0];
+  g.font = '700 84px "Space Grotesk", sans-serif';
+  g.shadowColor = (T ?? skin.colors).col ?? skin.colors.a;
+  g.shadowBlur = 26;
+  g.fillStyle = '#ffffff';
+  g.fillText(top.score.toLocaleString(), X - 4, 288, 600);
+  g.shadowBlur = 0;
+  // tabla: los primeros y, si quedé más abajo, yo al final
+  const L = rows.map((r, i) => ({ ...r, i }));
+  const at = L.findIndex((r) => r.me);
+  const show = at >= 5 ? [...L.slice(0, 4), L[at]] : L.slice(0, 5);
+  show.forEach((r, k) => {
+    const y = 314 + k * 46;
+    g.beginPath();
+    g.roundRect(X, y, 600, 40, 10);
+    g.fillStyle = r.me ? 'rgba(167,139,250,.24)' : 'rgba(15,23,42,.72)';
+    g.fill();
+    g.strokeStyle = r.me ? '#a78bfa' : 'rgba(148,163,184,.22)';
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.font = '700 19px "JetBrains Mono", monospace';
+    g.fillStyle = r.i ? '#94a3b8' : '#fde68a';
+    g.fillText(String(r.i + 1), X + 16, y + 27);
+    g.font = '700 21px "Space Grotesk", sans-serif';
+    g.fillStyle = '#f1f5f9';
+    g.fillText(r.name, X + 56, y + 27, 330);
+    g.textAlign = 'right';
+    g.font = '700 21px "JetBrains Mono", monospace';
+    g.fillText(r.score.toLocaleString(), X + 584, y + 27);
+    g.textAlign = 'left';
+  });
+  g.font = '700 22px "JetBrains Mono", monospace';
+  g.fillStyle = '#e2e8f0';
+  g.fillText(save.pilot.name || 'PILOT', X, 584);
+  g.textAlign = 'right';
+  g.font = '700 20px "Space Grotesk", sans-serif';
+  g.fillStyle = '#fde68a';
+  g.fillText(t('sg.card'), W - 48, 584);
+  g.textAlign = 'left';
+  frame(g, MODE_COL.daily);
   return cv;
 }
 

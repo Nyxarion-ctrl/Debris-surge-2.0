@@ -46,6 +46,9 @@ export function dailySignal(now = Date.now()) {
   };
 }
 
+// La señal número n (la de un enlace)
+export const signalOf = (n) => dailySignal((EPOCH + n - 1) * DAY);
+
 // Configuración del modo para la señal de hoy (la base es Normal: 3 vidas, jefes cada 10)
 export function dailyCfg(sig) {
   const a = sig.anomaly.cfg;

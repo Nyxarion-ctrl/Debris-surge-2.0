@@ -60,6 +60,7 @@ import { initAbsorb } from './game/absorb.js';
 import { initTangle, clearTangle } from './game/tangle.js';
 import { setJuiceOpts } from './game/juice.js';
 import { dailySignal, dailyCfg } from './game/daily.js';
+import { TIERS, goalsOf, tierOf } from './config/signalRanks.js';
 import { BENCH, BENCH_COPIES, initBench, benchFrame, benchText } from './core/bench.js';
 
 initBench(); // ?bench=1: cuenta las órdenes de dibujo por fotograma (ver core/bench.js)
@@ -292,6 +293,7 @@ function startRun(mode) {
   else ownShip();
   resetRun(mode, sig ? dailyCfg(sig) : undefined);
   G.signal = sig;
+  G.goals = sig ? goalsOf(sig) : null; // metas del día: Bronce, Plata, Oro y Leyenda
   G.trial = trial?.id ?? null;
   G.kessler = false;
   G.revived = false; // rescate con anuncio: una oferta por partida (game/revive.js)
@@ -451,10 +453,17 @@ function bankRun(r) {
   let best = save.best[r.mode];
   if (r.mode === 'daily' && r.key) {
     const d = save.daily;
-    if (d.key !== r.key) Object.assign(d, { key: r.key, best: 0, tries: 0 });
+    if (d.key !== r.key) Object.assign(d, { key: r.key, best: 0, tries: 0, wave: 0, tier: -1 });
     d.tries++;
     record = r.score > d.best;
-    if (record) d.best = r.score;
+    if (record) Object.assign(d, { best: r.score, wave: r.wave });
+    // medalla: una por señal, la mejor de ese día
+    const tier = tierOf(d.best, goalsOf(dailySignal(Date.parse(r.key))));
+    if (tier > d.tier) {
+      if (d.tier >= 0) save.medals[TIERS[d.tier].id] = Math.max(0, save.medals[TIERS[d.tier].id] - 1);
+      save.medals[TIERS[tier].id]++;
+      d.tier = tier;
+    }
     best = d.best;
   }
   noteRun(save, r.mode, r.score, r.wave, r.combo, r.hitless, mark); // marcas para desbloquear unidades
@@ -515,7 +524,7 @@ function finalize() {
     kessler: !!G.kessler && G.lives <= 0 && !G.modeCfg.time, // la última vida se perdió por colapso
     trial: G.trial ? G.skin.name : null, // prueba con anuncio: el informe lo recuerda
     // para compartir la partida (tarjeta y enlace de reto)
-    mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,
+    signal: G.signal, mode: G.mode, bosses: G.wave.bosses ?? 0, time: G.t, skin: G.skin.id,
     hits: { ...G.hits }, // vidas perdidas por causa (informe: «por qué perdiste»)
   };
 }
