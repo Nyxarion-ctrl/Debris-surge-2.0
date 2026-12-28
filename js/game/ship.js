@@ -12,7 +12,7 @@ import { TAU } from './physics.js';
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { reconLive, reconSails } from './art/recon.js';
-import { drive, breachArt, mend } from './art/tech.js';
+import { drive, breachArt, mend, navLamp, navSpark, navBlink, wingPoint } from './art/tech.js';
 import { chronoLive } from './art/chrono.js';
 import { voltRings } from './art/volt.js';
 import { titanRail, titanMount, titanLive } from './art/titan.js';
@@ -44,6 +44,8 @@ function staticSprite(skin, ppu, full = false) {
   if (full) M.under?.(g, skin.colors, null);
   M.draw(g, skin.colors, skin, full); // full: también las piezas que se mueven en vivo
   tintCanvas(spr, skin.colors.tint); // acabado del casco (config/skins.js · FINISHES)
+  // lámparas de posición, después del tinte: el rojo y el verde no cambian con el acabado
+  for (const [x, y, k, , , , r] of M.lights) if (r) navLamp(g, x, y, r, colOf(skin.colors, k));
   if (cache.size > 60) cache.clear();
   cache.set(key, spr);
   return spr;
@@ -717,8 +719,8 @@ function droneLights(c, ppu, thrust, step, nav) {
   g.fill();
   if (nav) {
     const [x, y] = droneTip(thrust);
-    g.drawImage(glowDot('#f43f5e'), -x - 0.18, y - 0.18, 0.36, 0.36);
-    g.drawImage(glowDot('#34d399'), x - 0.18, y - 0.18, 0.36, 0.36);
+    g.drawImage(navSpark('#f43f5e'), -x - 0.23, y - 0.23, 0.46, 0.46);
+    g.drawImage(navSpark('#34d399'), x - 0.23, y - 0.23, 0.46, 0.46);
   }
   if (lightCache.size > 64) lightCache.clear();
   lightCache.set(key, spr);
@@ -837,14 +839,19 @@ function rcs(g, M, c, side, t) {
 
 const colOf = (c, k) => (k === 'a' ? c.a : k === 'b' ? c.b : k);
 
-function lights(g, M, c, t, flicker) {
+function lights(g, M, c, t, flicker, boost) {
   g.globalCompositeOperation = 'lighter';
-  for (const [x, y, k, hz, ph, size] of M.lights) {
-    let v = Math.max(0, 1 - Math.abs(((t * hz + ph) % 1) - 0.5) * 5);
-    if (flicker && Math.sin(t * 29 + x * 7) > 0.4) v *= 0.15; // luces que fallan
+  for (const [x0, y0, k, hz, ph, size, lamp] of M.lights) {
+    const p = (t * hz + ph) % 1;
+    let v = lamp ? navBlink(p) : Math.max(0, 1 - Math.abs(p - 0.5) * 5);
+    // va en un ala: la sigue cuando gira, se pliega o aletea
+    const at = M.split && Math.abs(x0) > M.split ? wingPoint(SAILS, M.split, x0, y0) : M.lightAt?.(x0, y0, t, boost);
+    const x = at ? at[0] : x0;
+    const y = at ? at[1] : y0;
+    if (flicker && Math.sin(t * 29 + x0 * 7) > 0.4) v *= 0.15; // luces que fallan
     if (v <= (MICRO ? 0.06 : 0.02)) continue;
     g.globalAlpha = v;
-    g.drawImage(glowDot(colOf(c, k)), x - size / 2, y - size / 2, size, size);
+    g.drawImage(lamp ? navSpark(colOf(c, k)) : glowDot(colOf(c, k)), x - size / 2, y - size / 2, size, size);
   }
   // Núcleo (lente, reactor, estrella…)
   const [cx, cy, cr] = M.core;
@@ -1578,7 +1585,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
     }
   }
   g.restore();
-  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy, repair: o.repair, dmg });
+  LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy, repair: o.repair, dmg, sails: SAILS });
   // Reparación tras vencer a un jefe (repair.js): cada nave a su manera
   if (o.repair && M.dmg[o.repair.i]) {
     g.save();
@@ -1591,7 +1598,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   if (spin) g.rotate(t * 0.25);
   if (!M.noGlint && G.gfx.halo >= 1) glint(g, M, skin, t + skin.id.length, spr);
   g.restore();
-  lights(g, M, c, t, dmg >= 2);
+  lights(g, M, c, t, dmg >= 2, boost);
   g.restore();
 }
 

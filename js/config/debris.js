@@ -48,7 +48,7 @@ export const COLLECTIBLE_WEIGHT = 83;
 
 export const DESIGNS = [
   // ─── NORMAL · chatarra estructural común (titanio, carbono, cerámica) ─────
-  { id: 'n_cable', cat: 'normal', r: 0.009, vs: 1.75, pts: 8, w: 1.3, anim: { spin: [0.8, 1.6], lights: [[0.12, 0.92, '#a5f3fc', 0.4, 0, 0.22]] } },
+  { id: 'n_cable', cat: 'normal', r: 0.009, vs: 1.75, pts: 8, w: 1.3, anim: { spin: [0.8, 1.6], lights: [[-0.42, 0.83, '#a5f3fc', 0.4, 0, 0.22]] } },
   { id: 'n_bracket', cat: 'normal', r: 0.0095, vs: 1.61, pts: 9, w: 1.25, anim: { spin: [1, 2], sweep: ['#ffffff', 0.4] } },
   { id: 'n_shard', cat: 'normal', r: 0.011, vs: 1.62, pts: 10, w: 1.2, anim: { spin: [0.8, 1.8], sweep: ['#ffffff', 0.35] } },
   { id: 'n_tile', cat: 'normal', r: 0.0115, vs: 1.14, pts: 10, w: 1.1, anim: { spin: [0.5, 1.1] } },
@@ -65,7 +65,7 @@ export const DESIGNS = [
   { id: 's_board', cat: 'satellite', r: 0.011, vs: 1.19, pts: 14, w: 1.2, anim: { spin: [0.6, 1.3], lights: [[-0.45, -0.25, '#fbbf24', 1.3, 0, 0.22]] } },
   { id: 's_battery', cat: 'satellite', r: 0.0115, vs: 1.15, pts: 15, w: 1.15, anim: { spin: [0.5, 1.1], lights: [[-0.62, 0.48, '#fbbf24', 0.9, 0, 0.25]], flick: [0.8, 0.25, '#fb923c', 0.3] } },
   { id: 's_wheel', cat: 'satellite', r: 0.012, vs: 1.11, pts: 16, w: 1.05, anim: { spin: [2.2, 3.4], pulse: ['#fb923c', 1.3, 0.25, 0.55] } },
-  { id: 's_boom', cat: 'satellite', r: 0.013, vs: 1.59, pts: 16, w: 1, anim: { spin: [0.4, 0.9], lights: [[0.67, -0.46, '#f43f5e', 1, 0, 0.3]] } },
+  { id: 's_boom', cat: 'satellite', r: 0.013, vs: 1.59, pts: 16, w: 1, anim: { spin: [0.4, 0.9], lights: [[0.216, -0.783, '#f43f5e', 1, 0, 0.3]] } },
   { id: 's_ion', cat: 'satellite', r: 0.014, vs: 1.07, pts: 17, w: 0.95, anim: { spin: [0.3, 0.7], pulse: ['#7dd3fc', 0.5, 0.3, 0.7] } },
   { id: 's_cubesat', cat: 'satellite', r: 0.0145, pts: 18, w: 0.9, anim: { spin: [0.3, 0.8], lights: [[0.25, -0.75, '#4ade80', 1.2, 0, 0.25]] } },
   { id: 's_panel', cat: 'satellite', r: 0.016, pts: 19, w: 0.8, anim: { spin: [0.2, 0.6], sweep: ['#c7d2fe', 0.4], flick: [-1.05, 0.25, '#fbbf24', 0.25] } },

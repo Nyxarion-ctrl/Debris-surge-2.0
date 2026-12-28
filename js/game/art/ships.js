@@ -402,6 +402,19 @@ function wing(g, c, s, i, flap = 0, shine = -1, live = false, torn = 0) {
 // herida (plumas arrancadas, punta chamuscada, tiembla). t = null → pose estática.
 const DRAW_ORDER = [2, 0, 1]; // las de arriba y abajo quedan detrás del par grande
 const TORN = [[-1, 2], [1, 1], [-1, 0]]; // [lado, ala] que se hiere en cada vida perdida
+// luces de Seraph: van en la punta de su ala y aletean con ella (x0: lado · y0 < -1,5: par superior)
+const SL = [0, 0];
+function seraphLight(x0, y0, t, boost) {
+  if (!x0) return null;
+  const s = Math.sign(x0);
+  const i = y0 < -1.5 ? 0 : 1;
+  const [ax, ay, a0, L] = WINGS[i];
+  const a = a0 + Math.sin(t * (1.5 + boost * 2) - i * 0.7) * [0.08, 0.13][i] * (1 + boost);
+  const [x, y] = edgeAt(L, 0.92);
+  SL[0] = s * (ax + x * Math.cos(a) - y * Math.sin(a));
+  SL[1] = ay + x * Math.sin(a) + y * Math.cos(a);
+  return SL;
+}
 export function seraphWings(g, c, t = null, boost = 0, dmg = 0) {
   for (const i of DRAW_ORDER) {
     for (const s of [-1, 1]) {
@@ -520,7 +533,8 @@ export const MODELS = {
     // split: las dos velas se pegan aparte (flotan y se pliegan) · drive: motor de campo, sin llama
     ext: [3.26, 1.9], dmgStyle: 'recon', scale: 1, glowA: 1, draw: reconDraw, split: SPLIT, splitY: 0.62, hurt: [0, 2], drive: true,
     engines: [[0, 1.0, 1, 1]], // x, y, ancho, largo
-    lights: [[-2.98, 0.27, '#f43f5e', 1.25, 0, 0.55], [2.98, 0.27, '#34d399', 1.25, 0.5, 0.55]],
+    // luces: x, y, color, ritmo, fase, tamaño y, si lleva lámpara dibujada, su radio (las de las alas las siguen)
+    lights: [[-2.88, 0.26, '#f43f5e', 0.8, 0, 0.5, 0.042], [2.88, 0.26, '#34d399', 0.8, 0.5, 0.5, 0.042]],
     core: [0, 0, 0.5],
     dmg: [[-1.5, 0.06], [0.52, 0.44], [2.05, 0.16]],
   },
@@ -528,7 +542,7 @@ export const MODELS = {
     ext: [2.1, 2.25], dmgStyle: 'phantom', dmgScale: 1.4, draw: phantomDraw, scale: 1.08, glowA: 0.9,
     split: 0.565, splitY: 1.15, hurt: [1, 0], wraith: true, drive: 'flame', // guadañas sueltas y estela fantasma
     engines: [[-0.25, 0.98, 0.62, 0.8], [0.25, 0.98, 0.62, 0.8]],
-    lights: [[-2.02, 1.0, '#ffffff', 1.6, 0, 0.5], [2.02, 1.0, '#ffffff', 1.6, 0.5, 0.5]],
+    lights: [[-1.8, 0.74, '#ffffff', 0.9, 0, 0.4, 0.03], [1.8, 0.74, '#ffffff', 0.9, 0.5, 0.4, 0.03]],
     core: [0, 0.35, 0.4],
     dmg: [[1.2, 0.26], [-0.98, 0.2], [0.24, 0.3]],
   },
@@ -537,7 +551,7 @@ export const MODELS = {
     ext: [1.88, 1.98], dmgStyle: 'volt', dmgScale: 1.4, draw: voltDraw, scale: 1.25, glowA: 1,
     split: 0.8, splitY: 1.2, hurt: [9, 0], drive: true,
     engines: [[-0.22, 1.1, 0.6, 0.85], [0.22, 1.1, 0.6, 0.85]],
-    lights: [[-1.8, 0.82, 'a', 2.2, 0, 0.5], [1.8, 0.82, 'a', 2.2, 0.5, 0.5]],
+    lights: [[-1.8, 0.98, 'a', 2.2, 0, 0.42], [1.8, 0.98, 'a', 2.2, 0.5, 0.42]], // en los pararrayos
     core: [0, 0.14, 0.45],
     dmg: [[1.12, 0.12], [-0.56, -0.36], [0.3, 0.62]],
   },
@@ -551,7 +565,7 @@ export const MODELS = {
   titan: {
     ext: [1.75, 1.98], dmgStyle: 'titan', dmgScale: 1.4, draw: (g, c) => titanDraw(g, c, TITAN_GUNS), scale: 1.15, glowA: 1, drive: 'flame',
     engines: [[-0.55, 1.26, 1, 0.95], [0.55, 1.26, 1, 0.95]],
-    lights: [[-1.6, 0.42, '#f43f5e', 1, 0, 0.5], [1.6, 0.42, '#34d399', 1, 0.5, 0.5], [0, -1.86, 'a', 0.7, 0, 0.4]],
+    lights: [[-1.545, 0.32, '#f43f5e', 0.7, 0, 0.5, 0.042], [1.545, 0.32, '#34d399', 0.7, 0.5, 0.5, 0.042], [0, -1.86, 'a', 0.7, 0, 0.4]],
     core: [0, 0.86, 0.42],
     dmg: [[1.45, 0.3], [-1.4, 0.42], [0.36, -0.42]],
   },
@@ -565,7 +579,7 @@ export const MODELS = {
   warden: {
     ext: [1.8, 1.96], dmgStyle: 'warden', dmgScale: 1.4, draw: wardenDraw, scale: 1.12, glowA: 1.1, drive: 'flame',
     engines: [[-WARDEN_PX, 1.08, 0.6, 0.7], [WARDEN_PX, 1.08, 0.6, 0.7], [0, 1.3, 0.8, 0.8]],
-    lights: [[-1.3, -1.32, '#f43f5e', 1.2, 0, 0.45], [1.3, -1.32, '#34d399', 1.2, 0.5, 0.45]],
+    lights: [[-1.33, -1.19, '#f43f5e', 0.8, 0, 0.48, 0.036], [1.33, -1.19, '#34d399', 0.8, 0.5, 0.48, 0.036]],
     core: [0, -0.2, 0.7],
     dmg: [[1.32, 0.3], [-1.32, -0.34], [0.42, -0.62]],
   },
@@ -573,7 +587,7 @@ export const MODELS = {
     // under: los escudos del bastión giran a saltos por debajo del casco (art/chrono.js)
     ext: [1.6, 2.1], extFull: [2.02, 2.1], dmgStyle: 'chrono', draw: chronoDraw, under: chronoUnder, scale: 1.05, glowA: 1.1,
     engines: [], // fortaleza: se reposiciona sin tobera visible
-    lights: [[0, -1.97, 'b', 1, 0, 0.45], [1.44, 0, 'b', 1, 0.25, 0.4], [-1.44, 0, 'b', 1, 0.75, 0.4]],
+    lights: [[0, -1.76, 'b', 0.8, 0, 0.4, 0.032], [1.44, 0, 'b', 1, 0.25, 0.4], [-1.44, 0, 'b', 1, 0.75, 0.4]],
     core: [0, 0, 0.8],
     dmg: [[1.0, -0.76], [-0.94, 0.82], [0.14, 1.12]], // cuna derecha · cuna izquierda · popa
   },
@@ -581,13 +595,13 @@ export const MODELS = {
     noGlint: true,
     ext: [2.6, 1.7], dmgStyle: 'quantum', draw: quantumDraw, scale: 1.05, glowA: 1.1,
     engines: [], // entidad: se desplaza por el vacío
-    lights: [[-2.2, 0.4, 'b', 1.1, 0, 0.5], [2.2, -0.4, 'b', 1.1, 0.5, 0.5]], // cristales de los extremos
+    lights: [[-2.17, 0.39, 'b', 1.1, 0, 0.42], [2.17, -0.39, 'b', 1.1, 0.5, 0.42]], // cristales de los extremos
     core: [0, 0, 1.1],
     dmg: [[1.87, -0.34], [-1.29, 0.73], [0.45, 0.64]], // extremo derecho · mitad frontal del aro
   },
   seraph: {
     // ext: solo el cuerpo (las alas van en vivo por debajo) · extFull: con las seis alas
-    ext: [0.95, 1.5], extFull: [3.7, 2.9], dmgStyle: 'seraph', draw: seraph, under: seraphWings, scale: 1.05, glowA: 0.6,
+    ext: [0.95, 1.5], extFull: [3.7, 2.9], dmgStyle: 'seraph', draw: seraph, under: seraphWings, lightAt: seraphLight, scale: 1.05, glowA: 0.6,
     engines: [], // entidad astral: vuela sin propulsión
     lights: [[-2.9, -0.95, 'a', 0.7, 0, 0.6], [2.9, -0.95, 'a', 0.7, 0.5, 0.6], [-1.15, -2.05, 'b', 1.1, 0.25, 0.5], [1.15, -2.05, 'b', 1.1, 0.75, 0.5], [0, -1.5, '#ffffff', 1.4, 0, 0.5]],
     core: [0, -0.13, 0.75],

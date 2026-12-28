@@ -713,7 +713,7 @@ export const HULK_ANIM = [
   { lights: [[-0.55, -0.38, '#fbbf24', 0.25, 0, 0.18], [0.85, -0.55, '#f43f5e', 0.9, 0.3, 0.08]] },
   { sweep: ['#ddd6fe', 0.25] }, // tobera fría: solo un reflejo metálico que la recorre
   { lights: [[0.7, -0.45, '#facc15', 0.6, 0, 0.09], [-0.7, 0.45, '#facc15', 0.6, 0.5, 0.09]] },
-  { sweep: ['#a5f3fc', 0.35], lights: [[0.7, -1.0, '#f43f5e', 1.1, 0, 0.12]] },
+  { sweep: ['#a5f3fc', 0.35], lights: [[0.66, -0.9, '#f43f5e', 1.1, 0, 0.12]] },
   { lights: [[-0.55, -0.02, '#fde68a', 0.3, 0, 0.12], [0.05, -0.12, '#fde68a', 0.35, 0.4, 0.12], [0.5, -0.02, '#fde68a', 0.28, 0.7, 0.1]] },
   { sweep: ['#bfdbfe', 0.3], lights: [[0.9, 0, '#a78bfa', 0.8, 0, 0.1]] },
   { sweep: ['#ddd6fe', 0.22], lights: [[-0.02, -0.6, '#a5b4fc', 0.35, 0, 0.07]] }, // antena: reflejo y piloto débil

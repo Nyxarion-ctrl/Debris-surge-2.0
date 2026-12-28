@@ -9,7 +9,7 @@
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
-import { lin, rad, poly, both, light, edge, plate, put, seam, within, inset, wire, hexes } from './tech.js';
+import { navLamp, lin, rad, poly, both, light, edge, plate, put, seam, within, inset, wire, hexes } from './tech.js';
 
 export const WARDEN_PX = 1.32; // centro de los panales
 export const WARDEN_BAYS = [];
@@ -272,7 +272,7 @@ export function wardenLive(g, c, t, o) {
 // sueltas y cola por segmentos. No lleva cabina: es un dron. (unidades del dron; ship.js lo hornea)
 // open: 0 alas plegadas (dormido en su celda) … 1 desplegadas (en vuelo)
 const WROOT = [0.25, 0.02];
-const WTIP = [0.9, 0.5];
+const WTIP = [0.845, 0.44];
 const fold = (open) => (1 - open) * 0.42;
 export function droneTip(open) { // punta del ala derecha: ahí va la luz de navegación
   const a = fold(open);
@@ -295,8 +295,9 @@ export function droneArt(g, c, open = 1) {
     light(g, c.a, 0.04, (q) => {
       q.moveTo(0.35, 0.335);
       q.lineTo(0.56, 0.38);
-      q.lineTo(0.84, 0.58);
+      q.lineTo(0.78, 0.535);
     });
+    navLamp(g, WTIP[0], WTIP[1], 0.05, s < 0 ? '#f43f5e' : '#34d399');
     g.restore();
     // timón de cola
     plate(g, [0.13, 0.44, 0.3, 0.64, 0.27, 0.88, 0.12, 0.68], [0.13, 0.44, 0.2, 0.62, 0.19, 0.76, 0.12, 0.68], LIT, D2, s, 0.44, 0.88);

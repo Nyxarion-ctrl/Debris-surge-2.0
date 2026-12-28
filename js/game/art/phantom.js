@@ -8,8 +8,9 @@
 // Posición que usa el juego: PHANTOM_MUZZLE (boca del cañón).
 import { rgba } from '../color.js';
 import { glowDot } from '../sprites.js';
-import { lin, rad, poly, both, light, edge, plate, seam, within, inset, wire, hexes, glass, put } from './tech.js';
+import { wingPoint, lin, rad, poly, both, light, edge, plate, seam, within, inset, wire, hexes, glass, put } from './tech.js';
 
+const SPLIT = 0.565; // raíz de las guadañas (la misma de MODELS.phantom.split)
 export const PHANTOM_MUZZLE = [0, -2.188];
 const LIT = ['#64748b', '#2b374b', '#0e1624'];
 const DIM = ['#2a3548', '#111a2a', '#04070e'];
@@ -195,19 +196,21 @@ export function phantomLive(g, c, t, o) {
   const q = (t * 0.32) % 1;
   const m = g.getTransform();
   g.globalAlpha = 0.75 * Math.sin(q * Math.PI);
-  g.translate(0.86 + q * 0.54, 0.08 + q * 0.33);
-  put(g, 'pcamo', c, Math.hypot(m.a, m.b), CAMO, camo);
-  g.setTransform(m);
-  g.translate(-0.86 - q * 0.54, 0.08 + q * 0.33);
-  put(g, 'pcamo', c, Math.hypot(m.a, m.b), CAMO, camo);
-  g.setTransform(m);
+  for (let i = -1; i < 2; i += 2) {
+    const [px, py] = wingPoint(o.sails, SPLIT, i * (0.86 + q * 0.54), 0.08 + q * 0.33);
+    g.translate(px, py);
+    put(g, 'pcamo', c, Math.hypot(m.a, m.b), CAMO, camo);
+    g.setTransform(m);
+  }
   // un latido recorre los filos: de la punta de cada guadaña hacia la raíz
   const f = (t * 0.45) % 1;
   const x = 1.98 - f * 1.28;
   const y = f < 0.4 ? 0.97 - f * 0.76 : 0.665 - (f - 0.4) * 0.05;
   g.globalAlpha = Math.sin(f * Math.PI);
-  g.drawImage(glowDot(c.b), x - 0.16, y - 0.1, 0.32, 0.2);
-  g.drawImage(glowDot(c.b), -x - 0.16, y - 0.1, 0.32, 0.2);
+  for (let i = -1; i < 2; i += 2) {
+    const [px, py] = wingPoint(o.sails, SPLIT, x * i, y);
+    g.drawImage(glowDot(c.b), px - 0.16, py - 0.1, 0.32, 0.2);
+  }
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 }

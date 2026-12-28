@@ -19,7 +19,7 @@
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
-import { lin, rad, poly, both, light, canopy, put, turn, seam, within, inset, wire, hexes, plate } from './tech.js';
+import { wingPoint, lin, rad, poly, both, light, canopy, put, turn, seam, within, inset, wire, hexes, plate } from './tech.js';
 
 const GLASS = [[0, '#1b2a4d'], [0.45, '#0a1226'], [1, '#04070f']];
 
@@ -392,8 +392,10 @@ export function reconLive(g, c, t, o, pk, tk, take, micro) {
     const x = 0.98 + f * 1.92;
     g.globalAlpha = 0.85 * Math.sin(f * Math.PI);
     const y = 0.02 + (x - 1.1) * 0.15 - 0.11;
-    g.drawImage(glowDot(c.a), x - 0.16, y, 0.32, 0.22);
-    g.drawImage(glowDot(c.a), -x - 0.16, y, 0.32, 0.22);
+    for (let i = -1; i < 2; i += 2) {
+      const [px, py] = wingPoint(o.sails, SPLIT, x * i, y + 0.11);
+      g.drawImage(glowDot(c.a), px - 0.16, py - 0.11, 0.32, 0.22);
+    }
   }
 
   turn(g, m, t * 2.6, 'rsweep', c, ppu, SWEEP, sweep, -0.355, -0.57);

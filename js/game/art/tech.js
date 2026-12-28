@@ -152,6 +152,47 @@ export function glass(g, col, path, y0, y1, k = 0.4) {
   g.fill();
 }
 
+// ─── LUCES DE POSICIÓN ───
+// Lámpara dibujada en el casco (apagada): bisel oscuro, aro claro y lente del color de la luz. Va
+// horneada, así se ve de dónde sale el destello aunque esté apagado
+export function navLamp(g, x, y, r, col) {
+  const dot = (q, fill) => {
+    g.beginPath();
+    g.arc(x, y, q, 0, TAU);
+    g.fillStyle = fill;
+    g.fill();
+  };
+  dot(r * 1.75, 'rgba(2,6,23,.92)');
+  dot(r * 1.4, '#cbd5e1');
+  dot(r * 1.1, '#0b1220');
+  dot(r, rad(g, x - r * 0.3, y - r * 0.3, r * 1.4, [[0, mix(col, '#ffffff', 0.5)], [0.5, mix(col, '#0b1220', 0.25)], [1, mix(col, '#0b1220', 0.6)]]));
+}
+// Destello: centro blanco nítido, color puro alrededor y halo corto (una imagen por color)
+const SPARKS = baked(new Map());
+export function navSpark(col) {
+  let cv = SPARKS.get(col);
+  if (cv) return cv;
+  cv = Object.assign(document.createElement('canvas'), { width: 96, height: 96 });
+  const g = cv.getContext('2d');
+  g.fillStyle = rad(g, 48, 48, 48, [[0, '#ffffff'], [0.05, '#ffffff'], [0.13, mix(col, '#ffffff', 0.35)], [0.24, rgba(col, 1)], [0.42, rgba(col, 0.5)], [1, rgba(col, 0)]]);
+  g.fillRect(0, 0, 96, 96);
+  SPARKS.set(col, cv);
+  return cv;
+}
+// punto (x, y) de un ala suelta, con el giro que lleva este fotograma (ship.js · SAILS)
+const WP = [0, 0];
+export function wingPoint(sails, split, x, y) {
+  const i = x > 0 ? 2 : 0;
+  const px = x > 0 ? split : -split;
+  const co = Math.cos(sails[i]);
+  const si = Math.sin(sails[i]);
+  WP[0] = px + co * (x - px) - si * y;
+  WP[1] = si * (x - px) + co * y + sails[i + 1];
+  return WP;
+}
+// doble destello, como en los aviones: dos golpes seguidos y una pausa. p: fase 0..1
+export const navBlink = (p) => Math.max(0, 1 - Math.abs(p - 0.1) * 11, 1 - Math.abs(p - 0.32) * 11);
+
 // Cabina del RECON: cristal oscuro de un solo color, tallado en cuatro planos, vista desde arriba.
 // (x, y): centro de las aristas · w: medio ancho · up/down: largo hacia proa y popa
 export function canopy(g, col, x, y, w, up, down, seat = ['#f8fafc', '#9fb0c6', '#46566f']) {
