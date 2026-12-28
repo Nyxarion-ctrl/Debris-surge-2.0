@@ -162,17 +162,41 @@ function band(ctx, i, off, w0, w1, col, j = i - 1, offj = off) {
   ctx.fill();
 }
 // Cinta completa: width(i) → semiancho, color(i) → color del tramo que termina en i.
-// Celular: tramos de 2 puntos (mitad de rellenos). Los puntos están tan juntos que la cinta
-// se ve igual: mismo ancho, mismo color y la misma curva
-const RSTEP = TOUCH ? 2 : 1;
-function ribbon(ctx, off, width, color, from = 1, to = M) {
-  const a = Math.max(1, from);
-  for (let i = a; i < to; i += RSTEP) {
-    const k = Math.min(i + RSTEP - 1, to - 1);
-    // en celular cada extremo lleva su propio desplazamiento: los haces que se abren
-    // (Aurora) no hacen escalones aunque los tramos sean más largos
-    band(ctx, k, off(k), width(i - 1), width(k), color(k), i - 1, TOUCH ? off(i - 1) : off(k));
+// Celular (2.ª vuelta): un polígono por TANDA de 4 puntos que pasa por los cuatro: la curva y el
+// ancho son exactos punto por punto; solo el brillo va por tandas. `off2`: la cinta gemela (el otro
+// motor), del mismo color, va en el mismo relleno.
+const RSTEP = 4;
+function side(ctx, off, width, a, k, first) {
+  for (let i = a - 1; i <= k; i++) {
+    const o = off(i);
+    const w = width(i);
+    const x = PX[i] + LX[i] * o + NX[i] * w;
+    const y = PY[i] + LY[i] * o + NY[i] * w;
+    if (first && i === a - 1) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   }
+  for (let i = k; i >= a - 1; i--) {
+    const o = off(i);
+    const w = width(i);
+    ctx.lineTo(PX[i] + LX[i] * o - NX[i] * w, PY[i] + LY[i] * o - NY[i] * w);
+  }
+  ctx.closePath();
+}
+function ribbon(ctx, off, width, color, from = 1, to = M, off2 = null) {
+  if (TOUCH) {
+    for (let i = Math.max(1, from); i < to; i += RSTEP) {
+      const k = Math.min(i + RSTEP - 1, Math.ceil(to) - 1);
+      ctx.fillStyle = color((i + k) >> 1);
+      ctx.beginPath();
+      side(ctx, off, width, i, k, true);
+      if (off2) side(ctx, off2, width, i, k, true);
+      ctx.fill();
+    }
+    return;
+  }
+  if (off2) ribbon(ctx, off2, width, color, from, to);
+  const a = Math.max(1, from);
+  for (let i = a; i < to; i++) band(ctx, i, off(i), width(i - 1), width(i), color(i));
 }
 function dot(ctx, col, x, y, r, a) {
   if (a <= 0.01) return;
@@ -195,10 +219,8 @@ const STYLES = {
   },
   // Phantom: dos estelas de condensación finas y nítidas, una por tobera
   contrail(ctx, c, w) {
-    for (const s of [-1, 1]) {
-      const o = (SPREAD || w * 0.9) * s;
-      ribbon(ctx, () => o, (i) => w * 0.2 * (0.4 + T[i] * 0.6), (i) => rgba(i < 3 ? '#ffffff' : c.b, T[i] * (0.2 + F[i] * 0.7)));
-    }
+    const o = SPREAD || w * 0.9;
+    ribbon(ctx, () => -o, (i) => w * 0.2 * (0.4 + T[i] * 0.6), (i) => rgba(i < 3 ? '#ffffff' : c.b, T[i] * (0.2 + F[i] * 0.7)), 1, M, () => o);
   },
   // Arc Tempest: descarga eléctrica que zigzaguea y chisporrotea
   arc(ctx, c, w, rt) {
@@ -211,8 +233,8 @@ const STYLES = {
   // ellos a ratos, con chispas que se apagan al final
   storm(ctx, c, w, rt) {
     const o = SPREAD || w * 0.8;
+    ribbon(ctx, () => -o, (i) => w * (0.32 * T[i] + 0.05), (i) => rgba(i < 3 ? '#ffffff' : c.a, T[i] * (0.3 + F[i] * 0.6)), 1, M, () => o);
     for (const s of [-1, 1]) {
-      ribbon(ctx, () => o * s, (i) => w * (0.32 * T[i] + 0.05), (i) => rgba(i < 3 ? '#ffffff' : c.a, T[i] * (0.3 + F[i] * 0.6)));
       if (!TOUCH) ribbon(ctx, () => o * s, (i) => w * 0.08 * T[i], (i) => rgba('#e0f2fe', T[i] * 0.7 * F[i]), 1, M * 0.55);
       else {
         // celular: el hilo caliente del centro es una sola línea (antes otra cinta entera)
@@ -265,9 +287,10 @@ const STYLES = {
   // Golden Titan: dos chorros de escape gruesos (uno por motor) que se vuelven humo
   exhaust(ctx, c, w) {
     const hot = Math.ceil(M * 0.6);
+    const O = SPREAD || w * 1.3;
+    ribbon(ctx, () => -O, (i) => w * (0.7 * T[i] + 0.1), (i) => rgba(i < 4 ? '#fff7ed' : c.flame, T[i] * (0.35 + F[i] * 0.55)), 1, hot, () => O);
     for (const s of [-1, 1]) {
-      const o = (SPREAD || w * 1.3) * s;
-      ribbon(ctx, () => o, (i) => w * (0.7 * T[i] + 0.1), (i) => rgba(i < 4 ? '#fff7ed' : c.flame, T[i] * (0.35 + F[i] * 0.55)), 1, hot);
+      const o = O * s;
       ctx.globalCompositeOperation = 'source-over';
       for (let i = hot; i < M; i += 2) dot(ctx, '#57534e', PX[i] + LX[i] * o, PY[i] + LY[i] * o, w * (2.2 - T[i] * 2), T[i] * 0.8 * F[i] + 0.04);
       ctx.globalCompositeOperation = 'lighter';
@@ -286,9 +309,7 @@ const STYLES = {
   // chorros laterales, como las luces de pista de sus cubiertas
   hive(ctx, c, w, rt) {
     const o = SPREAD || w * 1.1;
-    for (const s of [-1, 1]) {
-      ribbon(ctx, () => o * s, (i) => w * (0.34 * T[i] + 0.05), (i) => rgba(i < 3 ? '#f7fee7' : c.glow, T[i] * (0.22 + F[i] * 0.5)));
-    }
+    ribbon(ctx, () => -o, (i) => w * (0.34 * T[i] + 0.05), (i) => rgba(i < 3 ? '#f7fee7' : c.glow, T[i] * (0.22 + F[i] * 0.5)), 1, M, () => o);
     ribbon(ctx, ZERO, (i) => w * (0.5 * T[i] + 0.06), (i) => rgba(i < 4 ? '#f7fee7' : c.a, T[i] * (0.25 + F[i] * 0.5)));
     ribbon(ctx, ZERO, (i) => w * 0.14 * T[i], (i) => rgba('#ffffff', T[i] * 0.5 * F[i]), 1, M * 0.45);
     // estela de panal: celdas alineadas con la trayectoria, en filas alternas

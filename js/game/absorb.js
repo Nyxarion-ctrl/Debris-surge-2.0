@@ -18,6 +18,8 @@ import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { zigzag } from './ship.js';
 import { MODELS } from './art/ships.js';
 
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 // pt: toma en unidades del modelo (proa = -y) · clear: radio que rodea sin tocar el casco
 // trig: a qué distancia (unidades del modelo) empieza a absorber · T: duración
 const STYLE = {
@@ -345,12 +347,13 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
         ctx.stroke();
         const h = d.hist;
         ctx.strokeStyle = c.a;
-        for (let i = 2; i < h.length; i += 2) {
+        const st2 = TOUCH ? 6 : 2; // celular: tramos de 3 puntos (misma línea, menos trazos)
+        for (let i = 2; i < h.length; i += st2) {
           ctx.globalAlpha = 0.5 * (1 - i / h.length);
           ctx.lineWidth = lw * (2.4 - (i / h.length) * 2);
           ctx.beginPath();
           ctx.moveTo(h[i - 2], h[i - 1]);
-          ctx.lineTo(h[i], h[i + 1]);
+          for (let j = i; j < Math.min(h.length, i + st2); j += 2) ctx.lineTo(h[j], h[j + 1]);
           ctx.stroke();
         }
       } else if (m === 'seraph') {

@@ -8,6 +8,7 @@ export const G = {
   modeCfg: B.modes.normal,
   skin: null,
   quality: 'high',
+  gfx: { neb: 1, dim: 0.25, rays: 0.64, halo: 1, rocks: 1, twk: 1 }, // detalle visible (balance.gfx)
   limits: { ...B.limits.high },
 
   // Vista (px CSS) y mundo (u)

@@ -1917,6 +1917,89 @@ function profileOf(d) {
   return P;
 }
 
+// Imágenes horneadas de los meteoros especiales en celular. box: media caja en radios de la roca
+const SPIKE_SPR = new WeakMap();
+const CRACK_SPR = new WeakMap();
+const FXPX = 40; // px por radio (una roca mide 10–25 px en el celular)
+function bakeFx(box, paint) {
+  const n = Math.ceil(box * 2 * FXPX);
+  const cv = Object.assign(document.createElement('canvas'), { width: n, height: n });
+  const g = cv.getContext('2d');
+  g.setTransform(FXPX, 0, 0, FXPX, n / 2, n / 2);
+  paint(g);
+  return cv;
+}
+function stampFx(ctx, cv, x, y, rot, h) {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  ctx.transform(c, s, -s, c, x, y);
+  ctx.drawImage(cv, -h, -h, h * 2, h * 2);
+  // deshacer el giro: la inversa exacta (sin guardar ni restaurar todo el estado)
+  ctx.transform(c, -s, s, c, -(c * x + s * y), s * x - c * y);
+}
+function paintSpikes(ctx, d, x, y, r, rot, wake) {
+  const P = profileOf(d);
+  const R = r * DV;
+  const [hi, mid, lo] = SPIKE_TONE[d.type.id] ?? SPIKE_TONE.h_iron;
+  ctx.lineJoin = 'round';
+  // las cinco púas por CAPAS (cráteres, caras claras, caras medias, contorno y arista): no
+  // se tocan entre sí, así que cada capa es un solo trazado. Antes, 25 órdenes por roca; ahora 5
+  let n = 0;
+  for (const [q0, e, lk] of P.spikes) {
+    const q = rot + q0;
+    const c = Math.cos(q);
+    const s = Math.sin(q);
+    const w = r * 0.14;
+    const b0 = e * R * 0.84; // base hundida en la roca
+    const L = e * R + r * (0.5 * lk + wake * 0.14); // punta fuera del borde
+    const bx = x + c * b0;
+    const by = y + s * b0;
+    const p = SPK[n++];
+    p.q = q; p.w = w; p.bx = bx; p.by = by;
+    p.tx = x + c * L; p.ty = y + s * L;
+    p.lx = bx - s * w; p.ly = by + c * w;
+    p.rx = bx + s * w; p.ry = by - c * w;
+    p.lit = s * 0.6 - c * 0.8 > 0;
+  }
+  // cráter de la base (sombra donde entra en la roca)
+  ctx.fillStyle = 'rgba(12,10,8,.55)';
+  ctx.beginPath();
+  for (const p of SPK) {
+    const a0 = p.q + Math.PI / 2;
+    ctx.moveTo(p.bx + Math.cos(a0) * p.w * 1.35, p.by + Math.sin(a0) * p.w * 1.35);
+    ctx.ellipse(p.bx, p.by, p.w * 1.35, p.w * 0.9, a0, 0, TAU);
+  }
+  ctx.fill();
+  for (const face of [hi, mid]) {
+    ctx.fillStyle = face;
+    ctx.beginPath();
+    for (const p of SPK) {
+      const left = p.lit === (face === hi);
+      ctx.moveTo(left ? p.lx : p.rx, left ? p.ly : p.ry);
+      ctx.lineTo(p.tx, p.ty);
+      ctx.lineTo(p.bx, p.by);
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(15,23,42,.85)';
+  ctx.lineWidth = r * 0.045;
+  ctx.beginPath();
+  for (const p of SPK) {
+    ctx.moveTo(p.lx, p.ly);
+    ctx.lineTo(p.tx, p.ty);
+    ctx.lineTo(p.rx, p.ry);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = lo;
+  ctx.lineWidth = r * 0.025;
+  ctx.beginPath();
+  for (const p of SPK) {
+    ctx.moveTo(p.bx, p.by);
+    ctx.lineTo(p.tx, p.ty);
+  }
+  ctx.stroke();
+}
 function drawMeteorFx(ctx, d, rt, lw, a) {
   const r = d.r;
   const sd = d.seed * 10;
@@ -1963,67 +2046,32 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       // contorno oscuro y un cráter donde se hunde. Tono del metal según el meteoro.
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = a;
-      const P = profileOf(d);
-      const R = r * DV;
-      const [hi, mid, lo] = SPIKE_TONE[d.type.id] ?? SPIKE_TONE.h_iron;
-      ctx.lineJoin = 'round';
-      // las cinco púas por CAPAS (cráteres, caras claras, caras medias, contorno y arista): no
-      // se tocan entre sí, así que cada capa es un solo trazado. Antes, 25 órdenes por roca; ahora 5
-      let n = 0;
-      for (const [q0, e, lk] of P.spikes) {
-        const q = rot + q0;
-        const c = Math.cos(q);
-        const s = Math.sin(q);
-        const w = r * 0.14;
-        const b0 = e * R * 0.84; // base hundida en la roca
-        const L = e * R + r * (0.5 * lk + wake * 0.14); // punta fuera del borde
-        const bx = d.x + c * b0;
-        const by = d.y + s * b0;
-        const p = SPK[n++];
-        p.q = q; p.w = w; p.bx = bx; p.by = by;
-        p.tx = d.x + c * L; p.ty = d.y + s * L;
-        p.lx = bx - s * w; p.ly = by + c * w;
-        p.rx = bx + s * w; p.ry = by - c * w;
-        p.lit = s * 0.6 - c * 0.8 > 0;
+      if (G.touch && wake < 0.02) {
+        // celular, en reposo: las púas enteras (cráter, caras, contorno, arista y reflejo) son una
+        // imagen que gira con la roca. Hay 8, una cada 45°, para que la luz siga viniendo de arriba
+        const P = profileOf(d);
+        const b = Math.round((((rot % TAU) + TAU) % TAU) / (TAU / 8)) % 8;
+        const key = d.type.id + b;
+        let L = SPIKE_SPR.get(P);
+        if (!L) SPIKE_SPR.set(P, (L = {}));
+        const box = 2.1;
+        const cv = (L[key] ??= bakeFx(box, (g) => {
+          paintSpikes(g, d, 0, 0, 1, (b * TAU) / 8, 0);
+          g.globalCompositeOperation = 'lighter';
+          g.globalAlpha = 0.3;
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          for (const p of SPK) {
+            g.moveTo(p.tx + 0.065, p.ty);
+            g.arc(p.tx, p.ty, 0.065, 0, TAU);
+          }
+          g.fill();
+        }));
+        stampFx(ctx, cv, d.x, d.y, rot - (b * TAU) / 8, r * box);
+        ctx.globalCompositeOperation = 'lighter';
+        break;
       }
-      // cráter de la base (sombra donde entra en la roca)
-      ctx.fillStyle = 'rgba(12,10,8,.55)';
-      ctx.beginPath();
-      for (const p of SPK) {
-        const a0 = p.q + Math.PI / 2;
-        ctx.moveTo(p.bx + Math.cos(a0) * p.w * 1.35, p.by + Math.sin(a0) * p.w * 1.35);
-        ctx.ellipse(p.bx, p.by, p.w * 1.35, p.w * 0.9, a0, 0, TAU);
-      }
-      ctx.fill();
-      for (const face of [hi, mid]) {
-        ctx.fillStyle = face;
-        ctx.beginPath();
-        for (const p of SPK) {
-          const left = p.lit === (face === hi);
-          ctx.moveTo(left ? p.lx : p.rx, left ? p.ly : p.ry);
-          ctx.lineTo(p.tx, p.ty);
-          ctx.lineTo(p.bx, p.by);
-          ctx.closePath();
-        }
-        ctx.fill();
-      }
-      ctx.strokeStyle = 'rgba(15,23,42,.85)';
-      ctx.lineWidth = r * 0.045;
-      ctx.beginPath();
-      for (const p of SPK) {
-        ctx.moveTo(p.lx, p.ly);
-        ctx.lineTo(p.tx, p.ty);
-        ctx.lineTo(p.rx, p.ry);
-      }
-      ctx.stroke();
-      ctx.strokeStyle = lo;
-      ctx.lineWidth = r * 0.025;
-      ctx.beginPath();
-      for (const p of SPK) {
-        ctx.moveTo(p.bx, p.by);
-        ctx.lineTo(p.tx, p.ty);
-      }
-      ctx.stroke();
+      paintSpikes(ctx, d, d.x, d.y, r, rot, wake);
       ctx.globalCompositeOperation = 'lighter';
       // reflejo del sol en la punta (siempre) y, al activarse, las puntas se ponen al rojo
       // blanco y laten: avisa sin tapar el dibujo de la roca
@@ -2052,6 +2100,39 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       // golpearla se abren y brillan más. Grosor según el tamaño de la roca (igual en PC y
       // en celular).
       const P = profileOf(d);
+      if (G.touch && wake < 0.02) {
+        // celular, en reposo: el surco es una imagen y la lava otra, que late entera
+        let L = CRACK_SPR.get(P);
+        const box = 1.5;
+        if (!L) {
+          CRACK_SPR.set(P, (L = [0, 1].map((hot) => bakeFx(box, (g) => {
+            g.lineJoin = g.lineCap = 'round';
+            if (hot) g.globalCompositeOperation = 'lighter';
+            for (const [col, w, al] of hot ? [['#ea580c', 0.075, 0.95], ['#fde68a', 0.03, 0.8]] : [['rgba(28,14,6,.9)', 0.13, 0.85]]) {
+              g.globalAlpha = al;
+              g.strokeStyle = col;
+              g.lineWidth = w;
+              g.beginPath();
+              for (const pts of P.cracks) {
+                g.moveTo(P.c0[0] * DV, P.c0[1] * DV);
+                for (let k = 0; k < pts.length; k += 2) g.lineTo(Math.cos(pts[k]) * pts[k + 1] * DV, Math.sin(pts[k]) * pts[k + 1] * DV);
+              }
+              g.stroke();
+            }
+            if (hot) {
+              g.globalAlpha = 0.7;
+              g.drawImage(glowDot('#fb923c'), P.c0[0] * DV - 0.4, P.c0[1] * DV - 0.4, 0.8, 0.8);
+            }
+          }))));
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = a;
+        stampFx(ctx, L[0], d.x, d.y, rot, r * box);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a * (0.8 + 0.2 * Math.sin(rt * 2.6 + sd));
+        stampFx(ctx, L[1], d.x, d.y, rot, r * box);
+        break;
+      }
       const R = r * DV;
       const c = Math.cos(rot);
       const s = Math.sin(rot);
@@ -2099,7 +2180,18 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       // vetas cian que titilan
       ctx.strokeStyle = '#67e8f9';
       ctx.lineWidth = lw * 1.1;
-      for (let i = 0; i < 3; i++) {
+      if (G.touch) {
+        // celular: las vetas encendidas en un solo trazo (cada una sigue titilando a su ritmo)
+        ctx.globalAlpha = a * (0.65 + wake * 0.35);
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          if (Math.sin(rt * (5 + i * 2.3) + sd + i) < 0.05 && !wake) continue;
+          const q = rot + i * 2.09;
+          ctx.moveTo(d.x + Math.cos(q) * r * 0.2, d.y + Math.sin(q) * r * 0.2);
+          ctx.quadraticCurveTo(d.x + Math.cos(q + 0.6) * r * 0.6, d.y + Math.sin(q + 0.6) * r * 0.6, d.x + Math.cos(q + 0.2) * r * 0.85, d.y + Math.sin(q + 0.2) * r * 0.85);
+        }
+        ctx.stroke();
+      } else for (let i = 0; i < 3; i++) {
         const fl = Math.sin(rt * (5 + i * 2.3) + sd + i);
         if (fl < -0.2 && !wake) continue;
         ctx.globalAlpha = a * (0.4 + 0.5 * Math.max(0, fl) + wake * 0.4);

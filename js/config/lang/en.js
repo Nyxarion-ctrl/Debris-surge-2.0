@@ -562,6 +562,11 @@ export default {
   "q.ultra": "Ultra",
   'q.high': 'High',
   'q.low': 'Light',
+  "q.now": "Auto · using {q}",
+  "q.auto.d": "Adjusts itself to your device: drops when needed to stay smooth, then goes back up.",
+  "q.ultra.d": "Maximum sharpness, glow on every piece and a richer sky. Needs a powerful device.",
+  "q.high.d": "All effects at full sharpness. Recommended.",
+  "q.low.d": "Less sharpness, a dimmer sky and no background extras. The smoothest.",
 
   'howto.title': 'How to play',
   'howto.absorb': 'Absorb',

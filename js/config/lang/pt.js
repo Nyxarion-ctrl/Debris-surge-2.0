@@ -562,6 +562,11 @@ export default {
   "q.ultra": "Ultra",
   'q.high': 'Alta',
   'q.low': 'Leve',
+  "q.now": "Automática · usando {q}",
+  "q.auto.d": "Ajusta-se ao seu aparelho: baixa se precisar para ficar fluida e volta a subir.",
+  "q.ultra.d": "Nitidez máxima, brilho em cada peça e céu mais intenso. Pede um aparelho potente.",
+  "q.high.d": "Todos os efeitos e nitidez completa. A recomendada.",
+  "q.low.d": "Menos nitidez, céu mais suave e sem enfeites de fundo. A mais fluida.",
 
   'howto.title': 'Como jogar',
   'howto.absorb': 'Absorva',

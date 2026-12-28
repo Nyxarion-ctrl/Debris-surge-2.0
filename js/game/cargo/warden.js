@@ -126,35 +126,56 @@ export function drawHive(ctx, rt, lw, c) {
     const nodes = WARDEN_NODES.map(([x, y]) => shipPoint(x, y));
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    for (const [i, dr] of C.drones.entries()) {
-      const nd = nodes[dr.x * Math.cos(K.G.sat.rot ?? 0) + dr.y * Math.sin(K.G.sat.rot ?? 0) > K.G.sat.x * Math.cos(K.G.sat.rot ?? 0) + K.G.sat.y * Math.sin(K.G.sat.rot ?? 0) ? 1 : 0];
-      const busy = dr.mode === 'lock' || dr.mode === 'dash';
-      ctx.globalAlpha = busy ? 0.4 : 0.16;
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw * (busy ? 1.1 : 0.7);
+    const cr = Math.cos(s.rot ?? 0);
+    const sr = Math.sin(s.rot ?? 0);
+    const mid = s.x * cr + s.y * sr;
+    // los haces en reposo en un trazo y los de los drones que atacan en otro
+    for (let b = 0; b < 2; b++) {
+      let any = false;
       ctx.beginPath();
-      ctx.moveTo(nd.x, nd.y);
-      ctx.lineTo(dr.x, dr.y);
+      for (const dr of C.drones) {
+        if ((dr.mode === 'lock' || dr.mode === 'dash' ? 1 : 0) !== b) continue;
+        const nd = nodes[dr.x * cr + dr.y * sr > mid ? 1 : 0];
+        ctx.moveTo(nd.x, nd.y);
+        ctx.lineTo(dr.x, dr.y);
+        any = true;
+      }
+      if (!any) continue;
+      ctx.globalAlpha = b ? 0.4 : 0.16;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw * (b ? 1.1 : 0.7);
       ctx.stroke();
+    }
+    for (const [i, dr] of C.drones.entries()) {
+      const nd = nodes[dr.x * cr + dr.y * sr > mid ? 1 : 0];
+      const busy = dr.mode === 'lock' || dr.mode === 'dash';
       const f = (rt * (busy ? 2.6 : 1.1) + i * 0.37) % 1;
       glow(ctx, '#fef3c7', nd.x + (dr.x - nd.x) * f, nd.y + (dr.y - nd.y) * f, 0.006, busy ? 0.9 : 0.5);
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
-  for (const dr of C.drones) {
-    const tr = dr.trail;
+  // estelas: el tramo n.º i de TODOS los drones en un trazo (antes un trazo por tramo y dron)
+  if (C.drones.length) {
+    let L = 0;
+    for (const dr of C.drones) L = Math.max(L, dr.trail.length);
     ctx.lineCap = 'round';
     ctx.strokeStyle = c.a;
-    for (let i = 2; i < tr.length; i += 2) {
-      const f = 1 - i / tr.length;
+    for (let i = 2; i < L; i += 2) {
+      const f = 1 - i / L;
+      ctx.beginPath();
+      for (const dr of C.drones) {
+        const tr = dr.trail;
+        if (i >= tr.length) continue;
+        ctx.moveTo(tr[i - 2], tr[i - 1]);
+        ctx.lineTo(tr[i], tr[i + 1]);
+      }
       ctx.globalAlpha = 0.55 * f;
       ctx.lineWidth = lw * (0.5 + f * 2);
-      ctx.beginPath();
-      ctx.moveTo(tr[i - 2], tr[i - 1]);
-      ctx.lineTo(tr[i], tr[i + 1]);
       ctx.stroke();
     }
+  }
+  for (const dr of C.drones) {
     const d = dr.target;
     if (d && alive(d)) {
       // mira: se cierra mientras fija, se queda fija durante la embestida
@@ -163,15 +184,15 @@ export function drawHive(ctx, rt, lw, c) {
       ctx.globalAlpha = 0.8;
       ctx.strokeStyle = c.b;
       ctx.lineWidth = lw * 1.1;
+      ctx.beginPath();
       for (let k = 0; k < 4; k++) {
         const a = (k * TAU) / 4 + Math.PI / 4;
         const cx = d.x + Math.cos(a) * r;
         const cy = d.y + Math.sin(a) * r;
-        ctx.beginPath();
         ctx.moveTo(cx - Math.cos(a) * r * 0.35, cy - Math.sin(a) * r * 0.35);
         ctx.lineTo(cx, cy);
-        ctx.stroke();
       }
+      ctx.stroke();
       if (dr.mode === 'lock') {
         ctx.globalAlpha = 0.35;
         ctx.setLineDash([lw * 2, lw * 3]);

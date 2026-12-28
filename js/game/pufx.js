@@ -103,10 +103,77 @@ const ease = (x) => 1 - (1 - x) ** 3;
 const SHIELD_U = { recon: 3.4, nova: 3.26, phantom: 3.2, aurora: 3.62, chrono: 3.17, warden: 3.33, volt: 3.2, quantum: 3.73, titan: 4.26, seraph: 4.0 };
 const SHIP_U = 0.9; // la nave se dibuja con 1 radio de nave = 0,9 × B.sat.r
 
+const SHF = 20;
+const SHZ = 160;
+let SHEET = null;
+function shieldSheet(f, c, w) {
+  if (!SHEET) SHEET = { cv: Object.assign(document.createElement('canvas'), { width: SHZ * 5, height: SHZ * 4 }), done: 0 };
+  if (SHEET.done & (1 << f)) return SHEET.cv;
+  SHEET.done |= 1 << f;
+  const g = SHEET.cv.getContext('2d');
+  const u = SHZ / 2 / 1.15;
+  g.setTransform(u, 0, 0, u, ((f % 5) + 0.5) * SHZ, (((f / 5) | 0) + 0.5) * SHZ);
+  g.globalAlpha = 0.18;
+  g.drawImage(glowDot(c), -1.15, -1.15, 2.3, 2.3);
+  g.save();
+  g.beginPath();
+  g.arc(0, 0, 1, 0, TAU);
+  g.clip();
+  g.strokeStyle = c;
+  g.lineWidth = w;
+  const h = 0.36;
+  for (let q = -3; q <= 3; q++) {
+    for (let r = -3; r <= 3; r++) {
+      const cx = h * 1.5 * q;
+      const cy = h * Math.sqrt(3) * (r + q / 2);
+      const dist = Math.hypot(cx, cy);
+      if (dist > 1.1) continue;
+      g.globalAlpha = 0.08 + dist * 0.22 + (0.5 + 0.5 * Math.sin((f / SHF) * TAU - dist * 5 + q)) * 0.12;
+      g.beginPath();
+      for (let i = 0; i < 6; i++) g.lineTo(cx + Math.cos((i / 6) * TAU) * h * 0.92, cy + Math.sin((i / 6) * TAU) * h * 0.92);
+      g.closePath();
+      g.stroke();
+    }
+  }
+  g.restore();
+  g.strokeStyle = c;
+  g.globalAlpha = 0.55 + 0.2 * Math.sin((f / SHF) * TAU);
+  g.lineWidth = w * 2.2;
+  g.beginPath();
+  g.arc(0, 0, 1, 0, TAU);
+  g.stroke();
+  return SHEET.cv;
+}
+// Chispas sueltas en celular: puntos de luz de 2–4 px, los del mismo color en un relleno
+function dots(ctx, L, col, a) {
+  if (L.length) {
+    ctx.globalAlpha = a;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < L.length; i += 3) {
+      ctx.moveTo(L[i] + L[i + 2], L[i + 1]);
+      ctx.arc(L[i], L[i + 1], L[i + 2], 0, TAU);
+    }
+    ctx.fill();
+  }
+  L.length = 0;
+}
+const D0 = [];
+const D1 = [];
 function drawShield(ctx, s, Rs, rt, lw, m) {
   const d = ease(deploy(m));
   const R = Rs * SHIP_U * (SHIELD_U[G.skin?.id] ?? 2.89) * (0.6 + 0.4 * d);
   const c = COL.shield;
+  if (G.touch) {
+    // celular: burbuja (resplandor, celdas con su ola y contorno) horneada en 20 pasos
+    const f = Math.floor((((rt * 3) % TAU) / TAU) * SHF) % SHF;
+    const cv = shieldSheet(f, c, lw / R);
+    ctx.globalAlpha = d;
+    const h = R * 1.15;
+    ctx.drawImage(cv, (f % 5) * SHZ, ((f / 5) | 0) * SHZ, SHZ, SHZ, s.x - h, s.y - h, h * 2, h * 2);
+    shieldShine(ctx, s, R, rt, lw, d);
+    return;
+  }
   ctx.globalAlpha = 0.18 * d;
   ctx.drawImage(glowDot(c), s.x - R * 1.15, s.y - R * 1.15, R * 2.3, R * 2.3);
   // celdas hexagonales (recortadas a la burbuja)
@@ -159,6 +226,9 @@ function drawShield(ctx, s, Rs, rt, lw, m) {
   ctx.beginPath();
   ctx.arc(s.x, s.y, R, 0, TAU);
   ctx.stroke();
+  shieldShine(ctx, s, R, rt, lw, d);
+}
+function shieldShine(ctx, s, R, rt, lw, d) {
   const a = rt * 1.6;
   ctx.strokeStyle = '#d1fae5';
   ctx.globalAlpha = 0.85 * d;
@@ -214,9 +284,14 @@ function drawOver(ctx, s, Rs, rt, lw, m) {
     const a = hash(i * 9.1) * TAU + rt * 0.5;
     const r = er * (1 + p * 0.5);
     const g = lw * 4 * (1 - p);
+    if (G.touch) {
+      D0.push(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, g * 0.45);
+      continue;
+    }
     ctx.globalAlpha = (1 - p) * d;
     ctx.drawImage(glowDot(c), s.x + Math.cos(a) * r - g, s.y + Math.sin(a) * r - g, g * 2, g * 2);
   }
+  dots(ctx, D0, c, 0.85 * d);
 }
 
 // CRONO-LENTO: reloj de ARENA violeta que orbita despacio la nave (se da la vuelta cada
@@ -302,6 +377,22 @@ function drawSlow(ctx, s, Rs, rt, lw, m) {
 }
 
 // ×2 PUNTOS: insignia dorada «×2» que orbita la nave y chispas que suben
+let BADGE = null;
+function badge() {
+  if (BADGE) return BADGE;
+  BADGE = Object.assign(document.createElement('canvas'), { width: 84, height: 84 });
+  const g = BADGE.getContext('2d');
+  g.setTransform(3, 0, 0, 3, 42, 42);
+  g.font = '800 13px "Space Grotesk", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(40,20,0,.8)';
+  g.strokeText('×2', 0, 0.5);
+  g.fillStyle = '#fde68a';
+  g.fillText('×2', 0, 0.5);
+  return BADGE;
+}
 function drawDouble(ctx, s, Rs, rt, lw, m) {
   const d = ease(deploy(m));
   const c = COL.double;
@@ -312,6 +403,13 @@ function drawDouble(ctx, s, Rs, rt, lw, m) {
   const g = Rs * 1.1 * (1 + 0.1 * Math.sin(rt * 6));
   ctx.globalAlpha = 0.6 * d;
   ctx.drawImage(glowDot(c), bx - g, by - g, g * 2, g * 2);
+  if (G.touch) {
+    const h = lw * 14;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = d;
+    ctx.drawImage(badge(), bx - h, by - h, h * 2, h * 2);
+    ctx.globalCompositeOperation = 'lighter';
+  } else {
   // texto en píxeles de pantalla (las fuentes no admiten tamaños por debajo de 1 px)
   ctx.save();
   ctx.translate(bx, by);
@@ -327,13 +425,20 @@ function drawDouble(ctx, s, Rs, rt, lw, m) {
   ctx.fillStyle = '#fde68a';
   ctx.fillText('×2', 0, 0.5);
   ctx.restore();
+  }
   // chispas doradas que suben desde la nave
   for (let i = 0; i < 7; i++) {
     const p = (rt * 0.7 + hash(i)) % 1;
     const x = s.x + (hash(i * 5.3) - 0.5) * Rs * 3;
     const y = s.y + Rs - p * Rs * 4;
     const gg = lw * 3.5 * (1 - p * 0.5);
+    if (G.touch) {
+      (i % 2 ? D0 : D1).push(x, y, gg * 0.5 * Math.sin(p * Math.PI));
+      continue;
+    }
     ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8 * d;
     ctx.drawImage(glowDot(i % 2 ? '#fde68a' : c), x - gg, y - gg, gg * 2, gg * 2);
   }
+  dots(ctx, D0, '#fde68a', 0.8 * d);
+  dots(ctx, D1, c, 0.8 * d);
 }

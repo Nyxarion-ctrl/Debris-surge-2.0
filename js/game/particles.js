@@ -5,6 +5,7 @@ import { t } from '../core/i18n.js';
 import { G } from '../core/state.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU } from './physics.js';
+import { mix } from './color.js';
 
 const parts = [];
 const rings = [];
@@ -50,7 +51,7 @@ let skip = 0;
 let skipOne = 0;
 const crowd = () => {
   if (!G?.touch) return 1;
-  const load = parts.length + shards.length + Math.max(0, G.debris.length - 35) * 2;
+  const load = parts.length + bursts.length * 4 + shards.length + Math.max(0, G.debris.length - 35) * 2;
   return Math.max(0.35, Math.min(1, 1.35 - load / 230));
 };
 
@@ -101,8 +102,133 @@ export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
   clouds.push(c);
 }
 
+// ─── RÁFAGAS HORNEADAS (celular) ─────────────────────────────────────────────────────
+// Una explosión son 10–30 chispas que salen del mismo punto, frenan igual y se apagan. Eran 10–30
+// órdenes por explosión y fotograma: los picos de una partida (más de 200) venían casi enteros de
+// aquí. Todas siguen la misma ley, así que la ráfaga completa se dibuja como UNA imagen que crece:
+//  · cada fotograma de la tira se hornea la primera vez que hace falta (sin tirón al explotar) y
+//    queda guardado para las siguientes del mismo color y proporción
+//  · el crecimiento es continuo (la imagen se escala con la ley exacta de avance), no a saltos
+//  · cada ráfaga lleva su propio giro y puede ir reflejada: no se ven dos iguales
+const bursts = [];
+const burstPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, v: 0, life: 0, max: 1, c: 1, s: 0, m: 1, tex: null }), null, 40);
+const BF = 14; // fotogramas de la tira
+const BZ = 96; // px por fotograma
+const strips = new Map();
+const FR = 2.2; // rozamiento de las chispas (el mismo de updateParticles)
+const reach = (t) => (1 - Math.exp(-FR * t)) / FR;
+const BN = [5, 7, 10, 14, 19, 26];
+const near = (L, v) => L.reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b));
+function burstStrip(color, n, q, life) {
+  // q: tamaño de la chispa respecto al alcance (en pasos de √2) · life: en tres clases
+  const qi = Math.max(-12, Math.min(3, Math.round(Math.log2(q) * 2)));
+  const N = near(BN, n);
+  const lc = life < 0.45 ? 0.35 : life < 0.8 ? 0.6 : 1;
+  const key = `${color}${N}:${qi}:${lc}`;
+  let S = strips.get(key);
+  if (S) {
+    strips.delete(key); // la usada más reciente, al final
+    strips.set(key, S);
+    return S;
+  }
+  if (strips.size >= 26) strips.delete(strips.keys().next().value);
+  const cv = Object.assign(document.createElement('canvas'), { width: BZ * 7, height: BZ * 2 });
+  const L = [];
+  for (let i = 0; i < N; i++) L.push(rand(0, TAU), rand(0.3, 1), rand(0.6, 1), rand(0.6, 1.4) * 2 ** (qi / 2));
+  // media caja: el alcance y el radio de la chispa más grande
+  const box = 1 + 1.4 * 2 ** (qi / 2);
+  S = { cv, L, lc, done: 0, box, wide: box * box > 3 * N * 4 ** (qi / 2) };
+  strips.set(key, S);
+  return S;
+}
+function bakeBurst(S, f, color) {
+  S.done |= 1 << f;
+  const g = S.cv.getContext('2d');
+  const k = BZ / 2 / S.box;
+  const u = (f + 0.5) / BF;
+  const e = reach(u * S.lc) / reach(S.lc);
+  g.setTransform(k, 0, 0, k, (f % 7) * BZ + BZ / 2, (f > 6 ? BZ : 0) + BZ / 2);
+  g.globalCompositeOperation = 'lighter';
+  const img = glowDot(color);
+  for (let i = 0; i < S.L.length; i += 4) {
+    const a = 1 - u / S.L[i + 2]; // las de vida corta se apagan antes
+    if (a < 0.05) continue;
+    const s = S.L[i + 3] * (0.4 + a * 0.6);
+    g.globalAlpha = a;
+    g.drawImage(img, Math.cos(S.L[i]) * S.L[i + 1] * e - s, Math.sin(S.L[i]) * S.L[i + 1] * e - s, s * 2, s * 2);
+  }
+}
+// radio y brillo de cada capa
+const SOFT4 = [1.05, 0.13, 0.8, 0.2, 0.55, 0.32, 0.28, 0.75];
+const SOFT2 = [0.72, 0.36, 0.34, 0.95];
+function sparkPath(ctx, b, S, u, E, M) {
+  ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+  ctx.fillStyle = b.color;
+  const e = reach(u * S.lc) / reach(S.lc);
+  // chispa grande: 4 capas (difumina como el destello original); pequeña: 2, no se distinguen más
+  const T = S.L[3] * E * G.S * G.dpr > 7 ? SOFT4 : SOFT2;
+  for (let p = 0; p < T.length; p += 2) {
+    ctx.beginPath();
+    for (let i = 0; i < S.L.length; i += 4) {
+      const a = 1 - u / S.L[i + 2];
+      if (a < 0.05) continue;
+      const X = Math.cos(S.L[i]) * S.L[i + 1] * e * E * b.m;
+      const Y = Math.sin(S.L[i]) * S.L[i + 1] * e * E;
+      const x = b.x + X * b.c - Y * b.s;
+      const y = b.y + X * b.s + Y * b.c;
+      const r = S.L[i + 3] * E * (0.4 + a * 0.6) * T[p] * (0.6 + 0.4 * a);
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, TAU);
+    }
+    if (p === T.length - 2) ctx.fillStyle = mix(b.color, '#ffffff', 0.35);
+    ctx.globalAlpha = T[p + 1] * Math.min(1, (1 - u) * 1.8);
+    ctx.fill();
+  }
+}
+function drawBursts(ctx, out) {
+  const M = MT;
+  for (const b of bursts) {
+    const t = b.max - b.life;
+    const u = t / b.max;
+    const f = Math.min(BF - 1, (u * BF) | 0);
+    const S = b.tex;
+    const E = b.v * reach(b.max); // alcance total
+    // ajuste continuo dentro del fotograma: entre su avance horneado y el avance exacto de ahora
+    const z = reach(u * S.lc) / reach(((f + 0.5) / BF) * S.lc);
+    const R = E * Math.max(0.75, Math.min(1.25, z)) * S.box;
+    if (out(b, R)) continue;
+    // Una ráfaga ancha de chispas pequeñas es casi toda vacío: pegarla como imagen haría mezclar
+    // cientos de miles de píxeles transparentes. Esas van en 2–4 rellenos (halo y núcleo de
+    // todas sus chispas); la imagen queda para las compactas, donde casi todo el cuadro es luz.
+    if (S.wide && R * G.S * G.dpr > 34) {
+      sparkPath(ctx, b, S, u, E, M);
+      continue;
+    }
+    if (!(S.done & (1 << f))) bakeBurst(S, f, b.color);
+    const c = b.c * R;
+    const s = b.s * R;
+    const m = b.m;
+    ctx.globalAlpha = 1;
+    ctx.setTransform(M.a * c * m + M.c * s * m, M.b * c * m + M.d * s * m, -M.a * s + M.c * c, -M.b * s + M.d * c, M.a * b.x + M.c * b.y + M.e, M.b * b.x + M.d * b.y + M.f);
+    ctx.drawImage(S.cv, (f % 7) * BZ, f > 6 ? BZ : 0, BZ, BZ, -1, -1, 2, 2);
+  }
+  ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
+}
+
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
   const cr = crowd();
+  if (G?.touch && n * fxMul >= 4.5 && speed > 0.02) {
+    if (bursts.length >= 48) return;
+    const s = size * (1 + (fxSize - 1) * 0.5);
+    const b = burstPool.acquire();
+    const a = rand(0, TAU);
+    b.x = x; b.y = y; b.vx = dirX; b.vy = dirY; b.v = speed; b.color = color;
+    b.life = b.max = life;
+    b.c = Math.cos(a); b.s = Math.sin(a); b.m = Math.random() < 0.5 ? -1 : 1;
+    b.tex = burstStrip(color, Math.round(n * fxMul * cr), s / (speed * reach(life)), life);
+    bursts.push(b);
+    return;
+  }
   if (n > 1) n = Math.max(1, Math.round(n * fxMul * cr));
   else if (cr < 0.75 && size < 0.012 && (skipOne += 1 - cr) >= 1) {
     skipOne -= 1; // goteo continuo de brasas y motas sueltas: también se aclara
@@ -152,6 +278,7 @@ export function updateParticles(dt) {
   const fast = G?.touch ? Math.min(2, 1 + Math.max(0, parts.length - 90) / 130) : 1;
   if (fast > 1) for (const p of parts) p.life -= dt * (fast - 1);
   tick(parts, partPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
+  tick(bursts, burstPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
   tick(rings, ringPool, dt, (r) => { r.r += r.vr * dt; });
   tick(pops, popPool, dt, (p) => { p.y -= 0.06 * dt; });
   for (let i = shoves.length - 1; i >= 0; i--) if ((shoves[i].life -= dt) <= 0) swapRemove(shoves, i);
@@ -169,7 +296,8 @@ export function updateParticles(dt) {
     c.vx *= fs;
     c.vy *= fs;
     c.rot += c.vr * dt;
-    if (c.hot && fxMul >= 1 && Math.random() < dt * 14) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
+    // celular: cada trozo al rojo deja su rastro en un trazo común (drawChunks) y alguna chispa
+    if (c.hot && fxMul >= 1 && Math.random() < dt * (G?.touch ? 3 : 14)) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
   }
   const fc = Math.exp(-1.6 * dt);
   tick(clouds, cloudPool, dt, (c) => { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= fc; c.vy *= fc; });
@@ -484,8 +612,37 @@ function bake(img, poly, cut, pxU, hot) {
   return c;
 }
 
+let hotN = 1; // marca del fotograma: qué trozos ya dejaron su rastro
 function drawChunks(ctx) {
   if (!G?.touch) return drawChunksPC(ctx); // PC: dibujo original sin cambios
+  // rastro incandescente: los trozos del mismo color, en un solo trazo por nivel de brillo
+  if (fxMul >= 1) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (let done = 0, col = null; ; col = null) {
+      let lw = 0;
+      ctx.beginPath();
+      for (let i = 0; i < chunks.length; i++) {
+        const c = chunks[i];
+        if (!c.hot || c.lit === hotN || c.life / c.max < 0.3) continue;
+        if (col && c.hot !== col) continue;
+        col = c.hot;
+        c.lit = hotN;
+        const k = 0.16 * (c.life / c.max);
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x - c.vx * k, c.y - c.vy * k);
+        lw = Math.max(lw, c.r * 0.5);
+      }
+      if (!col || ++done > 4) break;
+      ctx.globalAlpha = 0.4;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    }
+    hotN++;
+    ctx.lineCap = 'butt';
+    ctx.globalCompositeOperation = 'source-over';
+  }
   for (const c of chunks) {
     const k = c.life / c.max;
     const sc = c.r * (0.7 + 0.3 * Math.min(1, k * 2));
@@ -521,7 +678,7 @@ export function clearParticles() {
   shoves.length = 0;
   for (const c of chunks) freeTex.push(c.tex);
   chunks.length = 0;
-  for (const [list, pool] of [[parts, partPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
+  for (const [list, pool] of [[parts, partPool], [bursts, burstPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
     list.length = 0;
   }
@@ -531,7 +688,7 @@ const byCol = new Map(); // chispas por color (listas reutilizadas)
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
   MT = null;
-  if (G?.touch && (shards.length || chunks.length)) MT = ctx.getTransform(); // una vez por fotograma (celular)
+  if (G?.touch && (shards.length || chunks.length || bursts.length)) MT = ctx.getTransform(); // una vez por fotograma (celular)
   // Lo que cae fuera de la pantalla no se manda a dibujar (en vertical, el anillo casi toca los
   // lados y muchas chispas salen), y las chispas casi apagadas tampoco: no se ven
   const vx0 = -G.ox / G.S;
@@ -556,6 +713,7 @@ export function drawParticles(ctx, G) {
     ctx.globalAlpha = GL[i + 3];
     ctx.drawImage(glowDot('#ffffff'), GL[i] - GL[i + 2], GL[i + 1] - GL[i + 2], GL[i + 2] * 2, GL[i + 2] * 2);
   }
+  if (bursts.length && MT) drawBursts(ctx, out);
   // Las chispas suman luz: el orden no cambia el resultado. Agrupadas por color, las del mismo
   // color salen seguidas de la misma imagen y la GPU las pinta en una sola tanda
   for (const l of byCol.values()) l.length = 0;

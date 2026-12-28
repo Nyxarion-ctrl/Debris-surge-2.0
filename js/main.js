@@ -226,6 +226,10 @@ function applyQuality() {
   G.quality = q;
   G.ultra = auto ? !!lv.ultra : save.quality === 'ultra';
   Object.assign(G.limits, B.limits[G.ultra ? 'ultra' : q]);
+  // «Automática» en celular: antes de pasar a Ligera (nivel de resolución 74 % o menos) apaga
+  // los adornos vivos del fondo. Ahí el límite es el número de órdenes, no la resolución
+  const eco = auto && G.touch && lv.scale <= 0.75;
+  G.gfx = eco ? { ...B.gfx[q], rocks: 0, twk: 0 } : B.gfx[G.ultra ? 'ultra' : q];
   // PC (no táctil): más partículas a la vez y más chispas por explosión, porque le sobra
   // rendimiento; celular y tableta, como siempre
   const pc = !G.touch;
@@ -234,6 +238,9 @@ function applyQuality() {
   document.body.classList.toggle('lowfx', q === 'low');
   renderer.resize();
   redraw = true; // cambiar la calidad vacía el lienzo: repintar aunque haya una pantalla encima
+  // los planetas se rehacen en su hilo: con el juego en pausa, repintar cuando ya estén listos
+  for (const ms of [350, 1100, 2400]) setTimeout(() => { redraw = true; }, ms);
+  ui?.gfx?.();
 }
 
 // Pack Fundador: compra en CrazyGames o «Edición de apoyo» (itch.io). Persistente.

@@ -542,6 +542,27 @@ function lockMark(ctx, c, lw, rt) {
   ctx.lineCap = 'butt';
 }
 
+// Puntos del indicador de carga: los llenos en un relleno y los vacíos en otro. Se ven idénticos;
+// antes era una orden por punto (hasta 16 en el Titan) en todos los fotogramas
+const PIPS = [[], []];
+const CLK = [];
+const SHD = []; // esquirlas del prisma: x, y, giro
+function pips(ctx, i, col, r, square = false) {
+  const L = PIPS[i];
+  if (!L.length) return;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  for (let j = 0; j < L.length; j += 2) {
+    if (square) ctx.rect(L[j] - r, L[j + 1] - r, r * 2, r * 2);
+    else {
+      ctx.moveTo(L[j] + r, L[j + 1]);
+      ctx.arc(L[j], L[j + 1], r, 0, TAU);
+    }
+  }
+  ctx.fill();
+  L.length = 0;
+}
+
 export function drawCargo(ctx, rt, lw, k) {
   if (!G) return;
   const c = G.skin.colors;
@@ -558,20 +579,27 @@ export function drawCargo(ctx, rt, lw, k) {
 
   // Carga visible alrededor de la nave
   if (kind === 'net' || kind === 'prism') {
+    if (kind === 'net' && n) {
+      // los hilos de la red, todos en un trazo (antes uno por pieza)
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw * 0.8;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = C.items[i].a + C.spin;
+        const R = 0.038 + (i % 3) * 0.006;
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R * 0.9);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     C.items.forEach((it, i) => {
       const a = it.a + C.spin;
       const R = 0.038 + (i % 3) * 0.006;
       const x = s.x + Math.cos(a) * R;
       const y = s.y + Math.sin(a) * R * 0.9;
       if (kind === 'net') {
-        ctx.globalAlpha = 0.35;
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 0.8;
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(x, y);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
         piece(ctx, it, x, y, 0.006, a * 2, k);
       } else {
         // esquirla de cristal
@@ -579,23 +607,32 @@ export function drawCargo(ctx, rt, lw, k) {
         glow(ctx, i % 2 ? c.b : c.a, x, y, 0.012, 0.6);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 0.95;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(a + rt);
-        ctx.beginPath();
-        ctx.moveTo(0, -0.007);
-        ctx.lineTo(0.004, 0);
-        ctx.lineTo(0, 0.007);
-        ctx.lineTo(-0.004, 0);
-        ctx.closePath();
-        ctx.fillStyle = '#f0fdfa';
-        ctx.fill();
-        ctx.strokeStyle = i % 2 ? c.b : c.a;
-        ctx.lineWidth = lw;
-        ctx.stroke();
-        ctx.restore();
+        SHD.push(x, y, a + rt);
       }
     });
+    if (SHD.length) {
+      // cuerpos de todas las esquirlas en un relleno y sus bordes en uno por color
+      ctx.fillStyle = '#f0fdfa';
+      ctx.lineWidth = lw;
+      for (let p = 0; p < 3; p++) {
+        ctx.beginPath();
+        for (let j = p === 2 ? 3 : 0; j < SHD.length; j += p ? 6 : 3) {
+          const u = Math.cos(SHD[j + 2]);
+          const v = Math.sin(SHD[j + 2]);
+          ctx.moveTo(SHD[j] + v * 0.007, SHD[j + 1] - u * 0.007);
+          ctx.lineTo(SHD[j] + u * 0.004, SHD[j + 1] + v * 0.004);
+          ctx.lineTo(SHD[j] - v * 0.007, SHD[j + 1] + u * 0.007);
+          ctx.lineTo(SHD[j] - u * 0.004, SHD[j + 1] - v * 0.004);
+          ctx.closePath();
+        }
+        if (!p) ctx.fill();
+        else {
+          ctx.strokeStyle = p === 2 ? c.b : c.a;
+          ctx.stroke();
+        }
+      }
+      SHD.length = 0;
+    }
   } else if (kind === 'arc' && n) {
     // chatarra magnetizada que gira pegada a la nave con chispas
     C.items.forEach((it, i) => {
@@ -619,13 +656,19 @@ export function drawCargo(ctx, rt, lw, k) {
       const x = s.x + Math.cos(a) * 0.045;
       const y = s.y + Math.sin(a) * 0.045;
       const it = C.items.find((q) => q.slot === i);
-      ctx.globalAlpha = it ? 1 : 0.35;
-      ctx.fillStyle = it ? c.a : 'rgba(148,163,184,.6)';
-      ctx.beginPath();
-      ctx.arc(x, y, it ? 0.0035 : 0.002, 0, TAU);
-      ctx.fill();
-      if (it) piece(ctx, it, x, y, 0.005, rt + i, k);
+      (it ? PIPS[0] : PIPS[1]).push(x, y);
+      if (it) CLK.push(it, i);
     }
+    ctx.globalAlpha = 1;
+    pips(ctx, 0, c.a, 0.0035);
+    ctx.globalAlpha = 0.35;
+    pips(ctx, 1, 'rgba(148,163,184,.6)', 0.002);
+    ctx.globalAlpha = 1;
+    for (let j = 0; j < CLK.length; j += 2) {
+      const a = -Math.PI / 2 + (CLK[j + 1] / 12) * TAU;
+      piece(ctx, CLK[j], s.x + Math.cos(a) * 0.045, s.y + Math.sin(a) * 0.045, 0.005, rt + CLK[j + 1], k);
+    }
+    CLK.length = 0;
   } else if (kind === 'mass' && n) {
     const R = 0.08 + 0.012 * n;
     ctx.globalAlpha = 0.25 + 0.1 * Math.sin(rt * 4);
@@ -667,19 +710,21 @@ export function drawCargo(ctx, rt, lw, k) {
     const a0 = Math.PI / 2 + span / 2;
     for (let i = 0; i < info.cap; i++) {
       const a = a0 - (i / Math.max(1, info.cap - 1)) * span;
-      ctx.globalAlpha = i < info.n ? 0.95 : 0.25;
-      ctx.fillStyle = i < info.n ? c.a : '#94a3b8';
-      ctx.beginPath();
-      ctx.arc(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R, 0.0022, 0, TAU);
-      ctx.fill();
+      PIPS[i < info.n ? 0 : 1].push(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R);
     }
+    ctx.globalAlpha = 0.95;
+    pips(ctx, 0, c.a, 0.0022);
+    ctx.globalAlpha = 0.25;
+    pips(ctx, 1, '#94a3b8', 0.0022);
     if (info.subCap) {
       for (let i = 0; i < info.subCap; i++) {
         const a = a0 - (i / Math.max(1, info.subCap - 1)) * span * 0.5 - span * 0.25;
-        ctx.globalAlpha = i < info.sub ? 1 : 0.25;
-        ctx.fillStyle = i < info.sub ? c.b : '#94a3b8';
-        ctx.fillRect(s.x + Math.cos(a) * R * 1.18 - 0.002, s.y + Math.sin(a) * R * 1.18 - 0.002, 0.004, 0.004);
+        PIPS[i < info.sub ? 0 : 1].push(s.x + Math.cos(a) * R * 1.18, s.y + Math.sin(a) * R * 1.18);
       }
+      ctx.globalAlpha = 1;
+      pips(ctx, 0, c.b, 0.002, true);
+      ctx.globalAlpha = 0.25;
+      pips(ctx, 1, '#94a3b8', 0.002, true);
     }
   }
 

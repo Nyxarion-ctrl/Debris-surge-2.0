@@ -19,6 +19,7 @@
 //    en ciclos lentos de decenas de segundos, como las cefeidas).
 // Antes: 214 órdenes/fotograma y 6,5 ms en el menú del móvil (541 y 6,5 ms en PC).
 import { createNoise, smooth } from './noise.js';
+import { G as GAME } from '../../core/state.js';
 import { pointer } from './pointer.js';
 import { mulberry32, hash } from '../../core/rng.js';
 
@@ -251,9 +252,10 @@ function buildNebula(G, play = false) {
         g = 6 + teal * 46 + violet * 12 + magenta * 10 + band * 20;
         b = 16 + teal * 72 + violet * 92 + magenta * 62 + band * 40;
       }
-      r *= k;
-      g *= k;
-      b *= k;
+      const n = play ? k * G.gfx.neb : k; // calidad: en partida, gas más vivo en Ultra y más apagado en Ligera
+      r *= n;
+      g *= n;
+      b *= n;
       d[i] = Math.min(255, r);
       d[i + 1] = Math.min(255, g);
       d[i + 2] = Math.min(255, b);
@@ -632,7 +634,7 @@ export const nebulaVersion = () => nebVer;
 // de la atmósfera: cada una a su ritmo, con un temblor rápido encima; su núcleo y su halo
 // en una sola imagen del atlas
 function drawTwinkles(ctx, rt, x0, y0, k, alpha) {
-  if (!twList.length || alpha < 0.01) return;
+  if (!twList.length || alpha < 0.01 || !GAME.gfx.twk) return;
   const A = atlas();
   ctx.globalCompositeOperation = 'lighter';
   for (let t = 0; t < twList.length; t += TW) {

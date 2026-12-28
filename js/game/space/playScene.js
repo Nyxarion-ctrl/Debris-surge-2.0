@@ -243,6 +243,10 @@ function drawRocks(ctx, G, rt, dt, alpha) {
     ctx.globalAlpha = alpha * (0.14 + bucket * 0.1);
     ctx.fill();
   }
+  if (!G.gfx.rocks) {
+    ctx.globalAlpha = 1; // Ligera: solo la banda de polvo y arena
+    return;
+  }
   // rocas: las diminutas como puntos cálidos en lote; las visibles, como sprite que gira
   ctx.beginPath();
   for (const o of items) {
@@ -259,9 +263,9 @@ function drawRocks(ctx, G, rt, dt, alpha) {
   ctx.fill();
   // celular: las que miden 3–5 px se facetan en dos trazados (cuerpo y cara iluminada), cada una
   // con su giro; las grandes siguen con su imagen. ~12 órdenes menos en todos los fotogramas
-  const small = G.touch ? 2.6 : 0;
+  const small = G.touch ? 3.5 : 0;
   if (small) {
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) { // cuerpo, sombra de abajo y cara iluminada
       ctx.beginPath();
       for (const o of items) {
         if (o.r < 1.7 || o.r >= small) continue;
@@ -269,8 +273,8 @@ function drawRocks(ctx, G, rt, dt, alpha) {
         if (o.t < 0.04 || o.t > 0.96) continue; // extremos de la banda: fuera de la pantalla
         const x = (ax + dx * o.t + nx * o.off * width + sx * o.depth) * d;
         const y = (ay + dy * o.t + ny * o.off * width + sy * o.depth) * d;
-        const k = pass ? 0.5 : 0.8;
-        const ox = pass ? o.r * d * 0.2 : 0; // la luz llega de arriba a la derecha
+        const k = pass === 2 ? 0.46 : pass ? 0.5 : 0.84;
+        const ox = pass === 2 ? o.r * d * 0.24 : pass ? -o.r * d * 0.2 : 0; // la luz llega de arriba a la derecha
         for (let i = 0; i < 6; i++) {
           const a = o.rot + (i / 6) * TAU;
           const r = o.r * d * k * (i % 2 ? 0.8 : 1);
@@ -279,8 +283,8 @@ function drawRocks(ctx, G, rt, dt, alpha) {
         }
         ctx.closePath();
       }
-      ctx.fillStyle = pass ? '#cfc5b6' : '#6f665b';
-      ctx.globalAlpha = alpha * (pass ? 0.5 : 0.62);
+      ctx.fillStyle = pass === 2 ? '#cfc5b6' : pass ? '#2f2a25' : '#6f665b';
+      ctx.globalAlpha = alpha * (pass === 2 ? 0.5 : pass ? 0.4 : 0.66);
       ctx.fill();
     }
   }
@@ -378,14 +382,14 @@ function buildBase(G) {
   g.imageSmoothingQuality = 'high';
   // nebulosa (cubre -3 %..103 %) colocada en el sistema del fondo
   g.drawImage(neb, G.W * 0.01 * sx, G.H * 0.01 * sx, G.W * 1.06 * sx, G.H * 1.06 * sx);
-  g.fillStyle = 'rgba(3,5,14,.25)'; // en partida el cielo se atenúa: la acción manda
+  g.fillStyle = `rgba(3,5,14,${G.gfx.dim})`; // en partida el cielo se atenúa: la acción manda
   g.fillRect(0, 0, w, h);
   // las dos capas de estrellas, horneadas aquí: en partida no cuestan ninguna orden
   bakeStars(g, G, G.W * 0.04 * sx, G.H * 0.04 * sx, sx);
   baseStars = starVersion();
   g.globalAlpha = 0.9;
   g.drawImage(belt, 0, 0, w, h);
-  g.globalAlpha = 0.64;
+  g.globalAlpha = G.gfx.rays;
   g.globalCompositeOperation = 'lighter';
   const S = (rays.width / G.dpr) * sx;
   g.drawImage(rays, (lay.sun.x * G.W + G.W * 0.04) * sx - S / 2, (lay.sun.y * G.H + G.H * 0.04) * sx - S / 2, S, S);
@@ -413,6 +417,12 @@ export function drawPlayBase(ctx, G) {
   ctx.drawImage(base, Math.round((-G.W * 0.04 + px) * d), Math.round((-G.H * 0.04 + py) * d));
   return true;
 }
+
+// Fondo de la partida ya horneado (lo usa la muestra de Ajustes → Calidad gráfica)
+export function playBackdrop(G) {
+  return drawPlayBase(NOP, G) ? base : null;
+}
+const NOP = { drawImage() {} };
 
 // Partida a pleno (sin fundido con el menú): fondo horneado + estrellas vivas + planetas
 export function drawPlayFast(ctx, G, rt, dt, gl = null) {

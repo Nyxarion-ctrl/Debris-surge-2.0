@@ -62,6 +62,8 @@ export function drawPowerupMarks(g, view, rt, lw) {
 
     // 2) órbita de tres arcos con un satélite en la punta de cada uno (gira despacio)
     const rot = rt * 0.9 + d.seed * TAU;
+    if (G.touch) touchMark(g, d, col, R, rot, lw, rt, near, G.ES);
+    if (G.touch) continue;
     g.beginPath();
     for (let k = 0; k < 3; k++) {
       const a = rot + (k * TAU) / 3;
@@ -117,6 +119,79 @@ export function drawPowerupMarks(g, view, rt, lw) {
   view.world();
 }
 
+// CELULAR: la órbita con sus satélites, la chincheta y el aviso de borde son imágenes horneadas
+// (una por color): 3 órdenes por mejora en pantalla en vez de 7, y 2 en el borde en vez de 5
+const SPR = new Map();
+function spr(kind, col, n, paint) {
+  const key = kind + col;
+  let cv = SPR.get(key);
+  if (cv) return cv;
+  cv = Object.assign(document.createElement('canvas'), { width: n, height: n });
+  const g = cv.getContext('2d');
+  g.setTransform(n / 2, 0, 0, n / 2, n / 2, n / 2);
+  g.lineCap = 'round';
+  paint(g);
+  SPR.set(key, cv);
+  return cv;
+}
+function touchMark(g, d, col, R, rot, lw, rt, near, ES) {
+  const q = Math.max(2, Math.round((lw / R) * 40)); // grosor de línea respecto al radio, en pasos
+  const w = q / 40;
+  const B = 1.25;
+  const orb = spr(`o${q}`, col, 128, (h) => {
+    h.scale(1 / B, 1 / B);
+    h.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = (k * TAU) / 3;
+      h.moveTo(Math.cos(a), Math.sin(a));
+      h.arc(0, 0, 1, a, a + 1.25);
+    }
+    h.globalAlpha = 0.75;
+    h.strokeStyle = INK;
+    h.lineWidth = w * 2.6;
+    h.stroke();
+    h.globalAlpha = 0.95;
+    h.strokeStyle = col;
+    h.lineWidth = w * 1.2;
+    h.stroke();
+    h.fillStyle = '#ffffff';
+    h.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = (k * TAU) / 3 + 1.25;
+      h.moveTo(Math.cos(a) + w * 1.5, Math.sin(a));
+      h.arc(Math.cos(a), Math.sin(a), w * 1.5, 0, TAU);
+    }
+    h.fill();
+  });
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  g.globalAlpha = 0.9 + 0.1 * near;
+  g.transform(c, s, -s, c, d.x, d.y);
+  g.drawImage(orb, -R * B, -R * B, R * B * 2, R * B * 2);
+  g.transform(c, -s, s, c, -(c * d.x + s * d.y), s * d.x - c * d.y);
+  const show = Math.max(Math.max(0, 1 - (rt - d.pmT) / PIN_NEW), Math.min(1, near * 2.5));
+  if (show <= 0.02) return;
+  const t = 0.0058 * ES;
+  const y = d.y - R - t * 1.9 + Math.sin(rt * 3 + d.seed * 6) * t * 0.18;
+  const pq = Math.round((lw / t) * 20) / 20;
+  const pin = spr(`p${pq}`, col, 96, (h) => {
+    h.scale(0.5, 0.5); // caja de ±2 radios de la chincheta
+    h.beginPath();
+    h.arc(0, 0, 1, Math.PI * 0.8, Math.PI * 2.2);
+    h.lineTo(0, 1.7);
+    h.closePath();
+    h.strokeStyle = INK;
+    h.lineWidth = pq * 2.4;
+    h.stroke();
+    h.fillStyle = col;
+    h.fill();
+    h.strokeStyle = '#ffffff';
+    plus(h, 0, 0, 0.5, pq * 1.5);
+  });
+  g.globalAlpha = show;
+  g.drawImage(pin, d.x - t * 2, y - t * 2, t * 4, t * 4);
+}
+
 // Fuera de pantalla: un círculo con «+» en el borde, en la dirección de la mejora
 function edgeMarks(g, view, rt) {
   const { cw, ch, G } = view;
@@ -133,6 +208,34 @@ function edgeMarks(g, view, rt) {
     const x = cx + dx * k;
     const y = cy + dy * k;
     const a = Math.atan2(dy, dx);
+    if (G.touch) {
+      const col = off[i + 2];
+      const disc = spr('e', col, 96, (h) => {
+        h.scale(1 / 1.35, 1 / 1.35);
+        h.globalAlpha = 0.9;
+        h.beginPath();
+        h.arc(0, 0, 1.25, 0, TAU);
+        h.fillStyle = INK;
+        h.fill();
+        h.beginPath();
+        h.arc(0, 0, 1, 0, TAU);
+        h.fillStyle = col;
+        h.fill();
+        h.globalAlpha = 1;
+        h.strokeStyle = '#ffffff';
+        plus(h, 0, 0, 0.5, 0.25);
+      });
+      g.globalAlpha = 0.85 + 0.15 * Math.sin(rt * 6);
+      g.drawImage(disc, x - s * 1.35, y - s * 1.35, s * 2.7, s * 2.7);
+      g.beginPath();
+      g.moveTo(x + Math.cos(a) * s * 2, y + Math.sin(a) * s * 2);
+      g.lineTo(x + Math.cos(a + 0.5) * s * 1.3, y + Math.sin(a + 0.5) * s * 1.3);
+      g.lineTo(x + Math.cos(a - 0.5) * s * 1.3, y + Math.sin(a - 0.5) * s * 1.3);
+      g.closePath();
+      g.fillStyle = col;
+      g.fill();
+      continue;
+    }
     g.globalAlpha = 0.9;
     g.beginPath();
     g.arc(x, y, s * 1.25, 0, TAU);

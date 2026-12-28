@@ -191,6 +191,7 @@ const hash = (n) => {
 };
 const glowCache = new Map();
 const RING_PTS = [[], [], []]; // cristales del anillo por brillo (x, y, radio)
+const TOUCH_P = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function flushRing(ctx, alpha, col) {
   ctx.fillStyle = col;
   for (let b = 0; b < 3; b++) {
@@ -293,6 +294,21 @@ function flashes(ctx, x, y, r, rt, seed, alpha, every, col, size, side, n = 1) {
 // Aurora: cortina de luz junto al borde del disco, ondulando
 function aurora(ctx, x, y, r, rt, alpha, a0, a1, cols) {
   ctx.globalCompositeOperation = 'lighter';
+  if (TOUCH_P) {
+    // celular: los tres velos, con su mismo vaivén, en un solo trazo
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const wob = Math.sin(rt * 0.9 + i * 1.7);
+      const R = r * (0.9 - i * 0.04 + wob * 0.01);
+      ctx.moveTo(x + Math.cos(a0 + wob * 0.05) * R, y + Math.sin(a0 + wob * 0.05) * R);
+      ctx.arc(x, y, R, a0 + wob * 0.05, a1 + wob * 0.05);
+    }
+    ctx.globalAlpha = alpha * (0.24 + 0.1 * Math.sin(rt * 1.3));
+    ctx.strokeStyle = cols[0];
+    ctx.lineWidth = r * 0.036;
+    ctx.stroke();
+    return;
+  }
   for (let i = 0; i < 3; i++) {
     const wob = Math.sin(rt * 0.9 + i * 1.7);
     ctx.globalAlpha = alpha * (0.22 + 0.12 * Math.sin(rt * 1.3 + i * 2.1));

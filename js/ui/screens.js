@@ -1,5 +1,6 @@
 // Pantallas (menú, hangar, ajustes, cómo jugar, pausa, game over) con delegación de eventos.
 import { t, getLang } from '../core/i18n.js';
+import { createGfxView } from './gfxview.js';
 import { emit } from '../core/events.js';
 import { createHangar } from './hangar.js';
 import { buildCatalog } from './catalog.js';
@@ -191,6 +192,7 @@ export function createScreens(cb, G) {
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
     if (name === 'profile') profile.open();
+    if (name === 'settings') gfx();
     if (name === 'workshop') {
       workshop.open(look);
       look = '';
@@ -402,8 +404,10 @@ export function createScreens(cb, G) {
     }
   }
 
+  const gfx = createGfxView($('[data-gfx-view]'), $('[data-gfx-info]'), cb.getSave);
   function refresh() {
     const save = cb.getSave();
+    gfx();
     lockModes();
     setMode(mode);
     pilotChip();
@@ -576,6 +580,7 @@ export function createScreens(cb, G) {
     // partida cerrada sin perder (salir desde la pausa) o recuperada tras cerrarse el juego
     banked: (r, back) => toast(t(back ? 'run.back' : 'run.saved', { n: r.score.toLocaleString(), s: r.scrap })),
     refresh,
+    gfx: () => gfx(), // la calidad cambió (a mano o en Automática)
     back() { if (brief.isOpen) return brief.close(); if (current && !['menu', 'over'].includes(current)) actions.back(); },
     tick(rt) {
       // el menú ya no muestra la nave equipada: la skin solo cambia los colores del menú

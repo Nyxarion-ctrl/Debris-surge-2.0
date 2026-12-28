@@ -38,7 +38,62 @@ import { TAU } from './physics.js';
 const GEO = B.geo;
 const SH = { x: 0, y: 0, r: 0, z: 0 };
 const SCR = [0, 0];
+// Cola de entrada de un meteoro horneada (color + corazón claro), una por color y tamaño
+const TAILS = new Map();
+function tailSprite(col, cls, tl, tw) {
+  const key = col + cls;
+  let cv = TAILS.get(key);
+  if (cv) return cv;
+  cv = Object.assign(document.createElement('canvas'), { width: 180, height: 60 });
+  const g = cv.getContext('2d');
+  g.setTransform(20 / tl, 0, 0, 20, 20 / tl, 30);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 0.55;
+  g.drawImage(glowDot(col), -0.6, -1.1 * tw, 7.5 * tl, 2.2 * tw);
+  g.globalAlpha = 0.53;
+  g.drawImage(glowDot('#fff7ed'), -0.4, -0.5, 3.6, 1);
+  if (TAILS.size > 24) TAILS.clear();
+  TAILS.set(key, cv);
+  return cv;
+}
 const SHIELD_LV = Array.from({ length: 9 }, () => []); // celdas del escudo planetario por brillo
+
+// Cúpula del escudo planetario horneada para celular (ver drawPlanetShield)
+const DOME = 192;
+let dome = null;
+function domeSheet(f, w) {
+  dome ??= { cv: Object.assign(document.createElement('canvas'), { width: DOME * 4, height: DOME * 4 }), done: 0 };
+  if (dome.done & (1 << f)) return dome.cv;
+  dome.done |= 1 << f;
+  const g = dome.cv.getContext('2d');
+  const u = DOME / 2 / 1.25;
+  g.setTransform(u, 0, 0, u, ((f % 4) + 0.5) * DOME, (((f / 4) | 0) + 0.5) * DOME);
+  g.globalAlpha = 0.22;
+  g.drawImage(glowDot('#60a5fa'), -1.25, -1.25, 2.5, 2.5);
+  g.save();
+  g.beginPath();
+  g.arc(0, 0, 1, 0, TAU);
+  g.arc(0, 0, 0.62, 0, TAU, true);
+  g.clip();
+  g.strokeStyle = '#93c5fd';
+  g.lineWidth = w;
+  const h = 0.16;
+  for (let q = -7; q <= 7; q++) {
+    for (let r = -7; r <= 7; r++) {
+      const cx = h * 1.5 * q;
+      const cy = h * Math.sqrt(3) * (r + q / 2);
+      const dist = Math.hypot(cx, cy);
+      if (dist > 1.08 || dist < 0.55) continue;
+      g.globalAlpha = 0.05 + (dist - 0.55) * 0.5 + (0.5 + 0.5 * Math.sin((f / 16) * TAU - dist * 9 + Math.atan2(cy, cx) * 2)) * 0.12;
+      g.beginPath();
+      for (let i = 0; i < 6; i++) g.lineTo(cx + Math.cos((i / 6) * TAU) * h * 0.9, cy + Math.sin((i / 6) * TAU) * h * 0.9);
+      g.closePath();
+      g.stroke();
+    }
+  }
+  g.restore();
+  return dome.cv;
+}
 
 // Vista mínima del mundo para dibujar habilidades (misma forma que su adaptador)
 const ABILITY_VIEW = {
@@ -143,7 +198,8 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     // donde antes Ultra y Alta se veían iguales (la densidad de esas pantallas es 1)
     const sys = window.devicePixelRatio || 1;
     const cap = G.quality === 'low' ? B.view.dprLow : G.ultra ? B.view.dprUltra : B.view.dprHigh;
-    const want = G.ultra ? Math.max(1.5, sys * 1.5) : sys;
+    // Ligera en PC: 0,8× (en un monitor normal Alta y Ligera tenían la misma nitidez)
+    const want = G.ultra ? Math.max(1.5, sys * 1.5) : G.quality === 'low' && !G.touch ? sys * B.view.pcLow : sys;
     const dpr = Math.max(0.75, Math.min(want, cap) * (G.dprScale ?? 1));
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -333,6 +389,12 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
       ctx.globalAlpha = 0.5 * f;
       const tl = d.cls === 'small' ? 1.5 : d.cls === 'large' ? 0.8 : 1;
       const tw = d.cls === 'small' ? 0.7 : d.cls === 'large' ? 1.25 : 1;
+      if (G.touch) {
+        // celular: las dos capas de la cola (color y corazón claro) van en una sola imagen
+        ctx.globalAlpha = 0.9 * f;
+        ctx.drawImage(tailSprite(d.type.tail, d.cls, tl, tw), -1, -1.5, 9 * f * tl, 3);
+        continue;
+      }
       ctx.drawImage(glowDot(d.type.tail), -0.6, -1.1 * tw, 7.5 * f * tl, 2.2 * tw);
       ctx.globalAlpha = 0.45;
       ctx.drawImage(glowDot('#fff7ed'), -0.4, -0.5, 3.6 * f, 1);
@@ -379,7 +441,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
       const heat = d.bornT ? Math.max(0.3, 1 - (G.t - d.bornT) / 6) : 1;
       // calidad Ligera: el debris recolectable no anima sus luces (es decorativo); peligros,
       // pesados y mejoras sí, porque su animación avisa de algo
-      if (an && (!lowFx || d.type.hazard || d.type.heavy || d.type.pu || d.type.fuse)) drawAnim(ctx, an, rt, d.seed, a * heat);
+      if (an && (!lowFx || d.type.hazard || d.type.heavy || d.type.pu || d.type.fuse)) drawAnim(ctx, an, rt, d.seed, a * heat, sc * k);
       // casco agrietado: chispas en las grietas (y humo en la etapa 2)
       if (d.dmg) drawAnim(ctx, damageAnim(d.variant % HULKS.length, d.dmg), rt, d.seed, a);
       if (crit || d.joltK) drawCritical(ctx, d, rt, crit, lw, false, part);
@@ -522,6 +584,14 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     const a = e;
     world();
     ctx.globalCompositeOperation = 'lighter';
+    if (G.touch) {
+      // celular: la cúpula (resplandor y celdas con su ola) horneada en 16 pasos
+      const f = Math.floor((((rt * 2.2) % TAU) / TAU) * 16) % 16;
+      ctx.globalAlpha = a;
+      const h0 = R * 1.25;
+      ctx.drawImage(domeSheet(f, lw / R), (f % 4) * DOME, ((f / 4) | 0) * DOME, DOME, DOME, -h0, -h0, h0 * 2, h0 * 2);
+      return domeRim(ctx, R, rt, lw, a);
+    }
     ctx.globalAlpha = a * 0.22;
     const gs = R * 1.25;
     ctx.drawImage(glowDot('#60a5fa'), -gs, -gs, gs * 2, gs * 2);
@@ -565,6 +635,9 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
       ctx.stroke();
     }
     ctx.restore();
+    domeRim(ctx, R, rt, lw, a);
+  }
+  function domeRim(ctx, R, rt, lw, a) {
     ctx.globalAlpha = a * (0.55 + 0.12 * Math.sin(rt * 2.4));
     ctx.strokeStyle = '#60a5fa';
     ctx.lineWidth = lw * 2.2;
@@ -575,13 +648,14 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
     ctx.strokeStyle = '#dbeafe';
     ctx.lineWidth = lw * 2.6;
     ctx.lineCap = 'round';
-    for (const [h0, sp] of [[0, 0.9], [Math.PI, -0.6]]) {
-      const hh = h0 + rt * sp;
-      ctx.globalAlpha = a * 0.85;
-      ctx.beginPath();
+    ctx.globalAlpha = a * 0.85;
+    ctx.beginPath();
+    for (let i = 0; i < 2; i++) {
+      const hh = i ? Math.PI - rt * 0.6 : rt * 0.9;
+      ctx.moveTo(Math.cos(hh) * R, Math.sin(hh) * R);
       ctx.arc(0, 0, R, hh, hh + 0.5);
-      ctx.stroke();
     }
+    ctx.stroke();
     ctx.lineCap = 'butt';
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';

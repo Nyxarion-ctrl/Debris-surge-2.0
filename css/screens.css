@@ -1138,6 +1138,12 @@ kbd {
 .set-card .ht-num { --c: inherit; color: var(--c); border-color: color-mix(in srgb, var(--c) 40%, transparent); }
 .set-card > .label { font-size: 10px; letter-spacing: var(--track); text-transform: uppercase; margin-top: 4px; }
 .set-seg .seg__btn { height: 36px; font-size: 11px; }
+.gfx { overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: #04060f; }
+.gfx canvas { display: block; width: 100%; height: 124px; }
+.gfx__info { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 9px 12px 10px; border-top: 1px solid var(--line); }
+.gfx__info b { font-size: 13px; color: var(--c); }
+.gfx__info span { font-size: 10.5px; color: var(--ink-2); }
+.gfx__info p { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink-2); }
 .set-row { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(148, 163, 184, .07); }
 .set-row__ico { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
 .set-row__ico .i { width: 16px; height: 16px; }

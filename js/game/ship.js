@@ -9,6 +9,7 @@ import { glowDot } from './sprites.js';
 import { rgba, tintCanvas } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
+import { G } from '../core/state.js';
 import { MODELS, WARDEN_BAYS, WARDEN_PX, WARDEN_NODES, TITAN_GUNS, PHANTOM_HULL, PHANTOM_MUZZLE, phantomPodY, phantomSchematic, VOLT_TIPS, VOLT_CELLS, torusPoint, torusHalf, quantumCore, QFRAME, AURORA_LINK, RECON_ANT, reconDish, reconSweep } from './art/ships.js';
 
 const cache = new Map();
@@ -164,14 +165,14 @@ const AURAS = {
     g.save();
     g.rotate(t * 0.5);
     g.fillStyle = rgba(c.b, 0.42);
+    g.beginPath(); // los 12 rayos en un solo relleno (mismo color y no se tocan entre sí)
     for (let i = 0; i < 12; i++) {
       g.rotate(TAU / 12);
-      g.beginPath();
       g.moveTo(-0.16, -2.15);
       g.lineTo(0, -2.85 - (i % 2) * 0.45 - Math.sin(t * 4 + i) * 0.12);
       g.lineTo(0.16, -2.15);
-      g.fill();
     }
+    g.fill();
     g.restore();
   },
   ring(g, c, t) {
@@ -183,10 +184,12 @@ const AURAS = {
     g.arc(0, 0, 2.75, 0, TAU);
     g.stroke();
     g.fillStyle = c.a;
+    g.beginPath();
     for (let i = 0; i < 6; i++) {
       g.rotate(TAU / 6);
-      g.fillRect(-0.13, -2.94, 0.26, 0.38);
+      g.rect(-0.13, -2.94, 0.26, 0.38);
     }
+    g.fill();
     g.restore();
   },
   orbitals(g, c, t) {
@@ -255,6 +258,28 @@ on('absorb', () => {
 // (álabes del Warden, estela del radar, titileo de cada celda del Recon). En celular y
 // tableta van agrupados para gastar menos órdenes.
 const SHIP_PC = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+
+// Abrazadera del toroide del Quantum horneada
+const QCLAMP = new Map();
+function quantumClamp(c, odd) {
+  const key = c.a + c.b + odd;
+  let cv = QCLAMP.get(key);
+  if (cv) return cv;
+  cv = canvas(72, 128);
+  const g = cv.getContext('2d');
+  g.setTransform(200, 0, 0, 200, 36, 64);
+  g.fillStyle = '#1e1b4b';
+  g.fillRect(-0.13, -0.27, 0.26, 0.54);
+  g.fillStyle = '#c4b5fd';
+  g.fillRect(-0.04, -0.27, 0.08, 0.54);
+  g.strokeStyle = rgba(c.a, 0.9);
+  g.lineWidth = 0.025;
+  g.strokeRect(-0.13, -0.27, 0.26, 0.54);
+  disc(g, 0, 0, 0.055, odd ? c.b : '#f5d0fe');
+  if (QCLAMP.size > 12) QCLAMP.clear();
+  QCLAMP.set(key, cv);
+  return cv;
+}
 
 // Núcleo del Quantum Void horneado (ver LIVE.quantum)
 const QCORE = new Map();
@@ -348,6 +373,94 @@ function reconAntennas(g, c, t, now, dmg) {
   g.globalAlpha = 1;
 }
 
+// Engranajes del Chrono en celular: el mismo dibujo con los contornos, los radios y los ejes de los
+// tres en una orden cada uno, y sus degradados (fijos: el metal no gira con la rueda) guardados
+const GEARS = [[-0.62, 0.55, 0.32, 10, 1, 1], [0.7, -0.5, 0.26, 8, -1.25, 0], [0.55, 0.68, 0.2, 7, 1.6, 1]];
+const GEAR_G = new WeakMap();
+function gearFills(g) {
+  let L = GEAR_G.get(g);
+  if (L) return L;
+  L = GEARS.map(([x, y, r, , , brass]) => {
+    const mg = g.createLinearGradient(x - r, y - r, x + r, y + r);
+    mg.addColorStop(0, brass ? '#fef3c7' : '#f1f5f9');
+    mg.addColorStop(0.35, brass ? '#d4a24c' : '#94a3b8');
+    mg.addColorStop(0.6, brass ? '#8a5a1c' : '#475569');
+    mg.addColorStop(1, brass ? '#2b1a07' : '#0f172a');
+    return mg;
+  });
+  GEAR_G.set(g, L);
+  return L;
+}
+function gearPath(g, [x, y, r, n, dir], t) {
+  const rot = t * 0.6 * dir;
+  for (let i = 0; i < n * 2; i++) {
+    const a = rot + (i / (n * 2)) * TAU;
+    const rr = i % 2 ? r : r * 0.82;
+    if (i) g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    else g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath();
+}
+function chronoGears(g, t) {
+  const F = gearFills(g);
+  GEARS.forEach((q, i) => {
+    g.beginPath();
+    gearPath(g, q, t);
+    g.fillStyle = F[i];
+    g.fill();
+  });
+  if (!MICRO) {
+    g.beginPath();
+    for (const q of GEARS) gearPath(g, q, t);
+    g.strokeStyle = 'rgba(2,6,23,.5)';
+    g.lineWidth = 0.015;
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(2,6,23,.7)';
+  g.lineWidth = 0.03;
+  g.beginPath();
+  for (const [x, y, r, , dir] of GEARS) {
+    for (let k = 0; k < 3; k++) {
+      const a = t * 0.6 * dir + (k / 3) * TAU;
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7);
+    }
+  }
+  g.stroke();
+  g.fillStyle = '#031018';
+  g.beginPath();
+  for (const [x, y, r] of GEARS) {
+    g.moveTo(x + r * 0.3, y);
+    g.arc(x, y, r * 0.3, 0, TAU);
+  }
+  g.fill();
+}
+
+const LENS_M = [[0.16, 1, 3, '#bfe9ff']];
+// Pantallas del Recon a tamaño de partida (el radar mide 5 px y el condensador 7 × 3): el barrido
+// verde que gira, más vivo cuanta más red lleva, y la barra de energía que sube y destella
+function reconSmall(g, c, t, n, full, energy, pk) {
+  const sw = t * 2.4;
+  g.globalAlpha = 0.45 + Math.min(1, n / 10) * 0.4;
+  g.fillStyle = full ? '#d1fae5' : '#34d399';
+  g.beginPath();
+  g.moveTo(-0.47, -0.33);
+  g.arc(-0.47, -0.33, 0.11, sw - 1.5, sw);
+  g.closePath();
+  g.fill();
+  const ready = energy > 0.97;
+  const lvl = Math.max(0, energy - pk * 0.6);
+  g.globalAlpha = 0.85;
+  g.fillStyle = ready ? '#ddd6fe' : c.b;
+  g.fillRect(0.31, -0.375, 0.28 * lvl, 0.09);
+  if (ready || pk > 0) {
+    g.globalAlpha = ready ? 0.45 + 0.25 * Math.sin(t * 10) : pk;
+    g.drawImage(glowDot(ready ? '#ffffff' : c.b), 0.25, -0.45, 0.4, 0.24);
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+}
+
 const LIVE = {
   // ORBITAL RECON · núcleo resonador del bus (ver reconDraw en art/ships.js)
   //  · anillo de 12 celdas = chatarra en la red de arrastre (se encienden al absorber; con
@@ -378,7 +491,7 @@ const LIVE = {
     g.drawImage(glowDot(c.a), 0.27, -1.56, 0.26, 0.26);
     g.globalAlpha = ea * (0.55 + 0.25 * Math.sin(t * 3.1));
     g.drawImage(glowDot(c.a), -0.36, -1.56, 0.72, 0.2);
-    for (let k = 0; k < 2; k++) {
+    for (let k = 0; k < 2 && !MICRO; k++) {
       const p = (t * 0.8 + k * 0.5) % 1;
       const sx = k ? 1 : -1;
       // de la punta al codo y del codo al hombro del bus
@@ -457,7 +570,13 @@ const LIVE = {
         g.fill();
       }
     }
-    for (let lv = 0; lv < 2 && !SHIP_PC; lv++) {
+    if (MICRO && n < cap) {
+      g.globalAlpha = (0.08 + 0.03 * Math.sin(t * 2)) * dim;
+      g.beginPath();
+      for (let i = n; i < cap; i++) cell(i);
+      g.fill();
+    }
+    for (let lv = 0; lv < 2 && !SHIP_PC && !MICRO; lv++) {
       let any = false;
       g.beginPath();
       for (let i = n; i < cap; i++) {
@@ -475,7 +594,7 @@ const LIVE = {
     g.drawImage(glowDot(boost > 0.05 || pk > 0.2 ? '#ffffff' : c.a), -0.24, -0.24, 0.48, 0.48);
     const spin = t * (0.8 + n * 0.22 + boost * 6);
     g.lineWidth = 0.016;
-    for (const [r, dir, segs, col] of [[0.17, 1, 3, c.a], [0.115, -1.6, 4, '#e0f2fe']]) {
+    for (const [r, dir, segs, col] of MICRO ? LENS_M : [[0.17, 1, 3, c.a], [0.115, -1.6, 4, '#e0f2fe']]) {
       g.strokeStyle = col;
       g.globalAlpha = 0.75;
       g.beginPath(); // los arcos de cada anillo en un solo trazo
@@ -515,6 +634,7 @@ const LIVE = {
     const RX = -0.47;
     const RY = -0.33;
     const RR = 0.11;
+    if (MICRO) return reconSmall(g, c, t, n, full, energy, pk);
     g.save();
     g.beginPath();
     g.arc(RX, RY, RR, 0, TAU);
@@ -673,7 +793,14 @@ const LIVE = {
       g.drawImage(glowDot(c.b), -0.25 * (0.5 + mz), PHANTOM_MUZZLE[1] - 0.25 * (0.5 + mz), 0.5 * (0.5 + mz), 0.5 * (0.5 + mz));
       g.globalAlpha = 1;
     }
-    for (const s of [-1, 1]) {
+    if (MICRO) {
+      g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 30);
+      g.fillStyle = c.b;
+      g.beginPath();
+      g.rect(-0.46, 0.97, 0.3, 0.05);
+      g.rect(0.16, 0.97, 0.3, 0.05);
+      g.fill();
+    } else for (const s of [-1, 1]) {
       g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 30 + s);
       g.fillStyle = c.b;
       g.fillRect(s > 0 ? 0.16 : -0.46, 0.97, 0.3, 0.05);
@@ -768,6 +895,17 @@ const LIVE = {
         const [x, y] = torusPoint(a);
         const z = smooth((Math.sin(a) + 1) / 2); // 0 = al fondo, 1 = al frente
         const d = 0.78 + 0.22 * z;
+        if (!SHIP_PC) {
+          // celular: la abrazadera entera (placa, banda, borde y gema) es una imagen ya horneada
+          const q = d / (Math.hypot(x, y) || 1);
+          const m = g.getTransform();
+          g.transform(x * q, y * q, -y * q, x * q, x, y);
+          g.globalAlpha = 0.6 + 0.4 * z;
+          g.drawImage(quantumClamp(c, i % 2), -0.18, -0.32, 0.36, 0.64);
+          g.globalAlpha = 1;
+          g.setTransform(m);
+          continue;
+        }
         g.save();
         g.translate(x, y);
         g.rotate(Math.atan2(y, x));
@@ -992,9 +1130,13 @@ const LIVE = {
       g.globalAlpha = 1;
       g.strokeStyle = c.a;
       g.lineWidth = 0.016;
-      for (let k = 0; k < 3; k++) {
+      if (!MICRO) { // a tamaño de partida mide 2 px: solo queda su luz
         g.beginPath();
-        g.arc(x, y, 0.075, sp + (k * TAU) / 3, sp + (k * TAU) / 3 + 1.2);
+        for (let k = 0; k < 3; k++) {
+          const q = sp + (k * TAU) / 3;
+          g.moveTo(x + Math.cos(q) * 0.075, y + Math.sin(q) * 0.075);
+          g.arc(x, y, 0.075, q, q + 1.2);
+        }
         g.stroke();
       }
       g.globalCompositeOperation = 'lighter';
@@ -1030,7 +1172,8 @@ const LIVE = {
     g.arc(0, 0, 1.2, 0, TAU);
     g.arc(0, 0, 0.67, 0, TAU, true);
     g.clip('evenodd');
-    for (const [x, y, r, n, dir, col] of [[-0.62, 0.55, 0.32, 10, 1, '#0e7490'], [0.7, -0.5, 0.26, 8, -1.25, '#155e75'], [0.55, 0.68, 0.2, 7, 1.6, '#0891b2']]) {
+    if (!SHIP_PC) chronoGears(g, t);
+    else for (const [x, y, r, n, dir, col] of [[-0.62, 0.55, 0.32, 10, 1, '#0e7490'], [0.7, -0.5, 0.26, 8, -1.25, '#155e75'], [0.55, 0.68, 0.2, 7, 1.6, '#0891b2']]) {
       const rot = t * 0.6 * dir;
       g.beginPath();
       for (let i = 0; i < n * 2; i++) {
@@ -1086,9 +1229,11 @@ const LIVE = {
       g.closePath();
       g.fillStyle = col;
       g.fill();
-      g.strokeStyle = 'rgba(2,6,23,.6)';
-      g.lineWidth = 0.012;
-      g.stroke();
+      if (!MICRO) {
+        g.strokeStyle = 'rgba(2,6,23,.6)';
+        g.lineWidth = 0.012;
+        g.stroke();
+      }
       if (tip) {
         g.globalCompositeOperation = 'lighter';
         g.drawImage(glowDot(tip), -0.09, -len - 0.09, 0.18, 0.18);
@@ -1109,7 +1254,7 @@ const LIVE = {
     g.moveTo(0, 0.14);
     g.lineTo(0, -0.56);
     g.stroke();
-    disc(g, 0, 0.12, 0.035, SEC);
+    if (!MICRO) disc(g, 0, 0.12, 0.035, SEC);
     g.globalCompositeOperation = 'lighter';
     g.drawImage(glowDot(SEC), -0.08, -0.64, 0.16, 0.16);
     g.globalCompositeOperation = 'source-over';
@@ -1122,7 +1267,7 @@ const LIVE = {
     g.stroke();
     // Tapa central con joya
     disc(g, 0, 0, 0.075, '#e0f2fe');
-    disc(g, 0, 0, 0.035, SEC);
+    if (!MICRO) disc(g, 0, 0, 0.035, SEC);
   },
   // Alas que "respiran" con un brillo que las recorre, polvo estelar y gema que late
   seraph(g, c, t) {
@@ -1165,6 +1310,7 @@ const LIVE = {
     // Corona: las siete púas titilan una tras otra
     for (let k2 = -3; k2 <= 3; k2++) {
       const p = Math.max(0, Math.sin(t * 3 - k2 * 0.8));
+      if (p < 0.04) continue; // apagada: no se ve
       const a = k2 * 0.25;
       g.globalAlpha = p * 0.8;
       const L = 0.42 - Math.abs(k2) * 0.08;
@@ -1314,6 +1460,11 @@ function gloryRays(c) {
 const BARREL_BOX = [-0.04, -0.52, 0.08, 0.42]; // caja del tubo en unidades del cañón
 const CHEST_BOX = [-0.16, -0.17, 0.32, 0.34]; // caja del cofre
 const REST_BOX = [-0.18, -0.53, 0.36, 0.72]; // torreta completa en reposo
+// DETALLE SEGÚN EL TAMAÑO REAL (celular). En partida la nave mide unos 24 px por unidad: un brillo
+// de 0,09 unidades son 2 px, y un filo de 0,01 no llega a medio píxel. Se mandaban a dibujar
+// igual que en el hangar, donde sí se ven. MICRO = la nave se está viendo así de pequeña: lo que no
+// llega a un píxel y medio se omite y lo que queda se agrupa. El hangar y el manual, completos.
+let MICRO = false;
 let hull = null; // tinte del acabado de la nave que se está dibujando
 const titanCache = new Map();
 function titanPart(name, ppu, box, paint) {
@@ -1507,6 +1658,23 @@ function droneLights(c, ppu, thrust, step, nav) {
   return spr;
 }
 
+function droneDocked(c, ppu, nav) {
+  const P = Math.max(8, 2 ** (Math.ceil(Math.log2(ppu) * 4) / 4));
+  const key = `d${c.a}${c.b}:${P}:${nav ? 1 : 0}`;
+  let spr = lightCache.get(key);
+  if (spr) return spr;
+  spr = canvas(Math.ceil(LIGHT_BOX[2] * P), Math.ceil(3.4 * P));
+  const g = spr.getContext('2d');
+  g.scale(spr.width / LIGHT_BOX[2], spr.height / 3.4);
+  g.translate(-LIGHT_BOX[0], 1.1);
+  g.drawImage(droneSprite(c, ppu), DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 0.95;
+  g.drawImage(droneLights(c, ppu, 0, 0, nav), LIGHT_BOX[0], LIGHT_BOX[1], LIGHT_BOX[2], LIGHT_BOX[3]);
+  lightCache.set(key, spr);
+  return spr;
+}
+
 function droneBody(g, c) {
   // alas en flecha
   for (const k of [-1, 1]) {
@@ -1636,6 +1804,12 @@ export function hiveDrone(g, c, t, x, y, a, s, thrust = 1) {
     const m = g.getTransform();
     const ppu = Math.hypot(m.a, m.b);
     const th = Math.round(thrust * 4) / 4;
+    if (MICRO && !th) {
+      // acoplado (motor apagado) y a tamaño de partida: cuerpo y luces en una sola imagen
+      g.drawImage(droneDocked(c, ppu, Math.sin(t * 7) > 0), LIGHT_BOX[0], -1.1, LIGHT_BOX[2], 3.4);
+      g.restore();
+      return;
+    }
     const L = droneLights(c, ppu, th, th ? Math.round((0.5 + 0.5 * Math.sin(t * 40)) * 3) : 0, Math.sin(t * 7) > 0);
     g.drawImage(droneSprite(c, ppu), DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
     g.globalCompositeOperation = 'lighter';
@@ -1714,7 +1888,9 @@ export function zigzag(g, x0, y0, x1, y1, col, w, seed, n = 7, amp = 0.18) {
 // -------------------------------------------------------------------------------------
 //  Llamas, propulsores, luces y destello
 // -------------------------------------------------------------------------------------
+const FL = []; // x, y, ancho, largo de cada motor (reutilizado)
 function flames(g, M, c, t, thrust, sputter) {
+  FL.length = 0;
   g.globalCompositeOperation = 'lighter';
   for (const [i, [x, y, w, len]] of M.engines.entries()) {
     let f = (0.75 + 0.2 * Math.sin(t * 41 + i) + 0.12 * Math.sin(t * 23 + i * 2) + thrust * 0.9) * len;
@@ -1726,14 +1902,20 @@ function flames(g, M, c, t, thrust, sputter) {
     }
     g.globalAlpha = 0.8;
     g.drawImage(glowDot(c.flame), x - w * 2.8, y - w * 1.3, w * 5.6, w * 4 + f * 1.4);
-    g.globalAlpha = 1;
-    for (const [ww, col, k] of [[w, c.flame, 1.25], [w * 0.5, '#ffffff', 0.8]]) {
-      g.fillStyle = col;
-      g.beginPath();
-      g.moveTo(x - ww, y);
-      g.quadraticCurveTo(x, y + f * k * 1.3, x + ww, y);
-      g.fill();
+    FL.push(x, y, w, f);
+  }
+  // la capa de color de todos los motores en un relleno y la blanca en otro (antes 2 por motor)
+  g.globalAlpha = 1;
+  for (let p = 0; p < 2 && FL.length; p++) {
+    g.fillStyle = p ? '#ffffff' : c.flame;
+    g.beginPath();
+    for (let i = 0; i < FL.length; i += 4) {
+      const ww = p ? FL[i + 2] * 0.5 : FL[i + 2];
+      g.moveTo(FL[i] - ww, FL[i + 1]);
+      g.quadraticCurveTo(FL[i], FL[i + 1] + FL[i + 3] * (p ? 0.8 : 1.25) * 1.3, FL[i] + ww, FL[i + 1]);
+      g.closePath();
     }
+    g.fill();
   }
   g.globalCompositeOperation = 'source-over';
 }
@@ -1758,7 +1940,7 @@ function lights(g, M, c, t, flicker) {
   for (const [x, y, k, hz, ph, size] of M.lights) {
     let v = Math.max(0, 1 - Math.abs(((t * hz + ph) % 1) - 0.5) * 5);
     if (flicker && Math.sin(t * 29 + x * 7) > 0.4) v *= 0.15; // luces que fallan
-    if (v <= 0.02) continue;
+    if (v <= (MICRO ? 0.06 : 0.02)) continue;
     g.globalAlpha = v;
     g.drawImage(glowDot(colOf(c, k)), x - size / 2, y - size / 2, size, size);
   }
@@ -2693,7 +2875,8 @@ function wardenCoreLive(g, c, t, o) {
     g.fillStyle = bg;
     g.fill();
   }
-  // filos iluminados de los álabes
+  // filos iluminados de los álabes (0,01 = un cuarto de píxel en partida: solo de cerca)
+  if (!MICRO) {
   g.strokeStyle = rgba(c.glow, 0.35 + 0.3 * breath);
   g.lineWidth = 0.01;
   g.beginPath();
@@ -2703,6 +2886,7 @@ function wardenCoreLive(g, c, t, o) {
     g.lineTo(Math.cos(a + sw) * 0.32, CY + Math.sin(a + sw) * 0.32);
   }
   g.stroke();
+  }
   // anillo interior de marcas que gira al revés (un trazo)
   g.strokeStyle = rgba(c.b, 0.75);
   g.lineWidth = 0.014;
@@ -2726,10 +2910,12 @@ function wardenCoreLive(g, c, t, o) {
   g.arc(0, CY, rIn, 0, TAU);
   g.fill();
   // pupila vertical que sigue la mirada
-  g.fillStyle = 'rgba(5,10,3,.75)';
-  g.beginPath();
-  g.ellipse(ex * 1.6, CY + ey * 1.6, 0.022, 0.06 * (0.7 + 0.3 * breath), 0, 0, TAU);
-  g.fill();
+  if (!MICRO) {
+    g.fillStyle = 'rgba(5,10,3,.75)';
+    g.beginPath();
+    g.ellipse(ex * 1.6, CY + ey * 1.6, 0.022, 0.06 * (0.7 + 0.3 * breath), 0, 0, TAU);
+    g.fill();
+  }
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = 0.25 + 0.25 * breath;
   g.drawImage(glowDot(eye), -0.17 + ex, CY - 0.17 + ey, 0.34, 0.34);
@@ -3292,6 +3478,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   const dmg = o.dmg ?? 0;
   const m = g.getTransform();
   const ppu = Math.hypot(m.a, m.b);
+  MICRO = !SHIP_PC && ppu * (M.scale ?? 1) < 44;
 
   g.save();
   idle(g, skin.motion?.idle, t);
@@ -3300,10 +3487,12 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   if (k !== 1) g.scale(k, k);
   g.globalCompositeOperation = 'lighter';
   // Resplandor propio de cada unidad (como en la v1) que respira despacio
-  g.globalAlpha = (0.3 + boost * 0.5) * (M.glowA ?? 1) * (0.9 + 0.1 * Math.sin(t * 1.7));
+  g.globalAlpha = Math.min(1, (0.3 + boost * 0.5) * (M.glowA ?? 1) * (0.9 + 0.1 * Math.sin(t * 1.7)) * G.gfx.halo);
   g.drawImage(glowDot(c.glow), -4.4, -4.4, 8.8, 8.8);
-  g.globalAlpha = 0.22 * (M.glowA ?? 1);
-  g.drawImage(glowDot(c.b), -2.6, -2.6, 5.2, 5.2);
+  if (G.gfx.halo >= 1) {
+    g.globalAlpha = 0.22 * (M.glowA ?? 1);
+    g.drawImage(glowDot(c.b), -2.6, -2.6, 5.2, 5.2);
+  }
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
   AURAS[skin.style?.aura]?.(g, c, t);
@@ -3352,7 +3541,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   }
   g.save();
   if (spin) g.rotate(t * 0.25);
-  if (!M.noGlint) glint(g, M, skin, t + skin.id.length, spr);
+  if (!M.noGlint && G.gfx.halo >= 1) glint(g, M, skin, t + skin.id.length, spr);
   g.restore();
   lights(g, M, c, t, dmg >= 2);
   g.restore();

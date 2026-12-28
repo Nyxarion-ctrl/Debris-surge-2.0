@@ -54,14 +54,80 @@ function drawLoop(ctx, spec, kind, t, seed, alpha) {
 }
 
 // t: tiempo en s · seed: desfase por pieza para que no parpadeen todas a la vez
-export function drawAnim(ctx, anim, t, seed, alpha = 1) {
+// ─── LUCES EN UNA SOLA IMAGEN (celular) ──────────────────────────────────────────────
+// Un meteoro, un tóxico o una pieza rara llevan 3–6 luces, fugas y pulsos: eran otras tantas
+// órdenes por pieza y fotograma. Todas se repiten, así que el conjunto se hornea en una tira de
+// 3 s a 20 dibujos por segundo (cada ritmo, ajustado al múltiplo de ⅓ Hz más cercano para que la
+// vuelta cierre sin salto). Cada dibujo se hornea la primera vez que se necesita, y cada pieza
+// empieza en un punto distinto: no parpadean a la vez. Coste: 1 orden por pieza.
+const PER = 3;
+const SN = 60;
+const SCOL = 8;
+const strips = new Map();
+const COUNT = new WeakMap();
+const parts = (a) => {
+  let n = COUNT.get(a);
+  if (n === undefined) COUNT.set(a, (n = (a.pulse ? 1 : 0) + (a.lights?.length ?? 0) * 0.45 + (a.flick ? 1 : 0) + (a.sweep ? 0.3 : 0) + (a.puff?.length ?? 0) + (a.drip?.length ?? 0)));
+  return n;
+};
+function strip(anim) {
+  let S = strips.get(anim);
+  if (S) return S;
+  let R = 1;
+  const far = (x, y, m) => { R = Math.max(R, Math.abs(x) + m, Math.abs(y) + m); };
+  if (anim.pulse) far(0, 0, anim.pulse[3] * (1 + anim.pulse[2]));
+  for (const [x, y, , , , z] of anim.lights ?? []) far(x, y, z);
+  if (anim.flick) far(anim.flick[0], anim.flick[1], anim.flick[3] * 1.2);
+  if (anim.sweep) far(1.1, 0, 0.22);
+  for (const [x, y, a, , , z] of anim.puff ?? []) far(x + Math.cos(a) * 0.85, y + Math.sin(a) * 0.85, z * 1.95);
+  for (const [x, y, a, , , z] of anim.drip ?? []) far(x + Math.cos(a) * 0.7, y + Math.sin(a) * 0.7, z);
+  const Z = Math.min(84, Math.ceil(R * 2 * PPU));
+  if (strips.size >= 16) strips.delete(strips.keys().next().value); // las más antiguas
+  const cv = Object.assign(document.createElement('canvas'), { width: Z * SCOL, height: Z * Math.ceil(SN / SCOL) });
+  S = { cv, R, Z, done: new Uint8Array(SN) };
+  strips.set(anim, S);
+  return S;
+}
+let LOOPED = false; // horneando: los ritmos se ajustan para que la tira cierre
+const hzOf = (hz) => (LOOPED ? Math.max(1, Math.round(hz * PER)) / PER : hz);
+const radOf = (w) => (LOOPED ? (Math.round((w * PER) / TAU) * TAU) / PER : w);
+
+// px: tamaño real en pantalla (px por radio). En celular, una luz que no llega a 2 px no se manda.
+export function drawAnim(ctx, anim, t, seed, alpha = 1, px = 99) {
   if (!anim) return;
+  if (!TOUCH || parts(anim) < 1.4) return rawAnim(ctx, anim, t, seed, alpha, px);
+  const S = strip(anim);
+  const f = Math.floor((((t + seed * 7.3) % PER) / PER) * SN + SN) % SN;
+  const cx = (f % SCOL) * S.Z;
+  const cy = ((f / SCOL) | 0) * S.Z;
+  if (!S.done[f]) {
+    S.done[f] = 1;
+    const g = S.cv.getContext('2d');
+    const k = S.Z / 2 / S.R;
+    g.setTransform(k, 0, 0, k, cx + S.Z / 2, cy + S.Z / 2);
+    g.save();
+    g.beginPath();
+    g.rect(-S.R, -S.R, S.R * 2, S.R * 2);
+    g.clip();
+    LOOPED = true;
+    rawAnim(g, anim, (f / SN) * PER, 0, 1, 99);
+    LOOPED = false;
+    g.restore();
+  }
+  const op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(S.cv, cx, cy, S.Z, S.Z, -S.R, -S.R, S.R * 2, S.R * 2);
+  ctx.globalCompositeOperation = op;
+}
+
+function rawAnim(ctx, anim, t, seed, alpha, px) {
   const prevOp = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
 
   if (anim.pulse) {
     const [c, hz, amp, size] = anim.pulse;
-    const k = 0.5 + 0.5 * Math.sin((t * hz + seed) * TAU);
+    const k = 0.5 + 0.5 * Math.sin((t * hzOf(hz) + seed) * TAU);
     const s = size * (1 + amp * k);
     ctx.globalAlpha = alpha * (0.3 + 0.45 * k);
     ctx.drawImage(glowDot(c), -s, -s, s * 2, s * 2);
@@ -70,9 +136,9 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
   if (anim.lights) {
     for (const [x, y, c, hz, ph, size] of anim.lights) {
       // Parpadeo nítido: encendida un tercio del ciclo, apagado suave
-      const v = Math.max(0, Math.sin((t * hz + ph + seed) * TAU));
+      const v = Math.max(0, Math.sin((t * hzOf(hz) + ph + seed) * TAU));
       const k = v * v * v;
-      if (k < (TOUCH ? 0.06 : 0.02)) continue; // casi apagada: no se ve
+      if (k < (TOUCH ? 0.06 : 0.02) || (TOUCH && size * px < 1.1)) continue; // casi apagada o menor que un píxel
       ctx.globalAlpha = alpha * k;
       ctx.drawImage(glowDot(c), x - size, y - size, size * 2, size * 2);
     }
@@ -80,7 +146,7 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
 
   if (anim.flick) {
     const [x, y, c, size] = anim.flick;
-    const k = 0.55 + 0.25 * Math.sin(t * 31 + seed * 7) + 0.2 * Math.sin(t * 17.3 + seed);
+    const k = 0.55 + 0.25 * Math.sin(t * radOf(31) + seed * 7) + 0.2 * Math.sin(t * radOf(17.3) + seed);
     const s = size * (0.85 + k * 0.3);
     ctx.globalAlpha = alpha * k;
     ctx.drawImage(glowDot(c), x - s, y - s, s * 2, s * 2);
@@ -89,7 +155,7 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
   if (anim.sweep) {
     // Destello que cruza la pieza cada ~1/hz segundos (solo 30% del ciclo)
     const [c, hz] = anim.sweep;
-    const p = (t * hz + seed) % 1;
+    const p = (t * hzOf(hz) + seed) % 1;
     if (p < 0.3) {
       const x = -1.1 + (p / 0.3) * 2.2;
       ctx.globalAlpha = alpha * 0.4 * Math.sin((p / 0.3) * Math.PI);
@@ -97,14 +163,14 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
     }
   }
 
-  if (anim.puff && TOUCH) for (const p of anim.puff) drawLoop(ctx, p, 'puff', t, seed, alpha);
+  if (anim.puff && TOUCH && !LOOPED) for (const p of anim.puff) drawLoop(ctx, p, 'puff', t, seed, alpha);
   else if (anim.puff) {
     // Fuga de gas: dos bocanadas desfasadas que salen, crecen y se disipan
     for (const [x, y, ang, c, hz, size] of anim.puff) {
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       for (let k = 0; k < 2; k++) {
-        const p = (t * hz + seed + k * 0.5) % 1;
+        const p = (t * hzOf(hz) + seed + k * 0.5) % 1;
         const d = p * 0.85;
         const s = size * (0.45 + p * 1.5);
         ctx.globalAlpha = alpha * 0.55 * (1 - p) * Math.min(1, p * 6);
@@ -113,14 +179,14 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1) {
     }
   }
 
-  if (anim.drip && TOUCH) for (const p of anim.drip) drawLoop(ctx, p, 'drip', t, seed, alpha);
+  if (anim.drip && TOUCH && !LOOPED) for (const p of anim.drip) drawLoop(ctx, p, 'drip', t, seed, alpha);
   else if (anim.drip) {
     // Gotas que se desprenden: salen del punto, se alejan y se apagan encogiéndose
     for (const [x, y, ang, c, hz, size] of anim.drip) {
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       for (let k = 0; k < 3; k++) {
-        const p = (t * hz + seed + k / 3) % 1;
+        const p = (t * hzOf(hz) + seed + k / 3) % 1;
         const d = p * 0.7;
         const s = size * (1 - p * 0.75);
         ctx.globalAlpha = alpha * (1 - p) * Math.min(1, p * 8);
