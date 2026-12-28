@@ -8,6 +8,7 @@
 // group: recolección · combate · técnica · progreso. Las 3 diarias salen de 3 grupos
 // distintos (y las 3 semanales también): nunca tres misiones del mismo tipo.
 // wave: oleada en la que se estrena lo que pide. Solo sale a quien ya llegó ahí
+// mode: solo sale a quien ya tiene abierto ese modo (config/unlocks.js)
 // slots: en qué diarias puede salir (0 fácil · 1 media · 2 difícil); [] = solo semanal.
 // Metas calibradas con el puntaje y las oleadas de la v2 (jefe cada 10 oleadas).
 export const MISSION_GROUPS = ['collect', 'combat', 'skill', 'progress'];
@@ -45,8 +46,13 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Provoca {n} reacciones en cadena', en: 'Set off {n} chain reactions', pt: 'Provoque {n} reações em cadeia', ja: '連鎖反応を{n}回起こす' } },
   { id: 'chain', group: 'combat', stat: 'chain', type: 'max', icon: 'carom', goals: [2, 3, 4], week: 5,
     d: { es: 'Encadena {n} piezas en una reacción en cadena', en: 'Chain {n} pieces in one chain reaction', pt: 'Encadeie {n} peças em uma reação em cadeia', ja: '1回の連鎖反応で{n}個つなげる' } },
-  { id: 'chainlink', group: 'combat', stat: 'chainLink', type: 'max', icon: 'chain', goals: [3, 4, 6], week: 8,
+  { id: 'chainlink', mode: 'chain', group: 'combat', stat: 'chainLink', type: 'max', icon: 'chain', goals: [3, 4, 6], week: 8,
     d: { es: 'Encadena {n} piezas con un pulso en Reacción en cadena', en: 'Chain {n} pieces from one pulse in Chain Reaction', pt: 'Encadeie {n} peças com um pulso em Reação em cadeia', ja: 'チェインリアクションで1回のパルスから{n}個つなげる' } },
+  // La Maraña: en Normal (oleada 10, 30…) o en La Cacería
+  { id: 'tangle', mode: 'hunt', group: 'combat', stat: 'tangles', type: 'sum', icon: 'tangle', goals: [1, 2, 4], slots: [1, 2], week: 15,
+    d: { es: "Marañas vencidas en cualquier modo: {n}", en: "Tangles defeated in any mode: {n}", pt: "Emaranhados vencidos em qualquer modo: {n}", ja: "いずれかのモードでもつれ塊を{n}体倒す" } },
+  { id: 'torn', mode: 'hunt', group: 'combat', stat: 'torn', type: 'sum', icon: 'tangle', goals: [25, 60, 120], week: 500,
+    d: { es: "Arráncale {n} trozos a La Maraña", en: "Tear {n} pieces off The Tangle", pt: "Arranque {n} pedaços do Emaranhado", ja: "もつれ塊から破片を{n}個はぎ取る" } },
   { id: 'bigpulse', group: 'combat', stat: 'bigPulse', type: 'sum', icon: 'pulse', goals: [3, 8, 15], week: 60,
     d: { es: 'Lanza {n} pulsos que golpeen 3 piezas o más', en: 'Fire {n} pulses that hit 3+ pieces', pt: 'Dispare {n} pulsos que atinjam 3+ peças', ja: '3個以上に当たるパルスを{n}回撃つ' } },
   { id: 'oddity', group: 'collect', stat: 'oddity', type: 'sum', icon: 'collection', goals: [1, 1, 1], slots: [], week: 2,
@@ -70,6 +76,12 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Termina {n} oleadas con la saturación por debajo del 10 %', en: 'Finish {n} waves with saturation under 10%', pt: 'Termine {n} ondas com a saturação abaixo de 10%', ja: '飽和度10%未満で{n}回ウェーブを終える' } },
   { id: 'endure', group: 'skill', stat: 'runMin', type: 'max', icon: 'time', goals: [3, 5, 8], week: 12,
     d: { es: 'Aguanta {n} minutos en una sola partida', en: 'Last {n} minutes in a single run', pt: 'Resista {n} minutos em uma só partida', ja: '1回のプレイで{n}分間生き残る' } },
+  { id: 'whips', mode: 'hunt', group: 'skill', stat: 'whips', type: 'sum', icon: 'tangle', goals: [5, 12, 25], week: 90,
+    d: { es: "Esquiva {n} latigazos de La Maraña", en: "Dodge {n} of The Tangle's whips", pt: "Desvie de {n} chicotadas do Emaranhado", ja: "もつれ塊のムチ攻撃を{n}回かわす" } },
+  { id: 'kesstime', mode: 'kessler', group: 'skill', stat: 'kessT', type: 'max', icon: 'kessler', goals: [45, 75, 120], week: 180,
+    d: { es: "Aguanta {n} segundos en Kessler", en: "Last {n} seconds in Kessler", pt: "Resista {n} segundos no Kessler", ja: "ケスラーで{n}秒耐える" } },
+  { id: 'kessrelief', mode: 'kessler', group: 'skill', stat: 'kessRelief', type: 'sum', icon: 'kessler', goals: [6, 15, 30], week: 120,
+    d: { es: "Gana {n} respiros en Kessler (baja el anillo del 20 %)", en: "Earn {n} breathers in Kessler (ring below 20%)", pt: "Ganhe {n} respiros no Kessler (anel abaixo de 20%)", ja: "ケスラーで一息を{n}回獲得する（リング20％未満）" } },
   { id: 'abkills', group: 'skill', stat: 'abilityKills', type: 'max', icon: 'ability', goals: [4, 8, 15], week: 25,
     d: { es: 'Destruye {n} piezas con una sola habilidad', en: 'Destroy {n} pieces with a single ability', pt: 'Destrua {n} peças com uma só habilidade', ja: '1回の能力で{n}個破壊する' } },
   // ─── PROGRESO ──────────────────────────────────────────────────────────────────
@@ -87,17 +99,17 @@ export const MISSION_TEMPLATES = [
     d: { es: 'Juega {n} partidas', en: 'Play {n} runs', pt: 'Jogue {n} partidas', ja: '{n}回プレイする' } },
   { id: 'minutes', group: 'progress', stat: 'minutes', type: 'sum', icon: 'time', goals: [5, 12, 25], week: 120,
     d: { es: 'Vuela {n} minutos', en: 'Fly for {n} minutes', pt: 'Voe por {n} minutos', ja: '{n}分間飛行する' } },
-  { id: 'kessler', group: 'progress', stat: 'kessRuns', type: 'sum', icon: 'kessler', goals: [1, 2, 4], week: 12,
+  { id: 'kessler', mode: 'kessler', group: 'progress', stat: 'kessRuns', type: 'sum', icon: 'kessler', goals: [1, 2, 4], week: 12,
     d: { es: 'Juega {n} partidas de Kessler', en: 'Play {n} Kessler runs', pt: 'Jogue {n} partidas de Kessler', ja: 'ケスラーを{n}回プレイする' } },
-  { id: 'chainruns', group: 'progress', stat: 'chainRuns', type: 'sum', icon: 'chain', goals: [1, 2, 4], week: 12,
+  { id: 'chainruns', mode: 'chain', group: 'progress', stat: 'chainRuns', type: 'sum', icon: 'chain', goals: [1, 2, 4], week: 12,
     d: { es: 'Juega {n} partidas de Reacción en cadena', en: 'Play {n} Chain Reaction runs', pt: 'Jogue {n} partidas de Reação em cadeia', ja: 'チェインリアクションを{n}回プレイする' } },
-  { id: 'chainscore', group: 'progress', stat: 'chainScore', type: 'max', icon: 'chain', goals: [1000, 2500, 5000], week: 10000,
+  { id: 'chainscore', mode: 'chain', group: 'progress', stat: 'chainScore', type: 'max', icon: 'chain', goals: [1000, 2500, 5000], week: 10000,
     d: { es: 'Consigue {n} puntos en Reacción en cadena', en: 'Score {n} points in Chain Reaction', pt: 'Faça {n} pontos em Reação em cadeia', ja: 'チェインリアクションで{n}点獲得する' } },
-  { id: 'signal', group: 'progress', stat: 'daily', type: 'sum', icon: 'signal', goals: [1, 2, 3], week: 10,
+  { id: 'signal', mode: 'daily', group: 'progress', stat: 'daily', type: 'sum', icon: 'signal', goals: [1, 2, 3], week: 10,
     d: { es: 'Juega {n} partidas de la Señal del día', en: 'Play {n} Daily Signal runs', pt: 'Jogue {n} partidas do Sinal do dia', ja: 'デイリーシグナルを{n}回プレイする' } },
-  { id: 'signalscore', group: 'progress', stat: 'dailyScore', type: 'max', icon: 'signal', goals: [2500, 6000, 12000], week: 25000,
+  { id: 'signalscore', mode: 'daily', group: 'progress', stat: 'dailyScore', type: 'max', icon: 'signal', goals: [2500, 6000, 12000], week: 25000,
     d: { es: 'Consigue {n} puntos en la Señal del día', en: 'Score {n} points in the Daily Signal', pt: 'Faça {n} pontos no Sinal do dia', ja: 'デイリーシグナルで{n}点獲得する' } },
-  { id: 'hunt', group: 'progress', stat: 'hunt', type: 'max', icon: 'tangle', goals: [1, 2, 3], week: 5,
+  { id: 'hunt', mode: 'hunt', group: 'progress', stat: 'hunt', type: 'max', icon: 'tangle', goals: [1, 2, 3], week: 5,
     d: { es: 'Vence a {n} Marañas en una partida de La Cacería', en: 'Defeat {n} Tangles in one Hunt run', pt: 'Vença {n} Emaranhados em uma partida de A Caçada', ja: 'ハントの1プレイでもつれ塊を{n}体倒す' } },
 ];
 

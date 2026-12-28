@@ -37,7 +37,7 @@ const freshRun = () => ({
   hitless: 0, lastLife: 0, surgeX25: 0, multMax: 0, overloadSurvive: 0, zeroSat: 0, speedrun: 0,
   runMinutes: 0, runCats: 0, catMask: 0, puTrio: 0, puSet: new Set(), pacifist: 0, rPulses: 0,
   huntClean: 0, shieldSave: 0, record: 0, hit: false, overloaded: false, lastDist: 0,
-  rBosses: 0, bossFlawless: 0, huntFlawless: 0, bossHit: false,
+  rBosses: 0, rRelief: 0, bossFlawless: 0, huntFlawless: 0, bossHit: false,
   chainScore: 0, chainWave: 0, chainLink: 0, dailyScore: 0,
 });
 
@@ -212,6 +212,16 @@ export function initAchievements(game, saveData, saveFn) {
     if (!run.bossHit) maxR('bossFlawless', 1);
   });
   on('tangleForm', (e) => playing() && G.mode === 'hunt' && G.wave.n >= 3 && !e.fat && maxR('huntClean', 1));
+  // La Maraña (en cualquier modo) y los respiros de Kessler
+  on('tangleBreak', () => playing() && addL('tangles'));
+  on('tangleHit', (e) => playing() && !e.core && addL('torn', e.n));
+  on('tangleMiss', () => playing() && addL('whips'));
+  on('tangleBack', () => playing() && addL('sentBack'));
+  on('kessRelief', () => {
+    if (!playing()) return;
+    addL('kessRelief');
+    maxR('rRelief', run.rRelief + 1);
+  });
   // naves rescatadas de la Costura (echo.js): las tuyas y las de amigos van aparte
   on('ecoSaved', (e) => playing() && addL(e.sos ? 'sos' : 'ecos'));
   onEvent('sosBack', () => addL('sosBack')); // un amigo rescató la tuya (sos.js)

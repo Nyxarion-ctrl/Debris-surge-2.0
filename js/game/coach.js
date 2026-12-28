@@ -9,7 +9,7 @@
 // chatarra cerca de la nave. Un pulso junto a él desata una reacción en cadena grande en
 // los primeros segundos (es lo que hace especial al juego: todo choca con todo).
 //
-// El tutorial interactivo completo (7 pasos) sigue disponible en «Cómo jugar».
+// El tutorial interactivo completo (8 pasos) sigue disponible en «Cómo jugar».
 import { BALANCE as B } from '../config/balance.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
@@ -44,6 +44,9 @@ const NEWS = [
   // desviarlo (impacto en < 3,5 s) y, si golpea en la primera partida, se explica sin costar vida
   { id: 'planet', urgent: true, when: () => C.G.debris.some((d) => !d.dead && d.type.hazard && toPlanet(d) < 3.5) },
   { id: 'planetHit', urgent: true, when: () => C.grace },
+  // los dos modos con reglas propias: qué cambia, la primera vez que se juegan
+  { id: 'kessler', when: () => C.G.mode === 'kessler' && C.G.t > 1.5 },
+  { id: 'hunt', when: () => C.G.mode === 'hunt' && C.G.wave.bosses > 0 && !C.G.tangle },
   { id: 'pu', when: () => ring((d) => d.type.pu) },
   { id: 'oddity', when: () => ring((d) => d.type.cat === 'oddity') },
   { id: 'special', when: () => ring((d) => d.special) },

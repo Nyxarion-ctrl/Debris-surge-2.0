@@ -14,7 +14,7 @@
 // cuentan: nada generado por otros sistemas, duplicado o ajeno a la etapa altera el progreso.
 //
 //   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 proteger el planeta (meteoro)
-//   5 saturación · 6 tóxico · 7 habilidad
+//   5 saturación · 6 tóxico · 7 habilidad · 8 La Maraña (una pequeña y mansa: no cae ni ataca)
 //
 // Solo cuenta lo que hace el JUGADOR: si el meteoro cae o el peligro te toca, el paso no se
 // da por logrado: sale «Inténtalo otra vez» con el motivo y la escena se repite. La cadena,
@@ -24,6 +24,7 @@ import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { spawn, pickOf } from './entities.js';
 import { launch } from './orbital.js';
+import { startTangle, tickTangle, tangleLeft, clearTangle } from './tangle.js';
 
 const GEO = B.geo;
 const SKIP_AFTER = 25; // s hasta ofrecer «Saltar paso» si un paso se resiste
@@ -186,6 +187,26 @@ const STEPS = [
     tick() { if (!T.c.ability && T.G.sat.surge < 1 && !T.G.ability) T.G.sat.surge = 1; },
     hud: 'ability',
   },
+  {
+    // romper una Maraña de práctica lanzándole chatarra con el pulso: los trozos y el golpe final
+    id: 'tangle',
+    setup() { startTangle(T.G, 1, false, 10); },
+    need: 1,
+    cur: () => T.c.ok,
+    hold: () => true, // el campo no se come la munición
+    // siempre 5 piezas a mano, por el lado de la masa donde está la nave
+    tick(dt) {
+      const K = T.G.tangle;
+      if (!K || T.c.ok) return;
+      tickTangle(T.G, dt, () => 99);
+      if (K.form < 1 || alive(isCol).length >= 5) return;
+      const side = Math.sin(shipAngle() - K.a) < 0 ? -1 : 1;
+      putCol(K.a + side * rand(0.45, 0.85), rand(RIN() * 1.3, GEO.ringOut * 0.92));
+    },
+    target: () => mark(nearest(alive(isCol))),
+    goal: () => t('tut.tangle.g', { n: tangleLeft(T.G) }),
+    hud: 'pulse',
+  },
 ];
 const isHaz = (d) => !!d.type.hazard;
 const cleared = () => T.c.absorb + T.c.expel;
@@ -233,6 +254,7 @@ export function initTutorial(G, callbacks) {
   on('pulse', () => live() && T.c.pulse++);
   on('hit', (e) => live() && fail(e.planet ? 'planet' : 'ship'));
   on('ability', () => live() && T.c.ability++);
+  on('tangleBreak', () => { if (live()) T.c.ok = 1; });
   const el = (T.el = document.querySelector('[data-tut]'));
   if (!el) return;
   const q = (s) => el.querySelector(s);
@@ -270,6 +292,7 @@ export function stopTutorial() {
   document.body.classList.remove('is-tut');
   focusHud(null);
   T.A = -1;
+  clearTangle();
   if (T.G) T.G.tut = null;
 }
 
@@ -277,6 +300,7 @@ export function stopTutorial() {
 // prepara la nueva y muestra su tarjeta
 function activate(i) {
   for (const d of T.G.debris) if (d.tutId && d.tutId !== T.run * 100 + i + 1 && !d.dead && d.state !== 'absorbing') d.dead = true;
+  clearTangle();
   T.A = i;
   T.c = { absorb: 0, expel: 0, pulse: 0, ok: 0, ability: 0 };
   T.time = T.redo = T.push = 0;
@@ -310,6 +334,7 @@ function complete() {
   T.note = '';
   T.G.tut.target = null;
   T.G.tut.hold = false;
+  clearTangle(); // vencida (ya estalló) o paso saltado
   // el peligro ya desviado termina de salir: que no caiga al planeta con el paso completado
   for (const d of T.G.debris) {
     if (d.dead || !mine(d) || !isHaz(d) || d.state === 'expelled') continue;

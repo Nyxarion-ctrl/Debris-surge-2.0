@@ -153,7 +153,8 @@ function lookOf(j) {
 
 // k: número de jefe (1.º, 2.º…): crece con cada uno y con lo sucio que esté el anillo
 // hunt: La Cacería (cada una es la siguiente aparición y pesa más lo sucio que esté el anillo)
-export function startTangle(g, k, hunt = false) {
+// size: tamaño fijo y mansa: no cae, no ataca, no se rehace (la de práctica del tutorial)
+export function startTangle(g, k, hunt = false, size = 0) {
   const items = [];
   // aparece por un lado (nunca arriba, donde la taparían los avisos)
   const a = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.7;
@@ -162,7 +163,7 @@ export function startTangle(g, k, hunt = false) {
   const loose = g.debris.filter((d) => !d.dead && d.type.cat && (d.state === 'orbit' || d.state === 'incoming'));
   const H = T.hunt;
   const fat = loose.length;
-  const n = hunt ? Math.min(H.top, H.base + H.grow * j) + Math.min(H.dirt, fat) : Math.min(T.max, T.base + T.grow * (k - 1) + Math.min(T.dirt, loose.length));
+  const n = size || (hunt ? Math.min(H.top, H.base + H.grow * j) + Math.min(H.dirt, fat) : Math.min(T.max, T.base + T.grow * (k - 1) + Math.min(T.dirt, loose.length)));
   const r0 = Math.min(GEO.ringOut * 0.98, g.halfW - 0.1);
   const K = (g.tangle = {
     x: Math.cos(a) * r0, y: Math.sin(a) * r0, a, r: r0, r0, R: 0.05, items, n0: n, form: 0,
@@ -208,6 +209,10 @@ export function startTangle(g, k, hunt = false) {
   // cada aparición algo antes, sin bajar nunca de T.timeMin
   K.end = (g.planetR ?? GEO.planetR) + K.R * 0.55;
   K.fall = (r0 - K.end) / (T.timeMin + (T.time - T.timeMin) * 0.7 ** K.j);
+  if (size) {
+    K.fall = K.wakes = 0;
+    K.atkT = K.stickT = Infinity;
+  }
   emit('tangleForm', { x: K.x, y: K.y, r: K.R, fat });
 }
 
@@ -318,7 +323,7 @@ function crack(x, y) {
   bonus(G, T.pts * 3);
   ring(K.x, K.y, '#ffe4ef', 0.02, 0.5, 0.35, 0.007);
   burst(x, y, '#ff9ec4', G.touch ? 5 : 10, 0.4, 0.009, 0.5);
-  emit('tangleHit', { x, y, n: 3, left: K.hp - 1 });
+  emit('tangleHit', { x, y, n: 3, left: K.hp - 1, core: true });
   if (--K.hp <= 0) finish('down');
 }
 
@@ -519,6 +524,7 @@ export function tickTangle(g, dt, feed) {
       const n = 1 + (vn > T.hardV ? 1 : 0) + (matOf(d) !== 'metal' ? 1 : 0) + (d.spit ? T.atk.back : 0);
       if (d.spit) {
         d.spit = 0;
+        emit('tangleBack', { x: d.x, y: d.y }); // su propio trozo, devuelto
         ring(d.x, d.y, HOT, 0.02, 0.6, 0.4, 0.008);
       }
       d.vx += nx * vn * 1.5;
@@ -623,6 +629,7 @@ function lash(g, K, ts, warn) {
   if (before) emit('tangleWhip', { x: K.x, y: K.y });
   if (K.whip > warn + A.lash) {
     K.whip = -1;
+    if (!K.struck) emit('tangleMiss', { x: K.x, y: K.y }); // latigazo esquivado
     return;
   }
   if (K.struck) return;

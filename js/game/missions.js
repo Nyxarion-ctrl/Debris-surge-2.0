@@ -6,6 +6,7 @@ import { afk } from '../core/state.js';
 import { MISSION_SCRAP } from '../config/economy.js';
 import { MISSION_TEMPLATES, MISSION_BY_ID, MISSION_GROUPS, XP, RUN_XP, rankOf, migrateXp } from '../config/missions.js';
 import { OLD_MODES, hasMark } from '../config/modes.js';
+import { modeOpen } from '../config/unlocks.js';
 import { extra } from './economy.js';
 
 const HAZ = new Set(['toxic', 'meteor', 'hulk', 'unstable']);
@@ -41,7 +42,9 @@ function rnd(seed) {
 // Solo entran las que el jugador ya puede cumplir: `wave` es la oleada en la que se estrena lo
 // que piden. Su mejor oleada se anota al empezar el día y la semana (S.bd, S.bw), así la lista
 // no cambia a mitad. Sin anotar (guardado de antes): todas, como hasta ahora
-const fits = (m, slot) => (m.wave ?? 0) <= ((slot < 0 ? S.bw : S.bd) ?? 99) && (slot < 0 ? m.week != null : (m.slots ?? [0, 1, 2]).includes(slot));
+// Igual con los modos: se mira cuáles tenía abiertos al empezar el periodo (S.gd, S.gw: partidas)
+const open = (m, slot) => !m.mode || modeOpen(m.mode, { modesAll: save.modesAll, stats: { games: (slot < 0 ? S.gw : S.gd) ?? Infinity } });
+const fits = (m, slot) => open(m, slot) && (m.wave ?? 0) <= ((slot < 0 ? S.bw : S.bd) ?? 99) && (slot < 0 ? m.week != null : (m.slots ?? [0, 1, 2]).includes(slot));
 function pickIn(r, group, slot, avoid) {
   const pool = MISSION_TEMPLATES.filter((m) => m.group === group && fits(m, slot) && !avoid.includes(m.id));
   return pool.length ? pool[Math.floor(r() * pool.length)].id : null;
@@ -100,6 +103,7 @@ function roll() {
     for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db)$/.test(k)) delete S[k];
     S.day = d;
     S.bd = bestWave();
+    S.gd = save.stats.games;
     dirty = 0.01;
   }
   const w = weekOf(d);
@@ -107,6 +111,7 @@ function roll() {
     for (const k of Object.keys(S)) if (/^(w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
     S.week = w;
     S.bw = bestWave();
+    S.gw = save.stats.games;
     dirty = 0.01;
   }
 }
@@ -145,8 +150,10 @@ export function initMissions(game, saveData, saveFn) {
   // del día y de la semana en curso pertenecía a otras misiones → se empieza de cero una sola
   // vez (la XP no se toca)
   // v5: misiones de Reacción en cadena y Señal del día (la lista cambió otra vez)
-  if (!save.mis.v5) {
+  // v6: misiones de La Maraña, La Cacería y Kessler, y las de cada modo solo si está abierto
+  if (!save.mis.v6) {
     for (const k of Object.keys(S)) if (/^(d\d|cd\d|nd\d|ro\d|rr|db|w\d|cw\d|nw\d|wb)$/.test(k)) delete S[k];
+    save.mis.v6 = 1;
     save.mis.v5 = 1;
     save.mis.v4 = 1;
     persist();
@@ -182,6 +189,11 @@ export function initMissions(game, saveData, saveFn) {
   on('hulkBreak', () => playing() && add('hulk'));
   on('comboMult', (m) => playing() && best('mult', m));
   on('bossDown', () => playing() && (G.mode === 'hunt' ? best('hunt', G.wave.bosses) : add('boss')));
+  // La Maraña (en cualquier modo) y los respiros de Kessler
+  on('tangleBreak', () => playing() && add('tangles'));
+  on('tangleHit', (e) => playing() && !e.core && add('torn', e.n));
+  on('tangleMiss', () => playing() && add('whips'));
+  on('kessRelief', () => playing() && add('kessRelief'));
   on('repaired', () => playing() && add('repair'));
   on('hit', () => { hitRun = true; });
   on('carom', (e) => {
@@ -246,7 +258,10 @@ export function endRunMissions(result) {
   best('score', result.score);
   add('games');
   add('total', result.score);
-  if (G.mode === 'kessler') add('kessRuns');
+  if (G.mode === 'kessler') {
+    add('kessRuns');
+    best('kessT', result.mark ?? 0);
+  }
   if (G.mode === 'chain') {
     add('chainRuns');
     best('chainScore', result.score);
