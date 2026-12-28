@@ -3,8 +3,10 @@
 //
 // Funcionan sobre un "mundo" W que adapta el juego (js/game/player.js) o la demo del hangar
 // (js/ui/demo.js), así la demostración ejecuta exactamente la misma habilidad:
-//   W.sat {x, y} · W.debris [] · W.active(d) · W.kill(d) desintegrar con puntos
+//   W.sat {x, y} · W.debris [] · W.active(d) · W.kill(d) desintegrar con puntos (sin soltar nada)
 //   W.collect(d) recoger con puntos · W.launch(d) lanzar (cuenta para carambolas/expulsión)
+//   W.loose(fn) recorrer lo que han soltado los peligros · W.toss(…) apartarlo · W.grip(d) pieza
+//   atrapada, inofensiva mientras dure (los tres, solo en el juego)
 //   W.mod(src, mods, dur) modificador temporal · W.fx(kind, x, y) aviso para sonido/efectos
 //
 // Cada habilidad: start(W, ab) → estado · update(W, st, ab, dt) → false al terminar
@@ -29,6 +31,14 @@ function segDist(px, py, ax, ay, bx, by) {
   const k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
   return Math.hypot(px - (ax + dx * k), py - (ay + dy * k));
 }
+
+// LO QUE SUELTAN LOS PELIGROS (trozos, gotas, nubes, radiación y rocas a punto de activarse):
+// cada habilidad lo trata igual que a las piezas, con su propia física. fn(p, r, k) → true lo
+// destruye; k: 'bit' · 'zone' · 'ray' · 'pend' (hazardfx.eachLoose). La demo del hangar no tiene
+const loose = (W, fn) => W.loose?.(fn);
+// alcance de contacto: una nube se deshace cuando la habilidad entra de verdad en ella
+const SERAPH_HALO = 0.062;
+const touch = (r, k) => (k === 'zone' || k === 'ray' ? r * 0.55 : r);
 
 // Empuje hacia fuera desde el planeta (lo que expulsa de la órbita)
 function outward(d, f) {
@@ -114,6 +124,12 @@ export const ABILITIES = {
         d.vy += ((d.y - st.y) / (k || 1e-6)) * s;
         W.launch(d);
       }
+      // la onda barre lo suelto (la radiación no es materia: no se mueve)
+      loose(W, (p, r, k) => {
+        if (k === 'ray' || k === 'pend' || st.hit.has(p) || Math.hypot(p.x - st.x, p.y - st.y) > st.r + touch(r, k)) return;
+        st.hit.add(p);
+        W.toss(p, k, st.x, st.y, 0.6);
+      });
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
@@ -152,6 +168,7 @@ export const ABILITIES = {
           W.fx('phaseCut', d.x, d.y);
         }
       }
+      loose(W, (p, r, k) => dist(p, W.sat) < ab.radius + touch(r, k));
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
@@ -203,6 +220,11 @@ export const ABILITIES = {
         st.py = d.y;
         W.fx('zap', d.x, d.y);
         W.kill(d);
+      }
+      // el frente del PEM (el aro que se abre al inicio) quema lo suelto a su paso
+      if (st.t < 0.4) {
+        const R = ab.radius * Math.min(1, st.t / 0.35);
+        loose(W, (p, r, k) => dist(p, W.sat) < R + touch(r, k) * 0.5);
       }
       for (const b of st.bolts) b.life -= dt;
       st.bolts = st.bolts.filter((b) => b.life > 0);
@@ -258,6 +280,7 @@ export const ABILITIES = {
           }
         }
       }
+      loose(W, (p, r, k) => dist(p, W.sat) < ab.radius + touch(r, k) * 0.6);
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
@@ -324,6 +347,7 @@ export const ABILITIES = {
         m.age += dt;
         // objetivo: la pieza libre más cercana al misil
         if (m.target && !W.active(m.target)) m.target = null;
+        if (m.bit && (m.bit.gone || (m.bit.t === undefined ? m.bit.life <= 0 : m.bit.t >= m.bit.life))) m.bit = null;
         if (!m.target && m.age > 0.12) {
           let best = null;
           let bd = ab.range;
@@ -335,13 +359,21 @@ export const ABILITIES = {
           const boss = W.prox?.();
           if (boss) m.target = boss;
           else if (best) { m.target = best; st.claimed.add(best); }
+          else if (!m.bit) {
+            // sin piezas a tiro, el misil caza lo que anda suelto (trozos, gotas y nubes)
+            loose(W, (p, r, k) => {
+              const q = Math.hypot(p.x - m.x, p.y - m.y);
+              if ((k === 'bit' || k === 'zone') && q < bd && !st.claimed.has(p)) { bd = q; m.bit = p; }
+            });
+            if (m.bit) st.claimed.add(m.bit);
+          }
         }
         // primero planea (expulsión de la celda), luego enciende y persigue con giro limitado
         const ign = m.age > 0.16;
         if (ign) {
           // guiado con giro angular limitado: curvas suaves, sin temblor
           const sp = Math.min(ab.speed, Math.hypot(m.vx, m.vy) + ab.accel * dt);
-          const tg = m.target;
+          const tg = m.target ?? m.bit;
           steer(m, tg ? tg.x : null, tg ? tg.y : null, dt, ab.agility, sp);
           smoke(m, dt, 0.09);
           nFly++;
@@ -357,7 +389,8 @@ export const ABILITIES = {
         }
         const d = m.target;
         const hit = d && Math.hypot(d.x - m.x, d.y - m.y) < d.r + 0.01;
-        if (hit || m.age > ab.life || Math.hypot(m.x, m.y) > 1.6) {
+        const got = !d && m.bit && Math.hypot(m.bit.x - m.x, m.bit.y - m.y) < 0.022;
+        if (hit || got || m.age > ab.life || Math.hypot(m.x, m.y) > 1.6) {
           m.dead = true;
           if (d) st.claimed.delete(d);
           if (hit && d.prox) W.launch(d);
@@ -386,6 +419,7 @@ export const ABILITIES = {
         d.vy += (dy / (L || 1)) * 0.35 * k;
         W.launch(d);
       }
+      loose(W, (p, r, k) => Math.hypot(p.x - x, p.y - y) < ab.blast + touch(r, k));
     },
     draw(ctx, W, st, ab, rt, lw, c) {
       ctx.lineCap = 'round';
@@ -461,8 +495,11 @@ export const ABILITIES = {
         if (!st.held.has(d)) W.fx('trap', d.x, d.y);
         st.held.add(d);
         damp(d, 7, dt);
+        W.grip?.(d); // contenido: no daña a la nave ni llega a activarse
         attract(d, st.cx, st.cy, 0.12, dt);
       }
+      // lo suelto que entra en el triángulo cristaliza y se deshace
+      loose(W, (p) => ABILITIES.contain.inside(st, p));
       return st.t < ab.dur;
     },
     end(W, st) {
@@ -613,6 +650,8 @@ export const ABILITIES = {
         } else if (dr.trail.length) dr.trail.length -= 2;
       }
       separate(st.drones, 0.02, dt);
+      // los drones interceptan los trozos y gotas que se les cruzan, y embisten las nubes
+      loose(W, (p, r, k) => k !== 'pend' && st.drones.some((dr) => !(dr.outT > 0) && dist(p, dr) < 0.024 + touch(r, k) * (k === 'bit' ? 1 : 0.6)));
       for (const h of st.hits) h.t += dt;
       st.hits = st.hits.filter((h) => h.t < 0.4);
       return st.t < ab.dur;
@@ -703,6 +742,8 @@ export const ABILITIES = {
         d.frozen = true;
         st.frozen.push(d);
       }
+      // también el tiempo de lo que ya estaba suelto: quieto en el aire e inofensivo
+      loose(W, (p, r, k, q) => { if (Math.hypot(p.x - st.x, p.y - st.y) < ab.radius) (q ?? p).still = true; });
       return st.t < ab.dur;
     },
     end(W, st, ab) {
@@ -714,6 +755,14 @@ export const ABILITIES = {
         outward(d, 0.25);
         W.launch(d);
       }
+      loose(W, (p, r, k, q) => {
+        const o = q ?? p;
+        if (!o.still) return false;
+        o.still = false;
+        if (k === 'ray' || k === 'pend') return true; // se agotó mientras el tiempo no corría
+        W.toss(p, k, st.x, st.y, 0.55);
+        return false;
+      });
       W.fx('release', st.x, st.y);
     },
     draw(ctx, W, st, ab, rt, lw, c) {
@@ -772,6 +821,7 @@ export const ABILITIES = {
         if (k > ab.radius) continue;
         attract(d, st.x, st.y, ab.pull * (1.15 - k / ab.radius), dt);
         damp(d, 1.2, dt);
+        W.grip?.(d);
         if (k < ab.eat + d.r) {
           st.eaten++;
           W.fx('consume', d.x, d.y);
@@ -779,6 +829,20 @@ export const ABILITIES = {
           else W.kill(d);
         }
       }
+      // de un agujero negro no escapa nada: ni trozos, ni nubes, ni la radiación
+      loose(W, (p, r, k) => {
+        const L = dist(p, c);
+        if (L > ab.radius) return false;
+        if (L < ab.eat + (k === 'bit' ? r : 0.03)) return true;
+        const v = (0.25 + ab.pull * 0.35 * (1.15 - L / ab.radius)) * (k === 'bit' ? 1 : 0.6) * dt;
+        p.x += ((st.x - p.x) / L) * Math.min(v, L);
+        p.y += ((st.y - p.y) / L) * Math.min(v, L);
+        if (k === 'zone') p.R = Math.max(0.03, p.R * (1 - dt)); // se estira y encoge al caer
+        p.safe = Math.max(p.safe ?? 0, 0.1); // atrapado: ya no va a por la nave
+        if (k !== 'bit') p.arm = Infinity; // (la nube cae hacia el centro, donde suele estar la nave)
+        if (p.w) p.w.hit = true;
+        return false;
+      });
       return st.t < ab.dur;
     },
     end(W, st, ab) {
@@ -786,6 +850,7 @@ export const ABILITIES = {
       for (const d of W.debris) {
         if (W.active(d) && radialImpulse(d, st.x, st.y, ab.radius * 0.8, 0.85) > 0) W.launch(d);
       }
+      loose(W, (p) => dist(p, st) < ab.radius * 0.8);
       W.fx('collapse', st.x, st.y);
     },
     draw(ctx, W, st, ab, rt, lw, c) {
@@ -837,6 +902,8 @@ export const ABILITIES = {
         const a = st.t * ab.spin + (i * TAU) / ab.nodes;
         st.nodes.push(Math.cos(a) * R, Math.sin(a) * R);
       }
+      // la propia nave es el centro de la constelación: su halo quema lo suelto que se le acerca
+      loose(W, (p, r, k) => dist(p, W.sat) < SERAPH_HALO + touch(r, k));
       if (st.t < 0.4) return true;
       const n = ab.nodes;
       for (const d of W.debris) {
@@ -850,6 +917,13 @@ export const ABILITIES = {
           }
         }
       }
+      loose(W, (p, r, k) => {
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          if (segDist(p.x, p.y, st.nodes[i * 2], st.nodes[i * 2 + 1], st.nodes[j * 2], st.nodes[j * 2 + 1]) < 0.01 + touch(r, k)) return true;
+        }
+        return false;
+      });
       return st.t < ab.dur;
     },
     end(W, st, ab) {
@@ -863,6 +937,7 @@ export const ABILITIES = {
           W.launch(d);
         }
       }
+      loose(W, (p) => Math.hypot(p.x, p.y) < R); // la luz purifica la órbita entera
       W.fx('ascend', 0, 0);
       // Ascensión: dos anillos de luz (oro y rosa) que suben desde el planeta y una lluvia
       // de plumas doradas que sale despedida con ellos
@@ -917,6 +992,20 @@ export const ABILITIES = {
         const y = N[i * 2 + 1] + (N[j * 2 + 1] - N[i * 2 + 1]) * k;
         glow(ctx, '#ffffff', x, y, 0.03, on * arm);
       }
+      // halo de la nave: aureola fina que respira, con cuatro destellos en cruz (un solo trazo)
+      const H = SERAPH_HALO * (0.96 + 0.04 * Math.sin(rt * 6));
+      ctx.globalAlpha = 0.75 * on;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw * 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = rt * 0.9 + (i * TAU) / 4;
+        ctx.moveTo(W.sat.x + Math.cos(a) * H, W.sat.y + Math.sin(a) * H);
+        ctx.arc(W.sat.x, W.sat.y, H, a, a + 1.25);
+        ctx.moveTo(W.sat.x + Math.cos(a - 0.16) * H * 0.88, W.sat.y + Math.sin(a - 0.16) * H * 0.88);
+        ctx.lineTo(W.sat.x + Math.cos(a - 0.16) * H * 1.14, W.sat.y + Math.sin(a - 0.16) * H * 1.14);
+      }
+      ctx.stroke();
       const star = starEye(c);
       const M = ctx.getTransform();
       for (let i = 0; i < n; i++) {
@@ -957,7 +1046,9 @@ export function stepAbility(W, run, dt) {
 }
 
 export function cancelAbility(W, run) {
-  if (run.id === 'stasis') for (const d of run.st.frozen) d.frozen = false;
+  if (run.id !== 'stasis') return;
+  for (const d of run.st.frozen) d.frozen = false;
+  loose(W, (p, r, k, q) => { (q ?? p).still = false; });
 }
 
 export function drawAbility(ctx, W, run, rt, lw) {

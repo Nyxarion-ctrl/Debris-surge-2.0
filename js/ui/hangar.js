@@ -54,7 +54,7 @@ export function drawPreview(canvas, skin, rt, zoom = 1, locked = false) {
   if (!c) return;
   const s = (Math.min(c.w, c.h) / 9) * zoom; // 9 u de lado: el halo cabe sin cortarse
   c.g.setTransform(s, 0, 0, s, c.w / 2, c.h / 2);
-  if (locked) drawSilhouette(c.g, skin);
+  if (locked) drawSilhouette(c.g, skin, '#02040a', `${RARITY[skin.rarity].color}bb`); // negra, con el filo de su rareza
   else drawSatellite(c.g, skin, rt, 0);
 }
 
@@ -208,7 +208,7 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
     // Las miniaturas se dibujan una vez, ya con el layout calculado.
     grid.querySelectorAll('.skin-card').forEach((b) => {
       const sk = dressed(getSkin(b.dataset.id), getSave());
-      drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25);
+      drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25, b.classList.contains('is-locked'));
     });
   }
 
@@ -221,7 +221,8 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
     demoCanvas.hidden = !showDemo;
     q('lock').hidden = true;
     q('demoCap').hidden = !showDemo;
-    if (showDemo) demo.start(dressed(sk, getSave()));
+    // sin desbloquear, la nave es una silueta también aquí: su diseño se descubre volándola
+    if (showDemo) demo.start(dressed(sk, getSave()), !isUnlocked(sk, getSave()));
     else demo.stop();
   }
 
@@ -364,7 +365,7 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
       intro += dt;
       const sk = getSkin(sel);
       if (!demoCanvas.hidden) demo.tick(rt);
-      else drawBay(stage, dressed(sk, getSave()), rt, false, intro);
+      else drawBay(stage, dressed(sk, getSave()), rt, !isUnlocked(sk, getSave()), intro);
     },
   };
 }

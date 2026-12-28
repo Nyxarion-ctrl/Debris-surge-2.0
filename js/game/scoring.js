@@ -108,16 +108,19 @@ export function onExpel(G, d) {
   return true;
 }
 
-// Desintegrado por una habilidad: puntúa como una expulsión (sin carambola ni SURGE).
-export function onDestroy(G, d) {
+// Destruido en el sitio: puntúa como una expulsión (sin carambola ni SURGE).
+// gone: desintegrado del todo por una habilidad (corte de luz, plasma, singularidad…): no queda
+// materia que soltar, así que ni suelta lo suyo un peligro ni estalla un núcleo
+export function onDestroy(G, d, gone = false) {
   d.dead = true;
+  if (gone) d.gone = d.spent = true;
   if (G.phase !== 'playing') return;
   bump(G, 1);
   G.stats.expelled++;
   const pts = G.modeCfg.chainOnly ? 0 : award(G, d.type.pts * B.score.expelMul);
   emit('expel', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, pts, color: d.type.color, d });
   if (d.type.id === 'hulk') shatterHulk(G, d, 'ability');
-  else if (d.type.fuse) detonate(G, d);
+  else if (d.type.fuse && !gone) detonate(G, d);
 }
 
 // Órbita limpia: premio FIJO por oleada (el multiplicador de combo no lo infla)

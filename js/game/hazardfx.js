@@ -220,6 +220,59 @@ function barCharge() {
   clearTimeout(chargeT);
   chargeT = setTimeout(() => b.classList.remove('is-charge'), 800);
 }
+// ─── LAS HABILIDADES CONTRA LO QUE SUELTAN LOS PELIGROS ───────────────────────────────
+// Trozos, gotas, nubes, radiación y rocas a punto de activarse también son materia (o luz) que
+// una habilidad puede deshacer, apartar, tragar o detener. fn(p, r, k) decide con la geometría
+// de cada habilidad (game/abilities.js) y devuelve true para destruirlo.
+//   k: 'bit' perdigón, púa o gota · 'zone' nube · 'ray' radiación · 'pend' a punto de soltar lo suyo
+export function eachLoose(fn) {
+  if (!G) return;
+  const c = G.skin?.colors?.a ?? '#ffffff';
+  const puff = (p, n = 3) => burst(p.x, p.y, c, G.touch ? Math.ceil(n / 2) : n, 0.1, 0.005, 0.3);
+  for (const p of SHARDS) if (p.life > 0 && fn(p, 0.004, 'bit')) { p.life = 0; p.fx = true; puff(p); }
+  for (const L of [PELLETS, GLOBS]) for (const p of L) if (p.t < p.life && fn(p, p.r, 'bit')) { p.life = 0; p.fx = true; puff(p); }
+  for (const L of [ZONES, SOOT]) for (const z of L) {
+    if (z.gone || z.t >= z.life || !fn(z, z.r, z.k === 'wave' || z.k === 'field' ? 'ray' : 'zone')) continue;
+    // se deshace en un instante y desde ya no hace nada
+    z.gone = true;
+    z.still = false;
+    z.life = Math.min(z.life, z.t + 0.22);
+    if (z.w) z.w.hit = true;
+    puff(z, 8);
+  }
+  for (let i = PENDING.length - 1; i >= 0; i--) {
+    const s = PENDING[i].s;
+    if (!fn(s, s.r, 'pend', PENDING[i])) continue;
+    PENDING.splice(i, 1); // deshecha antes de soltar nada
+    chunkify(s, { hot: c, speed: 0.18 });
+    puff(s, 8);
+  }
+}
+// Aparta algo suelto desde (x, y) con fuerza f. Queda del lado del jugador, como con el pulso
+export function tossLoose(p, k, x, y, f, chain) {
+  const dx = p.x - x;
+  const dy = p.y - y;
+  const L = Math.hypot(dx, dy) || 1;
+  const v = k === 'zone' ? f * 0.25 : f;
+  p.vx = (dx / L) * v;
+  p.vy = (dy / L) * v;
+  if (k === 'zone') {
+    p.R *= 0.65;
+    p.r = Math.min(p.r, p.R);
+    p.life = Math.min(p.life, p.t + 0.9);
+    return;
+  }
+  p.safe = SAFE;
+  if (p.t === undefined) { // púa: su vida es lo que le queda
+    p.defl = chain;
+    p.life = Math.max(p.life, 0.9);
+  } else {
+    p.player = true;
+    if (p.hit) p.chain = chain;
+    p.life = Math.max(p.life, p.t + 0.9);
+  }
+}
+
 export function clearHazardFx() {
   SHARDS.length = 0;
   ARCS.length = 0;
@@ -248,7 +301,7 @@ export function initHazard(game, d, inRing) {
   G = game;
   d.cls = d.special = null;
   d.wo = d.flash = d.armT = d.leakT = d.awake = d.fragT = 0;
-  d.hitNew = d.detonated = d.spent = d.fragment = false;
+  d.hitNew = d.detonated = d.spent = d.fragment = d.gone = false;
   d.hitBy = '';
   if (d.type.group === 'toxic') {
     d.leakT = rand(0.2, 1);
@@ -321,7 +374,7 @@ function updateHazardFx0(dt) {
       cloud(d.x + Math.cos(a) * d.r * 0.6, d.y + Math.sin(a) * d.r * 0.6, Math.cos(a) * 0.012 + d.vx * 0.4, Math.sin(a) * 0.012 + d.vy * 0.4, d.r * 0.2, d.r * 1.3, TOXIC[d.type.id]?.gas ?? '#84cc16', 1, 0.16);
     }
     // volátil armado: cuenta atrás y estalla donde esté
-    if (d.armT > 0 && (d.armT -= dt) <= 0 && !d.dead && d.state !== 'absorbing') detonate(d);
+    if (d.armT > 0 && !d.frozen && !(d.caught > t) && (d.armT -= dt) <= 0 && !d.dead && d.state !== 'absorbing') detonate(d);
   }
   updateToxic(dt);
   updateMeteorFx(dt);
@@ -329,6 +382,7 @@ function updateHazardFx0(dt) {
   const s = G.sat;
   const sr = B.sat.r * G.ES * 0.8;
   for (const p of SHARDS) {
+    if (p.still) continue; // detenido por la Cronostasis
     p.life -= dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -372,6 +426,7 @@ function updateHazardFx0(dt) {
     }
   for (let i = PENDING.length - 1; i >= 0; i--) {
     const p = PENDING[i];
+    if (p.still) continue;
     if ((p.t += dt) >= p.dur) {
       PENDING.splice(i, 1);
       fire(p.s);
@@ -449,7 +504,7 @@ function destroyed0(d, atPlanet) {
     sn.x = (d.x / r0) * (G.planetR + d.r);
     sn.y = (d.y / r0) * (G.planetR + d.r);
     sn.out = true;
-  }
+  } else if (d.hitBy === 'ability') sn.out = true; // lanzado por una habilidad: lo suyo sale con su impulso, hacia fuera
   PENDING.push({ t: 0, dur: d.special === 'volatile' ? ACT * 1.3 : ACT, s: sn });
   emit('hz', { k: 'charge', x: sn.x, sp: d.special });
 }
@@ -802,7 +857,8 @@ function meteorEffect(d) {
   const chain = d.chain || newChain(G);
   const x = d.x;
   const y = d.y;
-  const base = Math.atan2(-y, -x); // hacia dentro del anillo
+  // hacia dentro del anillo (o hacia fuera si lo lanzó una habilidad: conserva su impulso)
+  const base = d.hitBy === 'ability' ? Math.atan2(y, x) : Math.atan2(-y, -x);
   const sk = sizeK(d); // trozos al tamaño real de este meteoro
   const pel = (n, spread, v, r, k, extra = {}) => {
     // los que DAÑAN a la nave (perdigón, cristal, lava): alcance, velocidad y cantidad
@@ -915,6 +971,7 @@ function updateMeteorFx(dt) {
   if (PELLETS.length > CAP.pellets) PELLETS.splice(0, PELLETS.length - CAP.pellets);
   if (SOOT.length > CAP.soot) SOOT.splice(0, SOOT.length - CAP.soot);
   for (const p of PELLETS) {
+    if (p.still) continue;
     p.t += dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -1013,7 +1070,9 @@ function updateMeteorFx(dt) {
       PELLETS.splice(i, 1);
     }
   for (const z of SOOT) {
+    if (z.still) continue;
     z.t += dt;
+    if (z.gone) continue;
     z.x += z.vx * dt;
     z.y += z.vy * dt;
     z.r += (z.R - z.r) * Math.min(1, dt * 3);
@@ -1178,8 +1237,8 @@ function toxicDestroyed(d, atPlanet) {
     const r0 = Math.hypot(d.x, d.y) || 1;
     sn.x = (d.x / r0) * (G.planetR + d.r);
     sn.y = (d.y / r0) * (G.planetR + d.r);
-    sn.out = true;
-  }
+    sn.out = sn.ground = true;
+  } else if (d.hitBy === 'ability') sn.out = true;
   PENDING.push({ t: 0, dur: TOX_ACT, s: sn });
   emit('hz', { k: 'charge', x: sn.x, tox: sn.tox });
 }
@@ -1189,7 +1248,7 @@ const inward = (s) => (s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x));
 
 function toxicRelease(s) {
   // rotura visual y sonido del residuo (fx.js y audio: evento propio)
-  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox, type: s.type, variant: s.variant, ground: s.out });
+  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox, type: s.type, variant: s.variant, ground: s.ground });
   const base = inward(s);
   const L = TOXIC[s.tox];
   switch (s.tox) {
@@ -1295,8 +1354,9 @@ function updateToxic(dt) {
   if (ZONES.length > CAP.zones) ZONES.splice(0, ZONES.length - CAP.zones);
   if (GLOBS.length > CAP.globs) GLOBS.splice(0, GLOBS.length - CAP.globs);
   for (const z of ZONES) {
+    if (z.still) continue;
     z.t += dt;
-    if (z.t < 0) continue;
+    if (z.t < 0 || z.gone) continue;
     z.x += z.vx * dt;
     z.y += z.vy * dt;
     const dist = Math.hypot(sat.x - z.x, sat.y - z.y);
@@ -1356,6 +1416,7 @@ function updateToxic(dt) {
   if (!inField && sat.radK > 0) sat.radK = Math.max(0, sat.radK - dt * 1.5);
   barDrain(inField && live);
   for (const p of GLOBS) {
+    if (p.still) continue;
     p.t += dt;
     if (p.drag) {
       const f = Math.exp(-p.drag * dt);
@@ -1459,7 +1520,7 @@ function irradiate(z, dt) {
 // ¿Este punto está dentro de una niebla criogénica activa?
 function inCryo(x, y) {
   for (const z of ZONES) {
-    if (z.k !== 'cryo' || z.t < z.arm || z.t > z.life - 0.3) continue;
+    if (z.k !== 'cryo' || z.gone || z.t < z.arm || z.t > z.life - 0.3) continue;
     const dx = x - z.x;
     const dy = y - z.y;
     if (dx * dx + dy * dy < z.r * z.r) return true;

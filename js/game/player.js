@@ -4,6 +4,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { clamp, attract, damp } from './physics.js';
 import { mod, hasMod, addMod } from './modifiers.js';
+import { eachLoose, tossLoose } from './hazardfx.js';
 import { onAbsorb, onDestroy, damage, newChain } from './scoring.js';
 import { launch } from './orbital.js';
 import { startAbility, stepAbility, cancelAbility } from './abilities.js';
@@ -232,6 +233,8 @@ function interact(G, dt) {
       continue;
     }
 
+    // congelado por la Cronostasis, contenido por el prisma o cayendo a la singularidad: no choca
+    if (d.frozen || d.caught > G.t) continue;
     const bad = d.type.hazard || d.spit === 1; // el trozo escupido por La Maraña no se recoge
     if (bad && dist < fieldMax * 1.4) danger = true;
     // Contacto. Con peligros en táctil hay margen de tolerancia (el dedo tapa lo que se
@@ -369,8 +372,11 @@ const W = {
   active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
   kill(d) {
     if (d.type.pu) return W.collect(d);
-    onDestroy(W.G, d);
+    onDestroy(W.G, d, true);
   },
+  grip(d) { d.caught = W.G.t + 0.12; },
+  loose: eachLoose,
+  toss: (p, k, x, y, f) => tossLoose(p, k, x, y, f, W.chain),
   collect(d) {
     if (!d.type.absorb) return W.kill(d);
     d.state = 'absorbing';

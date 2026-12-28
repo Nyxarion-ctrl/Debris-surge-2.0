@@ -95,7 +95,8 @@ export function createWorkshop(root, { getSave, persist, setTrail, setPulse, set
   const paint = () => requestAnimationFrame(() => {
     for (const cv of body.querySelectorAll('[data-ws-see]')) {
       const [id, fin] = cv.dataset.wsSee.split(':');
-      drawPreview(cv, withFinish(getSkin(id), fin), 0.4, 1.3);
+      const sk = getSkin(id);
+      drawPreview(cv, withFinish(sk, fin), 0.4, 1.3, !isUnlocked(sk, getSave())); // bloqueada: silueta
     }
   });
 

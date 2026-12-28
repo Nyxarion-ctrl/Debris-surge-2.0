@@ -40,6 +40,16 @@ function breakApart(e) {
   const hot = HOT[e.id] ?? HOT[e.kind] ?? (e.kind === 'toxic' ? toxicLook(e.id)?.drop : null);
   chunkify(e, { hot, speed: e.kind === 'meteor' ? 0.2 : 0.15 });
 }
+// Desintegrado por una habilidad: sus trozos se consumen en ceniza de luz. Nada de nubes, gotas
+// ni explosión: no queda nada que soltar
+function ashes(e) {
+  breakApart(e);
+  const s = S(e);
+  const hot = HOT[e.id] ?? (e.kind === 'toxic' ? toxicLook(e.id)?.drop : null) ?? e.color;
+  burst(e.x, e.y, '#ffffff', 1, 0.001, 0.045 * s, 0.12);
+  burst(e.x, e.y, hot, 9, 0.2, 0.006 * s, 0.55);
+  ring(e.x, e.y, hot, 0.02 * s, -0.05, 0.3, 0.004);
+}
 const shatterFx = (e) => {
   breakApart(e);
   const hz = e.kind === 'meteor' || e.kind === 'toxic';
@@ -362,6 +372,7 @@ export function initFx() {
   // Expulsar: la pieza se destruye al cruzar el borde de la órbita. Un meteoro especial no:
   // la roca se queda un instante activando su habilidad (hazardfx.js) y su efecto la remata
   on('expel', (e) => {
+    if (e.d?.gone && (e.kind === 'meteor' || e.kind === 'toxic' || e.kind === 'unstable')) return ashes(e);
     if (e.kind === 'meteor' && e.d?.special) return;
     if (e.kind === 'toxic' && e.d) return; // se rompe al soltar su peligro (toxicBurst)
     shatterFx(e);

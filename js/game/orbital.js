@@ -89,7 +89,7 @@ export function updateOrbits(G, dt) {
       }
       continue;
     }
-    if (d.type.fuse) {
+    if (d.type.fuse && !(d.caught > G.t)) {
       if (d.joltK > 0) d.joltK = Math.max(0, d.joltK - ts * 2.5);
       if ((d.fuse -= ts) <= 0) {
         explode(G, d);

@@ -1916,7 +1916,6 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 .btn--ok:hover { border-color: #6ee7b7; }
 .btn--sos[hidden] { display: none; }
 .over__rank { margin: 0; font-size: 13px; text-align: center; color: #fde68a; }
-.skin-card.is-locked canvas { opacity: .5; }
 @media (max-width: 520px) {
   .day__card { gap: 8px; padding: 13px; }
   .ws__ups { grid-template-columns: 1fr; }

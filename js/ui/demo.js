@@ -4,7 +4,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { TYPES } from '../game/entities.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from '../game/sprites.js';
-import { drawSatellite } from '../game/ship.js';
+import { drawSatellite, drawSilhouette } from '../game/ship.js';
 import { startAbility, stepAbility, cancelAbility, drawAbility } from '../game/abilities.js';
 import { TAU } from '../game/physics.js';
 
@@ -15,6 +15,7 @@ const COUNT = 18;
 
 export function createDemo(canvas) {
   let skin = null;
+  let hidden = false; // nave bloqueada: silueta
   let run = null;
   let wait = 0.9;
   let t = 0;
@@ -201,7 +202,8 @@ export function createDemo(canvas) {
     const u = B.sat.r * 0.9 * 1.35;
     g.scale(u, u);
     if (run?.id === 'phase') g.globalAlpha = 0.5 + 0.2 * Math.sin(rt * 14);
-    drawSatellite(g, skin, rt, run ? 1 : 0, 0.3, 0, { deployed: run?.id === 'drones' });
+    if (hidden) drawSilhouette(g, skin, '#060a14', `${skin.colors.a}88`);
+    else drawSatellite(g, skin, rt, run ? 1 : 0, 0.3, 0, { deployed: run?.id === 'drones' });
     g.restore();
     // Chispas
     g.globalCompositeOperation = 'lighter';
@@ -215,7 +217,8 @@ export function createDemo(canvas) {
   }
 
   return {
-    start(sk) {
+    start(sk, locked = false) {
+      hidden = locked;
       if (run) cancelAbility(W, run);
       run = null;
       skin = sk;
