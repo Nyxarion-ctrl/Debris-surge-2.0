@@ -818,6 +818,15 @@ body[data-mode='hunt'] .record b { color: #ff5c9a; }
 .ht-stats b { font-size: 18px; color: var(--accent); }
 .ht-stats span { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 
+/* Índice del manual: fila bajo el título, siempre a la vista; se desliza de lado */
+.panel__head > .ht-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; margin-top: 2px; padding-bottom: 2px; }
+.ht-nav::-webkit-scrollbar { display: none; }
+.ht-nav .ach-tab { flex: none; min-height: 36px; }
+/* Con ratón no hay dedo para deslizar: se ven todas a la vez */
+@media (hover: hover) and (pointer: fine) {
+  .panel__head > .ht-nav { flex-wrap: wrap; justify-content: center; overflow: visible; }
+}
+
 /* Esquema animado de la órbita */
 .ht-orbit { display: grid; gap: 10px; justify-items: center; }
 .ht-anim { width: min(300px, 100%); aspect-ratio: 1; display: block; }

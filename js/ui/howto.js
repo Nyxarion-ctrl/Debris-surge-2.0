@@ -3,6 +3,8 @@
 import { t } from '../core/i18n.js';
 import { TYPES } from '../game/entities.js';
 import { DESIGNS, CATEGORIES } from '../config/debris.js';
+import { SKINS } from '../config/skins.js';
+import { MODES } from '../config/modes.js';
 import { debrisSprite, SPRITE_PAD } from '../game/sprites.js';
 import { createHowtoAnim } from './howtoAnim.js';
 
@@ -33,6 +35,9 @@ function paint(cv, id, S = 76) {
   g.drawImage(img, -hs, -hs, hs * 2, hs * 2);
 }
 
+// Cifras de la portada: salen de los datos del juego, así no se quedan viejas
+const NUM = { cats: CATS.length, designs: DESIGNS.length, hazards: TOX.length + MET.length + 2, units: SKINS.length, modes: MODES.length };
+
 const range = (cat) => {
   const p = DESIGNS.filter((d) => d.cat === cat).map((d) => d.pts);
   const lo = Math.min(...p);
@@ -43,12 +48,42 @@ const range = (cat) => {
 export function createHowto(root, getSkin) {
   const $ = (s) => root.querySelector(s);
   let built = '';
+  // ÍNDICE: un botón por sección, siempre a la vista bajo el título; marca la que se está leyendo
+  const nav = $('[data-ht="nav"]');
+  const secs = [...root.querySelectorAll('.ht-sec')];
+  const head = root.querySelector('.panel__head');
+  const topOf = (i) => secs[i].getBoundingClientRect().top - head.getBoundingClientRect().bottom - 12;
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ht-go]');
+    if (b) root.scrollTo({ top: root.scrollTop + topOf(+b.dataset.htGo), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  let now = -1;
+  let wait = false;
+  function spy() {
+    wait = false;
+    let i = secs.length - 1;
+    while (i >= 0 && topOf(i) > 24) i--;
+    if (root.scrollTop + root.clientHeight >= root.scrollHeight - 4) i = secs.length - 1;
+    if (i === now) return;
+    nav.children[now]?.classList.remove('is-on');
+    now = i;
+    const b = nav.children[i];
+    if (!b) return;
+    b.classList.add('is-on');
+    nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  }
+  root.addEventListener('scroll', () => {
+    if (!wait) requestAnimationFrame(spy);
+    wait = true;
+  }, { passive: true });
   const anim = createHowtoAnim($('[data-ht="anim"]'), $('[data-ht="cap"]'), $('[data-ht="dots"]'), getSkin);
 
   function build() {
     const lang = document.documentElement.lang;
     if (built !== lang) {
       built = lang;
+      nav.innerHTML = secs.map((s, i) => `<button class="ach-tab" data-ht-go="${i}">${t(s.querySelector('.ht-h b').dataset.i18n)}</button>`).join('');
+      root.querySelectorAll('[data-ht-n]').forEach((b) => { b.textContent = NUM[b.dataset.htN]; });
       $('[data-ht="cats"]').innerHTML = CATS.map(([c], i) => `<li style="--c:${CATEGORIES[c].color}">
         <span class="ht-card__n mono">0${i + 1}</span>
         <canvas class="ht-card__img" data-ht-img="${i}"></canvas>
@@ -79,6 +114,9 @@ export function createHowto(root, getSkin) {
     $('[data-ht="ability"]').textContent = `${sk.name} · ${t(`ab.${sk.ability.id}`)}`;
     $('[data-ht="cargo"]').textContent = `${t(`cargo.${sk.model}`)} — ${t(`cargo.${sk.model}.d`)}`;
     root.scrollTop = 0;
+    nav.scrollLeft = 0;
+    now = -1;
+    nav.querySelector('.is-on')?.classList.remove('is-on');
   }
 
   return { open: build, anim };

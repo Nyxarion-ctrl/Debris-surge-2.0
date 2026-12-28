@@ -1277,6 +1277,7 @@
       <header class="panel__head">
         <button class="icon-btn" data-action="howtoDone" data-i18n-aria="common.back"><svg class="i"><use href="#i-back"/></svg></button>
         <div class="panel__titles"><span class="label mono" data-i18n="ht.kicker"></span><h2 class="panel__title" data-i18n="howto.title"></h2></div>
+        <nav class="ach-tabs ht-nav" data-ht="nav" data-i18n-aria="ht.nav"></nav>
       </header>
 
       <div class="ht-hero">
@@ -1286,11 +1287,11 @@
           <p data-i18n="ht.intro"></p>
           <button class="tut-launch tut-launch--big mono" data-action="tutorial"><svg class="i"><use href="#i-play"/></svg><span data-i18n="tut.launchBig"></span></button>
           <ul class="ht-stats mono">
-            <li><b>6</b><span data-i18n="ht.s.cats"></span></li>
-            <li><b>40</b><span data-i18n="ht.s.designs"></span></li>
-            <li><b>16</b><span data-i18n="ht.s.hazards"></span></li>
-            <li><b>10</b><span data-i18n="ht.s.units"></span></li>
-            <li><b>5</b><span data-i18n="ht.s.modes"></span></li>
+            <li><b data-ht-n="cats"></b><span data-i18n="ht.s.cats"></span></li>
+            <li><b data-ht-n="designs"></b><span data-i18n="ht.s.designs"></span></li>
+            <li><b data-ht-n="hazards"></b><span data-i18n="ht.s.hazards"></span></li>
+            <li><b data-ht-n="units"></b><span data-i18n="ht.s.units"></span></li>
+            <li><b data-ht-n="modes"></b><span data-i18n="ht.s.modes"></span></li>
             <li><b>x25</b><span data-i18n="ht.s.combo"></span></li>
           </ul>
         </div>
@@ -1381,7 +1382,19 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">07</span><b data-i18n="ht.combo"></b></h3>
+        <h3 class="ht-h"><span class="mono">07</span><b data-i18n="ht.wv"></b><small class="mono" data-i18n="ht.wv.s"></small></h3>
+        <ul class="ht-steps">
+          <li style="--c:#22d3ee"><span class="tile-ico"><svg class="i"><use href="#i-bolt"/></svg></span><div><b data-i18n="ht.wv.up"></b><p data-i18n="ht.wv.up.d"></p></div></li>
+          <li style="--c:#fbbf24"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><div><b data-i18n="ht.wv.ex"></b><p data-i18n="ht.wv.ex.d"></p></div></li>
+          <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-orbit"/></svg></span><div><b data-i18n="ht.wv.inf"></b><p data-i18n="ht.wv.inf.d"></p></div></li>
+          <li style="--c:#fb923c"><span class="tile-ico"><svg class="i"><use href="#i-flame"/></svg></span><div><b data-i18n="wb.boss.title"></b><p data-i18n="ht.wv.rain.d"></p></div></li>
+          <li style="--c:#a78bfa"><span class="tile-ico"><svg class="i"><use href="#i-signal"/></svg></span><div><b data-i18n="ht.wv.eco"></b><p data-i18n="ht.wv.eco.d"></p></div></li>
+          <li style="--c:#34d399"><span class="tile-ico"><svg class="i"><use href="#i-invite"/></svg></span><div><b data-i18n="ht.wv.sos"></b><p data-i18n="ht.wv.sos.d"></p></div></li>
+        </ul>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">08</span><b data-i18n="ht.combo"></b></h3>
         <div class="ht-combo">
           <p data-i18n="ht.combo.d"></p>
           <ol class="ht-ms mono">
@@ -1396,7 +1409,7 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">08</span><b data-i18n="ht.ability"></b></h3>
+        <h3 class="ht-h"><span class="mono">09</span><b data-i18n="ht.ability"></b></h3>
         <div class="ht-ability">
           <span class="ht-ability__btn"><svg class="i"><use href="#i-bolt"/></svg></span>
           <div><p data-i18n="ht.ability.d"></p><p class="ht-note"><span data-i18n="ht.ability.yours"></span> <b data-ht="ability"></b></p></div>
@@ -1408,12 +1421,12 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">09</span><b data-i18n="ht.pu"></b><small class="mono" data-i18n="ht.pu.s"></small></h3>
+        <h3 class="ht-h"><span class="mono">10</span><b data-i18n="ht.pu"></b><small class="mono" data-i18n="ht.pu.s"></small></h3>
         <ul class="ht-cards ht-cards--pu" data-ht="pu"></ul>
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">10</span><b data-i18n="ht.modes"></b></h3>
+        <h3 class="ht-h"><span class="mono">11</span><b data-i18n="ht.modes"></b></h3>
         <ul class="ht-modes">
           <li style="--c:#a78bfa"><b data-i18n="mode.normal"></b><p data-i18n="mode.normal.d"></p></li>
           <li style="--c:#ff2e7e"><b data-i18n="mode.hunt"></b><p data-i18n="mode.hunt.d"></p></li>
@@ -1424,7 +1437,19 @@
       </section>
 
       <section class="ht-sec">
-        <h3 class="ht-h"><span class="mono">11</span><b data-i18n="ht.tips"></b></h3>
+        <h3 class="ht-h"><span class="mono">12</span><b data-i18n="ht.off"></b><small class="mono" data-i18n="ht.off.s"></small></h3>
+        <ul class="ht-steps">
+          <li style="--c:#fbbf24"><span class="tile-ico"><svg class="i"><use href="#i-scrap"/></svg></span><div><b data-i18n="ht.off.scrap"></b><p data-i18n="ht.off.scrap.d"></p></div></li>
+          <li style="--c:#22d3ee"><span class="tile-ico"><svg class="i"><use href="#i-gear"/></svg></span><div><b data-i18n="ws.ups"></b><p data-i18n="ht.off.ups.d"></p></div></li>
+          <li style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-hangar"/></svg></span><div><b data-i18n="mod.title"></b><p data-i18n="ht.off.mod.d"></p></div></li>
+          <li style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-sat"/></svg></span><div><b data-i18n="ws.tab.look"></b><p data-i18n="ht.off.look.d"></p></div></li>
+          <li style="--c:#34d399"><span class="tile-ico"><svg class="i"><use href="#i-play"/></svg></span><div><b data-i18n="ws.tries"></b><p data-i18n="ht.off.try.d"></p></div></li>
+          <li style="--c:#fb923c"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><div><b data-i18n="ht.off.day"></b><p data-i18n="ht.off.day.d"></p></div></li>
+        </ul>
+      </section>
+
+      <section class="ht-sec">
+        <h3 class="ht-h"><span class="mono">13</span><b data-i18n="ht.tips"></b></h3>
         <ul class="ht-tips">
           <li data-i18n="ht.tip1"></li>
           <li data-i18n="ht.tip2"></li>
