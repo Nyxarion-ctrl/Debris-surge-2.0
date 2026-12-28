@@ -37,5 +37,17 @@ export const HAZARD_DESIGNS = [
   { id: 'h_bolide', group: 'meteor', r: 0.031, pts: 50, w: 0.45, speed: 0.82, tail: '#f97316', anim: { spin: [0.15, 0.35], pulse: ['#f97316', 0.9, 0.45, 0.9], flick: [0, 0, '#ffedd5', 0.42], lights: [[-0.45, -0.35, '#fb923c', 0.7, 0, 0.22], [0.5, 0.3, '#fb923c', 0.6, 0.33, 0.22], [-0.2, 0.55, '#fdba74', 0.8, 0.66, 0.18]] } },
 ];
 
+// METEOROS ESPECIALES: roca propia de cada habilidad (js/game/art/meteor.js). Solo cambia el
+// cuerpo y la estela: tamaño, masa, puntos y velocidad siguen siendo los de la roca en la que
+// salió (base). chunk: cada uno de los tres trozos en que se parte el divisor
+//  · on: roca de muestra en el manual
+export const SPECIAL_ROCKS = {
+  volatile: { id: 'h_volatile', tail: '#ef4444', on: 'h_magma' },
+  shrapnel: { id: 'h_shrapnel', tail: '#fcd34d', on: 'h_iron' },
+  splitter: { id: 'h_splitter', tail: '#fb923c', on: 'h_pebble' },
+  energy: { id: 'h_energy', tail: '#67e8f9', on: 'h_comet' },
+  chunk: { id: 'h_chunk', tail: '#fdba74', on: 'h_pebble' },
+};
+
 // Masa: los peligros pesan más que la chatarra del mismo tamaño
 export const hazardMass = (d) => 0.7 + d.r * 40;

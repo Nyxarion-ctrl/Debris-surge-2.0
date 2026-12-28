@@ -1732,6 +1732,8 @@ body:not(.is-touch) .reg { background: rgba(3, 5, 14, .78); } /* sin desenfoque:
 }
 
 /* Manual: meteoros especiales (borde del color de su habilidad) y nota del pulso */
+.ht-mini .ht-sp { grid-template-columns: 64px 1fr; }
+.ht-mini .ht-sp canvas { width: 64px; height: 64px; }
 .ht-sp { border-color: color-mix(in srgb, var(--spc) 45%, transparent) !important; }
 .ht-sp b { color: var(--spc) !important; }
 .ht-sp--volatile { --spc: #f87171; }

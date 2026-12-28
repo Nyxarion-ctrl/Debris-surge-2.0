@@ -3,7 +3,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, shareAt, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
-import { HAZARD_GROUPS, HAZARD_DESIGNS, hazardMass } from '../config/hazards.js';
+import { HAZARD_GROUPS, HAZARD_DESIGNS, SPECIAL_ROCKS, hazardMass } from '../config/hazards.js';
 import { HULK_ANIM, CORE_ANIM, HULKS } from './art/heavy.js';
 import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
 import { initHazard } from './hazardfx.js';
@@ -70,6 +70,18 @@ export const TYPES = {
   pu_planet: { id: 'pu_planet', r: 0.017, mass: 0.8, pts: 30, weight: 0.7, absorb: true, pu: 'planet', color: '#60a5fa', minWave: 4,
     anim: { pulse: ['#60a5fa', 0.6, 0.3, 0.74], lights: [[0.9, -0.2, '#dbeafe', 0.7, 0, 0.12]] } },
 };
+
+// Roca de un meteoro especial: la de su base con el cuerpo de su habilidad (config/hazards.js).
+// sp = null devuelve la roca normal. Se crea una vez por pareja
+const ROCKS = new Map();
+export function rockOf(type, sp) {
+  const base = TYPES[type.base] ?? type;
+  const S = SPECIAL_ROCKS[sp];
+  if (!S) return base;
+  const k = base.id + sp;
+  if (!ROCKS.has(k)) ROCKS.set(k, { ...base, id: S.id, base: base.id, tail: S.tail, anim: null });
+  return ROCKS.get(k);
+}
 
 // Familia de una pieza para efectos y sonido: categoría, grupo de peligro o tipo propio
 export const kindOf = (t) => t.cat ?? t.group ?? (t.pu ? 'pu' : t.id);

@@ -23,6 +23,7 @@ import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { spawn, pickOf } from './entities.js';
+import { setSpecial } from './hazardfx.js';
 import { launch } from './orbital.js';
 import { startTangle, tickTangle, tangleLeft, clearTangle } from './tangle.js';
 
@@ -218,7 +219,7 @@ function meteor() {
   const m = spawn(T.G, pickOf(T.G, 'meteor'), false, true);
   if (!m) return;
   m.tutId = tag();
-  m.special = null;
+  setSpecial(m, null);
   const k = shipAngle() + rand(-0.4, 0.4) - Math.atan2(m.y, m.x);
   const c = Math.cos(k);
   const n = Math.sin(k);

@@ -27,6 +27,9 @@ import { radialImpulse } from './physics.js';
 const J_REACT = 0.12; // velocidad relativa mínima para que haya reacción
 const J_HARD = 0.32; // golpe muy fuerte (núcleos que estallan)
 
+// roca de la que salió (un meteoro especial tiene cuerpo propio) y si va al rojo
+const rock = (d) => d.type.base ?? d.type.id;
+const hot = (d) => rock(d) === 'h_magma' || rock(d) === 'h_bolide' || d.type.id === 'h_volatile';
 const fam = (d) => {
   const k = kindOf(d.type);
   return k === 'meteor' || k === 'toxic' || k === 'hulk' || k === 'unstable' ? k : null;
@@ -70,8 +73,7 @@ export function react(G, a, b, j, explode) {
       burst(mx, my, '#fde68a', 10, 0.3, 0.006, 0.4);
       ring(mx, my, '#fdba74', 0.008, 0.25, 0.3, 0.004);
       // fuego contra hielo: magma o bólido contra el cometa → estallido de vapor
-      const hot = (d) => d.type.id === 'h_magma' || d.type.id === 'h_bolide';
-      if ((hot(p) && q.type.id === 'h_comet') || (hot(q) && p.type.id === 'h_comet')) {
+      if ((hot(p) && rock(q) === 'h_comet') || (hot(q) && rock(p) === 'h_comet')) {
         burst(mx, my, '#ffffff', 1, 0.001, 0.07, 0.2);
         cloud(mx, my, 0, 0, 0.01, 0.11, '#e2e8f0', 1.6, 0.42);
         cloud(mx, my, 0, 0, 0.01, 0.07, '#f8fafc', 1.1, 0.35);
@@ -87,7 +89,7 @@ export function react(G, a, b, j, explode) {
       break;
     }
     case 'meteor+toxic': {
-      if (p.type.id === 'h_magma' || p.type.id === 'h_bolide') {
+      if (hot(p)) {
         // llamarada: el producto se prende al contacto con la roca al rojo
         burst(mx, my, '#fb923c', 14, 0.3, 0.012, 0.5);
         cloud(mx, my, 0, 0, 0.01, 0.06, '#7c2d12', 1, 0.35);

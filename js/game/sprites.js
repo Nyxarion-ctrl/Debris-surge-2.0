@@ -265,7 +265,7 @@ export function debrisSprite(type, variant, pxR, dmg = 0) {
     const v = Math.floor(variant / FRAG_N) % HULKS.length;
     drawFragment(g, v, variant % FRAG_N, lw, (gg, L) => HULKS[v](gg, rng(hulkSeed(v)), L));
   } else if (type.id === 'hulk' && dmg > 0) drawDamaged(g, variant % HULKS.length, dmg, lw, (gg, L) => art(gg, rng(seed), L));
-  else if (art) art(g, rng(seed), lw);
+  else if (art) art(g, rng(seed), lw, variant);
   else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
   c.trim = trimBox(c);
   cache.set(key, c);

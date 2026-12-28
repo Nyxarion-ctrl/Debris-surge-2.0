@@ -33,6 +33,7 @@ const S = (e) => Math.max(0.7, Math.min(2, (e.r ?? 0.015) / 0.015)); // escala p
 const HOT = {
   military: '#fb923c', special: '#67e8f9', ancient: '#c084fc', legendary: '#fde68a',
   h_magma: '#f97316', h_bolide: '#fb923c', h_comet: '#e0f2fe', h_pallasite: '#d9e29a', h_iron: '#fde68a',
+  h_volatile: '#ef4444', h_shrapnel: '#e2e8f0', h_splitter: '#fb923c', h_chunk: '#fb923c', h_energy: '#67e8f9',
 };
 function breakApart(e) {
   if (e.kind === 'pu' || e.kind === 'hulk' || e.kind === 'unstable') return;
@@ -111,7 +112,7 @@ const BREAK = {
     const s = S(e);
     // base común: polvo de roca y bloques que ruedan; el resto es propio de cada diseño
     cloud(e.x, e.y, (e.vx ?? 0) * 0.2, (e.vy ?? 0) * 0.2, 0.01, 0.05 * s, '#78716c', 1.1, 0.3);
-    (METEOR_BREAK[e.id] ?? METEOR_BREAK.h_pebble)(e, s);
+    (METEOR_BREAK[e.d?.type.base ?? e.id] ?? METEOR_BREAK.h_pebble)(e, s);
     if (e.cls === 'large') {
       // roca pesada: más bloques y una onda de polvo
       spray(e, 6, 0.16, 0.012 * s, ['#44403c', '#57534e', '#292524'], 'rock', 1.4, false, 0.3);

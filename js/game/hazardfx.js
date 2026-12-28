@@ -26,7 +26,8 @@ import { projBody, projTrail, projFireTrail, placeImg, setProjRes, warmProj, BOD
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
 import { onDestroy, damage, newChain } from './scoring.js';
-import { spawn, TYPES, kindOf } from './entities.js';
+import { spawn, TYPES, kindOf, rockOf } from './entities.js';
+import { seams, seamTurn } from './art/meteor.js';
 import { breakPiece } from './chemistry.js';
 import { hitHulk, jolt, CRIT } from './heavyhit.js';
 import { setSpeed, clampSpeed, METEOR_CLASS } from '../config/speeds.js';
@@ -63,13 +64,14 @@ const SPECIAL_FIT = {
   h_binary: ['shrapnel', 'splitter'],
   h_bolide: ['volatile'],
 };
-// Tono del metal de las púas según la roca (no un gris plano igual para todas)
-const SPIKE_TONE = {
-  h_pebble: ['#e7e5e4', '#a8a29e', '#57534e'],
-  h_iron: ['#f5f5f4', '#a8a29e', '#44403c'],
-  h_pallasite: ['#ecfccb', '#a3a86b', '#4d4d24'],
-  h_binary: ['#e2e8f0', '#94a3b8', '#334155'],
-};
+// Metal de las púas: cara a la luz, cara en sombra y arista
+const SPIKE_TONE = ['#f8fafc', '#94a3b8', '#334155'];
+
+// Da (o quita, con null) la habilidad a un meteoro: con ella cambia a su roca propia
+export function setSpecial(d, sp) {
+  d.special = sp;
+  d.type = rockOf(d.type, sp);
+}
 
 export function initHazardFx(game) {
   G = game;
@@ -270,7 +272,7 @@ export function initHazard(game, d, inRing) {
   if (G.wave?.n >= 4 && Math.random() < 0.3) {
     const fit = SPECIAL_FIT[d.type.id];
     const list = SPECIALS.filter(([k]) => (!fit || fit.includes(k)) && !(d.cls === 'small' && k === 'splitter'));
-    d.special = list.length ? pick(list) : null;
+    if (list.length) setSpecial(d, pick(list));
   }
 }
 
@@ -701,6 +703,8 @@ function split(d) {
     f.fragment = true;
     f.cls = 'small';
     f.special = null;
+    f.type = rockOf(TYPES.h_pebble, 'chunk'); // una de sus tres cuñas
+    f.variant = i;
     f.r = TYPES.h_pebble.r * G.ES * 0.7;
     f.mass *= 0.4;
     // contra el planeta: abanico de ±24° hacia fuera. Si no, cada trozo apunta a un punto
@@ -1882,7 +1886,7 @@ function profileOf(d) {
   };
   // 5 púas: en cada quinto del contorno, la parte más saliente (nunca en un hueco, como el
   // entrante entre los dos lóbulos del binario), con un giro propio por diseño
-  const off = ((d.variant * 0.37) % 1) * (TAU / 5);
+  const off = seamTurn(d.variant);
   const spikes = [];
   for (let i = 0; i < 5; i++) {
     let best = 0;
@@ -1899,18 +1903,8 @@ function profileOf(d) {
     spikes.push([bq, at(bq), i % 2 ? 0.88 : 1]);
   }
   // 3 grietas: de un punto algo descentrado hasta el borde, en zigzag que se abre
-  const cracks = [];
-  for (let i = 0; i < 3; i++) {
-    const q0 = off + 0.4 + i * (TAU / 3) + (i === 1 ? 0.25 : 0);
-    const pts = [];
-    for (let k = 1; k <= 4; k++) {
-      const t = k / 4;
-      const j = (Math.sin((d.variant + 1) * 12.9898 * (i + 1) + k * 78.233) * 0.5) * 0.36 * (1 - t * 0.5);
-      const q = q0 + j;
-      pts.push(q, at(q) * (0.18 + 0.82 * t) * (k === 4 ? 1.02 : 1));
-    }
-    cracks.push(pts);
-  }
+  const S = seams(d.variant);
+  const cracks = S.dirs.map((dir) => dir.flatMap((q, k) => [q, at(q) * (0.18 + 0.205 * (k + 1)) * (k === 3 ? 1.02 : 1)]));
   P = { edge, at, spikes, cracks, c0: [Math.cos(off) * 0.12, Math.sin(off) * 0.12] };
   if (PROFILE.size > 400) PROFILE.clear();
   if (ok) PROFILE.set(key, P); // si no se pudo medir, se reintenta en otro fotograma
@@ -1940,7 +1934,7 @@ function stampFx(ctx, cv, x, y, rot, h) {
 function paintSpikes(ctx, d, x, y, r, rot, wake) {
   const P = profileOf(d);
   const R = r * DV;
-  const [hi, mid, lo] = SPIKE_TONE[d.type.id] ?? SPIKE_TONE.h_iron;
+  const [hi, mid, lo] = SPIKE_TONE;
   ctx.lineJoin = 'round';
   // las cinco púas por CAPAS (cráteres, caras claras, caras medias, contorno y arista): no
   // se tocan entre sí, así que cada capa es un solo trazado. Antes, 25 órdenes por roca; ahora 5
@@ -2035,15 +2029,15 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       // núcleo que late como un corazón (más rápido armado)
       const hz = d.armT > 0 ? 14 : 1.6;
       const k = Math.max(0, Math.sin(rt * hz * TAU * 0.5 + sd)) ** 3;
-      ctx.globalAlpha = a * (0.35 + 0.55 * k + wake * 0.3);
-      const s = r * (0.7 + k * 0.35 + wake * 0.5);
+      ctx.globalAlpha = a * (0.3 + 0.65 * k + wake * 0.3);
+      const s = r * (0.75 + k * 0.55 + wake * 0.5);
       ctx.drawImage(glowDot('#ef4444'), d.x - s, d.y - s, s * 2, s * 2);
       break;
     }
     case 'shrapnel': {
       // púas de metal CLAVADAS en la roca, sobre su silueta real (profileOf): cada una con
       // dos caras (luz arriba-izquierda, como el resto de la escena), arista central,
-      // contorno oscuro y un cráter donde se hunde. Tono del metal según el meteoro.
+      // contorno oscuro y un cráter donde se hunde.
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = a;
       if (G.touch && wake < 0.02) {
@@ -2177,35 +2171,46 @@ function drawMeteorFx(ctx, d, rt, lw, a) {
       break;
     }
     case 'energy': {
-      // vetas cian que titilan
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = lw * 1.1;
-      if (G.touch) {
-        // celular: las vetas encendidas en un solo trazo (cada una sigue titilando a su ritmo)
-        ctx.globalAlpha = a * (0.65 + wake * 0.35);
-        ctx.beginPath();
-        for (let i = 0; i < 3; i++) {
-          if (Math.sin(rt * (5 + i * 2.3) + sd + i) < 0.05 && !wake) continue;
-          const q = rot + i * 2.09;
-          ctx.moveTo(d.x + Math.cos(q) * r * 0.2, d.y + Math.sin(q) * r * 0.2);
-          ctx.quadraticCurveTo(d.x + Math.cos(q + 0.6) * r * 0.6, d.y + Math.sin(q + 0.6) * r * 0.6, d.x + Math.cos(q + 0.2) * r * 0.85, d.y + Math.sin(q + 0.2) * r * 0.85);
+      // chispazos que saltan entre las tres puntas de cristal (cambian 14 veces por segundo) y
+      // el resplandor de la geoda. Los tres, un solo trazo, en PC y en celular
+      const n = Math.floor(rt * 14 + sd);
+      ctx.strokeStyle = '#cffafe';
+      ctx.lineWidth = r * 0.07;
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = a * (0.8 + wake * 0.2);
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        if (!wake && (n + i * 5) % 7 > 2) continue; // cada arco va y viene a su ritmo
+        const q = rot + 0.4 + i * 2.09;
+        for (let k = 0; k <= 5; k++) {
+          const w = q + k * 0.418;
+          const R = r * (k % 5 ? 1.02 + 0.2 * Math.sin(n * 7.1 + k * 4.7 + i) : 1.06);
+          if (k) ctx.lineTo(d.x + Math.cos(w) * R, d.y + Math.sin(w) * R);
+          else ctx.moveTo(d.x + Math.cos(w) * R, d.y + Math.sin(w) * R);
         }
-        ctx.stroke();
-      } else for (let i = 0; i < 3; i++) {
-        const fl = Math.sin(rt * (5 + i * 2.3) + sd + i);
-        if (fl < -0.2 && !wake) continue;
-        ctx.globalAlpha = a * (0.4 + 0.5 * Math.max(0, fl) + wake * 0.4);
-        const q = rot + i * 2.09;
-        ctx.beginPath();
-        ctx.moveTo(d.x + Math.cos(q) * r * 0.2, d.y + Math.sin(q) * r * 0.2);
-        ctx.quadraticCurveTo(d.x + Math.cos(q + 0.6) * r * 0.6, d.y + Math.sin(q + 0.6) * r * 0.6, d.x + Math.cos(q + 0.2) * r * 0.85, d.y + Math.sin(q + 0.2) * r * 0.85);
-        ctx.stroke();
       }
-      ctx.globalAlpha = a * (0.25 + wake * 0.5);
-      ctx.drawImage(glowDot('#22d3ee'), d.x - r * 0.8, d.y - r * 0.8, r * 1.6, r * 1.6);
+      ctx.stroke();
+      const g = r * (0.75 + 0.12 * Math.sin(rt * 5 + sd) + wake * 0.4);
+      ctx.globalAlpha = a * (0.45 + 0.15 * Math.sin(rt * 5 + sd) + wake * 0.4);
+      ctx.drawImage(glowDot('#22d3ee'), d.x - g, d.y - g, g * 2, g * 2);
       break;
     }
   }
+}
+
+// Un meteoro especial tal como se ve en vuelo, en cualquier lienzo (manual: ui/howto.js)
+export function drawSpecial(ctx, d, rt, px) {
+  const img = debrisSprite(d.type, d.variant, d.r * DV * px);
+  const h = SPRITE_PAD * d.r * DV;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(d.x, d.y);
+  ctx.rotate(d.rot);
+  ctx.drawImage(img, -h, -h, h * 2, h * 2);
+  ctx.restore();
+  ctx.globalCompositeOperation = 'lighter';
+  drawMeteorFx(ctx, d, rt, 1, 1);
 }
 
 function drawToxicFx(ctx, d, rt, lw, a) {

@@ -457,3 +457,347 @@ export const METEOR = {
     heat(g, p, 0.25, '254,240,138');
   },
 };
+
+// ─── METEOROS ESPECIALES: roca propia de cada habilidad ─────────────────────────────
+// Se reconocen por su cuerpo, no por un detalle encima de otra roca (antes el volátil era un
+// magma con un brillo). Lo que late o chispea en vivo lo pone hazardfx.drawMeteorFx.
+const polar = (pts) => pts.length / 2;
+// Radio de una silueta en la dirección q (los puntos van repartidos por igual desde 0)
+function reach(pts, q) {
+  const n = polar(pts);
+  const f = ((((q / TAU) * n) % n) + n) % n;
+  const i = Math.floor(f);
+  const at = (k) => Math.hypot(pts[(k % n) * 2], pts[(k % n) * 2 + 1]);
+  return at(i) + (at(i + 1) - at(i)) * (f - i);
+}
+// Las TRES grietas del divisor: giro propio por diseño, centro y quiebros. Las comparten el
+// dibujo (sus tres trozos) y la lava en vivo (hazardfx.profileOf): siempre coinciden
+export const seamTurn = (v) => ((v * 0.37) % 1) * (TAU / 5);
+export function seams(v) {
+  const off = seamTurn(v);
+  const dirs = [];
+  for (let i = 0; i < 3; i++) {
+    const q0 = off + 0.4 + i * (TAU / 3) + (i === 1 ? 0.25 : 0);
+    const a = [];
+    for (let k = 1; k <= 4; k++) a.push(q0 + Math.sin((v + 1) * 12.9898 * (i + 1) + k * 78.233) * 0.18 * (1 - k / 8));
+    dirs.push(a);
+  }
+  return { dirs, c0: [Math.cos(off) * 0.12, Math.sin(off) * 0.12] };
+}
+// Piedra rojiza del divisor: cada trozo con su tono; granos, hoyos y un par de vetas suaves
+const SAND = [['#d8a48c', '#8f5647', '#321612'], ['#a87a72', '#5f3b38', '#1f1010'], ['#e6c3ab', '#a87763', '#40221a']];
+function strata(g, rnd, i) {
+  const C = SAND[i];
+  g.fillStyle = radial(g, -0.38, -0.42, 1.6, [[0, C[0]], [0.45, C[1]], [1, C[2]]]);
+  g.fillRect(-1.3, -1.3, 2.6, 2.6);
+  // veta: banda ancha y ondulada, distinta en cada trozo
+  g.save();
+  g.rotate(0.7 + i * 1.3);
+  for (const y of [-0.62, 0.5]) {
+    g.beginPath();
+    g.moveTo(-1.3, y);
+    g.bezierCurveTo(-0.5, y + 0.3 * rnd(), 0.4, y - 0.3 * rnd(), 1.3, y + 0.1);
+    g.strokeStyle = 'rgba(255,226,205,.13)';
+    g.lineWidth = 0.13 + rnd() * 0.08;
+    g.stroke();
+  }
+  g.restore();
+  for (let k = 0; k < 90; k++) {
+    circle(g, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2, 0.012 + rnd() * 0.032);
+    g.fillStyle = rnd() < 0.55 ? 'rgba(40,14,10,.32)' : 'rgba(255,228,208,.25)';
+    g.fill();
+  }
+  for (let k = 0; k < 9; k++) {
+    const x = (rnd() - 0.5) * 1.5;
+    const y = (rnd() - 0.5) * 1.5;
+    const r = 0.06 + rnd() * 0.09;
+    circle(g, x, y, r);
+    g.fillStyle = radial(g, x - r * 0.3, y - r * 0.3, r * 1.1, [[0, 'rgba(30,8,6,.5)'], [0.7, 'rgba(30,8,6,.24)'], [1, 'rgba(30,8,6,0)']]);
+    g.fill();
+    g.beginPath();
+    g.arc(x, y, r, Math.PI * 0.05, Math.PI * 0.95);
+    g.strokeStyle = 'rgba(255,230,212,.24)';
+    g.lineWidth = r * 0.24;
+    g.stroke();
+  }
+}
+
+Object.assign(METEOR, {
+  // VOLÁTIL: cáscara de escoria gris reventada en gajos por la presión de un núcleo carmesí a
+  // punto de estallar, que asoma por el centro y por todas las juntas
+  h_volatile(g, rnd) {
+    const p = shape(rnd, 30, [0.09, 0.07, 0.05], 0.08);
+    g.fillStyle = radial(g, 0, 0, 1.55, [[0.5, 'rgba(239,68,68,.34)'], [0.78, 'rgba(185,28,28,.13)'], [1, 'rgba(185,28,28,0)']]);
+    g.fillRect(-1.6, -1.6, 3.2, 3.2);
+    circle(g, 0, 0, 0.86);
+    g.fillStyle = radial(g, 0, 0, 0.88, [[0, '#ffffff'], [0.14, '#fee2e2'], [0.32, '#f87171'], [0.55, '#dc2626'], [0.85, '#7f1d1d'], [1, '#450a0a']]);
+    g.fill();
+    const n = 6;
+    const t0 = rnd() * TAU;
+    const cut = Array.from({ length: n }, (_, i) => t0 + ((i + rnd() * 0.62) / n) * TAU);
+    for (let i = 0; i < n; i++) {
+      const a = cut[i] + 0.05 + rnd() * 0.05;
+      const b = (i + 1 < n ? cut[i + 1] : cut[0] + TAU) - 0.05 - rnd() * 0.05;
+      const h = 0.3 + rnd() * 0.17; // boca por la que asoma el núcleo
+      const s = [];
+      for (let k = 0; k <= 5; k++) {
+        const q = a + ((b - a) * k) / 5;
+        s.push([Math.cos(q) * reach(p, q), Math.sin(q) * reach(p, q)]);
+      }
+      const m = (a + b) / 2;
+      // cantos quebrados, no cortes rectos: la roca reventó, no la partieron
+      const at = (q, r) => s.push([Math.cos(q) * r, Math.sin(q) * r]);
+      at(b - rnd() * 0.12, 0.72);
+      at(b + 0.02 - rnd() * 0.16, 0.54);
+      at(b - 0.14, h);
+      at(m + (rnd() - 0.5) * 0.3, h + 0.1);
+      at(a + 0.14, h * 1.05);
+      at(a - 0.02 + rnd() * 0.16, 0.56);
+      at(a + rnd() * 0.12, 0.76);
+      const gajo = () => {
+        g.beginPath();
+        for (const [x, y] of s) g.lineTo(x, y);
+        g.closePath();
+      };
+      g.lineJoin = 'round';
+      gajo();
+      g.strokeStyle = '#7f1d1d'; // canto de la cáscara, encendido por dentro
+      g.lineWidth = 0.09;
+      g.stroke();
+      g.fillStyle = radial(g, -0.42, -0.46, 1.75, [[0, '#9c989c'], [0.4, '#575258'], [1, '#1d191f']]);
+      g.fill();
+      g.save();
+      gajo();
+      g.clip();
+      g.fillStyle = Math.cos(m + 2.35) > 0 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.1)';
+      g.fillRect(-1, -1, 2, 2);
+      for (let k = 0; k < 7; k++) {
+        const q = a + rnd() * (b - a);
+        const r = 0.45 + rnd() * 0.45;
+        circle(g, Math.cos(q) * r, Math.sin(q) * r, 0.02 + rnd() * 0.045);
+        g.fillStyle = rnd() < 0.65 ? 'rgba(0,0,0,.38)' : 'rgba(255,255,255,.2)';
+        g.fill();
+      }
+      gajo();
+      g.strokeStyle = Math.cos(m + 2.35) > 0 ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.5)';
+      g.lineWidth = 0.05;
+      g.stroke();
+      g.restore();
+    }
+  },
+
+  // METRALLA: bloque de acero roto en caras planas, con láminas sueltas y óxido. Las púas las
+  // clava hazardfx sobre esta silueta
+  h_shrapnel(g, rnd) {
+    const n = 9;
+    const v = Array.from({ length: n }, (_, i) => {
+      const q = ((i + rnd() * 0.4) / n) * TAU;
+      const r = 0.8 + rnd() * 0.16;
+      return [Math.cos(q) * r, Math.sin(q) * r, q];
+    });
+    const line = () => {
+      g.beginPath();
+      for (const [x, y] of v) g.lineTo(x, y);
+      g.closePath();
+    };
+    g.lineJoin = 'round';
+    g.save();
+    g.translate(0.04, 0.05);
+    line();
+    g.fillStyle = 'rgba(0,0,0,.35)';
+    g.fill();
+    g.restore();
+    // caras: anillo exterior y tapa, cada una plana con la luz que le toca
+    const cx = -0.08 + rnd() * 0.1;
+    const cy = -0.1 + rnd() * 0.1;
+    const inn = v.map(([x, y], i) => [cx + x * (0.46 + (i % 3) * 0.07), cy + y * (0.46 + (i % 3) * 0.07)]);
+    const tone = (l) => `rgb(${Math.round(30 + 172 * l)},${Math.round(38 + 176 * l)},${Math.round(54 + 176 * l)})`;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const m = v[i][2] + TAU / n / 2;
+      g.beginPath();
+      for (const [x, y] of [v[i], v[j], inn[j], inn[i]]) g.lineTo(x, y);
+      g.closePath();
+      g.fillStyle = g.strokeStyle = tone(Math.max(0.02, 0.4 + 0.42 * Math.cos(m + 2.35) + (rnd() - 0.5) * 0.16));
+      g.lineWidth = 0.01;
+      g.fill();
+      g.stroke();
+    }
+    g.beginPath();
+    for (const [x, y] of inn) g.lineTo(x, y);
+    g.closePath();
+    const top = g.createLinearGradient(-0.5, -0.5, 0.5, 0.5);
+    top.addColorStop(0, '#cbd5e1');
+    top.addColorStop(0.5, '#7b8798');
+    top.addColorStop(1, '#3f4a5c');
+    g.fillStyle = top;
+    g.fill();
+    g.strokeStyle = 'rgba(241,245,249,.55)';
+    g.lineWidth = 0.03;
+    g.stroke();
+    line();
+    g.save();
+    g.clip();
+    for (let i = 0; i < 4; i++) {
+      const q = rnd() * TAU;
+      circle(g, Math.cos(q) * 0.66, Math.sin(q) * 0.66, 0.09 + rnd() * 0.1);
+      g.fillStyle = 'rgba(154,72,20,.42)';
+      g.fill();
+    }
+    // láminas de metal incrustadas en la tapa
+    for (let i = 0; i < 3; i++) {
+      const q = 0.6 + i * 2.1 + rnd() * 1.2;
+      const x = cx + Math.cos(q) * (0.14 + i * 0.09);
+      const y = cy + Math.sin(q) * (0.14 + i * 0.09);
+      g.save();
+      g.translate(x, y);
+      g.rotate(rnd() * TAU);
+      g.scale(0.65 + rnd() * 0.55, 0.9);
+      g.beginPath();
+      g.moveTo(-0.24, 0);
+      g.lineTo(0.02, -0.07);
+      g.lineTo(0.27, 0.01);
+      g.lineTo(0, 0.07);
+      g.closePath();
+      g.fillStyle = '#f1f5f9';
+      g.fill();
+      g.strokeStyle = 'rgba(15,23,42,.8)';
+      g.lineWidth = 0.03;
+      g.stroke();
+      g.restore();
+    }
+    g.restore();
+    line();
+    g.strokeStyle = 'rgba(15,23,42,.85)';
+    g.lineWidth = 0.045;
+    g.stroke();
+  },
+
+  // DIVISOR: arenisca que ya viene en tres trozos encajados, cada uno con su tono, su veta y
+  // un poco separado. La lava de las juntas la enciende hazardfx
+  h_splitter(g, rnd, lw, v) {
+    const p = shape(rnd, 32, [0.05, 0.06], 0.05);
+    const { dirs, c0 } = seams(v);
+    path(g, p);
+    g.fillStyle = '#1c0e06';
+    g.fill();
+    for (let i = 0; i < 3; i++) {
+      const a = dirs[i];
+      const b = dirs[(i + 1) % 3];
+      let qb = b[3];
+      while (qb < a[3]) qb += TAU;
+      const m = (a[3] + qb) / 2;
+      g.save();
+      g.translate(Math.cos(m) * 0.04, Math.sin(m) * 0.04);
+      g.beginPath();
+      g.moveTo(c0[0], c0[1]);
+      a.forEach((q, k) => g.lineTo(Math.cos(q) * reach(p, q) * (0.18 + 0.205 * (k + 1)), Math.sin(q) * reach(p, q) * (0.18 + 0.205 * (k + 1))));
+      for (let k = 0; k <= 8; k++) g.lineTo(Math.cos(a[3] + ((qb - a[3]) * k) / 8) * 1.7, Math.sin(a[3] + ((qb - a[3]) * k) / 8) * 1.7);
+      for (let k = 3; k >= 0; k--) g.lineTo(Math.cos(b[k]) * reach(p, b[k]) * (0.18 + 0.205 * (k + 1)), Math.sin(b[k]) * reach(p, b[k]) * (0.18 + 0.205 * (k + 1)));
+      g.closePath();
+      g.clip();
+      path(g, p);
+      g.clip();
+      strata(g, rnd, i);
+      path(g, p);
+      const rl = g.createLinearGradient(-0.9, -0.9, 0.5, 0.5);
+      rl.addColorStop(0, 'rgba(255,244,225,.6)');
+      rl.addColorStop(0.7, 'rgba(255,244,225,0)');
+      rl.addColorStop(1, 'rgba(0,0,0,.5)');
+      g.strokeStyle = rl;
+      g.lineWidth = 0.1;
+      g.stroke();
+      g.restore();
+    }
+  },
+
+  // Trozo del divisor: una de sus tres cuñas, con las dos caras de rotura todavía al rojo
+  h_chunk(g, rnd, lw, v) {
+    const s = [[-0.95, 0.1], [-0.6, -0.55], [-0.05, -0.86], [0.55, -0.7], [0.92, -0.18], [0.42, 0.3], [0.08, 0.86], [-0.36, 0.42]];
+    for (const q of s) for (let k = 0; k < 2; k++) q[k] += (rnd() - 0.5) * 0.12;
+    const line = () => {
+      g.beginPath();
+      for (const [x, y] of s) g.lineTo(x, y);
+      g.closePath();
+    };
+    g.save();
+    line();
+    g.clip();
+    strata(g, rnd, v % 3);
+    g.restore();
+    g.lineJoin = g.lineCap = 'round';
+    line();
+    g.strokeStyle = 'rgba(28,14,6,.8)';
+    g.lineWidth = 0.06;
+    g.stroke();
+    for (const [c, w] of [['#c2410c', 0.2], ['#fb923c', 0.11], ['#fde68a', 0.045]]) {
+      g.beginPath();
+      for (const i of [4, 5, 6, 7, 0]) g.lineTo(s[i][0] * 0.95, s[i][1] * 0.95);
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.stroke();
+    }
+  },
+
+  // ENERGÍA: geoda. Roca azul noche partida que deja ver una bolsa de cristales cian, con vetas
+  // que llevan la carga hasta el borde y puntas de cristal que asoman fuera
+  h_energy(g, rnd) {
+    const p = shape(rnd, 30, [0.07, 0.06], 0.06, 1, 1);
+    const crystal = (x, y, q, L, w) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(q);
+      for (const [k, c] of [[-1, '#e6fdff'], [1, '#22b8d6']]) {
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(0, k * w);
+        g.lineTo(L * 0.68, k * w);
+        g.lineTo(L, 0);
+        g.closePath();
+        g.fillStyle = c;
+        g.fill();
+      }
+      g.strokeStyle = 'rgba(8,47,73,.75)';
+      g.lineWidth = 0.025;
+      g.strokeRect(0, -w, L * 0.68, w * 2);
+      g.restore();
+    };
+    // puntas que asoman por fuera (tapadas en la base por la roca)
+    for (let i = 0; i < 3; i++) {
+      const q = 0.4 + i * 2.09;
+      const e = reach(p, q);
+      for (const j of [-0.17, 0.15]) crystal(Math.cos(q + j) * (e - 0.12), Math.sin(q + j) * (e - 0.12), q + j * 1.8, j < 0 ? 0.36 : 0.27, 0.08);
+    }
+    rock(g, rnd, p, ['#93a9cb', '#4a5d80', '#1a2640', 'rgba(186,212,255,.16)', 'rgba(4,8,20,.35)'], { craters: 1, crMin: 0.07, crMax: 0.12, cracks: 0, speck: 30, facets: 6, rim: 'rgba(190,225,255,.55)' });
+    g.lineCap = g.lineJoin = 'round';
+    // vetas: surco oscuro, cian y corazón claro
+    for (const [c, w] of [['rgba(4,12,26,.8)', 0.15], ['#0891b2', 0.085], ['#a5f3fc', 0.035]]) {
+      g.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const q = 0.4 + i * 2.09;
+        g.moveTo(Math.cos(q) * 0.3, Math.sin(q) * 0.3);
+        g.lineTo(Math.cos(q + 0.17) * 0.55, Math.sin(q + 0.17) * 0.55);
+        g.lineTo(Math.cos(q - 0.08) * 0.7, Math.sin(q - 0.08) * 0.7);
+        g.lineTo(Math.cos(q) * reach(p, q) * 0.95, Math.sin(q) * reach(p, q) * 0.95);
+      }
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.stroke();
+    }
+    // boca de la geoda: costra de ágata en bandas y el hueco
+    const m = shape(rnd, 12, [0.13, 0.1], 0.16, 1, 0.84);
+    for (const [k, c] of [[0.58, '#0a1322'], [0.53, '#e0f2fe'], [0.48, '#38a3bd'], [0.44, '#062b3d']]) {
+      path(g, m.map((u) => u * k));
+      g.fillStyle = c;
+      g.fill();
+    }
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const q = (i / n) * TAU + rnd() * 0.3;
+      crystal(Math.cos(q) * 0.4, Math.sin(q) * 0.38, q + Math.PI + (rnd() - 0.5) * 0.5, 0.27 + rnd() * 0.12, 0.075);
+    }
+    circle(g, 0, 0, 0.3);
+    g.fillStyle = radial(g, 0, 0, 0.3, [[0, 'rgba(236,254,255,.95)'], [0.4, 'rgba(103,232,249,.5)'], [1, 'rgba(34,211,238,0)']]);
+    g.fill();
+  },
+});
