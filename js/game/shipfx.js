@@ -158,9 +158,9 @@ export const DEATHS = {
     look: (k) => ({ a: 1, s: Math.max(0.02, 1 - k ** 2), j: 0 }),
     at: [
       [0.0, (x, y, c) => ring(x, y, c.a, 0.12, -0.11, 0.9, 0.006)],
-      // las abrazaderas saltan antes del colapso: cobre y titanio despedidos, chispa de cristal
+      // el aro se parte antes del colapso: astillas de obsidiana y de cristal
       [0.3, (x, y, c) => {
-        spray(x, y, 6, 0.26, 0.009, ['#d97706', '#fbbf24', '#e2e8f0', '#7c3aed'], 'quad', 1.2);
+        spray(x, y, 6, 0.26, 0.009, ['#8f84b8', '#f3eeff', '#2a1f4d', c.a], 'sliver', 1.2);
         burst(x, y, c.b, 6, 0.22, 0.006, 0.4);
       }],
       [1.0, (x, y, c) => {
@@ -281,10 +281,10 @@ const LEAKS = {
     spark: (x, y, c, s) => spray(x, y, 2 + s.dmg, 0.12, 0.007, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 0.9, true),
     smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, c.leak, 0.8, 0.15),
   },
-  // Reloj: piezas de engranaje y runas que flotan lento, y vapor
+  // Fortaleza de tiempo: esquirlas de cristal que flotan lento, y vaho
   chrono: {
     spark: (x, y, c, s) => {
-      shard(x, y, rand(-0.05, 0.05), rand(-0.05, 0.05), 0.008, '#d97706', 'tri', 1.4);
+      shard(x, y, rand(-0.05, 0.05), rand(-0.05, 0.05), 0.008, c.b, 'sliver', 1.4);
       burst(x, y, c.a, 2 + s.dmg, 0.08, 0.005, 0.6);
     },
     smoke: (x, y, c, s) => cloud(x, y, ...drift(s), 0.004, 0.02, '#e0f2fe', 0.8, 0.18),

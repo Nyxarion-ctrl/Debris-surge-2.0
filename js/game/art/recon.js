@@ -16,45 +16,12 @@
 //
 // Coste: el cuerpo es UNA imagen (pegada en tres partes para que las velas floten); lo vivo son
 // imágenes pequeñas ya horneadas y dos trazos. Igual en PC y en celular.
-import { baked } from '../../core/baked.js';
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
+import { lin, rad, poly, both, light, canopy, put, turn, seam, within, inset, wire, hexes, plate } from './tech.js';
 
-const lin = (g, x0, y0, x1, y1, stops) => {
-  const q = g.createLinearGradient(x0, y0, x1, y1);
-  for (const [k, c] of stops) q.addColorStop(k, c);
-  return q;
-};
-const rad = (g, x, y, r, stops) => {
-  const q = g.createRadialGradient(x, y, 0, x, y, r);
-  for (const [k, c] of stops) q.addColorStop(k, c);
-  return q;
-};
 const GLASS = [[0, '#1b2a4d'], [0.45, '#0a1226'], [1, '#04070f']];
-const both = (g, f) => {
-  for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    f(s);
-    g.restore();
-  }
-};
-// filo de luz: halo ancho y suave + hilo claro
-function light(g, col, w, draw) {
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  for (const [k, a, c] of [[4.2, 0.16, col], [2, 0.4, col], [0.8, 1, mix(col, '#ffffff', 0.55)]]) {
-    g.strokeStyle = rgba(c, a);
-    g.lineWidth = w * k;
-    g.beginPath();
-    draw(g);
-    g.stroke();
-  }
-  g.restore();
-}
 
 // ─── Velas de luz: tres hojas por lado, cada vez más finas. La raíz copia el costado del casco:
 // la separación es la misma de arriba abajo ───
@@ -86,6 +53,9 @@ function sail(g, c) {
       g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + d + 0.05, x1 + 0.1, (y1 + y2) / 2 + (d - 0.35) * 0.5);
     }
     g.stroke();
+    // celdas de la película y su costilla central
+    hexes(g, x0 - 0.1, y0 - 0.1, x2 + 0.2, y3 + 0.1, 0.07, rgba(c.a, 0.17), 0.007);
+    wire(g, [[x0, (y0 + y3) / 2, x1, (y1 + y2) / 2]], '#e0f2fe', 0.012, 0.35);
     // reflejo único en diagonal
     g.fillStyle = lin(g, x0, y3, x1, y1, [[0.3, 'rgba(224,242,254,0)'], [0.55, 'rgba(224,242,254,.2)'], [0.57, 'rgba(224,242,254,.04)'], [1, 'rgba(224,242,254,0)']]);
     g.fillRect(x0 - 0.1, y0 - 0.1, x1 - x0 + 0.2, 1);
@@ -104,6 +74,16 @@ function sail(g, c) {
       q.lineTo(x2 - 0.03, y2 - 0.012);
     });
   }
+  // nodos que mantienen unidas las hojas
+  for (const [x, y] of [[1.875, 0.09], [2.495, 0.2]]) {
+    poly(g, [x, y - 0.09, x + 0.035, y, x, y + 0.09, x - 0.035, y]);
+    g.fillStyle = '#e8eef6';
+    g.fill();
+    light(g, c.a, 0.01, (q) => {
+      q.moveTo(x, y - 0.05);
+      q.lineTo(x, y + 0.05);
+    });
+  }
   // raíz encendida: la pareja del anclaje del casco (se atraen sin tocarse)
   light(g, c.a, 0.016, (q) => {
     q.moveTo(1.1, -0.17);
@@ -114,11 +94,6 @@ function sail(g, c) {
 
 // ─── Cuerpo: un diapasón. Dos medias conchas cerámicas que salen hacia proa como las hojas de
 // un resonador, abrazan el núcleo y se juntan en popa; entre ellas, un alma de vidrio negro ───
-const poly = (g, p) => {
-  g.beginPath();
-  for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
-  g.closePath();
-};
 const CR = 0.45; // hueco del núcleo
 // contorno exterior de la media concha, de la punta a popa, y su arista (donde cambia el plano)
 const EDGE = [0.29, -1.02, 0.55, -1.02, 0.58, -0.72, 0.82, -0.36, 0.89, 0.03, 0.85, 0.32, 0.64, 0.68, 0.4, 1.03, 0.22, 1.1];
@@ -136,52 +111,18 @@ const TINE = (g) => poly(g, [0.29, -1.1, 0.3, -1.5, 0.37, -1.6, 0.47, -1.52, 0.5
 // alma de vidrio: asoma en la horquilla (visor) y en popa (emisor)
 const SOUL = [0, -0.72, 0.2, -0.8, 0.34, -0.62, 0.6, 0, 0.34, 0.6, 0.2, 0.96, 0, 0.9, -0.2, 0.96, -0.34, 0.6, -0.6, 0, -0.34, -0.62, -0.2, -0.8];
 
-// Cabina vista desde arriba: cristal oscuro tallado en cuatro planos, a ras del casco; de dentro solo se escapa la luz del tablero, en la proa
-const CAB = [0, -1.08, 0.12, -0.95, 0.2, -0.72, 0.17, -0.52, 0, -0.46, -0.17, -0.52, -0.2, -0.72, -0.12, -0.95];
-const CREST = -0.76; // donde se cruzan las aristas
-function cabin(g, c) {
-  // asiento cerámico: un borde fino y parejo que la une al casco
-  poly(g, CAB.map((v, i) => (i % 2 ? CREST + (v - CREST) * 1.13 : v * 1.2)));
-  g.fillStyle = lin(g, -0.22, -1.1, 0.22, -0.45, [[0, '#f8fafc'], [0.5, '#9fb0c6'], [1, '#46566f']]);
-  g.fill();
-  g.strokeStyle = 'rgba(2,6,23,.75)';
-  g.lineWidth = 0.014;
-  g.stroke();
-  poly(g, CAB);
-  // un solo cristal: el mismo tinte de proa a popa; los planos solo cambian de luz
-  g.fillStyle = lin(g, 0, -1.08, 0, -0.46, [[0, mix(c.a, '#081226', 0.4)], [0.5, mix(c.a, '#081226', 0.72)], [1, '#071020']]);
-  g.fill();
-  poly(g, [0, -1.08, 0, -0.46, 0.17, -0.52, 0.2, -0.72, 0.12, -0.95]); // costado en sombra
-  g.fillStyle = 'rgba(2,6,23,.42)';
-  g.fill();
-  poly(g, [0, CREST, -0.2, -0.72, -0.17, -0.52, 0, -0.46, 0.17, -0.52, 0.2, -0.72]); // luneta
-  g.fillStyle = 'rgba(2,6,23,.24)';
-  g.fill();
-  poly(g, [-0.03, -1.0, -0.105, -0.93, -0.165, -0.75, -0.115, -0.765]); // reflejo
-  g.fillStyle = 'rgba(224,250,255,.42)';
-  g.fill();
-  // aristas del tallado
-  g.strokeStyle = 'rgba(207,250,254,.38)';
-  g.lineWidth = 0.008;
-  g.beginPath();
-  g.moveTo(0, -1.07);
-  g.lineTo(0, -0.47);
-  g.moveTo(-0.195, -0.72);
-  g.lineTo(0, CREST);
-  g.lineTo(0.195, -0.72);
-  g.stroke();
-  // luz del tablero, que asoma bajo el cristal de proa
-  light(g, c.a, 0.011, (q) => {
-    q.moveTo(-0.075, -0.93);
-    q.lineTo(0, -0.965);
-    q.lineTo(0.075, -0.93);
-  });
-}
-
 export function reconDraw(g, c) {
   // velas (cada mitad se pega por separado: nada debe cruzar |x| = SPLIT)
   both(g, () => sail(g, c));
 
+  // timones de popa: dos aletas sueltas
+  both(g, (s) => {
+    plate(g, [0.71, 0.76, 0.99, 1.02, 0.93, 1.16, 0.55, 1.0], [0.71, 0.76, 0.99, 1.02, 0.86, 1.02, 0.6, 0.94], ['#f8fafc', '#c3cfde', '#7587a1'], ['#8fa0b8', '#53647f', '#26334a'], s, 0.76, 1.16);
+    light(g, c.a, 0.014, (q) => {
+      q.moveTo(0.62, 1.04);
+      q.lineTo(0.9, 1.15);
+    });
+  });
   poly(g, SOUL);
   g.fillStyle = lin(g, 0, -0.8, 0, 0.96, GLASS);
   g.fill();
@@ -227,6 +168,10 @@ export function reconDraw(g, c) {
     g.strokeStyle = 'rgba(2,6,23,.7)';
     g.lineWidth = 0.014;
     g.stroke();
+    // juntas entre planchas, y un registro en el costado
+    within(g, [...EDGE, 0.17, 0.92, 0.2, 0.44, 0.5, 0, 0.25, -0.74], () => seam(g, [[0.6, -0.31, 0.8, -0.37], [0.67, 0.12, 0.87, 0.14], [0.255, -0.62, 0.42, -0.5, 0.5, -0.17], [0.4, 0.4, 0.62, 0.32], [0.21, 0.74, 0.44, 0.68], [0.42, -0.84, 0.57, -0.86]]));
+    inset(g, [0.735, -0.24, 0.79, -0.2, 0.82, 0.02, 0.76, 0.04]);
+    wire(g, [[0.762, -0.17, 0.775, -0.01]], c.b, 0.016, 0.95);
     // filo interior de la hoja: por aquí corre el campo de recogida
     light(g, c.a, 0.018, (q) => {
       q.moveTo(0.278, -0.98);
@@ -239,6 +184,11 @@ export function reconDraw(g, c) {
     g.strokeStyle = 'rgba(2,6,23,.7)';
     g.lineWidth = 0.014;
     g.stroke();
+    // muescas del resonador
+    seam(g, [[0.4, -1.42, 0.52, -1.37], [0.4, -1.33, 0.55, -1.28], [0.4, -1.24, 0.56, -1.2]]);
+    g.fillStyle = c.flame;
+    poly(g, [0.42, -1.18, 0.55, -1.15, 0.55, -1.12, 0.42, -1.14]);
+    g.fill();
     light(g, c.a, 0.022, (q) => {
       q.moveTo(0.315, -1.46);
       q.lineTo(0.305, -1.13);
@@ -259,7 +209,30 @@ export function reconDraw(g, c) {
       q.lineTo(0.93, 0.2);
     });
   });
-  cabin(g, c);
+  canopy(g, c.a, 0, -0.76, 0.2, 0.32, 0.3);
+  // instrumentos junto a la cabina: radar (izquierda) y matriz de lectura (derecha)
+  for (const x of [-0.355, 0.355]) {
+    g.beginPath();
+    g.arc(x, -0.57, 0.085, 0, TAU);
+    g.fillStyle = '#eef2f7';
+    g.fill();
+    g.strokeStyle = 'rgba(2,6,23,.7)';
+    g.lineWidth = 0.012;
+    g.stroke();
+    g.beginPath();
+    g.arc(x, -0.57, 0.066, 0, TAU);
+    g.fillStyle = '#04101c';
+    g.fill();
+  }
+  g.strokeStyle = rgba(c.a, 0.7);
+  g.lineWidth = 0.007;
+  g.beginPath();
+  g.arc(-0.355, -0.57, 0.052, 0, TAU);
+  g.moveTo(-0.33, -0.57);
+  g.arc(-0.355, -0.57, 0.025, 0, TAU);
+  g.stroke();
+  g.fillStyle = rgba(c.b, 0.95);
+  for (let i = 0; i < 9; i++) if (i % 4 !== 2) g.fillRect(0.315 + (i % 3) * 0.03, -0.608 + ((i / 3) | 0) * 0.03, 0.02, 0.02);
   // emisor de campo (popa)
   light(g, c.a, 0.028, (q) => {
     q.moveTo(-0.13, 0.93);
@@ -276,6 +249,16 @@ export function reconDraw(g, c) {
   g.arc(0, 0, CR - 0.035, 0, TAU);
   g.fillStyle = rad(g, 0, 0, CR, [[0, mix(c.a, '#020617', 0.6)], [0.45, '#071022'], [1, '#02040b']]);
   g.fill();
+  // muescas del canto
+  g.strokeStyle = 'rgba(2,6,23,.55)';
+  g.lineWidth = 0.012;
+  g.beginPath();
+  for (let k = 0; k < 24; k++) {
+    const a = ((k + 0.5) / 24) * TAU;
+    g.moveTo(Math.cos(a) * 0.42, Math.sin(a) * 0.42);
+    g.lineTo(Math.cos(a) * 0.445, Math.sin(a) * 0.445);
+  }
+  g.stroke();
   g.strokeStyle = rgba(c.a, 0.16);
   g.lineWidth = 0.05;
   g.beginPath();
@@ -283,23 +266,7 @@ export function reconDraw(g, c) {
   g.stroke();
 }
 
-// ─── Piezas vivas, horneadas ───
-const PARTS = baked(new Map());
-function part(name, c, ppu, box, paint) {
-  const P = Math.max(24, Math.min(160, Math.ceil(ppu / 8) * 8));
-  const key = `${name}${c.a}${c.b}${P}`;
-  let cv = PARTS.get(key);
-  if (cv) return cv;
-  cv = Object.assign(document.createElement('canvas'), { width: Math.ceil(box[2] * P), height: Math.ceil(box[3] * P) });
-  const g = cv.getContext('2d');
-  g.setTransform(P, 0, 0, P, -box[0] * P, -box[1] * P);
-  paint(g, c);
-  if (PARTS.size > 40) PARTS.clear();
-  PARTS.set(key, cv);
-  return cv;
-}
-const put = (g, name, c, ppu, box, paint) => g.drawImage(part(name, c, ppu, box, paint), box[0], box[1], box[2], box[3]);
-
+// ─── Piezas vivas ───
 // Sensor: arco holográfico delante de la proa, con marcas de medida (sustituye a las antenas)
 const HOLO = [-1.02, -1.86, 2.04, 0.62];
 const AR = [1.42, -0.42, 0.62]; // radio, centro y, media apertura
@@ -327,60 +294,16 @@ function holo(g, c) {
   }
   g.stroke();
 }
-// Motor de campo: ondas en arco que se van abriendo y apagando
-const WAKE = [-0.6, -0.5, 1.2, 1.5];
-function wake(g, c) {
-  g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = 0.5;
-  g.drawImage(glowDot(c.a), -0.6, -0.5, 1.2, 1.5);
-  g.globalAlpha = 1;
-  g.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const y = 0.06 + i * 0.235;
-    const w = 0.17 + i * 0.05;
-    for (const [lw, a, col] of [[0.11, 0.16, c.a], [0.045, 0.6, c.a], [0.016, 0.9, '#ffffff']]) {
-      g.strokeStyle = rgba(col, a * (1 - i * 0.24));
-      g.lineWidth = lw * (1 - i * 0.14);
-      g.beginPath();
-      g.moveTo(-w, y);
-      g.quadraticCurveTo(0, y + 0.13, w, y);
-      g.stroke();
-    }
-  }
-}
-// dos copias de las ondas que bajan una detrás de otra: la corriente no para nunca
-export function reconDrive(g, c, t, thrust, sputter) {
-  const m = g.getTransform();
-  const ppu = Math.hypot(m.a, m.b);
-  let k = 0.62 + thrust * 0.75;
-  if (sputter) {
-    const n = Math.sin(t * 17) + Math.sin(t * 7.3);
-    if (n < -1.1) return;
-    k *= 0.55 + 0.25 * Math.sin(t * 53);
-  }
-  const img = part('wake', c, ppu, WAKE, wake);
-  g.globalCompositeOperation = 'lighter';
-  const f = (t * (1.6 + thrust * 1.6)) % 1;
-  for (let i = 0; i < 2; i++) {
-    const p = (f + i * 0.5) % 1;
-    g.globalAlpha = Math.sin(p * Math.PI) * (0.75 + thrust * 0.25);
-    const h = k * 1.05;
-    g.drawImage(img, WAKE[0], 1.0 + p * 0.24 * k + WAKE[1] * h, WAKE[2], WAKE[3] * h);
-  }
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-}
-
 // Las dos mitades de las velas: [giro, desplazamiento] de cada lado para este fotograma
 export const SPLIT = 1.045;
-export function reconSails(t, thrust, side, shot, boost, dmg, out) {
+export function reconSails(t, thrust, side, shot, boost, dmg, out, hurt = [0, 2]) {
   const breathe = Math.sin(t * 1.5) * 0.025;
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
     // con velocidad se pliegan hacia popa; al girar, una se adelanta; con el pulso se abren
     let a = s * (0.05 + thrust * 0.2 - shot * 0.22 - boost * 0.18) + side * 0.09;
     let y = breathe * s + Math.sin(t * 1.9 + i * 1.7) * 0.022;
-    if (dmg > (i ? 2 : 0)) { // vela herida: cuelga y tiembla
+    if (dmg > hurt[i]) { // vela herida: cuelga y tiembla
       a += s * 0.07 + Math.sin(t * 21 + i) * 0.008;
       y += 0.05;
     }
@@ -411,6 +334,18 @@ function lens(g, c) {
       g.arc(0, 0, r, a, a + (TAU / n) * 0.62);
     }
     g.stroke();
+  }
+}
+
+// barrido del radar
+const SWEEP = [-0.07, -0.07, 0.14, 0.14];
+function sweep(g, c) {
+  for (let k = 0; k < 8; k++) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 0.062, -k * 0.2 - 0.21, -k * 0.2);
+    g.fillStyle = rgba(c.a, 0.9 * (1 - k / 8) ** 1.6);
+    g.fill();
   }
 }
 
@@ -461,6 +396,8 @@ export function reconLive(g, c, t, o, pk, tk, take, micro) {
     g.drawImage(glowDot(c.a), -x - 0.16, y, 0.32, 0.22);
   }
 
+  turn(g, m, t * 2.6, 'rsweep', c, ppu, SWEEP, sweep, -0.355, -0.57);
+
   // corona de celdas: la red de arrastre
   const dim = 1 - pk * 0.8;
   const on = full ? 0.7 + 0.3 * Math.sin(t * 9) : 0.9;
@@ -508,111 +445,6 @@ export function reconLive(g, c, t, o, pk, tk, take, micro) {
     g.arc(0, 0, 0.21 + p * 1.1, 0, TAU);
     g.stroke();
   }
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-}
-
-// ─── Heridas: el casco se abre y queda a la vista la malla de energía ───
-// jag: contorno irregular de la herida (ship.js) · hot: 0..1 latido del borde
-const HEXES = [[0, 0], [1, 0], [-1, 0], [0.5, 0.87], [-0.5, 0.87], [0.5, -0.87], [-0.5, -0.87]];
-const hexAt = (g, x, y, r) => {
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * TAU + Math.PI / 6;
-    if (k) g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    else g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  g.closePath();
-};
-export function reconBreach(g, c, jag, rot) {
-  // calor alrededor y dos fracturas rectas, como en la cerámica
-  g.fillStyle = rad(g, 0, 0, 0.42, [[0, 'rgba(2,6,23,.92)'], [0.45, 'rgba(2,6,23,.6)'], [1, 'rgba(2,6,23,0)']]);
-  g.fillRect(-0.45, -0.45, 0.9, 0.9);
-  g.save();
-  g.rotate(rot);
-  g.strokeStyle = 'rgba(2,6,23,.9)';
-  g.lineWidth = 0.02;
-  g.beginPath();
-  for (const [a, l] of [[0.3, 0.42], [2.2, 0.36], [3.7, 0.44], [5.2, 0.33]]) {
-    g.moveTo(Math.cos(a) * 0.1, Math.sin(a) * 0.1);
-    g.lineTo(Math.cos(a + 0.16) * l * 0.6, Math.sin(a + 0.16) * l * 0.6);
-    g.lineTo(Math.cos(a - 0.04) * l, Math.sin(a - 0.04) * l);
-  }
-  g.stroke();
-  g.restore();
-  jag(g, 0.17);
-  g.fillStyle = '#03060f';
-  g.fill();
-  g.save();
-  g.clip();
-  g.strokeStyle = rgba(c.a, 0.55);
-  g.lineWidth = 0.01;
-  g.beginPath();
-  for (const [x, y] of HEXES) hexAt(g, x * 0.1, y * 0.1, 0.055);
-  g.stroke();
-  g.restore();
-}
-// Reparación: LUZ SÓLIDA. Un haz baja del núcleo, siete celdas se dibujan una a una sobre la
-// herida, se encajan y se funden con el casco
-const TILE = [-0.3, -0.3, 0.6, 0.6];
-export function reconRepair(g, c, t, k, wx, wy) {
-  const on = Math.min(1, k / 0.12) * (1 - Math.max(0, (k - 0.86) / 0.14));
-  if (on <= 0) return;
-  const m = g.getTransform();
-  const ppu = Math.hypot(m.a, m.b);
-  g.globalCompositeOperation = 'lighter';
-  // haz del núcleo a la herida
-  const beam = k < 0.72 ? on : on * Math.max(0, 1 - (k - 0.72) / 0.08);
-  if (beam > 0) {
-    g.strokeStyle = c.a;
-    for (const [w, a] of [[0.09, 0.22], [0.02, 0.9]]) {
-      g.globalAlpha = beam * a * (0.8 + 0.2 * Math.sin(t * 31));
-      g.lineWidth = w;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(wx, wy);
-      g.stroke();
-    }
-  }
-  g.globalAlpha = on * 0.8;
-  g.drawImage(glowDot(c.a), wx - 0.45, wy - 0.45, 0.9, 0.9);
-  // celdas: colocadas (juntas) y la que llega (aparte, encogiéndose hasta su sitio)
-  g.globalCompositeOperation = 'source-over';
-  const f = Math.max(0, Math.min(6.999, ((k - 0.14) / 0.56) * 7));
-  const n = Math.floor(f);
-  const R = 0.105;
-  g.fillStyle = '#e8eef6';
-  g.strokeStyle = c.a;
-  g.lineWidth = 0.016;
-  g.globalAlpha = on;
-  g.beginPath();
-  for (let i = 0; i < n + (k > 0.7 ? 1 : 0); i++) hexAt(g, wx + HEXES[i][0] * 0.185, wy + HEXES[i][1] * 0.185, R);
-  g.fill();
-  g.stroke();
-  if (k > 0.14 && k <= 0.7) {
-    const p = f - n;
-    g.globalAlpha = on * p;
-    g.beginPath();
-    hexAt(g, wx + HEXES[n][0] * 0.185, wy + HEXES[n][1] * 0.185, R * (2.4 - 1.4 * p));
-    g.stroke();
-  }
-  // giran dos arcos de medida alrededor de la obra
-  g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = on * 0.9;
-  const a = t * 1.8;
-  const co = Math.cos(a);
-  const si = Math.sin(a);
-  g.transform(co, si, -si, co, wx, wy);
-  put(g, 'tile', c, ppu, TILE.map((v) => v * 1.5), (q) => {
-    q.strokeStyle = c.a;
-    q.lineWidth = 0.02;
-    q.beginPath();
-    for (const z of [0, Math.PI]) {
-      q.moveTo(Math.cos(z) * 0.41, Math.sin(z) * 0.41);
-      q.arc(0, 0, 0.41, z, z + 1.1);
-    }
-    q.stroke();
-  });
-  g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 }

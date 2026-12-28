@@ -96,7 +96,7 @@ export const SKINS = [
     req: [{ kind: 'expelled', n: 2000 }, { kind: 'clean', n: 25 }],
   },
   {
-    id: 'chrono', name: 'Chrono Bastion', cls: 'satellite', rarity: 'epic', model: 'chrono',
+    id: 'chrono', name: 'Chrono Bastion', cls: 'station', rarity: 'epic', model: 'chrono',
     colors: { body: '#0a1a30', a: '#38bdf8', b: '#2dd4bf', glow: '#7dd3fc', flame: '#bae6fd', leak: '#7dd3fc' },
     style: { aura: 'clock' },
     motion: { follow: 0.88, speed: 0.88, bank: 0.4, idle: 'tick' },
