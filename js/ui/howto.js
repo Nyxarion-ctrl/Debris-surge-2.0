@@ -32,7 +32,7 @@ function paint(cv, id, S = 76) {
   cv.width = cv.height = S * dpr;
   const g = cv.getContext('2d');
   const r = S * 0.3 * dpr;
-  const img = debrisSprite(type, 0, r);
+  const img = debrisSprite(type, 0, r, 0, true);
   const hs = SPRITE_PAD * r;
   g.translate((S * dpr) / 2, (S * dpr) / 2);
   if (!type.pu) g.rotate(-0.35); // las mejoras van derechas

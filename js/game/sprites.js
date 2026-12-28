@@ -251,7 +251,9 @@ const SHAPES = {
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 // pxR: radio en píxeles de dispositivo. Se agrupa por tamaños para limitar la caché.
 // dmg: grietas del casco pesado por embestidas (0 intacto · 1 · 2)
-export function debrisSprite(type, variant, pxR, dmg = 0) {
+// exact: para lo que se pinta UNA sola vez (el manual): siempre del tamaño
+// pedido, nunca el provisional de otro tamaño (se quedaba borroso para siempre)
+export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
   // celular: escalones del 20 % (siempre hacia arriba: nunca pierde nitidez). Con pasos de 3 px
   // cada pieza de tamaño algo distinto pedía su propio dibujo a mitad de partida
   const bucket = TOUCH ? Math.ceil(4 * 1.2 ** Math.ceil(Math.log(Math.max(4, pxR) / 4) / Math.log(1.2) - 1e-6)) : Math.max(4, Math.ceil(pxR / 3) * 3);
@@ -271,7 +273,7 @@ export function debrisSprite(type, variant, pxR, dmg = 0) {
   }
   const lk = `${type.id}:${variant}:${dmg}`;
   const old = last.get(lk);
-  if ((budget <= 0 || spent >= BUDGET_MS) && old) return old;
+  if (!exact && (budget <= 0 || spent >= BUDGET_MS) && old) return old;
   budget--;
   const size = Math.ceil(bucket * PAD * 2);
   c = canvas(size);
