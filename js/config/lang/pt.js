@@ -568,7 +568,7 @@ export default {
   'ab.contain': 'Campo de contenção',
   'ab.contain.d': 'Abre um prisma triangular que imobiliza os detritos e, ao fechar, recolhe tudo.',
   'ab.drones': 'Drones interceptores',
-  'ab.drones.d': 'Seis drones interceptadores saem de suas baías, travam nos detritos e os empurram para fora da órbita com suas mandíbulas.',
+  'ab.drones.d': 'Seis drones interceptadores saem de suas baías, travam nos detritos e os empurram para fora da órbita com sua proa blindada.',
   'ab.stasis': 'Cronostase',
   'ab.stasis.d': 'O tempo desacelera e a zona próxima congela; quando volta a correr, tudo é lançado longe.',
   'ab.singularity': 'Singularidade',

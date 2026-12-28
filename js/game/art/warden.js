@@ -267,25 +267,65 @@ export function wardenLive(g, c, t, o) {
   g.globalCompositeOperation = 'source-over';
 }
 
-// Dron: aguijón con dos élitros sueltos (unidades del dron; ship.js lo hornea)
-export function droneArt(g, c) {
+// ─── INTERCEPTOR: la nodriza en pequeño ───
+// Misma proa partida con filo ámbar (blindada: embiste con ella), mismo núcleo hexagonal, dos alas
+// sueltas y cola por segmentos. No lleva cabina: es un dron. (unidades del dron; ship.js lo hornea)
+// open: 0 alas plegadas (dormido en su celda) … 1 desplegadas (en vuelo)
+const WROOT = [0.25, 0.02];
+const WTIP = [0.9, 0.5];
+const fold = (open) => (1 - open) * 0.42;
+export function droneTip(open) { // punta del ala derecha: ahí va la luz de navegación
+  const a = fold(open);
+  const x = WTIP[0] - WROOT[0];
+  const y = WTIP[1] - WROOT[1];
+  return [WROOT[0] + x * Math.cos(a) - y * Math.sin(a), WROOT[1] + x * Math.sin(a) + y * Math.cos(a)];
+}
+export function droneArt(g, c, open = 1) {
+  const D2 = ['#6b7a63', '#38462f', '#182014']; // sombra algo más clara: a 15 px tiene que leerse
   both(g, (s) => {
-    plate(g, [0.24, -0.34, 0.86, 0.3, 0.8, 0.6, 0.27, 0.34], [0.24, -0.34, 0.86, 0.3, 0.52, 0.22, 0.26, 0.02], LIT, DIM, s, -0.34, 0.6);
-    light(g, c.a, 0.045, (q) => {
-      q.moveTo(0.33, 0.35);
-      q.lineTo(0.77, 0.54);
-    });
-    poly(g, [0.05, -0.62, 0.22, -1.02, 0.2, -0.5]);
+    g.save();
+    g.translate(WROOT[0], WROOT[1]);
+    g.rotate(fold(open));
+    g.translate(-WROOT[0], -WROOT[1]);
+    plate(g, [0.29, -0.24, 0.52, -0.06, 0.95, 0.42, 0.88, 0.64, 0.56, 0.4, 0.3, 0.34], [0.29, -0.24, 0.52, -0.06, 0.95, 0.42, 0.6, 0.26, 0.3, 0.1], LIT, D2, s, -0.24, 0.62);
     g.fillStyle = c.b;
+    poly(g, [0.42, -0.06, 0.53, 0.03, 0.47, 0.13, 0.36, 0.04]);
     g.fill();
+    wire(g, [[0.62, 0.11, 0.56, 0.24]], '#0c130b', 0.02, 0.6);
+    light(g, c.a, 0.04, (q) => {
+      q.moveTo(0.35, 0.335);
+      q.lineTo(0.56, 0.38);
+      q.lineTo(0.84, 0.58);
+    });
+    g.restore();
+    // timón de cola
+    plate(g, [0.13, 0.44, 0.3, 0.64, 0.27, 0.88, 0.12, 0.68], [0.13, 0.44, 0.2, 0.62, 0.19, 0.76, 0.12, 0.68], LIT, D2, s, 0.44, 0.88);
   });
-  both(g, (s) => plate(g, [0, -0.86, 0.19, -0.48, 0.2, 0.18, 0.1, 0.62, 0, 0.56], [0, -0.86, 0.1, -0.44, 0.1, 0.16, 0, 0.56], LIT, DIM, s, -0.86, 0.62));
-  light(g, c.a, 0.03, (q) => {
-    q.moveTo(0, -0.05);
-    q.lineTo(0, 0.42);
+  // alma y casco partido, como el de la nodriza
+  poly(g, [0, -0.95, 0.09, -0.5, 0.12, 0.6, -0.12, 0.6, -0.09, -0.5]);
+  g.fillStyle = '#050a04';
+  g.fill();
+  both(g, (s) => {
+    plate(g, [0.02, -1.04, 0.1, -0.84, 0.22, -0.4, 0.25, 0.06, 0.18, 0.5, 0.02, 0.6], [0.02, -1.04, 0.05, -0.82, 0.13, -0.4, 0.15, 0.06, 0.1, 0.46, 0.02, 0.6], LIT, D2, s, -1.04, 0.6);
+    light(g, c.b, 0.034, (q) => {
+      q.moveTo(0.065, -0.97);
+      q.lineTo(0.15, -0.7);
+    });
   });
-  g.beginPath();
-  g.arc(0, -0.3, 0.12, 0, TAU);
-  g.fillStyle = '#0a0f07';
+  // cola por segmentos, con la luz entre placas
+  light(g, c.a, 0.026, (q) => {
+    for (const [y, w] of [[0.16, 0.2], [0.34, 0.17]]) {
+      q.moveTo(-w, y);
+      q.lineTo(0, y + 0.08);
+      q.lineTo(w, y);
+    }
+  });
+  // núcleo hexagonal: el ojo de la colmena en miniatura
+  poly(g, hex(0, -0.2, 0.2));
+  g.fillStyle = lin(g, -0.15, -0.36, 0.15, -0.04, [[0, '#f2f5ef'], [0.5, '#93a08c'], [1, '#39463a']]);
+  g.fill();
+  edge(g, 0.022, 0.85);
+  poly(g, hex(0, -0.2, 0.145));
+  g.fillStyle = rad(g, 0, -0.2, 0.15, [[0, c.a], [0.6, mix(c.a, '#040803', 0.6)], [1, '#040803']]);
   g.fill();
 }

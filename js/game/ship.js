@@ -17,7 +17,7 @@ import { chronoLive } from './art/chrono.js';
 import { voltRings } from './art/volt.js';
 import { titanRail, titanMount, titanLive } from './art/titan.js';
 import { phantomLive } from './art/phantom.js';
-import { wardenLive, droneArt } from './art/warden.js';
+import { wardenLive, droneArt, droneTip } from './art/warden.js';
 import { novaLive, novaCorona } from './art/nova.js';
 import { quantumLive } from './art/quantum.js';
 import { MODELS, WARDEN_BAYS, TITAN_GUNS, VOLT_TIPS, VOLT_CELLS, AURORA_LINK } from './art/ships.js';
@@ -656,12 +656,12 @@ export function titanCannon(g, c, x, y, aim, rec, heat, lock, barrel, t, k = 1) 
 }
 
 // Caja del cuerpo del dron (unidades del dron, con margen para los trazos)
-const DRONE_BOX = [-0.95, -1.1, 1.9, 1.82];
+const DRONE_BOX = [-1.03, -1.1, 2.06, 2.06];
 const droneCache = baked(new Map());
-function droneSprite(c, ppu) {
+function droneSprite(c, ppu, open) {
   // resolución en escalones de ~19 % (siempre igual o mayor que la de pantalla: nítido)
   const P = Math.max(8, 2 ** (Math.ceil(Math.log2(ppu) * 4) / 4));
-  const key = `${c.a}${c.b}:${P}`;
+  const key = `${c.a}${c.b}:${P}:${open}`;
   let spr = droneCache.get(key);
   if (spr) return spr;
   const [x0, y0, w, h] = DRONE_BOX;
@@ -669,15 +669,16 @@ function droneSprite(c, ppu) {
   const g = spr.getContext('2d');
   g.scale(spr.width / w, spr.height / h);
   g.translate(-x0, -y0);
-  droneArt(g, c);
+  droneArt(g, c, open);
   tintCanvas(spr, c.tint);
-  if (droneCache.size > 24) droneCache.clear();
+  if (droneCache.size > 40) droneCache.clear();
   droneCache.set(key, spr);
   return spr;
 }
 
-// Luces del dron en una sola imagen aditiva (celular)
-const LIGHT_BOX = [-1.05, -0.7, 2.1, 3];
+// Luces del dron en una sola imagen aditiva: motor de campo (ondas, como la nodriza), núcleo y
+// navegación. step: 4 fotogramas en los que las ondas avanzan
+const LIGHT_BOX = [-1.15, -0.7, 2.3, 3];
 const lightCache = baked(new Map());
 function droneLights(c, ppu, thrust, step, nav) {
   const P = Math.max(8, 2 ** (Math.ceil(Math.log2(ppu) * 4) / 4));
@@ -691,31 +692,33 @@ function droneLights(c, ppu, thrust, step, nav) {
   g.translate(-x0, -y0);
   g.globalCompositeOperation = 'lighter';
   if (thrust > 0) {
-    const L = 0.6 + thrust * (0.5 + (0.4 * step) / 3);
-    const fl = g.createLinearGradient(0, 0.55, 0, 0.55 + L);
-    fl.addColorStop(0, '#ffffff');
-    fl.addColorStop(0.3, c.b);
-    fl.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = fl;
-    g.beginPath();
-    g.moveTo(-0.13, 0.58);
-    g.quadraticCurveTo(0, 0.6 + L * 1.15, 0.13, 0.58);
-    g.closePath();
-    g.fill();
-    g.globalAlpha = 0.8 * thrust;
-    for (const k of [-0.35, 0.35]) g.drawImage(glowDot(c.a), k - 0.14, 0.52, 0.28, 0.28 + thrust * 0.35);
-    g.globalAlpha = 0.6 * thrust;
-    g.drawImage(glowDot(c.b), -0.5, 0.25, 1, 1);
+    const L = 0.55 + thrust * 0.95;
+    g.globalAlpha = 0.75 * thrust;
+    g.drawImage(glowDot(c.a), -0.42, 0.4, 0.84, 0.5 + L * 0.8);
+    g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      const f = (k + step / 4) / 4;
+      g.globalAlpha = (1 - f) * (0.55 + 0.45 * thrust);
+      g.strokeStyle = f < 0.3 ? '#ffffff' : c.flame;
+      g.lineWidth = 0.075 * (1 - f * 0.5);
+      const y = 0.68 + f * L;
+      const w = 0.13 + f * 0.14;
+      g.beginPath();
+      g.moveTo(-w, y);
+      g.quadraticCurveTo(0, y + 0.12, w, y);
+      g.stroke();
+    }
   }
   g.globalAlpha = 1;
-  g.drawImage(glowDot(c.b), -0.32, -0.62, 0.64, 0.64);
+  g.drawImage(glowDot(c.a), -0.3, -0.5, 0.6, 0.6);
   g.beginPath();
-  g.arc(0, -0.3, 0.06, 0, TAU);
-  g.fillStyle = '#fff7ed';
+  g.arc(0, -0.2, 0.055, 0, TAU);
+  g.fillStyle = '#ffffff';
   g.fill();
   if (nav) {
-    g.drawImage(glowDot('#f43f5e'), -0.83 - 0.18, 0.47 - 0.18, 0.36, 0.36);
-    g.drawImage(glowDot('#34d399'), 0.83 - 0.18, 0.47 - 0.18, 0.36, 0.36);
+    const [x, y] = droneTip(thrust);
+    g.drawImage(glowDot('#f43f5e'), -x - 0.18, y - 0.18, 0.36, 0.36);
+    g.drawImage(glowDot('#34d399'), x - 0.18, y - 0.18, 0.36, 0.36);
   }
   if (lightCache.size > 64) lightCache.clear();
   lightCache.set(key, spr);
@@ -731,7 +734,7 @@ function droneDocked(c, ppu, nav) {
   const g = spr.getContext('2d');
   g.scale(spr.width / LIGHT_BOX[2], spr.height / 3.4);
   g.translate(-LIGHT_BOX[0], 1.1);
-  g.drawImage(droneSprite(c, ppu), DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
+  g.drawImage(droneSprite(c, ppu, 0), DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = 0.95;
   g.drawImage(droneLights(c, ppu, 0, 0, nav), LIGHT_BOX[0], LIGHT_BOX[1], LIGHT_BOX[2], LIGHT_BOX[3]);
@@ -739,78 +742,28 @@ function droneDocked(c, ppu, nav) {
   return spr;
 }
 
-// Dron interceptor del Warden: cuerpo blindado hexagonal, alas en flecha con luces de
-// navegación, dos mandíbulas de embestida ámbar, ojo sensor y tobera. Apunta hacia `a`
-// (radianes, 0 = +x). s = medio largo. thrust 0..1 = llama del motor.
+// Dron interceptor de la Matriarch (dibujo en art/warden.js). Apunta hacia `a` (radianes, 0 = +x).
+// s = medio largo. thrust 0..1: abre las alas y enciende el motor de campo.
+// Dos imágenes por dron en vuelo y una acoplado, igual en PC y en celular.
 export function hiveDrone(g, c, t, x, y, a, s, thrust = 1) {
   g.save();
   g.translate(x, y);
   g.rotate(a + Math.PI / 2); // el dibujo mira a -y
   g.scale(s, s);
-  if (!SHIP_PC) {
-    // celular: cuerpo y luces (llama, toberas, ojo y navegación) son dos imágenes por dron en vez
-    // de 7–9 órdenes. La llama conserva su vibración con 4 dibujos de largo distinto
-    const m = g.getTransform();
-    const ppu = Math.hypot(m.a, m.b);
-    const th = Math.round(thrust * 4) / 4;
-    if (MICRO && !th) {
-      // acoplado (motor apagado) y a tamaño de partida: cuerpo y luces en una sola imagen
-      g.drawImage(droneDocked(c, ppu, Math.sin(t * 7) > 0), LIGHT_BOX[0], -1.1, LIGHT_BOX[2], 3.4);
-      g.restore();
-      return;
-    }
-    const L = droneLights(c, ppu, th, th ? Math.round((0.5 + 0.5 * Math.sin(t * 40)) * 3) : 0, Math.sin(t * 7) > 0);
-    g.drawImage(droneSprite(c, ppu), DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 0.9 + 0.1 * Math.sin(t * 9);
-    g.drawImage(L, LIGHT_BOX[0], LIGHT_BOX[1], LIGHT_BOX[2], LIGHT_BOX[3]);
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = 'source-over';
+  const m = g.getTransform();
+  const ppu = Math.hypot(m.a, m.b);
+  const th = Math.round(Math.min(1, thrust) * 4) / 4;
+  const nav = Math.sin(t * 7) > 0;
+  if (!th) {
+    g.drawImage(droneDocked(c, ppu, nav), LIGHT_BOX[0], -1.1, LIGHT_BOX[2], 3.4);
     g.restore();
     return;
   }
-  // llama del motor
-  if (thrust > 0) {
-    g.globalCompositeOperation = 'lighter';
-    const L = 0.6 + thrust * (0.7 + 0.2 * Math.sin(t * 40));
-    const fl = g.createLinearGradient(0, 0.55, 0, 0.55 + L);
-    fl.addColorStop(0, '#ffffff');
-    fl.addColorStop(0.3, c.b);
-    fl.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = fl;
-    g.beginPath();
-    g.moveTo(-0.13, 0.58);
-    g.quadraticCurveTo(0, 0.6 + L * 1.15, 0.13, 0.58);
-    g.closePath();
-    g.fill();
-    for (const k of [-0.35, 0.35]) {
-      g.globalAlpha = 0.8 * thrust;
-      g.drawImage(glowDot(c.a), k - 0.14, 0.52, 0.28, 0.28 + thrust * 0.35);
-    }
-    g.globalAlpha = 0.6 * thrust;
-    g.drawImage(glowDot(c.b), -0.5, 0.25, 1, 1);
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = 'source-over';
-  }
-  // cuerpo (alas, mandíbulas, blindaje, góndolas, antena, lomo, tobera y ojo): no se mueve
-  // respecto al dron, así que se pinta UNA vez a la resolución de pantalla y se reutiliza
-  // (antes eran ~60 trazos y 4 degradados nuevos por dron y fotograma)
-  const m = g.getTransform();
-  const spr = droneSprite(c, Math.hypot(m.a, m.b));
-  g.drawImage(spr, DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
+  g.drawImage(droneSprite(c, ppu, th), DRONE_BOX[0], DRONE_BOX[1], DRONE_BOX[2], DRONE_BOX[3]);
   g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 9);
-  g.drawImage(glowDot(c.b), -0.32, -0.62, 0.64, 0.64);
+  g.globalAlpha = 0.9 + 0.1 * Math.sin(t * 9);
+  g.drawImage(droneLights(c, ppu, th, Math.floor(t * 16) & 3, nav), LIGHT_BOX[0], LIGHT_BOX[1], LIGHT_BOX[2], LIGHT_BOX[3]);
   g.globalAlpha = 1;
-  g.beginPath();
-  g.arc(0, -0.3, 0.06, 0, TAU);
-  g.fillStyle = '#fff7ed';
-  g.fill();
-  // luces de navegación en las puntas de las alas (parpadean)
-  if (Math.sin(t * 7) > 0) {
-    g.drawImage(glowDot('#f43f5e'), -0.83 - 0.18, 0.47 - 0.18, 0.36, 0.36);
-    g.drawImage(glowDot('#34d399'), 0.83 - 0.18, 0.47 - 0.18, 0.36, 0.36);
-  }
   g.globalCompositeOperation = 'source-over';
   g.restore();
 }

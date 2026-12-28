@@ -568,7 +568,7 @@ export default {
   'ab.contain': 'Containment field',
   'ab.contain.d': 'Deploys a triangular prism that freezes debris and collects it all when it closes.',
   'ab.drones': 'Interceptor drones',
-  'ab.drones.d': 'Six interceptor drones launch from their bays, lock onto debris and ram it out of orbit with their mandibles.',
+  'ab.drones.d': 'Six interceptor drones launch from their bays, lock onto debris and ram it out of orbit with their armored prows.',
   'ab.stasis': 'Chronostasis',
   'ab.stasis.d': 'Time slows and the nearby zone freezes; when time resumes, it is flung away.',
   'ab.singularity': 'Singularity',
