@@ -1189,7 +1189,7 @@ const inward = (s) => (s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x));
 
 function toxicRelease(s) {
   // rotura visual y sonido del residuo (fx.js y audio: evento propio)
-  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox, type: s.type, variant: s.variant });
+  emit('toxicBurst', { x: s.x, y: s.y, vx: 0, vy: 0, r: s.r, rot: s.rot, kind: 'toxic', id: s.tox, type: s.type, variant: s.variant, ground: s.out });
   const base = inward(s);
   const L = TOXIC[s.tox];
   switch (s.tox) {

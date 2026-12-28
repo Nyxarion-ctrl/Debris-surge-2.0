@@ -159,7 +159,7 @@ function impact(G, d) {
   if (harmful) damage(G, d.x, d.y, true);
   // el casco se parte contra el planeta (sus trozos rebotan) y el núcleo estalla
   if (d.type.id === 'hulk') shatterHulk(G, d, 'impact');
-  else if (d.type.fuse) explode(G, d);
+  else if (d.type.fuse) explode(G, d, true);
 }
 
 // El núcleo estalla (mecha agotada o embestida muy fuerte con la mecha corta)
@@ -167,7 +167,8 @@ export function detonate(G, d) {
   explode(G, d);
 }
 
-function explode(G, d) {
+// ground: contra el planeta (la columna y la cúpula las dibuja planethit.js)
+function explode(G, d, ground = false) {
   if (d.exploded) return; // un solo estallido por núcleo (mecha, borde, planeta o habilidad)
   d.exploded = true;
   d.dead = true;
@@ -177,7 +178,7 @@ function explode(G, d) {
     if (o === d || o.dead || o.state !== 'orbit') continue;
     if (radialImpulse(o, d.x, d.y, U.r, U.force) > 0) launch(o, id, 'blast');
   }
-  emit('explode', { x: d.x, y: d.y, r: U.r, d });
+  emit('explode', { x: d.x, y: d.y, r: U.r, d, ground });
   const s = G.sat;
   if (G.phase === 'playing' && Math.hypot(s.x - d.x, s.y - d.y) < U.r * 0.6) damage(G, s.x, s.y);
 }

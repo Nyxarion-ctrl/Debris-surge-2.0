@@ -288,6 +288,11 @@ function hulkCrack(e) {
 // Las 3 piezas grandes (fragmentos recolectables) ya se separan por su cuenta.
 function hulkBreak(e) {
   const s = Math.max(0.8, Math.min(1.6, e.r / 0.029));
+  if (e.mode === 'impact') {
+    // contra el planeta: destello, chapas y humo van en la columna de planethit.js
+    spray(e, 4, 0.26, 0.008 * s, ['#7c3aed', '#a78bfa', '#334155'], ['plate', 'rib'], 1.2, false, 0.3);
+    return;
+  }
   burst(e.x, e.y, '#f5f3ff', 1, 0.001, 0.07 * s, 0.16);
   burst(e.x, e.y, '#c4b5fd', 12, 0.3, 0.012 * s, 0.5);
   spray(e, 7, 0.28, 0.008 * s, ['#7c3aed', '#4c1d95', '#a78bfa', '#334155'], ['plate', 'quad', 'tri'], 1.2, false, 0.3);
@@ -312,6 +317,13 @@ function coreJolt(e) {
 // de peligro), brasas, humo y la onda expansiva que llega justo al radio de la explosión
 function coreBlast(e) {
   const R = e.r;
+  if (e.ground) {
+    // contra el planeta: solo la onda (marca su alcance) y las placas; lo demás, planethit.js
+    burst(e.x, e.y, '#fb923c', 12, R * 1.8, R * 0.07, 0.55);
+    spray(e, 5, R * 2.2, 0.009, ['#52525b', '#a1a1aa', '#facc15'], ['hexp', 'plate'], 1.2, false, 0.2);
+    ring(e.x, e.y, '#f43f5e', 0.01, R / 0.32, 0.32, 0.012);
+    return;
+  }
   burst(e.x, e.y, '#ffffff', 1, 0.001, R * 0.45, 0.16);
   burst(e.x, e.y, '#fff1f2', 6, 0.12, R * 0.12, 0.3);
   burst(e.x, e.y, '#f43f5e', 14, R * 1.4, R * 0.1, 0.65);
@@ -338,7 +350,8 @@ export function initFx() {
   on('coreJolt', coreJolt);
   on('explode', coreBlast);
   // Un tóxico termina su aviso y revienta: su rotura propia (el peligro lo crea hazardfx.js)
-  on('toxicBurst', (e) => shatterFx(e));
+  // (contra el planeta solo saltan sus trozos: nube, salpicadura y huella son de planethit.js)
+  on('toxicBurst', (e) => (e.ground ? breakApart(e) : shatterFx(e)));
   // roto por un choque contra otra pieza sin puntos (chemistry.js): misma rotura
   on('shatter', (e) => shatterFx(e));
   // Absorber: chispa breve del color de la pieza (la recoge el campo, no se rompe)
