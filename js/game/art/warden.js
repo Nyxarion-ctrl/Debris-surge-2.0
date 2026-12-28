@@ -9,7 +9,7 @@
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
-import { lin, rad, poly, both, light, edge, plate, put, seam, within, inset, wire, hexes, glass } from './tech.js';
+import { lin, rad, poly, both, light, edge, plate, put, seam, within, inset, wire, hexes } from './tech.js';
 
 export const WARDEN_PX = 1.32; // centro de los panales
 export const WARDEN_BAYS = [];
@@ -22,41 +22,43 @@ const HULL = [0.02, -1.9, 0.17, -1.62, 0.42, -1.12, 0.66, -0.5, 0.7, 0.02, 0.6, 
 const HULL_IN = [0.02, -1.9, 0.08, -1.58, 0.24, -1.08, 0.46, -0.46, 0.5, 0.02, 0.42, 0.42, 0.02, 0.42];
 const hex = (x, y, r, k = 0) => Array.from({ length: 12 }, (_, i) => (i % 2 ? y + Math.cos(((i >> 1) / 6) * TAU + k) * r : x + Math.sin(((i >> 1) / 6) * TAU + k) * r));
 
-// Cabina propia: los OJOS COMPUESTOS de la reina. Dos lóbulos de vidrio en facetas, uno a cada
-// lado de una cresta de caparazón
-function eyes(g, c) {
-  both(g, (s) => {
-    const lobe = (k) => (q) => {
-      q.beginPath();
-      q.moveTo(0.03, -1.47 - 0.03 * k);
-      q.bezierCurveTo(0.12 + 0.02 * k, -1.44, 0.21 + 0.035 * k, -1.2, 0.19 + 0.035 * k, -1.02);
-      q.bezierCurveTo(0.17 + 0.03 * k, -0.9, 0.09, -0.85 + 0.035 * k, 0.03, -0.88 + 0.03 * k);
-      q.closePath();
-    };
-    lobe(1)(g);
-    g.fillStyle = lin(g, 0, -1.5, 0.25, -0.85, s < 0 ? [[0, '#f2f5ef'], [1, '#6d7b66']] : [[0, '#b3beac'], [1, '#2a3627']]);
-    g.fill();
-    edge(g, 0.013, 0.8);
-    glass(g, c.a, lobe(0), -1.47, -0.86, 0.3);
-    edge(g, 0.011, 0.8);
-    g.save();
-    lobe(0)(g);
-    g.clip();
-    hexes(g, 0, -1.5, 0.27, -0.82, 0.037, rgba(c.a, 0.75), 0.008);
-    // unas pocas facetas devuelven la luz
-    g.fillStyle = 'rgba(240,255,225,.55)';
-    for (const [x, y] of s < 0 ? [[0.064, -1.333], [0.096, -1.278], [0.064, -1.222]] : [[0.128, -1.167]]) {
-      poly(g, hex(x, y, 0.033));
-      g.fill();
-    }
-    g.restore();
-  });
-  // cresta
-  poly(g, [0, -1.6, 0.045, -1.36, 0.035, -0.98, 0, -0.8, -0.035, -0.98, -0.045, -1.36]);
-  g.fillStyle = lin(g, -0.04, 0, 0.04, 0, [[0, '#f2f5ef'], [0.5, '#93a08c'], [1, '#2a3627']]);
+// Cabina propia: PUENTE DE MANDO. Una sola cúpula cerrada de vidrio ahumado: parabrisas largo a
+// proa, costados y luneta, con el techo blindado y montantes del mismo metal que el casco
+const COCKPIT = [0, -1.6, 0.125, -1.4, 0.18, -1.03, 0.08, -0.87, -0.08, -0.87, -0.18, -1.03, -0.125, -1.4];
+const ROOF = [0, -1.3, 0.066, -1.235, 0.096, -1.05, 0.05, -0.965, -0.05, -0.965, -0.096, -1.05, -0.066, -1.235];
+const grow = (P, k) => P.map((v, i) => (i % 2 ? -1.18 + (v + 1.18) * (1 + (k - 1) * 0.55) : v * k));
+function cockpit(g, c) {
+  // marco: cerámica clara por la izquierda, en sombra por la derecha
+  poly(g, grow(COCKPIT, 1.28));
+  g.fillStyle = lin(g, -0.22, -1.5, 0.22, -0.85, [[0, '#f2f5ef'], [0.5, '#93a08c'], [1, '#2f3b2c']]);
   g.fill();
-  edge(g, 0.012, 0.8);
-  wire(g, [[0, -1.42, 0, -0.95]], c.b, 0.012, 0.9);
+  edge(g, 0.015, 0.85);
+  // bisel: cada vidrio, el mismo verde con la luz que le toca
+  const shade = [0.66, 0.78, 0.86, 0.88, 0.82, 0.7, 0.54]; // desde proa, en el sentido del reloj
+  for (let i = 0; i < 7; i++) {
+    const j = (i + 1) % 7;
+    poly(g, [COCKPIT[i * 2], COCKPIT[i * 2 + 1], COCKPIT[j * 2], COCKPIT[j * 2 + 1], ROOF[j * 2], ROOF[j * 2 + 1], ROOF[i * 2], ROOF[i * 2 + 1]]);
+    g.fillStyle = mix(c.a, '#06120a', shade[i]);
+    g.fill();
+  }
+  poly(g, ROOF); // techo
+  g.fillStyle = lin(g, -0.09, -1.3, 0.09, -0.96, [[0, '#aab6a3'], [0.5, '#5d6c56'], [1, '#1f2a1c']]);
+  g.fill();
+  // montantes
+  const L = [[...ROOF, ROOF[0], ROOF[1]]];
+  for (let i = 0; i < 7; i++) L.push([COCKPIT[i * 2], COCKPIT[i * 2 + 1], ROOF[i * 2], ROOF[i * 2 + 1]]);
+  wire(g, L, '#0a1408', 0.03, 0.95);
+  wire(g, L, '#a9b5a2', 0.014, 1);
+  poly(g, COCKPIT);
+  edge(g, 0.013, 0.9);
+  // reflejo que cruza el lado de la luz, y la luz de mando en el techo
+  poly(g, [-0.022, -1.5, -0.095, -1.385, -0.066, -1.285, -0.022, -1.33]);
+  g.fillStyle = 'rgba(236,255,214,.5)';
+  g.fill();
+  light(g, c.b, 0.01, (q) => {
+    q.moveTo(0, -1.2);
+    q.lineTo(0, -1.05);
+  });
 }
 
 export function wardenDraw(g, c) {
@@ -205,7 +207,7 @@ export function wardenDraw(g, c) {
     g.fill();
     edge(g, 0.01);
   }
-  eyes(g, c);
+  cockpit(g, c);
 }
 
 // iris: ocho pétalos de vidrio (se hornea y se gira; el tamaño lo da la respiración)
