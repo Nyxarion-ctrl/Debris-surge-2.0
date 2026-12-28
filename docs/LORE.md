@@ -144,3 +144,10 @@ Los personajes aparecen en la **Tripulación** cuando se abre su primer expedien
 La Costura devuelve la nave con la que caes. La primera es la Recon de Okafor, vacía. Con cada
 rescate la radio avanza la historia (js/config/echo.js): Okafor empuja las naves hacia ti y, al
 otro lado, hay un piloto con tu voz que cae donde tú caes. Cada nave que salvas, él la pierde.
+
+## 10. Solar Nova: la unidad que se conduce sola
+
+Colector solar construido por la humanidad durante la expansión (2120–2180). No lleva piloto ni
+cabina: lo conduce su propia inteligencia, **NOVA**. No es VESPER-7 ni depende de ella. Tiene tres
+órdenes, en este orden: recoger la luz del Sol, fundir la chatarra y dar energía a la Estación
+Umbral.

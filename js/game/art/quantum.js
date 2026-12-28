@@ -9,7 +9,7 @@
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
-import { lin, rad, poly, light, part, put, turn, edge, wire, glass } from './tech.js';
+import { lin, rad, poly, light, part, put, turn, edge, wire } from './tech.js';
 
 const TORUS = [1.9, 0.72, -0.18];
 export function torusPoint(t) {
@@ -60,57 +60,6 @@ export function torusHalf(g, c, back) {
   wire(g, F, '#0c0618', 0.014, 0.6);
   wire(g, F.map((f) => f.map((z) => z + 0.01)), '#ffffff', 0.008, 0.3);
   wire(g, R, mix(c.a, '#2a1050', 0.35), 0.013, 0.95);
-  if (!back) lid(g, c);
-  g.restore();
-}
-const LID = [-0.45, 0.3, 1.15, 0.8];
-// Cabina propia: el PÁRPADO. Una almendra de vidrio bajo una ceja de obsidiana, engastada en el
-// tramo del aro que pasa por delante del ojo: desde ahí se mira al vacío
-function lid(g, c) {
-  const [x, y] = torusPoint(Math.PI / 2);
-  g.save();
-  g.translate(x, y - 0.02);
-  g.rotate(TORUS[2]);
-  const eye = (w, h) => (q) => {
-    q.beginPath();
-    q.moveTo(-w, 0);
-    q.quadraticCurveTo(0, -h * 2, w, 0);
-    q.quadraticCurveTo(0, h * 2, -w, 0);
-    q.closePath();
-  };
-  // ceja: una segunda hoja asoma por encima
-  eye(0.44, 0.27)(g);
-  g.fillStyle = lin(g, 0, -0.27, 0, 0, [[0, '#8f7fc4'], [1, '#1e1238']]);
-  g.fill();
-  edge(g, 0.014, 0.85);
-  eye(0.5, 0.2)(g);
-  g.fillStyle = lin(g, 0, -0.2, 0, 0.2, [[0, '#d9d0f5'], [0.45, '#5b4b8a'], [1, '#160c2c']]);
-  g.fill();
-  edge(g, 0.016, 0.85);
-  glass(g, c.a, eye(0.38, 0.13), -0.13, 0.13, 0.25);
-  edge(g, 0.012, 0.85);
-  g.save();
-  eye(0.38, 0.13)(g);
-  g.clip();
-  // iris: montantes en arco que se cierran sobre la pupila en rendija
-  g.strokeStyle = 'rgba(237,233,254,.6)';
-  g.lineWidth = 0.011;
-  for (const r of [0.075, 0.2]) {
-    g.beginPath();
-    g.ellipse(0, 0, r, 0.2, 0, 0, TAU);
-    g.stroke();
-  }
-  g.fillStyle = 'rgba(250,245,255,.6)';
-  g.beginPath();
-  g.moveTo(-0.27, -0.03);
-  g.quadraticCurveTo(-0.17, -0.1, -0.04, -0.105);
-  g.quadraticCurveTo(-0.16, -0.075, -0.27, -0.03);
-  g.fill();
-  g.restore();
-  light(g, c.b, 0.02, (q) => {
-    q.moveTo(0, -0.085);
-    q.lineTo(0, 0.085);
-  });
   g.restore();
 }
 // cristal alargado de dos caras (vertical, centrado en 0,0)
@@ -307,11 +256,6 @@ export function quantumLive(g, c, t, o) {
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 3);
   turn(g, m, -t * 1.9, 'disk', c, ppu, DISK, disk);
-  // la cabina, por encima de la luz del disco
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-  put(g, 'qlid', c, ppu, LID, lid);
-  g.globalCompositeOperation = 'lighter';
   // chorros de los polos
   const j = part('jet', c, ppu, JET, jet);
   for (const s of [-1, 1]) {

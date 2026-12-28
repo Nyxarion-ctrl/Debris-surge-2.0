@@ -1,5 +1,9 @@
-// SOLAR NOVA · una estrella con dueño (2189).
+// SOLAR NOVA · colector solar autónomo (2189).
 //
+// Lo construyó la humanidad y no lleva piloto: lo conduce su propia inteligencia, NOVA. Órdenes:
+// recoger la luz del Sol, fundir la chatarra y dar energía a la Estación Umbral.
+//   mente     una red de cristal facetada dentro de la estrella
+//   aro       sus circuitos: el pensamiento salta de nodo en nodo
 // Una FLOR de luz: ocho pétalos de vidrio solar que flotan alrededor de una estrella en miniatura,
 // cuatro grandes y cuatro pequeños. Nada los sujeta: los mantiene abiertos la propia estrella.
 //   pétalos   dos planos de vidrio ámbar con canto cerámico; la luz los recorre hacia fuera
@@ -8,7 +12,7 @@
 import { rgba, mix } from '../color.js';
 import { TAU } from '../physics.js';
 import { glowDot } from '../sprites.js';
-import { lin, rad, poly, both, light, edge, turn, seam, inset, wire, hexes, glass, within } from './tech.js';
+import { lin, rad, poly, both, light, edge, turn, seam, inset, wire, hexes, within } from './tech.js';
 
 const BIG = [0, -0.92, 0.31, -1.2, 0.22, -1.94, 0, -2.26];
 const SMALL = [0, -0.92, 0.21, -1.12, 0.14, -1.56, 0, -1.76];
@@ -61,45 +65,7 @@ function petal(g, c, P, col) {
   g.fill();
 }
 
-// Cabina propia: un SOL NACIENTE. Abanico de vidrio dorado engastado en el aro, con sus rayos por
-// montantes; gira con la nave
-function sunrise(g, c) {
-  const fan = (r) => (q) => {
-    q.beginPath();
-    q.arc(0, -0.8, r, Math.PI, 0);
-    q.lineTo(r * 0.72, -0.72);
-    q.quadraticCurveTo(0, -0.82, -r * 0.72, -0.72);
-    q.closePath();
-  };
-  fan(0.27)(g);
-  g.fillStyle = lin(g, -0.25, -1.05, 0.25, -0.75, [[0, '#ffffff'], [0.45, '#f3d48c'], [1, '#7a4a12']]);
-  g.fill();
-  edge(g, 0.014, 0.8);
-  glass(g, c.b, fan(0.215), -1.02, -0.72, 0.25);
-  edge(g, 0.011, 0.8);
-  g.save();
-  fan(0.215)(g);
-  g.clip();
-  const L = [];
-  for (let i = 1; i < 6; i++) {
-    const a = Math.PI + (i / 6) * Math.PI;
-    L.push([Math.cos(a) * 0.085, -0.8 + Math.sin(a) * 0.085, Math.cos(a) * 0.23, -0.8 + Math.sin(a) * 0.23]);
-  }
-  wire(g, L, '#fff3c9', 0.013, 0.9);
-  g.beginPath();
-  g.arc(0, -0.8, 0.085, 0, TAU);
-  g.fillStyle = rad(g, 0, -0.8, 0.085, [[0, '#fffbeb'], [0.5, c.a], [1, c.b]]);
-  g.fill();
-  // reflejo en la primera mitad del abanico
-  g.beginPath();
-  g.arc(0, -0.8, 0.2, Math.PI * 1.1, Math.PI * 1.42);
-  g.arc(0, -0.8, 0.15, Math.PI * 1.42, Math.PI * 1.1, true);
-  g.closePath();
-  g.fillStyle = 'rgba(255,253,240,.6)';
-  g.fill();
-  g.restore();
-}
-// los otros tres puntos del aro: disipadores de luz
+// los cuatro nodos del aro: disipan el calor y son los sentidos de NOVA
 function vane(g, c) {
   poly(g, [-0.13, -0.82, -0.09, -1.02, 0, -1.08, 0.09, -1.02, 0.13, -0.82]);
   g.fillStyle = lin(g, -0.13, -1.05, 0.13, -0.82, [[0, '#fff6dc'], [0.5, '#c99542'], [1, '#54290a']]);
@@ -146,8 +112,9 @@ export function novaDraw(g, c) {
   for (let i = 0; i < 4; i++) {
     g.save();
     g.rotate((i / 4) * TAU);
-    if (i) vane(g, c);
-    else sunrise(g, c);
+    vane(g, c);
+    // pistas que llevan la señal de cada nodo al aro
+    for (const k of [-1, 1]) wire(g, [[k * 0.1, -0.8, k * 0.2, -0.775, k * 0.27, -0.75], [k * 0.12, -0.765, k * 0.19, -0.745]], '#8a4a10', 0.012, 0.9);
     g.restore();
   }
   // estrella
@@ -193,15 +160,52 @@ function flares(g, c) {
     }
   }
 }
+// La mente de NOVA: un icosaedro de cristal visto de frente
+const MIND = [-0.46, -0.46, 0.92, 0.92];
+function mind(g) {
+  const P = (n, r, z) => Array.from({ length: n }, (_, i) => [Math.sin((i / n) * TAU + z) * r, -Math.cos((i / n) * TAU + z) * r]);
+  const H = P(6, 0.42, 0);
+  const T = P(3, 0.24, 0);
+  const L = [];
+  for (let i = 0; i < 6; i++) L.push([...H[i], ...H[(i + 1) % 6]]);
+  for (let i = 0; i < 3; i++) {
+    L.push([...T[i], ...T[(i + 1) % 3]]);
+    for (const k of [-1, 0, 1]) L.push([...T[i], ...H[(i * 2 + k + 6) % 6]]);
+  }
+  g.lineJoin = 'round';
+  poly(g, T.flat());
+  g.fillStyle = 'rgba(255,253,240,.55)';
+  g.fill();
+  wire(g, L, '#8a3a08', 0.03, 0.5);
+  wire(g, L, '#5a1f04', 0.012, 0.95);
+  for (const [x, y] of [...H, ...T]) {
+    g.beginPath();
+    g.arc(x, y, 0.03, 0, TAU);
+    g.fillStyle = '#fffbeb';
+    g.fill();
+    edge(g, 0.012, 0.7);
+  }
+}
+// un pensamiento: el tramo de aro que se enciende y el nodo al que llega
+const THINK = [-1.1, -1.1, 2.2, 2.2];
+function think(g, c) {
+  light(g, '#fff3c4', 0.022, (q) => q.arc(0, 0, 0.72, -Math.PI / 2 - 1.15, -Math.PI / 2 - 0.2));
+  g.globalCompositeOperation = 'lighter';
+  g.drawImage(glowDot(c.a), -0.2, -1.12, 0.4, 0.4);
+}
 export function novaLive(g, c, t, o) {
   const m = g.getTransform();
   const ppu = Math.hypot(m.a, m.b);
   const boost = o.boost ?? 0;
   g.globalCompositeOperation = 'lighter';
   turn(g, m, t * 0.7, 'plasma', c, ppu, STAR, plasma);
-  turn(g, m, -t * 1.1, 'plasma', c, ppu, STAR, plasma);
   g.globalAlpha = 0.55 + 0.3 * Math.sin(t * 1.9);
   turn(g, m, -t * 0.5, 'flares', c, ppu, FLARE, flares);
+  // NOVA piensa a saltos: del nodo actual al siguiente (con la habilidad, sin descanso)
+  const s = t * (1.1 + boost * 2.4);
+  const e = Math.min(1, (s % 1) / 0.45);
+  g.globalAlpha = 1 - 0.55 * Math.max(0, (s % 1) - 0.6) / 0.4;
+  turn(g, m, t * 0.25 + (((Math.floor(s) + e * e * (3 - 2 * e)) % 4) / 4) * TAU, 'nthink', c, ppu, THINK, think);
   // la luz viaja del aro a la punta de los pétalos grandes (gira con la nave: t × 0,25)
   const f = (t * 0.6) % 1;
   const r = 1 + f * 1.1;
@@ -213,8 +217,11 @@ export function novaLive(g, c, t, o) {
   const z = 0.5 + boost * 0.35 + 0.04 * Math.sin(t * 3);
   g.globalAlpha = 0.55;
   g.drawImage(glowDot('#fffbeb'), -z, -z, z * 2, z * 2);
-  g.globalAlpha = 1;
+  // la mente, delante del plasma (con dos heridas falla a ratos)
   g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = (o.dmg ?? 0) >= 2 && Math.sin(t * 13) + Math.sin(t * 31) < -0.5 ? 0.25 : 0.9;
+  turn(g, m, -t * (0.45 + boost * 1.6), 'nmind', c, ppu, MIND, mind);
+  g.globalAlpha = 1;
 }
 
 // Heliostatos: doce espejos sueltos que giran al revés, por debajo de los pétalos

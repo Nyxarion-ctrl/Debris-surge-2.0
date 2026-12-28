@@ -62,7 +62,7 @@ export const SKINS = [
     req: null,
   },
   {
-    id: 'nova', name: 'Solar Nova', cls: 'satellite', rarity: 'rare', model: 'nova',
+    id: 'nova', name: 'Solar Nova', cls: 'auto', rarity: 'rare', model: 'nova',
     colors: { body: '#2a1205', a: '#fbbf24', b: '#f97316', glow: '#f59e0b', flame: '#fde68a', leak: '#fb923c' },
     style: { aura: 'sun' },
     motion: { follow: 0.95, speed: 0.95, bank: 0.5, idle: 'spin' },
