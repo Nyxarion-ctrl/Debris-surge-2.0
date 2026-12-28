@@ -288,7 +288,7 @@ export function createRenderer(canvas, G, { gl = true } = {}) {
       drawKesslerGauge(ctx, G, rt, Math.min(GEO.escape, G.halfW - 0.02), 1 / G.S);
       if (G.ultra) planetBloom(ctx, rt);
       drawPlanet(ctx, G, rt);
-      drawPlanetHits(ctx, 1 / G.S);
+      drawPlanetHits(ctx);
       drawPlanetShield(ctx, rt);
       if (useGL) {
         // imágenes de las piezas por lotes en WebGL y se pegan aquí, en su sitio

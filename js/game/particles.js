@@ -807,8 +807,9 @@ export function initParticles() {
     burst(e.x, e.y, '#e2e8f0', 3 + Math.round(e.k * 4), 0.22, 0.007, 0.3, Math.cos(e.a) * 0.08, Math.sin(e.a) * 0.08);
   });
   on('hit', (e) => {
-    burst(e.x, e.y, '#f43f5e', 20, 0.45, 0.018, 0.7);
-    ring(e.x, e.y, '#f43f5e', 0.02, 0.6, 0.5, 0.012);
+    // contra el planeta basta la onda roja: el golpe lo cuenta planethit.js y las chispas rosas lo tapaban
+    if (!e.planet) burst(e.x, e.y, '#f43f5e', 20, 0.45, 0.018, 0.7);
+    ring(e.x, e.y, '#f43f5e', 0.02, 0.6, e.planet ? 0.4 : 0.5, e.planet ? 0.007 : 0.012);
   });
   on('shieldBreak', (e) => ring(e.x, e.y, '#34d399', 0.03, 0.5, 0.5, 0.012));
   on('planetShield', (e) => {

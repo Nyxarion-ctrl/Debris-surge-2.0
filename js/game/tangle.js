@@ -431,9 +431,8 @@ function finish(how) {
     const r = Math.hypot(x, y) || 1;
     const px = (x / r) * (G.planetR ?? GEO.planetR);
     const py = (y / r) * (G.planetR ?? GEO.planetR);
-    cloud(px, py, 0, 0, 0.02, 0.14, '#7c2d12', 1.4, 0.5);
+    // columna, onda y cráter: planethit.js
     burst(px, py, '#fb923c', G.touch ? 14 : 24, 0.45, 0.012, 0.7);
-    ring(px, py, '#fb923c', 0.02, 0.7, 0.5, 0.01);
     emit('tangleFall', { x: px, y: py });
     damage(G, px, py, true);
   }

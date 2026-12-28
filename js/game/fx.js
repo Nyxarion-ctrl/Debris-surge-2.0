@@ -355,8 +355,7 @@ export function initFx() {
   });
   // Cae al planeta: se quema en la atmósfera
   on('burn', (e) => {
-    burst(e.x, e.y, '#fb923c', 6, 0.08, 0.01, 0.4);
-    burst(e.x, e.y, e.color, 3, 0.06, 0.008, 0.3);
+    burst(e.x, e.y, e.color, 4, 0.08, 0.009, 0.35);
   });
   // Un peligro o un casco choca contra el planeta: su destrucción + golpe rojo
   // Choca contra el planeta: la pieza se rompe EN la superficie (punto de contacto); la
@@ -365,7 +364,10 @@ export function initFx() {
     if (e.kind === 'meteor' && e.special) return; // su habilidad es la reacción
     if (e.kind === 'toxic' && e.d) return; // también suelta su peligro (toxicBurst)
     const r0 = Math.hypot(e.x, e.y) || 1;
-    const R = (e.d?.r ?? 0) * 0.3 + Math.min(r0, 1);
-    shatterFx({ ...e, x: (e.x / r0) * R, y: (e.y / r0) * R, vx: 0, vy: 0 });
+    const nx = e.x / r0;
+    const ny = e.y / r0;
+    const R = (e.d?.r ?? 0) * 0.6 + r0;
+    // sus trozos saltan hacia fuera; fuego, chorros, humo y huella los pone planethit.js
+    breakApart({ ...e, x: nx * R, y: ny * R, vx: nx * 0.3, vy: ny * 0.3 });
   });
 }
