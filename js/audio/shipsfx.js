@@ -293,9 +293,16 @@ const START = {
     noise(WET, t + 0.05, 'bandpass', 500, 2200, 0.32, 0.12, 1.2, 0.15);
     boom(t + 0.22, 62, 0.45, 0.3);
   },
-  contain(t, d) {
-    [76, 83, 88, 95].forEach((n, i) => bell(t + i * 0.05, n, 0.9, 0.06));
-    pad(t + 0.2, [64, 71, 76], d - 0.5, 0.02, 'triangle');
+  contain(t, d) { // tres vértices que se clavan y el cristal que se cierra entre ellos
+    [[76, -0.7], [83, 0.7], [88, 0]].forEach(([n, pan], i) => {
+      clamp(t + i * 0.07, 330 + i * 60, 0.09, pan);
+      bell(t + i * 0.07, n, 1, 0.065);
+      glass(t + i * 0.07, 1480 * 1.22 ** i, 0.05, pan, 0.5);
+    });
+    suck(t + 0.05, 0.2, 1200, 6500, 0.09);
+    glass(t + 0.26, 2960, 0.08, 0, 0.8, HALL);
+    tone(WET, t + 0.25, 'sine', 160, 70, 0.4, 0.2);
+    pad(t + 0.2, [64, 71, 76], d - 0.5, 0.022, 'triangle');
   },
   // Matriarch: la orden (dos notas de la colmena) y seis celdas que se abren y lanzan
   drones(t) {
@@ -325,10 +332,12 @@ const START = {
     voice(WET, t + 0.3, { wave: 'sine', f: 32, a: 0.3, d: 0.3, s: 0.9, dur: d - 0.5, r: 0.4, vol: 0.13, vib: [0.6, 30] });
     voice(HALL, t + 0.3, { wave: 'noise', flt: ['lowpass', 300, 0, 0, 1], a: 0.4, d: 0.3, s: 0.7, dur: d - 0.5, r: 0.4, vol: 0.08 });
   },
-  constellation(t, d) {
-    pad(t, [60, 64, 67, 72, 76], d - 0.4, 0.03, 'triangle');
-    [84, 88, 91, 96].forEach((n, i) => bell(t + 0.1 + i * 0.07, n, 1.6, 0.05));
-    noise(HALL, t, 'highpass', 6000, 0, 1.6, 0.05);
+  constellation(t, d) { // siete estrellas que se encienden una a una y el cielo que se abre detrás
+    pad(t, [48, 60, 64, 67, 72, 76], d - 0.4, 0.028, 'triangle');
+    [84, 86, 88, 91, 93, 96, 100].forEach((n, i) => bell(t + 0.04 + i * 0.055, n, 1.6, 0.05));
+    voice(HALL, t, { wave: 'noise', flt: ['bandpass', 500, 5200, 0.7, 1], a: 0.4, d: 1.1, vol: 0.12 });
+    boom(t + 0.4, 74, 0.9, 0.3);
+    noise(HALL, t + 0.4, 'highpass', 6000, 0, 1.4, 0.06);
   },
 };
 
@@ -425,7 +434,10 @@ const HIT = {
   satellite: (t) => { voice(WET, t, { wave: 'sine', f: 480, fm: [2.4, 2, 0.2], d: 0.5, vol: 0.08 }); },
   ship: (t) => { boom(t, 70, 0.4, 0.3, DRY); noise(DRY, t, 'lowpass', 900, 0, 0.25, 0.15); },
   drone: (t) => { for (let i = 0; i < 4; i++) noise(DRY, t + i * 0.04, 'bandpass', R(3000, 6000), 0, 0.02, 0.15, 4); },
-  entity: (t) => { tone(HALL, t, 'sine', 600, 150, 0.4, 0.08, { vib: [12, 60] }); },
+  // Aurora: una faceta que salta, con el canto del cristal que se desafina
+  aurora: (t) => { noise(DRY, t, 'highpass', 3200, 0, 0.05, 0.16); [1480, 2217, 2960].forEach((f, i) => glass(t + i * 0.022, f, 0.055, i - 1, 0.35)); tone(HALL, t, 'sine', 740, 660, 0.6, 0.05, { vib: [9, 45] }); tone(DRY, t, 'triangle', 210, 90, 0.16, 0.14); },
+  // Seraph: un coro que se quiebra, y plumas
+  seraph: (t) => { [57, 60, 64].forEach((n, i) => voice(HALL, t, { wave: 'triangle', n, gl: 1.5, glt: 0.12, a: 0.008, d: 0.55, vol: 0.06, vib: [7, 35], pan: (i - 1) * 0.5 })); noise(HALL, t, 'bandpass', 1500, 500, 0.35, 0.12, 1.2); tone(DRY, t, 'triangle', 170, 70, 0.2, 0.18); },
   // Chrono: cristal que cede y un instante que resbala hacia atrás
   station: (t) => { glass(t, 1250, 0.07, 0, 0.5); tone(WET, t, 'sine', 300, 90, 0.35, 0.12); noise(DRY, t, 'lowpass', 1100, 0, 0.18, 0.13); },
   // Nova: vidrio solar que se cuartea y la mente que pierde una nota
@@ -525,17 +537,24 @@ const DEATH = {
     });
   },
 
-  // AURORA PRISM (0,9): el cristal se tensa — un canto vítreo que sube y vibra, grietas que
-  // crujen cada vez más seguidas, y estalla en esquirlas: un estallido de vidrio brillante
-  // con una lluvia de campanitas que caen por todo el estéreo
+  // AURORA (0,28 · 0,58 · 0,9) — EL CRISTAL QUE CANTA. La única que sí es de vidrio: el prisma canta
+  // cada vez más agudo, saltan sus dos hermanas, y revienta como una vidriera enorme: golpe seco,
+  // láminas que caen por todo el estéreo y un acorde de luz que queda en el aire
   shatter(t) {
-    voice(HALL, t, { wave: 'sine', f: 1100, f2: 2300, pt: 0.9, d: 0.9, vol: 0.05, vib: [6, 25], a: 0.3 });
-    voice(HALL, t, { wave: 'sine', f: 1650, f2: 3450, pt: 0.9, d: 0.9, vol: 0.025, a: 0.3 });
-    for (let i = 0; i < 10; i++) noise(DRY, t + 0.05 + 0.82 * (1 - (1 - i / 10) ** 1.8), 'bandpass', R(3500, 7000), 0, 0.02, 0.14, 8, 0.001);
-    noise(DRY, t + 0.9, 'highpass', 3000, 0, 0.18, 0.55);
-    noise(HALL, t + 0.9, 'highpass', 6000, 0, 0.9, 0.18);
-    for (let i = 0; i < 14; i++) voice(HALL, t + 0.92 + i * R(0.03, 0.08), { wave: 'sine', n: 86 + ((Math.random() * 14) | 0), fm: [3.01, 1.5, 0.3], d: R(0.4, 1), vol: 0.05, pan: R(-0.9, 0.9) });
-    boom(t + 0.9, 160, 0.25, 0.15, DRY);
+    [[1100, 2300, 0.055], [1650, 3450, 0.03], [554, 1160, 0.05]].forEach(([f, f2, v], i) => voice(HALL, t, { wave: 'sine', f, f2, pt: 0.88, a: 0.35, d: 0.55, vol: v, vib: [6 + i, 25] }));
+    for (let i = 0; i < 12; i++) noise(DRY, t + 0.05 + 0.82 * (1 - (1 - i / 12) ** 1.8), 'bandpass', R(2800, 6500), 0, 0.025, 0.17, 5, 0.001); // grietas
+    for (const [k, pan] of [[0.28, -0.7], [0.58, 0.7]]) { // las hermanas
+      blast(t + k, { v: 0.3, sub: 120, body: 5200, d: 0.12, tail: 0, pan });
+      for (let i = 0; i < 4; i++) glass(t + k + i * 0.03, R(1500, 3200), 0.07, pan, 0.4);
+    }
+    blast(t + 0.9, { v: 0.72, sub: 78, body: 6500, d: 0.45, tail: 0.7, snap: 1.6 });
+    for (const [d, f, v] of [[0.5, 2600, 0.42], [1.3, 5200, 0.2]]) noise(HALL, t + 0.9, 'highpass', f, 0, d, v); // la vidriera
+    for (let i = 0; i < 16; i++) { // láminas: primero juntas, después sueltas
+      const k = 0.93 + 1.5 * (i / 16) ** 1.7 + R(0, 0.03);
+      glass(t + k, R(1100, 3600) * (1 - i * 0.02), 0.1 * (1 - i / 22), R(-0.9, 0.9), R(0.3, 0.8), i % 2 ? HALL : WET);
+      if (i % 3 === 0) noise(WET, t + k, 'highpass', 4000, 0, 0.09, 0.12);
+    }
+    pad(t + 0.95, [64, 71, 76, 80, 83], 1.4, 0.04, 'sine');
   },
 
   // MATRIARCH (0,05–0,3 · 0,55 · 1,0) — COLMENA EN CADENA. Nodriza de celdas: la orden de salvarse,
@@ -597,16 +616,25 @@ const DEATH = {
     }
   },
 
-  // SERAPH ASCENDANT (1,3): se eleva en un pilar de luz — coro que sube, aliento de luz y
-  // arpa ascendente; al disolverse, una cascada de campanas y un acorde mayor luminoso.
-  // Sin explosión: asciende
+  // SERAPH (0,15 · 0,55 · 0,95 · 1,3) — LA ASCENSIÓN. No explota: se abre el cielo. Un coro crece
+  // por capas con cada aleteo, el pilar baja con un órgano grave, todo se suspende un instante y
+  // entra el acorde entero, con campanas y un trueno lejano que no amenaza
   ascend(t) {
-    pad(t, [57, 64, 69, 73, 76], 1.3, 0.035, 'triangle');
-    voice(HALL, t, { wave: 'noise', flt: ['bandpass', 800, 3200, 1.3, 8], a: 1, d: 0.35, vol: 0.12 });
-    [69, 73, 76, 81, 85, 88, 93].forEach((n, i) => voice(HALL, t + 0.2 + i * 0.15, { wave: 'triangle', n, d: 0.9, vol: 0.05, pan: (i % 2 ? 0.4 : -0.4) }));
-    [81, 85, 88, 93, 97, 100].forEach((n, i) => bell(t + 1.3 + i * 0.07, n, 2.2, 0.07));
-    pad(t + 1.3, [69, 76, 81, 85], 1.6, 0.03, 'sine');
-    boom(t + 1.3, 90, 0.8, 0.18);
+    const say = (at, notes, dur, vol) => notes.forEach((n, i) => { // coro: dos voces por nota, con aire
+      voice(HALL, t + at, { wave: 'sawtooth', n, uni: [2, 14], vib: [5.2, 14], a: dur * 0.45, d: 0.2, s: 0.85, dur: dur * 0.8, r: 0.5, vol: vol * 0.55, pan: (i % 2 ? 1 : -1) * 0.45, flt: ['bandpass', 700 + i * 160, 1150 + i * 220, dur, 1.1] });
+      voice(HALL, t + at, { wave: 'triangle', n, a: dur * 0.5, d: 0.2, s: 0.8, dur: dur * 0.8, r: 0.5, vol: vol * 0.7 });
+    });
+    say(0, [57, 64], 1.3, 0.07);
+    say(0.3, [69, 72], 1, 0.07);
+    say(0.6, [76, 81], 0.7, 0.07);
+    voice(WET, t, { wave: 'triangle', f: 55, f2: 110, pt: 1.25, a: 0.9, d: 0.4, vol: 0.24 }); // el pilar
+    for (const [k, pan] of [[0.15, -0.6], [0.55, 0.6], [0.95, -0.4]]) voice(WET, t + k, { wave: 'noise', flt: ['bandpass', 420, 1300, 0.2, 0.9], a: 0.1, d: 0.32, vol: 0.24, pan }); // aleteos
+    noise(HALL, t + 0.2, 'bandpass', 900, 6500, 1.1, 0.16, 1.5, 1.02);
+    // se abre
+    blast(t + 1.3, { v: 0.5, sub: 44, body: 1500, d: 0.9, tail: 2, snap: 0 });
+    [45, 57, 64, 69, 73, 76, 81].forEach((n, i) => voice(HALL, t + 1.3, { wave: i < 2 ? 'triangle' : 'sawtooth', n, uni: [2, 12], vib: [5, 12], a: 0.05, d: 0.5, s: 0.65, dur: 1.4, r: 1.5, vol: i < 2 ? 0.16 : 0.055, pan: (i % 2 ? 1 : -1) * 0.4, flt: ['lowpass', 1400, 3600, 0.9, 0.8] }));
+    [81, 85, 88, 93, 97, 100, 105].forEach((n, i) => bell(t + 1.32 + i * 0.075, n, 2.4, 0.085));
+    noise(HALL, t + 1.3, 'highpass', 5200, 0, 1.8, 0.13, 1, 0.05);
   },
 };
 
@@ -789,7 +817,7 @@ export const SHIP_SFX = {
   },
   hit(skin) {
     if (!ok()) return;
-    HIT[skin.cls]?.(now());
+    (HIT[skin.id] ?? HIT[skin.cls])?.(now());
   },
   // Capa propia del pulso (k = carga 0,55–1,5; acotada para no saturar)
   pulse(skin, k = 1) {

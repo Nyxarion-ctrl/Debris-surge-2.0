@@ -17,7 +17,7 @@ import { TAU } from './physics.js';
 import { DV } from '../core/state.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { MODELS } from './art/ships.js';
-import { hasFx, drawBeam, markImg, stamp, scaleOf } from './art/skinfx.js';
+import { drawBeam, markImg, stamp, scaleOf } from './art/skinfx.js';
 
 // pt: toma en unidades del modelo (proa = -y) · clear: radio que rodea sin tocar el casco
 // trig: a qué distancia (unidades del modelo) empieza a absorber · T: duración
@@ -223,6 +223,15 @@ function capture(ctx, M, d, t, m, c, I, u, rt, lw, k) {
     ctx.globalAlpha = 0.9;
     if (n >= 8) drawBeam(ctx, M, m, c, h[n - 2], h[n - 1], d.x, d.y, d.r * 2.6 * (1 - t * 0.5));
     mark(ctx, M, m, c, d, d.r * (3.2 - t * 1.6), -rt * 2.2, 1 - t * 0.6);
+  } else if (m === 'aurora') { // el rayo la toca, se parte en colores y la pieza cristaliza
+    ctx.globalAlpha = 0.9 - t * 0.3;
+    drawBeam(ctx, M, m, c, I.x, I.y, d.x, d.y, d.r * (3.4 - t * 1.6));
+  } else if (m === 'seraph') { // se vuelve luz: deja una cinta de plumas
+    const h = d.hist;
+    const n = h.length;
+    ctx.globalAlpha = 0.95;
+    if (n >= 8) drawBeam(ctx, M, m, c, h[n - 2], h[n - 1], d.x, d.y, d.r * 3.4 * (1 - t * 0.4));
+    glow(ctx, '#fff3c4', d.x, d.y, d.r * (1.1 + t * 2), 0.3 + t * 0.6);
   } else if (m === 'chrono') {
     ctx.globalCompositeOperation = 'source-over';
     const h = d.hist;
@@ -266,50 +275,7 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
     const I = toWorld(ix, iy);
     M ??= ctx.getTransform();
     ctx.save();
-    if (hasFx(m)) {
-      if (layer === st.layer) capture(ctx, M, d, t, m, c, I, u, rt, lw, k);
-    } else if (layer === 'over') {
-      if (m === 'aurora') {
-        ctx.globalCompositeOperation = 'lighter';
-        const cols = ['#67e8f9', '#f0abfc', '#fde68a'];
-        cols.forEach((col, i) => {
-          const o = (i - 1) * u * 0.25;
-          ctx.globalAlpha = 0.55;
-          ctx.strokeStyle = col;
-          ctx.lineWidth = lw * 1.1;
-          ctx.beginPath();
-          ctx.moveTo(I.x + o, I.y);
-          ctx.lineTo(d.x, d.y);
-          ctx.stroke();
-        });
-      } else if (m === 'seraph') {
-        // cinta de luz dorada y plumas que se desprenden
-        ctx.globalCompositeOperation = 'lighter';
-        const h = d.hist;
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineCap = 'round';
-        for (let i = 2; i < h.length; i += 2) {
-          const f = 1 - i / h.length;
-          ctx.globalAlpha = 0.7 * f;
-          ctx.lineWidth = lw * (0.6 + f * 3);
-          ctx.beginPath();
-          ctx.moveTo(h[i - 2], h[i - 1]);
-          ctx.lineTo(h[i], h[i + 1]);
-          ctx.stroke();
-          if (i % 6 === 0) {
-            ctx.save();
-            ctx.translate(h[i] + Math.sin(i * 3 + rt * 4) * d.r, h[i + 1] + Math.cos(i * 5) * d.r);
-            ctx.rotate(i + rt * 3);
-            ctx.globalAlpha = 0.6 * f;
-            ctx.fillStyle = '#fffbeb';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, d.r * 0.55, d.r * 0.16, 0, 0, TAU);
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-      }
-    }
+    if (layer === st.layer) capture(ctx, M, d, t, m, c, I, u, rt, lw, k);
     ctx.restore();
 
     // La pieza en sí, en su capa
@@ -324,10 +290,6 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
       sprite(ctx, d, k, scale, d.rot + t * 4, 1, 1, (0.6 + 0.4 * Math.sin(rt * 50)) * (1 - t * 0.5));
     } else if (m === 'seraph') {
       sprite(ctx, d, k, scale, d.rot, 1, 1, 1 - t * 0.8);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      glow(ctx, '#fde68a', d.x, d.y, d.r * (1 + t * 2.5), t);
-      ctx.restore();
     } else if (m === 'recon') {
       // se comprime entre las puntas de la horquilla antes de bajar al núcleo
       const q = t * t;
@@ -342,21 +304,8 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
     else if (m === 'warden') mark(ctx, M, m, c, d, d.r * (2.2 - t * 0.9), rt * 1.5, 0.9);
     else if (m === 'titan') mark(ctx, M, m, c, d, d.r * (2.4 - Math.min(1, t * 3) * 0.9), 0, 1);
     else if (m === 'nova') glow(ctx, t > 0.6 ? '#fff7ed' : '#fb923c', d.x, d.y, d.r * 1.3 * scale, 0.35 + t * 0.6);
-    else if (m === 'aurora') {
-      // se cristaliza: faceta de diamante que la envuelve
-      ctx.globalAlpha = 0.85 * t + 0.15;
-      ctx.strokeStyle = t > 0.5 ? '#f0abfc' : '#67e8f9';
-      ctx.lineWidth = lw * 1.1;
-      const r = d.r * 1.3 * scale + d.r * 0.2;
-      ctx.beginPath();
-      ctx.moveTo(d.x, d.y - r * 1.3);
-      ctx.lineTo(d.x + r, d.y);
-      ctx.lineTo(d.x, d.y + r * 1.3);
-      ctx.lineTo(d.x - r, d.y);
-      ctx.closePath();
-      ctx.stroke();
-      glow(ctx, '#e0f2fe', d.x, d.y, r, 0.3 * t);
-    }
+    else if (m === 'aurora') mark(ctx, M, m, c, d, d.r * (2.5 - t * 1.3), rt * 1.2, Math.min(1, 0.35 + t * 2)); // la gema se cierra
+    else if (m === 'seraph') mark(ctx, M, m, c, d, d.r * (3.1 - t * 1.4), Math.sin(rt * 5) * 0.12, Math.min(1, t * 3) * (1 - t * 0.5)); // dos alas la abrazan
     ctx.restore();
   }
 }

@@ -104,6 +104,16 @@ const cut = (g, col, w, a) => {
   g.stroke();
 };
 
+// Aurora: el espectro, de fuera adentro · Seraph: pluma (raíz en r0, punta en r1, sobre el eje x)
+const RAIN = ['#f87171', '#fbbf24', '#4ade80', '#22d3ee', '#818cf8', '#e879f9'];
+const plume = (g, r0, r1, w, col, lean = 0) => {
+  g.beginPath();
+  g.moveTo(r0, 0);
+  g.bezierCurveTo(r0 + (r1 - r0) * 0.3, -w, r1 - (r1 - r0) * 0.2, -w + lean, r1, lean);
+  g.bezierCurveTo(r1 - (r1 - r0) * 0.25, w * 0.9 + lean, r0 + (r1 - r0) * 0.35, w * 0.9, r0, 0);
+  g.fillStyle = col;
+  g.fill();
+};
 // ═══ ONDA: frente ═══
 const WAVE = {
   // RECON · el diapasón: tres frentes de sonido, regla de medida y cuatro horquillas
@@ -252,6 +262,41 @@ const WAVE = {
       });
     });
   },
+  // AURORA · refracción: la onda es un espectro que se abre y lo empuja un cerco de prismas tallados
+  aurora(g, c) {
+    RAIN.forEach((col, i) => {
+      g.beginPath();
+      g.arc(0, 0, 0.86 - i * 0.032, 0, TAU);
+      cut(g, col, 0.034, 0.3 - i * 0.03);
+    });
+    wash(g, c.b, 0.3, 0.7, 0.14);
+    spin(g, 18, (i) => {
+      const w = i % 3 ? 0.055 : 0.085;
+      const L = i % 3 ? 0.94 : 0.995;
+      const q = i % 2 ? c.a : c.b;
+      poly(g, [0.8, 0, 0.88, -w, L, 0]); // cara de la luz
+      g.fillStyle = white(q, 0.55);
+      g.fill();
+      poly(g, [0.8, 0, L, 0, 0.88, w]); // cara en sombra
+      g.fillStyle = mix(q, '#0b1030', 0.35);
+      g.fill();
+      wire(g, [[0.8, 0, 0.88, -w, L, 0, 0.88, w, 0.8, 0]], '#ffffff', 0.007, 0.85);
+    });
+    light(g, c.b, 0.011, (q) => q.arc(0, 0, 0.875, 0, TAU));
+  },
+  // SERAPH · alas que se abren: dos filas de plumas montadas sobre un aro con los siete sellos
+  seraph(g, c) {
+    wash(g, c.b, 0.35, 0.82, 0.2);
+    spin(g, 42, (i) => plume(g, 0.76, i % 2 ? 0.94 : 0.985, 0.05, lin(g, 0.76, 0, 0.98, 0, [[0, '#fffbeb'], [0.55, rgba(c.a, 0.9)], [1, rgba(c.b, 0.75)]]), 0.03));
+    spin(g, 42, () => plume(g, 0.72, 0.85, 0.036, rgba('#fffdf3', 0.85), 0.02), TAU / 84);
+    light(g, c.a, 0.012, (q) => q.arc(0, 0, 0.745, 0, TAU));
+    spin(g, 7, () => {
+      poly(g, [0.68, 0, 0.745, -0.04, 0.81, 0, 0.745, 0.04]);
+      g.fillStyle = c.b;
+      g.fill();
+      cut(g, '#ffffff', 0.011, 1);
+    });
+  },
 };
 
 // ═══ CAPA INTERIOR: gira al revés que el frente ═══
@@ -359,6 +404,30 @@ const CORE = {
       g.fill();
     }
   },
+  // tres hojas de luz que salen blancas del centro y se parten en colores
+  aurora(g) {
+    spin(g, 3, () => {
+      RAIN.forEach((col, i) => {
+        const a = -0.27 + i * 0.09;
+        poly(g, [0.08, 0, ...at(0.95, a), ...at(0.95, a + 0.09)]);
+        g.fillStyle = rad(g, 0, 0, 0.95, [[0, 'rgba(255,255,255,.55)'], [0.4, rgba(col, 0.3)], [0.85, rgba(col, 0.55)], [1, rgba(col, 0)]]);
+        g.fill();
+      });
+      wire(g, [[0.08, 0, ...at(0.93, -0.27)], [0.08, 0, ...at(0.93, 0.27)]], '#ffffff', 0.007, 0.5);
+    });
+  },
+  // corona menor: rayos finos y siete estrellas enlazadas
+  seraph(g, c) {
+    const P = Array.from({ length: 7 }, (_, i) => at(0.8, (i / 7) * TAU));
+    wire(g, P.map((p, i) => [...p, ...P[(i + 3) % 7]]), c.b, 0.007, 0.4);
+    wire(g, Array.from({ length: 28 }, (_, i) => ray((i / 28) * TAU, 0.84, i % 2 ? 0.9 : 0.97)), c.a, 0.01, 0.7);
+    light(g, c.a, 0.007, (q) => q.arc(0, 0, 0.8, 0, TAU));
+    spin(g, 7, () => {
+      poly(g, [0.7, 0, 0.785, -0.016, 0.8, -0.1, 0.815, -0.016, 0.9, 0, 0.815, 0.016, 0.8, 0.1, 0.785, 0.016]);
+      g.fillStyle = '#fffbeb';
+      g.fill();
+    });
+  },
 };
 
 // ═══ MARCO DE CAPTURA (radio 1 ≈ 2 veces la pieza) ═══
@@ -450,6 +519,36 @@ const MARK = {
       g.fill();
     });
   },
+  aurora(g, c) { // la pieza queda dentro de una gema tallada
+    const V = Array.from({ length: 6 }, (_, i) => [Math.sin((i / 6) * TAU) * 0.78, -Math.cos((i / 6) * TAU) * 0.94]);
+    const T = V.map(([x, y]) => [x * 0.5, y * 0.5 - 0.04]);
+    V.forEach((v, i) => {
+      const n = V[(i + 1) % 6];
+      poly(g, [...v, ...n, ...T[(i + 1) % 6], ...T[i]]);
+      g.fillStyle = rgba([white(c.a, 0.6), c.a, '#38bdf8', c.b, white(c.b, 0.3), white(c.a, 0.8)][i], i % 5 ? 0.3 : 0.5);
+      g.fill();
+    });
+    wire(g, [...V.map((v, i) => [...v, ...T[i]]), T.concat([T[0]]).flat()], '#ffffff', 0.03, 0.55);
+    light(g, white(c.a, 0.4), 0.035, (q) => {
+      V.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y)));
+      q.closePath();
+    });
+  },
+  seraph(g, c) { // dos alas la abrazan bajo un halo
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      for (let i = 0; i < 6; i++) {
+        g.save();
+        g.translate(0.4, 0.12);
+        g.rotate(-1.25 + i * 0.36);
+        plume(g, 0.05, 0.6 - i * 0.035, 0.09, lin(g, 0, 0, 0.6, 0, [[0, '#fffbeb'], [0.6, c.a], [1, rgba(c.b, 0.8)]]));
+        g.restore();
+      }
+      g.restore();
+    }
+    light(g, c.a, 0.03, (q) => q.ellipse(0, -0.74, 0.34, 0.11, 0, 0, TAU));
+  },
 };
 
 // ═══ HAZ: de la toma (x = 0) a la pieza (x = 1), ancho 1 ═══
@@ -507,6 +606,33 @@ const BEAM = {
     g.fill();
     wire(g, [[0.15, 0, 1, 0], [0.4, -0.12, 1, -0.2], [0.4, 0.12, 1, 0.2]], '#fff7dc', 0.03, 0.7);
   },
+  aurora(g) { // rayo blanco que se parte en colores al llegar a la pieza
+    RAIN.forEach((col, i) => {
+      const y = -0.42 + i * 0.14;
+      poly(g, [0, 0, 1, y, 1, y + 0.14]);
+      g.fillStyle = lin(g, 0, 0, 1, 0, [[0, '#ffffff'], [0.35, rgba(col, 0.5)], [1, rgba(col, 0.75)]]);
+      g.fill();
+    });
+    wire(g, [[0, 0, 1, -0.42], [0, 0, 1, 0.42]], '#ffffff', 0.022, 0.7);
+  },
+  seraph(g, c) { // cinta de plumas de luz que se afina hacia la cola
+    poly(g, [0, 0, 1, -0.14, 1, 0.14]);
+    g.fillStyle = lin(g, 0, 0, 1, 0, [[0, rgba(c.a, 0)], [1, '#fffbeb']]);
+    g.fill();
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
+      const x = 0.16 + i * 0.1;
+      g.save();
+      g.translate(x, 0);
+      g.scale(1, s);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(-0.02, 0.13 * x + 0.06, -0.1, 0.4 * x + 0.05);
+      g.quadraticCurveTo(-0.075, 0.1 * x, 0, 0);
+      g.fillStyle = rgba(i % 3 ? c.a : c.b, 0.35 + 0.5 * x);
+      g.fill();
+      g.restore();
+    }
+  },
 };
 const pick = (T, id, f) => (Array.isArray(T[id]) ? T[id][f % T[id].length] : T[id]);
 // ondas y capas: solo dos tamaños por aparato (cerca de la nave y a lo grande). Se reutilizan en el
@@ -524,6 +650,105 @@ export function warmFx(id, c, pulse) {
     coreImg(id, P, px);
   }
   if (id === 'recon') waveImg(id, { a: c.b, b: c.a }, 200);
+}
+// ─── Piezas grandes de Aurora y Seraph (radio 1) ───
+// Prisión de cristal: triángulo equilátero de vértices a radio 1 (el primero, en +x)
+export function prison(g, c) {
+  const V = [0, 1, 2].map((i) => at(0.985, (i / 3) * TAU));
+  const T = V.map(([x, y]) => [-x * 0.36, -y * 0.36]); // mesa invertida: talla de triángulo
+  const tone = [c.a, '#38bdf8', c.b];
+  V.forEach((v, i) => {
+    const n = V[(i + 1) % 3];
+    const m = T[(i + 2) % 3];
+    poly(g, [...v, ...n, ...m]);
+    g.fillStyle = lin(g, ...v, ...n, [[0, rgba(tone[i], 0.34)], [0.5, rgba(tone[i], 0.12)], [1, rgba(tone[(i + 1) % 3], 0.34)]]);
+    g.fill();
+    poly(g, [...v, ...T[(i + 2) % 3], ...T[(i + 1) % 3]]);
+    g.fillStyle = rgba(white(tone[i], 0.5), 0.16);
+    g.fill();
+  });
+  wire(g, [...V.flatMap((v, i) => [[...v, ...T[(i + 1) % 3]], [...v, ...T[(i + 2) % 3]]]), [...T[0], ...T[1], ...T[2], ...T[0]]], '#ffffff', 0.004, 0.4);
+  V.forEach((v, i) => { // canto: cada lado, del color de un vértice al del otro
+    const n = V[(i + 1) % 3];
+    for (const [w, a, k] of [[0.05, 0.16, 0], [0.024, 0.45, 0], [0.008, 1, 0.65]]) {
+      g.strokeStyle = lin(g, ...v, ...n, [[0, rgba(white(tone[i], k), a)], [1, rgba(white(tone[(i + 1) % 3], k), a)]]);
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(...v);
+      g.lineTo(...n);
+      g.stroke();
+    }
+  });
+  spin(g, 3, (i) => { // un cristal clavado en cada vértice
+    g.translate(0.93, 0);
+    for (const [p, q] of [[[-0.12, 0, 0, -0.055, 0.065, 0], white(tone[i], 0.7)], [[-0.12, 0, 0.065, 0, 0, 0.055], mix(tone[i], '#0b1030', 0.3)]]) {
+      poly(g, p);
+      g.fillStyle = q;
+      g.fill();
+    }
+    wire(g, [[-0.12, 0, 0, -0.055, 0.065, 0, 0, 0.055, -0.12, 0]], '#ffffff', 0.007, 0.9);
+  });
+}
+// Constelación: siete estrellas-ojo a radio 0,8 y el hilo que las une (el que corta)
+export const STARS = 0.8;
+export function heptagon(g, c) {
+  const P = Array.from({ length: 7 }, (_, i) => at(STARS, (i / 7) * TAU));
+  const L = P.map((p, i) => [...p, ...P[(i + 1) % 7]]);
+  wire(g, P.map((p, i) => [...p, ...P[(i + 2) % 7]]), c.b, 0.004, 0.3); // figuras del cielo
+  wire(g, L, c.b, 0.045, 0.2);
+  wire(g, L, c.a, 0.02, 0.55);
+  wire(g, L, '#fffdf3', 0.007, 1);
+  P.forEach(([x, y], i) => {
+    g.globalAlpha = 0.75;
+    g.drawImage(glowDot(c.a), x - 0.17, y - 0.17, 0.34, 0.34);
+    g.globalAlpha = 1;
+    g.save();
+    g.translate(x, y);
+    g.rotate((i / 7) * TAU);
+    for (const [k, len, w, col] of [[4, 0.075, 0.013, c.b], [4, 0.155, 0.016, '#fffbeb']]) spin(g, k, () => {
+      poly(g, [0, -w, len, 0, 0, w]);
+      g.fillStyle = col;
+      g.fill();
+    }, len < 0.1 ? TAU / 8 : 0);
+    g.beginPath();
+    g.arc(0, 0, 0.052, 0, TAU);
+    cut(g, c.a, 0.01, 1);
+    poly(g, [0, -0.03, 0.02, 0, 0, 0.03, -0.02, 0]);
+    g.fillStyle = c.b;
+    g.fill();
+    g.restore();
+  });
+}
+// EL CIELO (solo Seraph): un tramo de Vía Láctea en corona, con sus estrellas. Es luz: no tapa nada
+export function sky(g, c) {
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) { // nubes
+    const a = R1(i, 3) * TAU;
+    const [x, y] = at(0.55 + R1(i, 5) * 0.26, a);
+    const r = 0.12 + R1(i, 7) * 0.13;
+    g.globalAlpha = 0.09 + 0.1 * (0.5 + 0.5 * Math.sin(a * 2 + 1));
+    g.drawImage(glowDot(['#7c3aed', c.b, '#4338ca', c.a][i % 4]), x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 150; i++) { // estrellas
+    const [x, y] = at(0.42 + R1(i, 11) * 0.54, R1(i, 13) * TAU);
+    const r = 0.0025 + R1(i, 17) ** 4 * 0.008;
+    g.globalAlpha = 0.4 + 0.6 * R1(i, 19);
+    g.fillStyle = i % 5 ? '#ffffff' : i % 2 ? c.a : c.b;
+    g.beginPath();
+    g.arc(x, y, r, 0, TAU);
+    g.fill();
+    if (r > 0.0065) wire(g, [[x - r * 4, y, x + r * 4, y], [x, y - r * 4, x, y + r * 4]], '#ffffff', 0.002, 0.8);
+  }
+}
+// Pilar de la Ascensión: baja del cielo (y = −1) y se abre a los pies (y = 1), sin bordes
+export function pillar(g, c) {
+  g.fillStyle = lin(g, 0, -1, 0, 1, [[0, rgba(c.a, 0)], [0.25, rgba(c.a, 0.4)], [0.8, rgba(mix(c.a, '#ffffff', 0.45), 0.95)], [0.92, rgba('#fffdf3', 0.8)], [1, rgba(c.a, 0)]]);
+  g.fillRect(-1, -1, 2, 2);
+  // a lo ancho: un centro lleno, dos velos más suaves y nada en los bordes
+  g.globalCompositeOperation = 'destination-in';
+  const S = [[0, 0], [0.14, 0.1], [0.24, 0.32], [0.3, 0.24], [0.42, 0.75], [0.5, 1]];
+  g.fillStyle = lin(g, -0.75, 0, 0.75, 0, [...S, ...S.slice(0, -1).reverse().map(([k, a]) => [1 - k, a])].map(([k, a]) => [k, `rgba(0,0,0,${a})`]));
+  g.fillRect(-1, -1, 2, 2);
 }
 export const markImg = (id, c, px) => fxImg(`m:${id}`, c, px, MARK[id]);
 export const hasFx = (id) => id in WAVE;

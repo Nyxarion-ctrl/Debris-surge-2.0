@@ -6,23 +6,23 @@
 //   recon    el diapasón: frente de sonido con su regla y un barrido de sensor
 //   nova     la flor: corona de pétalos de vidrio solar y sus espejos al revés
 //   phantom  el camuflaje: teselas que se encienden y una línea de fallo en sierra
-//   aurora   refracción: dos hexágonos de cristal girando en sentidos opuestos
+//   aurora   refracción: cerco de prismas y un espectro que se abre
 //   chrono   el bastión: cuatro escudos de cristal y los doce cristales de tiempo
 //   warden   el panal: dos filas de celdas y seis puntas de ataque en hexágono
 //   volt     tormenta: frente de rayo que crepita y rayos tallados
 //   quantum  la contención que cede: segmentos con anclas mientras la materia cae hacia dentro
 //   titan    blindaje: dieciocho planchas de oro empujadas por galones de carga
-//   seraph   plumas: alas de luz que se abren en abanico con un halo
+//   seraph   dos filas de plumas que se abren, siete sellos y su constelación
 // El color es el MISMO que el del indicador de carga (pulsering.js: colors.b): lo que se
 // carga es lo que sale. El acento (colors.a) es el color del campo de la nave.
 //
 // Coste: 2 imágenes por onda y un fogonazo breve (el dibujo está horneado: art/skinfx.js).
-// Aurora y Seraph siguen con sus trazos. Como mucho 4 ondas a la vez.
+// Como mucho 4 ondas a la vez.
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { glowDot } from './sprites.js';
 import { TAU } from './physics.js';
-import { warmFx, waveImg, coreImg, stamp, scaleOf, hasFx } from './art/skinfx.js';
+import { warmFx, waveImg, coreImg, stamp, scaleOf } from './art/skinfx.js';
 
 const LIFE = 0.42; // s
 const MAX = 4;
@@ -65,8 +65,8 @@ export function updatePulseWave(dt) {
   }
 }
 
-// ctx con la transformación de mundo; lw = 1 px de pantalla en unidades de mundo
-export function drawPulseWave(ctx, lw) {
+// ctx con la transformación de mundo
+export function drawPulseWave(ctx) {
   if (!waves.length) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -86,8 +86,7 @@ export function drawPulseWave(ctx, lw) {
       ctx.globalAlpha = f * 0.8;
       ctx.drawImage(glowDot(w.c), w.x - g, w.y - g, g * 2, g * 2);
     }
-    if (hasFx(w.id)) front(ctx, M, w, r, p, A);
-    else (STYLE[w.id] ?? STYLE.aurora)(ctx, w, r, p, A, lw);
+    front(ctx, M, w, r, p, A);
   }
   ctx.restore();
   ctx.globalAlpha = 1;
@@ -104,6 +103,10 @@ const MOVE = {
   volt: { f: 0.86, a: (p) => p * 0.6, b: (p) => -p * 1.8, r: () => 0.8 },
   warden: { f: 0.95, a: (p) => p * 0.45, b: (p) => -p * 1.05, r: (p) => 0.7 + p * 0.45 },
   nova: { f: 0.9, a: (p) => p * 0.8, b: (p) => -p * 1.5, r: () => 0.66 },
+  // la refracción se abre: las tres hojas giran al revés y se ensanchan
+  aurora: { f: 0.875, a: (p) => p * 0.8, b: (p) => -p * 2.6, r: (p) => 0.75 + p * 0.3 },
+  // las alas se abren: la corona interior sube hasta el aro
+  seraph: { f: 0.94, a: (p) => p * 0.35, b: (p) => -p * 0.9, r: (p) => 0.55 + p * 0.4 },
   // el vacío aspira mientras empuja: la materia cae al centro a la vez que el frente sale
   quantum: { f: 0.92, a: (p) => p * 0.6, b: (p) => p * 5, r: (p, e) => Math.max(0.05, 0.9 - p * 1.15) / Math.max(0.08, e) },
 };
@@ -121,74 +124,3 @@ function front(ctx, M, w, r, p, A) {
   ctx.globalAlpha = A * 0.9;
   stamp(ctx, M, coreImg(w.id, FC, px), w.x, w.y, r * k, m.b(p) - rot);
 }
-
-function circle(ctx, x, y, r) {
-  ctx.moveTo(x + r, y);
-  ctx.arc(x, y, r, 0, TAU);
-}
-function stroke(ctx, col, a, width) {
-  ctx.globalAlpha = a;
-  ctx.strokeStyle = col;
-  ctx.lineWidth = width;
-  ctx.stroke();
-}
-const STYLE = {
-  // ── AURORA · refracción (dos hexágonos que giran opuestos) ──
-  aurora(ctx, w, r, p, A, lw) {
-    const { x, y } = w;
-    const poly = (rad, rot) => {
-      for (let i = 0; i <= 6; i++) {
-        const a = rot + (i / 6) * TAU;
-        const px = x + Math.cos(a) * rad;
-        const py = y + Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-    };
-    ctx.beginPath();
-    poly(r, w.rot + p * 0.9);
-    stroke(ctx, w.c, A, lw * 2.4);
-    ctx.beginPath();
-    poly(r * 0.94, w.rot + Math.PI / 6 - p * 0.9);
-    stroke(ctx, w.a, A * 0.75, lw * 1.8);
-    // destellos en los vértices: puntas de cristal
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = w.rot + p * 0.9 + (i / 6) * TAU;
-      const px = x + Math.cos(a) * r;
-      const py = y + Math.sin(a) * r;
-      const s = r * 0.06;
-      ctx.moveTo(px - s, py);
-      ctx.lineTo(px + s, py);
-      ctx.moveTo(px, py - s);
-      ctx.lineTo(px, py + s);
-    }
-    stroke(ctx, '#ffffff', A * 0.7, lw * 1.2);
-  },
-
-  // ── SERAPH · alas de luz ──
-  seraph(ctx, w, r, p, A, lw) {
-    const { x, y } = w;
-    const n = 8;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const a = w.rot + (i / n) * TAU + p * 0.4;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const r0 = r * 0.72;
-      const r1 = r * 1.06;
-      const wd = r * 0.15;
-      // pluma: hoja curva de r0 a r1
-      ctx.moveTo(x + c * r0, y + s * r0);
-      ctx.quadraticCurveTo(x + c * (r0 + r1) / 2 - s * wd, y + s * (r0 + r1) / 2 + c * wd, x + c * r1, y + s * r1);
-      ctx.quadraticCurveTo(x + c * (r0 + r1) / 2 + s * wd * 0.4, y + s * (r0 + r1) / 2 - c * wd * 0.4, x + c * r0, y + s * r0);
-    }
-    ctx.globalAlpha = A * 0.8;
-    ctx.fillStyle = w.c;
-    ctx.fill();
-    stroke(ctx, w.a, A * 0.9, lw * 1.4);
-    ctx.beginPath();
-    circle(ctx, x, y, r * 0.6);
-    stroke(ctx, w.a, A * 0.7, lw * 2);
-  },
-};

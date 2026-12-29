@@ -549,7 +549,7 @@ export default {
   'skin.volt.d': 'Storm interceptor: two free-floating rails hold an electric arc ahead of the nose, and its wings hover split in two. Quick and twitchy in turns.',
   'skin.nova.d': 'A solar collector with no pilot. Its own intelligence, NOVA, flies it under three orders: gather sunlight, melt down scrap and power Threshold Station.',
   'skin.titan.d': "A battleship of 2189: two smooth golden shells over a graphite soul that never cools, four rail turrets and two field emitters. Slow to steer, unstoppable when it pushes.",
-  'skin.aurora.d': 'A crystalline entity that refracts light; three shards orbit it to keep its field stable.',
+  'skin.aurora.d': 'A crystalline entity that refracts light; four shards orbit it to keep its field stable.',
   'skin.warden.d': 'Mother of the swarm: a hive ship with six floating cells, and an interceptor drone asleep in each one.',
   'skin.chrono.d': "A fortress of time: a fixed keel and three rings, each spinning at its own pace around a frozen instant. It controls the flow of local time.",
   'skin.quantum.d': 'A void opened by humanity and sealed inside a containment ring with four anchors. We built the ring. We did not build what looks out from inside.',

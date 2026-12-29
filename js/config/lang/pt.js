@@ -549,7 +549,7 @@ export default {
   'skin.volt.d': 'Interceptador de tempestade: dois trilhos soltos mantêm um arco elétrico à frente do nariz e as asas flutuam partidas em duas. Ágil e nervoso nas curvas.',
   'skin.nova.d': 'Coletor solar sem piloto: quem o conduz é sua própria inteligência, NOVA, com três ordens: recolher a luz do Sol, fundir a sucata e dar energia à Estação Limiar.',
   'skin.titan.d': "Couraçado de 2189: duas couraças de ouro lisas sobre uma alma de grafite que nunca esfria, quatro torretas de trilhos e dois emissores de campo. Lento ao manobrar, imparável ao empurrar.",
-  'skin.aurora.d': 'Entidade cristalina que refrata a luz; três estilhaços a orbitam e mantêm seu campo estável.',
+  'skin.aurora.d': 'Entidade cristalina que refrata a luz; quatro estilhaços a orbitam e mantêm seu campo estável.',
   'skin.warden.d': 'Matriarca do enxame: uma nave colmeia com seis células flutuantes, e em cada uma dorme um drone interceptor.',
   'skin.chrono.d': "Fortaleza do tempo: uma quilha fixa e três anéis que giram cada um no seu ritmo em volta de um instante parado. Controla a passagem do tempo local.",
   'skin.quantum.d': 'Um vazio aberto pela humanidade e fechado em um anel de contenção com quatro âncoras. O anel fomos nós que construímos; o que olha lá de dentro, não.',

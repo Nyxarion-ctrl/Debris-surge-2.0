@@ -11,10 +11,9 @@
 //
 // Cada habilidad: start(W, ab) → estado · update(W, st, ab, dt) → false al terminar
 //                 end?(W, st, ab) · draw(ctx, W, st, ab, rt, lw, c) en coordenadas de mundo
-import { baked } from '../core/baked.js';
 import { glowDot } from './sprites.js';
 import { ring, burst, shard } from './particles.js';
-import { waveImg, coreImg, markImg, fxImg, stamp, scaleOf } from './art/skinfx.js';
+import { waveImg, coreImg, markImg, fxImg, prison, heptagon, sky, STARS, stamp, scaleOf } from './art/skinfx.js';
 import { light, lin, rad, poly } from './art/tech.js';
 import { rgba, mix } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
@@ -60,51 +59,6 @@ function shipPoint(W, model, px, py) {
 }
 
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-// Estrella-ojo de la Constelación (horneada una vez por color): cuatro puntas largas,
-// cuatro cortas, anillo fino y gema rosada con su brillo
-const STAR = baked(new Map());
-function starEye(c) {
-  let cv = STAR.get(c.a + c.b);
-  if (cv) return cv;
-  const N = 96;
-  cv = document.createElement('canvas');
-  cv.width = cv.height = N;
-  const g = cv.getContext('2d');
-  g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
-  const spike = (a, L, w, col) => {
-    g.beginPath();
-    g.moveTo(Math.cos(a) * L, Math.sin(a) * L);
-    g.lineTo(Math.cos(a + Math.PI / 2) * w, Math.sin(a + Math.PI / 2) * w);
-    g.lineTo(Math.cos(a + Math.PI) * L, Math.sin(a + Math.PI) * L);
-    g.lineTo(Math.cos(a - Math.PI / 2) * w, Math.sin(a - Math.PI / 2) * w);
-    g.closePath();
-    g.fillStyle = col;
-    g.fill();
-  };
-  spike(Math.PI / 4, 0.62, 0.07, rgba(c.b, 0.85));
-  spike(-Math.PI / 4, 0.62, 0.07, rgba(c.b, 0.85));
-  spike(0, 1, 0.11, '#fffbeb');
-  spike(Math.PI / 2, 1, 0.11, '#fffbeb');
-  g.beginPath();
-  g.arc(0, 0, 0.42, 0, TAU);
-  g.strokeStyle = rgba(c.a, 0.9);
-  g.lineWidth = 0.05;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(0, -0.24);
-  g.lineTo(0.15, 0);
-  g.lineTo(0, 0.24);
-  g.lineTo(-0.15, 0);
-  g.closePath();
-  g.fillStyle = c.b;
-  g.fill();
-  g.beginPath();
-  g.arc(0, -0.03, 0.06, 0, TAU);
-  g.fillStyle = '#ffffff';
-  g.fill();
-  STAR.set(c.a + c.b, cv);
-  return cv;
-}
 function glow(ctx, color, x, y, r, a = 1) {
   ctx.globalAlpha = a;
   ctx.drawImage(glowDot(color), x - r, y - r, r * 2, r * 2);
@@ -544,7 +498,7 @@ export const ABILITIES = {
     start(W, ab) {
       const a0 = Math.atan2(W.sat.y, W.sat.x);
       const v = [0, 1, 2].map((i) => ({ x: W.sat.x + Math.cos(a0 + (i * TAU) / 3) * ab.radius, y: W.sat.y + Math.sin(a0 + (i * TAU) / 3) * ab.radius }));
-      return { t: 0, v, cx: W.sat.x, cy: W.sat.y, held: new Set() };
+      return { t: 0, v, cx: W.sat.x, cy: W.sat.y, a0, held: new Set() };
     },
     inside(st, d) {
       const [A, B, C] = st.v;
@@ -578,37 +532,22 @@ export const ABILITIES = {
     },
     draw(ctx, W, st, ab, rt, lw, c) {
       const on = Math.min(1, st.t * 5) * Math.min(1, (ab.dur - st.t) * 4 + 0.2);
-      const [A, B, C] = st.v;
-      ctx.globalAlpha = 0.12 * on;
-      ctx.fillStyle = c.a;
-      ctx.beginPath();
-      ctx.moveTo(A.x, A.y);
-      ctx.lineTo(B.x, B.y);
-      ctx.lineTo(C.x, C.y);
-      ctx.closePath();
-      ctx.fill();
+      const M = ctx.getTransform();
+      const x = st.cx;
+      const y = st.cy;
       ctx.globalCompositeOperation = 'lighter';
-      const cols = [c.a, c.b, '#a5b4fc'];
-      for (let i = 0; i < 3; i++) {
-        const p = st.v[i];
-        const q = st.v[(i + 1) % 3];
-        ctx.globalAlpha = (0.6 + 0.3 * Math.sin(rt * 6 + i)) * on;
-        ctx.strokeStyle = cols[i];
-        ctx.lineWidth = lw * 2.2;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(q.x, q.y);
-        ctx.stroke();
-        glow(ctx, cols[i], p.x, p.y, 0.035, on);
-      }
-      ctx.globalAlpha = 0.7 * on;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = lw;
+      // la prisión crece desde la nave; dentro, la luz partida da vueltas
+      const R = ab.radius * Math.min(1, 0.35 + st.t * 5) * (0.99 + 0.01 * Math.sin(rt * 5));
+      ctx.globalAlpha = on;
+      stamp(ctx, M, fxImg('prison', c, scaleOf(M) * R, prison), x, y, R / 0.985, st.a0);
+      layer(ctx, M, 'aurora', c, x, y, R * 0.5, rt * 0.9, 0.4 * on, 1);
+      // cada pieza, dentro de su gema (como mucho 12)
+      let n = 0;
       for (const d of st.held) {
         if (!W.active(d)) continue;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r * 1.8, 0, TAU);
-        ctx.stroke();
+        if (++n > 12) break;
+        ctx.globalAlpha = 0.95 * on;
+        stamp(ctx, M, markImg('aurora', c, scaleOf(M) * d.r * 2), d.x, d.y, d.r * 2, Math.sin(rt * 2 + d.x * 40) * 0.2);
       }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
@@ -977,75 +916,32 @@ export const ABILITIES = {
         }
       }
     },
-    // Constelación de Seraph: siete estrellas-ojo (estrella de cuatro puntas con su gema y
-    // su anillo, horneada) unidas por un hilo de luz de dos capas (halo rosado y hebra
-    // dorada: 2 trazos para todo el anillo, antes un degradado nuevo y un trazo por tramo),
-    // dos destellos que recorren el anillo; al terminar, la Ascensión suelta una lluvia de
-    // plumas (end).
+    // EL CIELO: durante la habilidad, un tramo de Vía Láctea en corona gira alrededor de la órbita
+    // (es luz: no tapa nada) y las siete estrellas-ojo, unidas por el hilo que corta, lo cruzan al
+    // revés. Todo horneado: 2 imágenes, dos destellos que recorren el hilo y el halo de la nave
     draw(ctx, W, st, ab, rt, lw, c) {
       const n = ab.nodes;
       const on = Math.min(1, st.t * 2.5);
       const N = st.nodes;
+      if (!N.length) return;
+      const M = ctx.getTransform();
+      const R = Math.hypot(N[0], N[1]);
+      const arm = st.t < 0.4 ? 0.45 : 1;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      const arm = st.t < 0.4 ? 0.35 : 1;
-      ctx.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const j = i % n;
-        if (i) ctx.lineTo(N[j * 2], N[j * 2 + 1]);
-        else ctx.moveTo(N[0], N[1]);
-      }
-      ctx.globalAlpha = 0.35 * on * arm;
-      ctx.strokeStyle = c.b;
-      ctx.lineWidth = lw * 7;
-      ctx.stroke();
-      ctx.globalAlpha = (0.75 + 0.25 * Math.sin(rt * 9)) * on * arm;
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw * 2;
-      ctx.stroke();
-      // destellos que recorren el anillo
-      for (let q = 0; q < 2; q++) {
-        const u = (rt * 0.9 + q * 0.5) % 1;
-        const f = u * n;
+      const wide = (ab.ring / 0.68) * (0.8 + 0.2 * on);
+      ctx.globalAlpha = 0.95 * on * Math.min(1, (ab.dur - st.t) * 2.5 + 0.1);
+      stamp(ctx, M, fxImg('sky', c, scaleOf(M) * wide, sky), 0, 0, wide, -rt * 0.1);
+      ctx.globalAlpha = on * arm * (0.85 + 0.15 * Math.sin(rt * 9));
+      stamp(ctx, M, fxImg('hepta', c, scaleOf(M) * (ab.ring / STARS), heptagon), 0, 0, R / STARS, Math.atan2(N[1], N[0]));
+      for (let q = 0; q < 2; q++) { // destellos que recorren el hilo
+        const f = ((rt * 0.9 + q * 0.5) % 1) * n;
         const i = Math.floor(f);
         const j = (i + 1) % n;
         const k = f - i;
-        const x = N[i * 2] + (N[j * 2] - N[i * 2]) * k;
-        const y = N[i * 2 + 1] + (N[j * 2 + 1] - N[i * 2 + 1]) * k;
-        glow(ctx, '#ffffff', x, y, 0.03, on * arm);
+        glow(ctx, '#ffffff', N[i * 2] + (N[j * 2] - N[i * 2]) * k, N[i * 2 + 1] + (N[j * 2 + 1] - N[i * 2 + 1]) * k, 0.03, on * arm);
       }
-      // halo de la nave: aureola fina que respira, con cuatro destellos en cruz (un solo trazo)
-      const H = SERAPH_HALO * (0.96 + 0.04 * Math.sin(rt * 6));
-      ctx.globalAlpha = 0.75 * on;
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw * 1.6;
-      ctx.beginPath();
-      for (let i = 0; i < 4; i++) {
-        const a = rt * 0.9 + (i * TAU) / 4;
-        ctx.moveTo(W.sat.x + Math.cos(a) * H, W.sat.y + Math.sin(a) * H);
-        ctx.arc(W.sat.x, W.sat.y, H, a, a + 1.25);
-        ctx.moveTo(W.sat.x + Math.cos(a - 0.16) * H * 0.88, W.sat.y + Math.sin(a - 0.16) * H * 0.88);
-        ctx.lineTo(W.sat.x + Math.cos(a - 0.16) * H * 1.14, W.sat.y + Math.sin(a - 0.16) * H * 1.14);
-      }
-      ctx.stroke();
-      const star = starEye(c);
-      const M = ctx.getTransform();
-      for (let i = 0; i < n; i++) {
-        const x = N[i * 2];
-        const y = N[i * 2 + 1];
-        const tw = 0.8 + 0.2 * Math.sin(rt * 5 + i * 1.7);
-        glow(ctx, c.a, x, y, 0.045, on * tw);
-        ctx.globalAlpha = on;
-        // estrella girando: una sola matriz (sin guardar/restaurar el contexto)
-        const r = 0.032 * (0.9 + 0.15 * tw);
-        const ang = rt * 0.8 + i;
-        const cs = Math.cos(ang) * r;
-        const sn = Math.sin(ang) * r;
-        ctx.setTransform(M.a * cs + M.c * sn, M.b * cs + M.d * sn, -M.a * sn + M.c * cs, -M.b * sn + M.d * cs, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
-        ctx.drawImage(star, -1, -1, 2, 2);
-        ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
-      }
+      // halo que quema lo que se acerca a la nave
+      layer(ctx, M, 'seraph', c, W.sat.x, W.sat.y, SERAPH_HALO * (1.02 + 0.04 * Math.sin(rt * 6)), rt * 0.9, 0.85 * on, 1);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     },

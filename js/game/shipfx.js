@@ -7,12 +7,12 @@
 // (alpha/escala/temblor) hasta que desaparece en `gone`. El sonido usa los mismos tiempos.
 import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
-import { burst, ring, shard, cloud } from './particles.js';
+import { burst, shard, cloud } from './particles.js';
 import { glowDot } from './sprites.js';
 import { rand, TAU } from './physics.js';
 import { modelOf, zigzag, hiveDrone } from './ship.js';
 import { bigWave } from './pulsewave.js';
-import { stamp, scaleOf, coreImg, waveImg } from './art/skinfx.js';
+import { fxImg, sky, pillar, stamp, scaleOf, coreImg, waveImg } from './art/skinfx.js';
 import { spawnWreck, updateWreck, clearWreck } from './wreck.js';
 
 const U = B.sat.r * 0.9; // radio del modelo en unidades de mundo
@@ -141,15 +141,14 @@ export const DEATHS = {
   // Aurora Prism: el cristal se agrieta y estalla en esquirlas prismáticas
   shatter: {
     gone: 0.9,
-    look: (k) => ({ a: 1, s: 1 - k * 0.05, j: k * 0.004 }),
+    look: (k) => ({ a: 1, s: 1 + k * 0.04, j: k * k * 0.008, dmg: k > 0.6 ? 3 : 2, fx: refract }),
     at: [
-      [0.9, (x, y, c) => {
-        spray(x, y, 6, 0.32, 0.0092, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 1.2, true);
-        // trozos de la cuna y los largueros de platino
-        spray(x, y, 4, 0.22, 0.0092, ['#f8fafc', '#cbd5e1', '#94a3b8'], 'quad', 1.3);
-        ring(x, y, c.a, 0.01, 0.4, 0.5, 0.006);
-        ring(x, y, c.b, 0.01, 0.28, 0.6, 0.004);
-        burst(x, y, '#ffffff', 5, 0.3, 0.0096, 0.4);
+      [0.28, (x, y, c, G) => shed(G, -1.1, 0.1, 3, 0.2, 0.0095, [c.a, '#ecfdf5', '#8b7cf6'], 'sliver', 1.1, true)],
+      [0.58, (x, y, c, G) => shed(G, 1.1, 0.1, 3, 0.2, 0.0095, [c.b, '#ecfdf5', '#38bdf8'], 'sliver', 1.1, true)],
+      [0.9, (x, y, c, G) => {
+        flashAt(x, y, 0.13);
+        bigWave(G.skin, x, y, 0.38, 0.85);
+        spray(x, y, 11, 0.36, 0.0125, [c.a, c.b, '#a5b4fc', '#ffffff', '#fbbf24', '#38bdf8'], 'sliver', 1.4, true);
       }],
     ],
   },
@@ -201,27 +200,17 @@ export const DEATHS = {
   // abren en un destello y se disuelve en una lluvia de plumas doradas que sube
   ascend: {
     gone: 1.3,
-    look: (k) => ({ a: 1 - k * 0.3, s: 1 + k * 0.25, j: 0, rise: k * 0.05, pillar: k }),
+    look: (k) => ({ a: 1 - k * 0.2, s: 1 + k * 0.22, j: 0, rise: k * 0.05, fx: heaven }),
     at: [
       [0.15, (x, y, c) => spray(x, y - 0.01, 4, 0.05, 0.008, ['#fffbeb', c.a], 'feather', 1.6, false)],
       [0.55, (x, y, c) => {
         spray(x, y - 0.02, 5, 0.06, 0.009, ['#fde68a', c.b, '#fffbeb'], 'feather', 1.6, false);
-        ring(x, y, c.b, 0.01, 0.22, 0.5, 0.004);
       }],
       [0.95, (x, y, c) => spray(x, y - 0.03, 5, 0.07, 0.009, ['#fffbeb', c.a], 'feather', 1.6, true)],
-      [1.3, (x, y, c) => {
-        burst(x, y, '#ffffff', 1, 0.001, 0.16, 0.3);
-        // seis haces de luz donde estaban las alas
-        for (const a of [-2.4, -1.85, -1.3, -0.74, -0.18, 0.37]) {
-          const aa = a - 0.6;
-          shard(x, y, Math.cos(aa) * 0.04, Math.sin(aa) * 0.04, 0.03, '#fffbeb', 'ray', 0.6, true);
-          shard(x, y, Math.cos(Math.PI - aa) * 0.04, Math.sin(Math.PI - aa) * 0.04, 0.03, '#fffbeb', 'ray', 0.6, true);
-        }
-        spray(x, y, 14, 0.14, 0.012, [c.a, '#fffbeb', c.b, '#fde68a'], 'feather', 2.6, true);
-        spray(x, y, 8, 0.12, 0.008, [c.a, '#fffbeb', c.b], 'sliver', 2.0, true);
-        ring(x, y, c.a, 0.01, 0.7, 0.8, 0.01);
-        ring(x, y, c.b, 0.01, 0.5, 0.65, 0.006);
-        ring(x, y, '#ffffff', 0.01, 0.35, 0.5, 0.005);
+      [1.3, (x, y, c, G) => {
+        flashAt(x, y, 0.17);
+        bigWave(G.skin, x, y, 0.46, 1.15); // las alas se abren por última vez, sobre todo el cielo
+        spray(x, y, 14, 0.15, 0.0135, [c.a, '#fffbeb', c.b, '#fde68a'], 'feather', 2.6, true);
       }],
     ],
   },
@@ -446,7 +435,31 @@ function swallow(ctx, M, G, k, t) {
   if (k > 0.55) lay(ctx, M, G, w, u * 5 * Math.max(0.02, 1 - (k - 0.55) / 0.45), -t * 3, 0.9);
 }
 
-// Capas extra de la secuencia (arcos, calor, pilar de luz) en coordenadas de mundo
+// Aurora: la luz ya no cabe en el cristal: las hojas de color se afilan y giran cada vez más
+function refract(ctx, M, G, k, t) {
+  const [w, c] = imgs(G, M, 0.12);
+  const u = unitOf(G);
+  lay(ctx, M, G, c, u * (1.6 + k * 3.4), t * (1 + k * 5), 0.25 + k * 0.75);
+  lay(ctx, M, G, c, u * (1.2 + k * 2.6), 1 - t * (1.4 + k * 6), k);
+  if (k > 0.6) lay(ctx, M, G, w, u * (4.2 - ((k - 0.6) / 0.4) * 2.6), -t * 4, (k - 0.6) * 2.2);
+}
+// Seraph: el cielo se abre detrás y un pilar de luz baja a buscarla
+function heaven(ctx, M, G, k, t) {
+  const c = G.skin.colors;
+  const { x, y } = G.sat;
+  const R = 0.12 + 0.22 * Math.min(1, k * 1.6);
+  ctx.globalAlpha = Math.min(1, k * 2.2);
+  stamp(ctx, M, fxImg('sky', c, scaleOf(M) * 0.34, sky), x, y, R, t * 0.25);
+  // el pilar cae desde fuera de la pantalla y se ensancha
+  const q = Math.min(1, k * 1.8);
+  const h = 0.62;
+  const w = 0.05 + k * 0.11;
+  ctx.globalAlpha = (0.35 + k * 0.65) * (0.92 + 0.08 * Math.sin(t * 21));
+  ctx.drawImage(fxImg('pillar', c, scaleOf(M) * 0.3, pillar), x - w, y - h * 2 * q + 0.055, w * 2, h * 2 * q);
+  lay(ctx, M, G, imgs(G, M, 0.1)[1], unitOf(G) * (5.2 - k * 1.4), -t * 0.7, k * 0.8);
+}
+
+// Capas extra de la secuencia (arcos, calor) en coordenadas de mundo
 export function drawDeathOverlay(ctx, G, look, rt, lw) {
   const { x, y } = G.sat;
   const c = G.skin.colors;
@@ -462,15 +475,6 @@ export function drawDeathOverlay(ctx, G, look, rt, lw) {
   if (look.heat) {
     ctx.globalAlpha = look.heat;
     ctx.drawImage(glowDot('#ffffff'), x - 0.06 * look.heat, y - 0.06 * look.heat, 0.12 * look.heat, 0.12 * look.heat);
-  }
-  if (look.pillar) {
-    const w = 0.03 * look.pillar;
-    const gr = ctx.createLinearGradient(x, y - 1, x, y);
-    gr.addColorStop(0, 'rgba(254,243,199,0)');
-    gr.addColorStop(1, `rgba(254,243,199,${0.6 * look.pillar})`);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = gr;
-    ctx.fillRect(x - w, y - 1, w * 2, 1);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';

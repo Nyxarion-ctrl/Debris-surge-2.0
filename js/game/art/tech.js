@@ -310,6 +310,8 @@ export function drive(g, engines, col, t, thrust, sputter) {
 //   pixel  camuflaje óptico · los cuadros vuelven a su sitio
 //   arc    conductores · galones de carga que se apilan
 //   shard  cristal de tiempo · las esquirlas rebobinan: vuelven volando a su sitio
+//   gem    cristal vivo (Aurora) · las facetas brotan otra vez y sellan el arcoíris de dentro
+//   plume  luz astral (Seraph) · plumas que bajan girando y cierran la herida
 const HEXC = [[0, 0], [1, 0], [-1, 0], [0.5, 0.87], [-0.5, 0.87], [0.5, -0.87], [-0.5, -0.87]];
 const hexPts = (x, y, r) => Array.from({ length: 12 }, (_, i) => (i % 2 ? y + Math.sin(((i >> 1) / 6) * TAU + Math.PI / 6) * r : x + Math.cos(((i >> 1) / 6) * TAU + Math.PI / 6) * r));
 const SHARD_R = [0.3, 0.25, 0.32, 0.26, 0.3, 0.24];
@@ -326,6 +328,21 @@ const MESH = {
     return [0, 0, Math.cos(a) * r, Math.sin(a) * r, Math.cos(b) * q, Math.sin(b) * q];
   }),
 };
+// facetas: dos por lado, como la talla del prisma
+MESH.gem = Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * TAU + 0.2;
+  const b = a + TAU / 8;
+  const p = i % 2 ? 0.3 : 0.27;
+  const q = i % 2 ? 0.27 : 0.3;
+  return [Math.cos(a + 0.4) * 0.05, Math.sin(a + 0.4) * 0.05, Math.cos(a) * p, Math.sin(a) * p, Math.cos(b) * q, Math.sin(b) * q];
+});
+// siete plumas en abanico, montadas unas sobre otras
+MESH.plume = Array.from({ length: 7 }, (_, i) => {
+  const a = Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.42;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [[0.02, 0], [0.12, 0.05], [0.24, 0.042], [0.34, 0], [0.24, -0.042], [0.12, -0.05]].flatMap(([u, v]) => [c * (u - 0.1) - s * v, s * (u - 0.1) + c * v - 0.06]);
+});
 const trace = (g, P, x, y) => {
   for (let i = 0; i < P.length; i += 2) {
     if (i) g.lineTo(x + P[i], y + P[i + 1]);
@@ -350,11 +367,11 @@ export function breachArt(g, c, jag, rot, mesh) {
   g.stroke();
   g.restore();
   jag(g, 0.17);
-  g.fillStyle = mesh === 'slab' ? rad(g, 0, 0, 0.18, [[0, '#fff7ed'], [0.25, c.flame], [0.7, '#5b1f07'], [1, '#0c0605']]) : '#03060f';
+  g.fillStyle = mesh === 'slab' ? rad(g, 0, 0, 0.18, [[0, '#fff7ed'], [0.25, c.flame], [0.7, '#5b1f07'], [1, '#0c0605']]) : mesh === 'gem' ? rad(g, 0, 0, 0.19, [[0, '#050818'], [0.42, '#120f3a'], [0.58, '#3b2a8c'], [0.7, '#1d7fa6'], [0.8, '#2fbf8f'], [0.9, '#c9a227'], [1, '#c2417a']]) : mesh === 'plume' ? rad(g, 0, 0, 0.18, [[0, '#ffffff'], [0.35, '#fff3c4'], [0.75, c.b], [1, '#3b0764']]) : '#03060f';
   g.fill();
   g.save();
   g.clip();
-  g.strokeStyle = mesh === 'slab' ? 'rgba(12,6,5,.85)' : rgba(c.a, 0.6);
+  g.strokeStyle = mesh === 'slab' || mesh === 'gem' || mesh === 'plume' ? 'rgba(12,6,20,.85)' : rgba(c.a, 0.6);
   g.lineWidth = mesh === 'slab' ? 0.03 : 0.018;
   g.scale(0.56, 0.56);
   g.beginPath();
@@ -413,7 +430,7 @@ export function mend(g, c, t, k, wx, wy, mesh, tone, x0 = 0, y0 = 0) {
     const P = M[n];
     const d = Math.hypot(P[2], P[3]) || 1;
     // hex baja recta hacia su hueco · slab entra de lado · shard vuelve en espiral
-    const a = mesh === 'shard' ? far * 2.6 : 0;
+    const a = mesh === 'shard' || mesh === 'plume' ? far * 2.6 : 0;
     const ux = mesh === 'slab' ? (wx < 0 ? -1 : 1) : (P[2] * Math.cos(a) - P[3] * Math.sin(a)) / d;
     const uy = mesh === 'slab' ? 0 : (P[2] * Math.sin(a) + P[3] * Math.cos(a)) / d;
     g.globalAlpha = on * Math.min(1, p * 2);

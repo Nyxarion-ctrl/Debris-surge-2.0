@@ -21,7 +21,7 @@ import { rgba } from './color.js';
 import { glowDot } from './sprites.js';
 import { baked } from '../core/baked.js';
 import { hexes, light, wire } from './art/tech.js';
-import { hasFx, stamp, scaleOf, coreImg, markImg, drawBeam, fxImg } from './art/skinfx.js';
+import { stamp, scaleOf, coreImg, markImg, drawBeam, fxImg } from './art/skinfx.js';
 
 // lobes: [ángulo° desde la proa, alcance, cierre] — cuanto mayor el cierre, más estrecho
 // base: alcance mínimo en cualquier dirección (nunca hay un punto ciego total)
@@ -141,15 +141,11 @@ export const noseOf = (s) => s.rot - Math.PI / 2;
 // ─── DIBUJO ───────────────────────────────────────────────────────────────────
 // Las naves de 2189 llevan el campo HORNEADO: su forma exacta con el relleno, el filo y la trama
 // propia es UNA imagen que gira con la proa, y encima va una sola pieza viva (2 o 3 órdenes en
-// total, antes 4 y un trazado de 48 puntos por fotograma). Aurora y Seraph siguen con sus trazos.
+// total, antes 4 y un trazado de 48 puntos por fotograma).
 const STEPS = 48;
 // Celular: el Campo amplio lleva el MISMO dibujo con menos órdenes (el borde de energía
 // reutiliza el trazado del campo, menos motas y contornos secundarios con menos puntos)
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const DASH = [0.01, 0.014];
-const EMPTY = [];
-let grad = null;
-let gradKey = '';
 
 function shapePath(ctx, id, nose, r, t, k = 1, w = 0, steps = STEPS) {
   ctx.beginPath();
@@ -223,13 +219,43 @@ const WEAVE = {
     g.lineWidth = e * 1.3;
     g.stroke();
   },
+  // cáusticas: la luz que rebota entre las seis caras del cristal
+  aurora(g, col, mx, e) {
+    const n = 12; // doce caras: cada una, un trapecio con su tono
+    const P = Array.from({ length: n }, (_, i) => at(1.12, (i / n) * TAU));
+    const Q = Array.from({ length: n }, (_, i) => at(0.7, ((i + 0.5) / n) * TAU));
+    for (let i = 0; i < n; i++) {
+      const p = P[i];
+      const m = P[(i + 1) % n];
+      const q = Q[i];
+      const o = Q[(i + n - 1) % n];
+      for (const [A, a] of [[[p, m, q], [0.16, 0.07, 0.11][i % 3]], [[p, q, o], [0.03, 0.1, 0.05][i % 3]]]) {
+        g.beginPath();
+        for (const v of A) g.lineTo(...v);
+        g.closePath();
+        g.fillStyle = rgba(col, a);
+        g.fill();
+      }
+    }
+    wire(g, P.map((p, i) => [...Q[(i + n - 1) % n], ...p, ...Q[i], ...Q[(i + n - 1) % n]]), col, e, 0.3);
+  },
+  // plumas grabadas: veintiocho, hacia dentro, en dos filas
+  seraph(g, col, mx, e) {
+    g.beginPath();
+    for (let i = 0; i < 28; i++) featherPath(g, (i / 28) * TAU, 0.985, i % 2 ? 0.7 : 0.6, 0.05);
+    g.fillStyle = rgba(col, 0.1);
+    g.fill();
+    g.strokeStyle = rgba(col, 0.34);
+    g.lineWidth = e;
+    g.stroke();
+  },
   // escala del medidor
   quantum(g, col, mx, e) {
     wire(g, Array.from({ length: 72 }, (_, i) => [...at(i % 6 ? 0.93 : 0.88, (i / 72) * TAU), ...at(0.97, (i / 72) * TAU)]), col, e, 0.5);
   },
 };
 // tramos encendidos del filo: [largo, hueco] en radios del campo
-const RIM = { recon: [0.34, 0.12], chrono: [0.95, 0.31], titan: [0.2, 0.05], phantom: [0.1, 0.1], volt: [0.42, 0.2], warden: [0.17, 0.09], nova: [0.12, 0.27], quantum: [0.3, 0.09] };
+const RIM = { recon: [0.34, 0.12], chrono: [0.95, 0.31], titan: [0.2, 0.05], phantom: [0.1, 0.1], volt: [0.42, 0.2], warden: [0.17, 0.09], nova: [0.12, 0.27], aurora: [0.42, 0.1], seraph: [0.16, 0.0644], quantum: [0.3, 0.09] };
 const FIELDS = baked(new Map());
 function fieldImg(id, col, danger, wide, px) {
   const P = Math.ceil(24 * 1.2 ** Math.ceil(Math.log(Math.max(24, px) / 24) / Math.log(1.2) - 1e-6));
@@ -304,6 +330,8 @@ function alive(ctx, M, G, rt, col, lw, r, id, nose, w) {
     ctx.globalAlpha = 0.42;
     drawBeam(ctx, M, id, c, Math.cos(nose) * o, Math.sin(nose) * o, Math.cos(nose) * f, Math.sin(nose) * f, r * 0.6, (rt * 9) | 0);
   } else if (id === 'phantom') core(r * 0.86, rt * 0.55, 0.5);
+  else if (id === 'aurora') core(r * 0.92, rt * 0.4, 0.3); // las tres hojas de color barren el campo
+  else if (id === 'seraph') core(r * 0.72, -rt * 0.2, 0.55); // su constelación
   else if (id === 'chrono') { // avanza a saltos, como el bastión
     const s = rt / 1.5;
     const q = Math.min(1, (s % 1) / 0.3);
@@ -366,42 +394,7 @@ export function drawField(ctx, G, rt, col, lw) {
   const id = G.skin.id;
   const r = G.fieldR;
   const w = G.fieldWide ?? 0;
-  if (hasFx(id)) {
-    bakedField(ctx, G, rt, col, lw, id, r, w);
-    if (w > 0.01) boost(ctx, G, rt, col, lw, r, id, Math.min(1, w / 0.5));
-    return;
-  }
-  const mx = fieldMaxK(id, w) * r;
-  const key = `${col}:${G.danger}:${mx.toFixed(4)}`;
-  if (key !== gradKey) {
-    gradKey = key;
-    grad = ctx.createRadialGradient(0, 0, mx * 0.18, 0, 0, mx);
-    grad.addColorStop(0, rgba(col, 0));
-    grad.addColorStop(0.55, rgba(col, (G.danger ? 0.2 : 0.13) * 0.42));
-    grad.addColorStop(0.86, rgba(col, (G.danger ? 0.22 : 0.15) * 0.8));
-    grad.addColorStop(1, rgba(col, G.danger ? 0.26 : 0.175));
-  }
-  shapePath(ctx, id, noseOf(G.sat), r, rt, 1, w);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  // Borde a trazos como el de siempre: es lo que lee como "campo activo" y no como
-  // una forma dibujada encima. Mismo gasto de dibujo que una línea continua.
-  ctx.setLineDash(DASH);
-  ctx.lineDashOffset = -rt * 0.012;
-  ctx.strokeStyle = rgba(col, G.danger ? 0.72 : 0.56);
-  ctx.lineWidth = lw * 1.15;
-  ctx.stroke();
-  ctx.setLineDash(EMPTY);
-  if (TOUCH && w > 0.01) {
-    // celular: el borde de energía del Campo amplio usa este mismo trazado (0 puntos extra)
-    const prev = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = rgba(col, (0.3 + 0.12 * Math.sin(rt * 4)) * Math.min(1, w / 0.5));
-    ctx.lineWidth = lw * 2.2;
-    ctx.stroke();
-    ctx.globalCompositeOperation = prev;
-  }
-  motif(ctx, G, rt, col, lw, r, id);
+  bakedField(ctx, G, rt, col, lw, id, r, w);
   if (w > 0.01) boost(ctx, G, rt, col, lw, r, id, Math.min(1, w / 0.5));
 }
 
@@ -423,21 +416,10 @@ function boost(ctx, G, rt, col, lw, r, id, d) {
   };
   const prevOp = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
-  // borde de energía pegado al contorno (late suave; en celular ya se trazó sobre el campo)
-  if (!TOUCH && !hasFx(id)) {
-    ctx.strokeStyle = rgba(col, (0.3 + 0.12 * Math.sin(rt * 4)) * d);
-    ctx.lineWidth = lw * 1.6;
-    shapePath(ctx, id, nose, r, rt, 1.035, w);
-    ctx.stroke();
-  }
-  // su animación propia, reforzada
-  ctx.strokeStyle = rgba(col, 0.42 * d);
-  ctx.lineWidth = lw;
-  if (hasFx(id)) { // su marco, abierto del todo y girando
-    const M = ctx.getTransform();
-    ctx.globalAlpha = (0.4 + 0.12 * Math.sin(rt * 4)) * d;
-    stamp(ctx, M, fxImg('fieldwide', { a: col, b: col }, scaleOf(M) * r, wideRim), 0, 0, r * 1.05, rt * 0.3);
-  } else motifBoost(ctx, rt, r, id, nose, w);
+  // su marco, abierto del todo y girando
+  const M = ctx.getTransform();
+  ctx.globalAlpha = (0.4 + 0.12 * Math.sin(rt * 4)) * d;
+  stamp(ctx, M, fxImg('fieldwide', { a: col, b: col }, scaleOf(M) * r, wideRim), 0, 0, r * 1.05, rt * 0.3);
   // tres nodos que recorren el contorno
   const dot = glowDot(col);
   for (let i = 0; i < 3; i++) {
@@ -471,24 +453,6 @@ function wideRim(g, c) {
   });
 }
 
-// La animación de Aurora y Seraph, ampliada (un solo trazo)
-function motifBoost(ctx, rt, r, id, nose, w) {
-  const m = fieldMotif(id);
-  ctx.beginPath();
-  if (m === 'prism') {
-    // Aurora: un segundo prisma que gira al revés
-    ctx.stroke();
-    shapePath(ctx, id, nose - rt * 0.24, r, rt, 0.9, w, TOUCH ? 32 : STEPS);
-  } else {
-    // Seraph: otras seis plumas, intercaladas
-    for (let i = 0; i < 6; i++) {
-      const a = ((i + 0.5) / 6) * TAU + rt * 0.12 + Math.sin(rt * 1.6 + i + 2) * 0.08;
-      featherPath(ctx, a, r * 0.9, r * 0.5, r * 0.075);
-    }
-  }
-  ctx.stroke();
-}
-
 // Contorno de una pluma (para el campo de Seraph): de la punta (radio r0) al cañón
 // (radio r1) en el ángulo a, con su raquis. Solo añade trazados al camino actual.
 function featherPath(ctx, a, r0, r1, w) {
@@ -507,28 +471,4 @@ function featherPath(ctx, a, r0, r1, w) {
   ctx.quadraticCurveTo(mx - px * 1.6, my - py * 1.6, bx, by);
   ctx.moveTo(bx - ca * w * 0.6, by - sa * w * 0.6);
   ctx.lineTo(tx - ca * w * 0.4, ty - sa * w * 0.4);
-}
-
-// Una animación propia por unidad, siempre en una sola orden de dibujo.
-function motif(ctx, G, rt, col, lw, r, id) {
-  const nose = noseOf(G.sat);
-  const w = G.fieldWide ?? 0; // las animaciones siguen la forma abierta por el Campo amplio
-  const m = fieldMotif(id);
-  ctx.strokeStyle = rgba(col, 0.52);
-  ctx.lineWidth = lw;
-
-  if (m === 'prism') {
-    // Aurora: el prisma gira muy despacio y marca sus seis caras
-    shapePath(ctx, id, nose + rt * 0.18, r, rt, 0.8, w);
-    ctx.stroke();
-    return;
-  }
-  // Seraph: seis plumas (contorno con su cañón, como las de sus alas) que apuntan al
-  // corazón y se mecen; todas en un solo trazo
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU + rt * 0.12 + Math.sin(rt * 1.6 + i) * 0.08;
-    featherPath(ctx, a, r * 0.95, r * 0.45, r * 0.09);
-  }
-  ctx.stroke();
 }

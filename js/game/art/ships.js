@@ -10,6 +10,8 @@ import { voltDraw } from './volt.js';
 import { wardenDraw, WARDEN_PX } from './warden.js';
 import { novaDraw } from './nova.js';
 import { quantumDraw } from './quantum.js';
+import { auroraDraw } from './aurora.js';
+import { seraphDraw } from './seraph.js';
 import { baked } from '../../core/baked.js';
 import { rgba, tintCanvas } from '../color.js';
 import { TAU } from '../physics.js';
@@ -18,29 +20,10 @@ import { glowDot } from '../sprites.js';
 // =====================================================================================
 //  Utilidades compartidas por los modelos nuevos
 // =====================================================================================
-function path(g, pts) {
-  g.beginPath();
-  g.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-  g.closePath();
-}
 function lin(g, x0, y0, x1, y1, stops) {
   const gr = g.createLinearGradient(x0, y0, x1, y1);
   stops.forEach(([o, c]) => gr.addColorStop(o, c));
   return gr;
-}
-function rad(g, x, y, r, stops) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  stops.forEach(([o, c]) => gr.addColorStop(o, c));
-  return gr;
-}
-function seam(g, pts, color, w) {
-  g.beginPath();
-  g.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-  g.strokeStyle = color;
-  g.lineWidth = w;
-  g.stroke();
 }
 function disc(g, x, y, r, fill) {
   g.beginPath();
@@ -58,148 +41,6 @@ export const TITAN_GUNS = [
   [-1.34, -0.66, 0.82, -1.95, 0.6], // espolón izquierdo
   [1.34, -0.66, 0.82, -0.6, 1.95], // espolón derecho
 ];
-
-// =====================================================================================
-//  AURORA PRISM · entidad de cristal vivo: prisma central facetado y dos esquirlas gemelas
-// =====================================================================================
-function auroraShard(g, c, x, y, w, h, t) {
-  const pts = [x, y - h, x + w, y - h * 0.15, x + w * 0.6, y + h * 0.75, x, y + h, x - w * 0.6, y + h * 0.75, x - w, y - h * 0.15];
-  path(g, pts);
-  g.fillStyle = lin(g, x - w, y - h, x + w, y + h, [[0, '#f0fdfa'], [0.3, rgba(c.a, 0.9)], [0.65, rgba(c.b, 0.85)], [1, '#1e1b4b']]);
-  g.fill();
-  // Refracción interna: líneas de luz que cruzan el cristal
-  g.save();
-  path(g, pts);
-  g.clip();
-  g.strokeStyle = 'rgba(255,255,255,.35)';
-  g.lineWidth = 0.02;
-  g.beginPath();
-  for (let k = 0; k < 5; k++) {
-    g.moveTo(x - w, y - h * 0.6 + k * h * 0.35);
-    g.lineTo(x + w, y - h * 0.9 + k * h * 0.4);
-  }
-  g.stroke();
-  const cols = ['#fde68a', '#a5b4fc', '#f9a8d4'];
-  cols.forEach((col, k) => {
-    g.strokeStyle = rgba(col, 0.45);
-    g.lineWidth = 0.04;
-    g.beginPath();
-    g.moveTo(x - w * 0.2 + k * 0.08, y - h);
-    g.lineTo(x + w * 0.5 - k * 0.1, y + h);
-    g.stroke();
-  });
-  g.restore();
-  g.fillStyle = `rgba(255,255,255,${0.2 * t})`;
-  path(g, [x, y - h, x + w, y - h * 0.15, x, y + h * 0.1]);
-  g.fill();
-  g.fillStyle = 'rgba(0,0,0,.25)';
-  path(g, [x, y + h * 0.1, x + w * 0.6, y + h * 0.75, x, y + h]);
-  g.fill();
-  // Tallado: aristas de las facetas desde la punta y la base (como una gema real)
-  g.strokeStyle = 'rgba(255,255,255,.4)';
-  g.lineWidth = 0.014;
-  g.beginPath();
-  for (const [px, py] of [[x + w, y - h * 0.15], [x - w, y - h * 0.15], [x + w * 0.6, y + h * 0.75], [x - w * 0.6, y + h * 0.75]]) {
-    g.moveTo(x, y - h * 0.35);
-    g.lineTo(px, py);
-  }
-  g.moveTo(x - w * 0.45, y - h * 0.62);
-  g.lineTo(x, y - h * 0.35);
-  g.lineTo(x + w * 0.45, y - h * 0.62);
-  g.stroke();
-  path(g, pts);
-  g.strokeStyle = 'rgba(240,253,250,.9)';
-  g.lineWidth = 0.04;
-  g.stroke();
-  seam(g, [x, y - h, x, y + h], 'rgba(255,255,255,.35)', 0.02);
-  // Cintura de luz (no hay metal: es una entidad): una arista brillante que ciñe el cristal
-  // y tres focos de luz donde se concentra su energía
-  const bw = w * 0.96;
-  const by = y - h * 0.15;
-  g.lineCap = 'round';
-  g.strokeStyle = rgba(c.a, 0.35);
-  g.lineWidth = 0.06;
-  g.beginPath();
-  g.moveTo(x - bw, by);
-  g.lineTo(x + bw, by);
-  g.stroke();
-  g.strokeStyle = 'rgba(240,253,250,.9)';
-  g.lineWidth = 0.016;
-  g.stroke();
-  g.lineCap = 'butt';
-  for (let k = -1; k <= 1; k++) {
-    disc(g, x + k * bw * 0.55, by, 0.034, rgba(k ? c.b : c.a, 0.55));
-    disc(g, x + k * bw * 0.55, by, 0.014, '#ffffff');
-  }
-}
-// AURORA PRISM: una ENTIDAD de cristal vivo, sin nada fabricado. El prisma central crece de
-// un racimo de cristales (su raíz, que acaba en una espina hacia abajo); las dos esquirlas
-// laterales flotan sueltas, unidas al prisma solo por hilos de luz. Lo vivo (la luz que
-// corre por los hilos y sube por el prisma, el latido del corazón y la respiración de las
-// esquirlas) va en ship.js · LIVE.aurora; aquí todo es estático y se hornea una vez.
-export const AURORA_LINK = [
-  [0.4, -0.24, 0.66, -0.5, 0.98, -0.22], // hilo superior: cintura del prisma → esquirla (×s en x)
-  [0.36, 0.5, 0.66, 0.66, 0.96, 0.5], // hilo inferior: base del prisma → pie de la esquirla
-];
-// Cristal pequeño del racimo (hexagonal alargado, con su faceta de luz y arista blanca)
-function auroraGem(g, c, x, y, w, h, rot, col) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(rot);
-  const pts = [0, -h, w, -h * 0.35, w * 0.7, h * 0.6, 0, h, -w * 0.7, h * 0.6, -w, -h * 0.35];
-  path(g, pts);
-  g.fillStyle = lin(g, -w, -h, w, h, [[0, '#f0fdfa'], [0.35, rgba(col, 0.9)], [1, '#1e1b4b']]);
-  g.fill();
-  g.fillStyle = 'rgba(255,255,255,.22)';
-  path(g, [0, -h, w, -h * 0.35, 0, h * 0.05]);
-  g.fill();
-  path(g, pts);
-  g.strokeStyle = 'rgba(240,253,250,.85)';
-  g.lineWidth = 0.02;
-  g.stroke();
-  seam(g, [0, -h, 0, h], 'rgba(255,255,255,.3)', 0.012);
-  g.restore();
-}
-function auroraLink(g, col, l, sx) {
-  const [x0, y0, cx, cy, x1, y1] = l;
-  g.beginPath();
-  g.moveTo(sx * x0, y0);
-  g.quadraticCurveTo(sx * cx, cy, sx * x1, y1);
-  g.strokeStyle = rgba(col, 0.22);
-  g.lineWidth = 0.1;
-  g.stroke();
-  g.strokeStyle = rgba(col, 0.6);
-  g.lineWidth = 0.034;
-  g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,.85)';
-  g.lineWidth = 0.011;
-  g.stroke();
-  // motas de luz quietas a lo largo del hilo
-  for (const k of [0.3, 0.62]) {
-    const q = 1 - k;
-    disc(g, sx * (q * q * x0 + 2 * q * k * cx + k * k * x1), q * q * y0 + 2 * q * k * cy + k * k * y1, 0.026, '#ffffff');
-  }
-}
-function aurora(g, c) {
-  g.lineCap = 'round';
-  // hilos de luz (detrás de todo): el prisma sostiene a sus esquirlas sin tocarlas
-  for (const sx of [-1, 1]) for (const l of AURORA_LINK) auroraLink(g, sx > 0 ? c.b : c.a, l, sx);
-  g.lineCap = 'butt';
-  auroraShard(g, c, -1.05, 0.15, 0.32, 0.75, 0.7);
-  auroraShard(g, c, 1.05, 0.15, 0.32, 0.75, 0.7);
-  // raíz: espina de cristal hacia abajo (donde antes iba la quilla) y el racimo del que
-  // nace el prisma, con cristales que brotan hacia fuera
-  auroraGem(g, c, 0, 1.42, 0.09, 0.25, 0, '#f9a8d4');
-  for (const [x, y, w, h, r, k] of [[-0.46, 1.1, 0.1, 0.24, -0.8, 0], [0.46, 1.1, 0.1, 0.24, 0.8, 1], [-0.25, 1.3, 0.085, 0.22, -0.4, 1], [0.25, 1.3, 0.085, 0.22, 0.4, 0]]) {
-    auroraGem(g, c, x, y, w, h, r, k ? c.b : c.a);
-  }
-  auroraShard(g, c, 0, -0.05, 0.62, 1.45, 1);
-  // foco de luz donde el prisma nace del racimo
-  disc(g, 0, 1.2, 0.05, rgba('#f9a8d4', 0.6));
-  disc(g, 0, 1.2, 0.022, '#ffffff');
-  // Núcleo de luz dentro del prisma (contenido: deja ver las facetas)
-  disc(g, 0, 0, 0.24, rad(g, 0, 0, 0.26, [[0, '#ffffff'], [0.45, rgba(c.a, 0.6)], [1, 'rgba(52,211,153,0)']]));
-}
 
 // =====================================================================================
 //  SERAPH ASCENDANT · entidad astral: núcleo-gema, armadura, seis alas de plumas y halo
@@ -432,91 +273,6 @@ export function seraphWings(g, c, t = null, boost = 0, dmg = 0) {
     }
   }
 }
-function seraph(g, c) {
-  // Las alas se dibujan en vivo por debajo del cuerpo (seraphWings, desde ship.js)
-  // Gloria: rayos de luz dorada que salen de detrás del pecho
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * TAU;
-    const L = k % 2 ? 0.62 : 0.86;
-    const w = k % 2 ? 0.05 : 0.08;
-    g.beginPath();
-    g.moveTo(Math.cos(a - w) * 0.2, -0.12 + Math.sin(a - w) * 0.2);
-    g.lineTo(Math.cos(a) * L, -0.12 + Math.sin(a) * L);
-    g.lineTo(Math.cos(a + w) * 0.2, -0.12 + Math.sin(a + w) * 0.2);
-    g.closePath();
-    g.fillStyle = k % 2 ? rgba(c.b, 0.35) : 'rgba(253,230,138,.5)';
-    g.fill();
-  }
-  // Hombreras de cristal donde nacen las alas (más grandes, con filo)
-  for (const s of [-1, 1]) {
-    path(g, [s * 0.16, -0.62, s * 0.58, -0.5, s * 0.52, -0.16, s * 0.26, -0.02, s * 0.18, -0.2]);
-    g.fillStyle = lin(g, s * 0.2, -0.62, s * 0.55, -0.05, [[0, '#fffbeb'], [0.45, '#fcd34d'], [1, '#92400e']]);
-    g.fill();
-    g.strokeStyle = 'rgba(255,251,235,.85)';
-    g.lineWidth = 0.022;
-    g.stroke();
-    seam(g, [s * 0.22, -0.5, s * 0.48, -0.36], 'rgba(255,255,255,.55)', 0.018);
-    // caderas: donde nace el par bajo
-    path(g, [s * 0.1, 0.2, s * 0.32, 0.28, s * 0.26, 0.5, s * 0.1, 0.46]);
-    g.fillStyle = lin(g, s * 0.1, 0.2, s * 0.3, 0.5, [[0, '#fde68a'], [1, '#78350f']]);
-    g.fill();
-  }
-  // Cuerpo: lanza con placas de armadura dorada
-  path(g, [0, -1.25, 0.3, -0.2, 0.12, 0.6, 0, 1.25, -0.12, 0.6, -0.3, -0.2]);
-  g.fillStyle = lin(g, -0.3, -1.25, 0.3, 1.25, [[0, '#fffbeb'], [0.35, '#d97706'], [0.7, '#78350f'], [1, rgba(c.b, 0.7)]]);
-  g.fill();
-  g.strokeStyle = 'rgba(254,243,199,.6)';
-  g.lineWidth = 0.02;
-  g.stroke();
-  for (const y of [-0.72, 0.25, 0.48]) seam(g, [-0.2, y, 0, y + 0.1, 0.2, y], 'rgba(254,243,199,.75)', 0.03);
-  seam(g, [0, -1.25, 0, 1.25], 'rgba(255,251,235,.4)', 0.02);
-  // Corona de siete púas
-  for (let k = -3; k <= 3; k++) {
-    g.save();
-    g.translate(0, -1.0);
-    g.rotate(k * 0.25);
-    path(g, [-0.05, 0, 0.05, 0, 0, -0.42 + Math.abs(k) * 0.08]);
-    g.fillStyle = k ? '#fde68a' : '#fff7ed';
-    g.fill();
-    g.restore();
-  }
-  // Gema-corazón (ojo astral): más grande, tallada en facetas
-  const G0 = [0, -0.56, 0.28, -0.13, 0, 0.3, -0.28, -0.13];
-  path(g, G0);
-  g.fillStyle = lin(g, 0, -0.56, 0, 0.3, [[0, '#fdf4ff'], [0.45, c.b], [1, '#701a75']]);
-  g.fill();
-  g.beginPath();
-  g.moveTo(-0.28, -0.13);
-  g.lineTo(0, -0.02);
-  g.lineTo(0.28, -0.13);
-  g.moveTo(0, -0.56);
-  g.lineTo(0, 0.3);
-  g.strokeStyle = 'rgba(253,244,255,.55)';
-  g.lineWidth = 0.016;
-  g.stroke();
-  path(g, G0);
-  g.strokeStyle = '#fef3c7';
-  g.lineWidth = 0.04;
-  g.stroke();
-  disc(g, 0, -0.13, 0.07, '#ffffff');
-  // Filigrana a ambos lados del cuerpo y gemas menores sobre la espina
-  for (const s of [-1, 1]) {
-    g.strokeStyle = 'rgba(254,243,199,.65)';
-    g.lineWidth = 0.018;
-    g.beginPath();
-    g.moveTo(s * 0.06, 0.32);
-    g.bezierCurveTo(s * 0.26, 0.38, s * 0.22, 0.58, s * 0.06, 0.68);
-    g.moveTo(s * 0.04, 0.76);
-    g.quadraticCurveTo(s * 0.14, 0.9, s * 0.03, 1.04);
-    g.stroke();
-  }
-  for (const [y, r] of [[0.62, 0.06], [0.88, 0.045]]) {
-    path(g, [0, y - r * 1.4, r, y, 0, y + r * 1.4, -r, y]);
-    g.fillStyle = lin(g, 0, y - r, 0, y + r, [[0, '#fdf4ff'], [1, c.b]]);
-    g.fill();
-  }
-}
-
 // =====================================================================================
 //  CATÁLOGO DE MODELOS
 //  ext: medio tamaño del sprite (radios) · engines: [x, y, ancho, largo] llamas hacia +y
@@ -570,11 +326,11 @@ export const MODELS = {
     dmg: [[1.45, 0.3], [-1.4, 0.42], [0.36, -0.42]],
   },
   aurora: {
-    ext: [1.55, 1.68], dmgStyle: 'aurora', draw: aurora, scale: 1.12, glowA: 1.1,
+    ext: [1.62, 1.74], dmgStyle: 'aurora', dmgScale: 1.25, draw: auroraDraw, scale: 1.12, glowA: 0.9,
     engines: [], // entidad: flota sin propulsores
-    lights: [[-1.05, -0.6, 'a', 1.1, 0, 0.5], [1.05, -0.6, 'b', 1.1, 0.5, 0.5], [0, 1.2, '#f9a8d4', 0.8, 0.3, 0.26]],
-    core: [0, -0.05, 0.6],
-    dmg: [[0.95, 0.3], [-1.0, 0.42], [0.15, 0.55]], // esquirla derecha · esquirla izquierda · prisma
+    lights: [],
+    core: [0, -0.1, 0.6],
+    dmg: [[1.06, 0.2], [-1.08, 0.3], [0.3, 0.5]], // hermana derecha · hermana izquierda · prisma
   },
   warden: {
     ext: [1.8, 1.96], dmgStyle: 'warden', dmgScale: 1.4, draw: wardenDraw, scale: 1.12, glowA: 1.1, drive: 'flame',
@@ -601,9 +357,9 @@ export const MODELS = {
   },
   seraph: {
     // ext: solo el cuerpo (las alas van en vivo por debajo) · extFull: con las seis alas
-    ext: [0.95, 1.5], extFull: [3.7, 2.9], dmgStyle: 'seraph', draw: seraph, under: seraphWings, lightAt: seraphLight, scale: 1.05, glowA: 0.6,
+    ext: [0.98, 1.52], extFull: [3.7, 2.9], dmgStyle: 'seraph', dmgScale: 1.2, draw: seraphDraw, under: seraphWings, lightAt: seraphLight, scale: 1.05, glowA: 0.6,
     engines: [], // entidad astral: vuela sin propulsión
-    lights: [[-2.9, -0.95, 'a', 0.7, 0, 0.6], [2.9, -0.95, 'a', 0.7, 0.5, 0.6], [-1.15, -2.05, 'b', 1.1, 0.25, 0.5], [1.15, -2.05, 'b', 1.1, 0.75, 0.5], [0, -1.5, '#ffffff', 1.4, 0, 0.5]],
+    lights: [[-2.9, -0.95, 'a', 0.7, 0, 0.6], [2.9, -0.95, 'a', 0.7, 0.5, 0.6], [-1.15, -2.05, 'b', 1.1, 0.25, 0.5], [1.15, -2.05, 'b', 1.1, 0.75, 0.5], [0, -1.46, '#ffffff', 1.4, 0, 0.5]],
     core: [0, -0.13, 0.75],
     dmg: [[0.12, -0.78], [-0.1, 0.42], [0.05, 0.95]], // armadura de la lanza (las alas se hieren aparte)
   },

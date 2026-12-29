@@ -549,7 +549,7 @@ export default {
   'skin.volt.d': 'Interceptor de tormenta: dos raíles sueltos mantienen un arco eléctrico delante de la proa y las alas flotan partidas en dos. Ágil y nervioso al girar.',
   'skin.nova.d': 'Colector solar sin piloto: lo conduce su propia inteligencia, NOVA, con tres órdenes: recoger la luz del Sol, fundir la chatarra y dar energía a la Estación Umbral.',
   'skin.titan.d': "Acorazado de 2189: dos corazas de oro lisas sobre un alma de grafito que nunca se enfría, cuatro torretas de raíles y dos emisores de campo. Lento al maniobrar, imparable al empujar.",
-  'skin.aurora.d': 'Entidad cristalina que refracta la luz; tres esquirlas la orbitan y mantienen su campo estable.',
+  'skin.aurora.d': 'Entidad cristalina que refracta la luz; cuatro esquirlas la orbitan y mantienen su campo estable.',
   'skin.warden.d': 'Matriarca del enjambre: una nave colmena con seis celdas flotantes, y en cada una duerme un dron interceptor.',
   'skin.chrono.d': "Fortaleza de tiempo: una quilla fija y tres anillos que giran cada uno a su propio ritmo alrededor de un instante detenido. Controla el paso del tiempo local.",
   'skin.quantum.d': 'Un vacío abierto por la humanidad y encerrado en un aro de contención con cuatro anclas. El aro lo construimos nosotros; lo que mira desde dentro, no.',
