@@ -62,19 +62,19 @@ export function planetRadius(w, h, U, ES) {
   // +10 px de diámetro en pantalla en TODOS los dispositivos (+5 px de radio, en px CSS),
   // igual para dibujo y choque (ajuste del 13/12/2026). Con el anillo interior en 0.15
   // siempre queda paso para la nave entre el planeta y el debris.
-  return r + PLANET_EXTRA_PX / 2 / U;
+  return r + planetExtra(w, h) / 2 / U;
 }
-// Planeta hogar más grande (planeta de verdad que defender; la nave no lo eclipsa): +30 px
-// de diámetro en pantalla en todos los dispositivos (13/12/2026; antes +10).
-const PLANET_EXTRA_PX = 30;
+// Planeta hogar más grande (planeta de verdad que defender; la nave no lo eclipsa): +30 px de
+// diámetro. En celular vertical +20: con la pantalla estrecha se comía el sitio del anillo.
+const isPhone = (w, h) => w < 600 && h / w > 1.3;
+const planetExtra = (w, h) => (isPhone(w, h) ? 20 : 30);
 // Para que no se coma el hueco oscuro entre el planeta y el anillo de debris, el borde
-// INTERIOR del anillo se corre hacia fuera lo mismo que creció el radio por encima de los
-// +10 px de antes: el hueco queda igual que estaba (22 px en un celular de 412 px, 42 en PC).
-// Solo se mueve ese borde (dibujo, dónde nacen las piezas y dónde caen los trozos); la
+// INTERIOR del anillo se corre hacia fuera lo que creció el radio por encima de los +10 px de
+// antes. Solo se mueve ese borde (dibujo, dónde nacen las piezas y dónde caen los trozos); la
 // física de la órbita (velocidades) usa la referencia de siempre, B.geo.ringIn.
-const RING_PUSH_PX = (PLANET_EXTRA_PX - 10) / 2;
+const ringPush = (w, h) => (planetExtra(w, h) - 10) / 2;
 
-// Tamaño de DIBUJO de las piezas respecto a su radio de choque. En celular vertical, +12 %:
+// Tamaño de DIBUJO de las piezas respecto a su radio de choque. En celular vertical, +8 %:
 // se distinguen mejor en movimiento sin cambiar los choques ni la dificultad.
 export let DV = 1.15;
 const PHONE_ZOOM = 1.02;
@@ -87,22 +87,24 @@ export function setViewport(w, h, dpr) {
   // cámara está algo más lejos que antes (PHONE_ZOOM ×1,02; antes ×1,14): el círculo donde
   // salen las piezas se ve ENTERO, con aire a los lados, y hay un 12 % más de campo.
   const m = Math.min(w, h);
-  const phonePortrait = w < 600 && h / w > 1.3;
+  const phonePortrait = isPhone(w, h);
   G.portrait = phonePortrait;
-  DV = phonePortrait && G.touch ? 1.29 : 1.15;
+  DV = phonePortrait && G.touch ? 1.24 : 1.15;
   G.U = phonePortrait ? phoneU(w, h, PHONE_ZOOM) : m;
   // Tamaño de las piezas (naves, debris, meteoros, tóxicos): en pantallas pequeñas
   // crecen para verse y tocarse bien (hasta +42 % en teléfonos en vertical, +30 % en el
   // resto); en PC quedan igual (1).
-  // En vertical se miden con la escala de antes: al alejar la cámara, naves y piezas
-  // conservan su tamaño en pantalla (solo se aleja el mundo).
+  // PROPORCIÓN CON EL MUNDO (B.size): nave, debris, peligros, lo que sueltan y sus explosiones
+  // salen todos de G.ES, así que esta cifra los encoge o agranda a la vez, dibujo y choque
+  // juntos. Es lo que deja aire a los lados y entre pieza y pieza.
+  const Z = B.size;
   G.ES = phonePortrait
-    ? (Math.min(1.42, Math.sqrt(820 / phoneU(w, h, 1.14))) * phoneU(w, h, 1.14)) / G.U
-    : Math.min(1.3, Math.max(1, Math.sqrt(820 / G.U)));
-  // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de ×1,12
+    ? ((Math.min(1.42, Math.sqrt(820 / phoneU(w, h, 1.14))) * phoneU(w, h, 1.14)) / G.U) * Z.phone
+    : Math.min(1.3, Math.max(1, Math.sqrt(820 / G.U))) * (G.touch ? Z.touch : Z.desk);
+  // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de aquí
   if (G.touch) G.ES = Math.max(G.ES, B.touch.esMin);
   G.planetR = planetRadius(w, h, G.U, G.ES);
-  G.ringIn = B.geo.ringIn + RING_PUSH_PX / G.U; // borde interior del anillo (ver arriba)
+  G.ringIn = B.geo.ringIn + ringPush(w, h) / G.U; // borde interior del anillo (ver arriba)
   G.cx = w / 2;
   G.cy = h / 2;
   G.halfW = w / 2 / G.U;

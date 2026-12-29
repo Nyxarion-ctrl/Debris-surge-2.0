@@ -759,7 +759,7 @@ function meteorEffect(d) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread * fan : 0) + rand(-0.05, 0.05);
       // celular: velocidades escalonadas (uno sí, uno no) para que se separen también en fondo
       const sp = v * (fan > 1 ? (i % 2 ? 1.1 : 0.88) * rand(0.95, 1.05) : rand(0.85, 1.15));
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * Math.max(1, G.ES) * (harm ? S.size : 1), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * G.ES * (harm ? S.size : 1), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
     }
   };
   switch (id) {
@@ -820,7 +820,7 @@ function meteorEffect(d) {
 // (balance.js: vk / gv). Calibrado para que el trozo se vea claramente más pequeño que
 // la roca o el barril que lo suelta (≈ 0,4–0,6 de su radio), nunca menor que su área de daño.
 const pelVis = (p) => SH().vk?.[p.k] ?? SH().vis;
-const globVis = (p) => Math.max(1, G.ES) * (TH().gv?.[p.k] ?? TH().size * hzVis());
+const globVis = (p) => G.ES * (TH().gv?.[p.k] ?? TH().size * hzVis());
 
 function spread(list, vis) {
   // vis(p): factor de tamaño visible de cada proyectil
@@ -1099,7 +1099,7 @@ function toxicRelease(s) {
   switch (s.tox) {
     case 't_biobag':
       // nube de esporas que deriva hacia la zona de juego y crece; contagia al tocarla
-      ZONES.push({ k: 'spore', x: s.x, y: s.y, vx: Math.cos(base) * 0.035, vy: Math.sin(base) * 0.035, r: 0.02, R: 0.085, t: 0, life: 2.8, arm: 0.35, col: L.gas });
+      ZONES.push({ k: 'spore', x: s.x, y: s.y, vx: Math.cos(base) * 0.035, vy: Math.sin(base) * 0.035, r: 0.02, R: 0.076, t: 0, life: 2.8, arm: 0.35, col: L.gas });
       break;
     case 't_canister': {
       // reventón a presión: onda que empuja las piezas y despide a la nave
@@ -1134,11 +1134,11 @@ function toxicRelease(s) {
     case 't_nano':
       // nube de nanitos: el polvo verde se expande desde el contenedor hasta un radio pequeño
       // y se dispersa. No persigue a nadie (es materia inerte): daña si la nave está dentro
-      ZONES.push({ k: 'nano', x: s.x, y: s.y, vx: Math.cos(base) * 0.012, vy: Math.sin(base) * 0.012, r: 0.012, R: 0.085, t: 0, life: 1.7, arm: 0.12, col: '#bef264' });
+      ZONES.push({ k: 'nano', x: s.x, y: s.y, vx: Math.cos(base) * 0.012, vy: Math.sin(base) * 0.012, r: 0.012, R: 0.076, t: 0, life: 1.7, arm: 0.12, col: '#bef264' });
       break;
     case 't_coolant':
       // niebla criogénica: congela (frena) la nave que la atraviese
-      ZONES.push({ k: 'cryo', x: s.x, y: s.y, vx: Math.cos(base) * 0.025, vy: Math.sin(base) * 0.025, r: 0.02, R: 0.1, t: 0, life: 2.6, arm: 0.1, col: '#bae6fd' });
+      ZONES.push({ k: 'cryo', x: s.x, y: s.y, vx: Math.cos(base) * 0.025, vy: Math.sin(base) * 0.025, r: 0.02, R: 0.088, t: 0, life: 2.6, arm: 0.1, col: '#bae6fd' });
       emit('hzShake', 0.08);
       break;
     case 't_sludge':
@@ -1160,7 +1160,7 @@ function toxicRelease(s) {
     }
     case 't_rod':
       // campo radiactivo: drena la energía del pulso y, si te quedas dentro, quita vida
-      ZONES.push({ k: 'field', x: s.x, y: s.y, vx: Math.cos(base) * 0.015, vy: Math.sin(base) * 0.015, r: 0.02, R: 0.085, t: 0, life: 3.2, arm: 0.2, expo: 0, hit: false, col: '#38bdf8' });
+      ZONES.push({ k: 'field', x: s.x, y: s.y, vx: Math.cos(base) * 0.015, vy: Math.sin(base) * 0.015, r: 0.02, R: 0.076, t: 0, life: 3.2, arm: 0.2, expo: 0, hit: false, col: '#38bdf8' });
       break;
   }
 }
@@ -1253,7 +1253,7 @@ function updateToxic(dt) {
       p.life = Math.min(p.life, p.t + 0.7);
       blast('dust', p.x, p.y, { k: 0.6 });
     }
-    if (live && p.t > 0.12 && !(p.safe > 0) && !p.cold && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r * Math.max(1, G.ES) * 0.85) {
+    if (live && p.t > 0.12 && !(p.safe > 0) && !p.cold && Math.hypot(p.x - sat.x, p.y - sat.y) < sr + p.r * G.ES * 0.85) {
       p.life = 0;
       p.fx = true;
       damage(G, sat.x, sat.y);
@@ -1277,7 +1277,7 @@ function updateToxic(dt) {
 //           casco y perfora/altera los peligros; las piezas valiosas resisten (solo chisporrotea)
 //   lodo  · se pega a la pieza y la frena un rato (orbital.js · mudT); en el casco, se embarra
 function globHit(p) {
-  const pr = p.r * Math.max(1, G.ES);
+  const pr = p.r * G.ES;
   for (const o of G.debris) {
     if (o.dead || o.state !== 'orbit') continue;
     const dx = o.x - p.x;

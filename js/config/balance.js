@@ -4,6 +4,11 @@ export const BALANCE = Object.freeze({
   // dprUltra: nitidez extra en pantallas muy densas (celulares/tablets de gama alta, 4K)
   view: { maxPx: 3840 * 2160, maxPxTouch: 2048 * 2732, dprUltra: 2.75, dprHigh: 2, dprLow: 1.25, pcLow: 0.8, dtMax: 1 / 20 },
 
+  // Tamaño de todo lo que se mueve respecto al mundo (state.js · G.ES), y de los carteles:
+  // popup = números de puntos · plate/word = placa del combo y rótulos (combo.js)
+  // blast = explosiones (blasts.js)
+  size: { phone: 0.85, touch: 0.9, desk: 0.9, popup: [0.9, 0.85], blast: [1.42, 1.15] }, // [PC, táctil]
+
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 
   orbit: {
@@ -210,7 +215,7 @@ export const BALANCE = Object.freeze({
     reach: { meteor: 4.2, other: 3.2 },
     big: 0.88, // los meteoros grandes van aún algo más lentos (pesan más: cuesta desviarlos)
     pulseSpeed: 1.4, // el impulso extra por moverse al pulsar se alcanza antes con el dedo
-    esMin: 1.12,
+    esMin: 1.02,
     bigMax: 1.22,
     // wave: velocidad de las ondas del RTG · waveR: radio máximo (pantalla pequeña: menos)
     // ondas del RTG (bomba con púas): llegan hasta 0,1 (antes 0,15: casi todo el ancho del

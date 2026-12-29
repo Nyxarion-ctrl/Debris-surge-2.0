@@ -1,4 +1,4 @@
-// MEJORAS ENTRE OLEADAS (datos en config/upgrades.js): cada 3 oleadas (FIRST), la partida se detiene y
+// MEJORAS ENTRE OLEADAS (datos en config/upgrades.js): al llegar a ciertas oleadas (turn), la partida se detiene y
 // O.R.B.I.T. ofrece 3 mejoras al azar; el jugador elige 1 y sigue. Duran solo esa partida,
 // así cada partida se arma distinta.
 //
@@ -14,14 +14,16 @@ import { BALANCE as B } from '../config/balance.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { ring, popup } from './particles.js';
-import { isBossWave } from './waves.js';
 import { UPGRADES, ABILITY_UP } from '../config/upgrades.js';
 
 const MODES = ['normal', 'hunt'];
-const EVERY = 3; // cada cuántas oleadas
-// Oleada en la que sale la primera. Las de antes son solo para aprender a absorber y pulsar
-// La Cacería: una por cada Maraña vencida
-const FIRST = 4;
+// Oleadas con mejora: 4 y 7 para armar la nave pronto; la 11 llega justo tras la primera Maraña,
+// y desde ahí cada 4 (15, 19, 23…): en el juego largo cada elección pesa más. Al ser impares nunca
+// caen en una oleada jefe (10, 20…). La Cacería: una por cada Maraña vencida
+const EARLY = [4, 7];
+const LATE = 11;
+const EVERY = 4;
+const turn = (n) => EARLY.includes(n) || (n >= LATE && (n - LATE) % EVERY === 0);
 const PICK_S = 10; // s de pausa para elegir; al acabarse se toma la recomendada
 const GUARD_MS = 400; // la tarjeta ignora toques recién abierta (el dedo aún estaba jugando)
 
@@ -180,12 +182,10 @@ export function initUpgrades(G, hud, { hold }) {
     emit('repairStart', { skin: G.skin, dur });
   }
 
-  // un instante después de empezar la calma. Si toca justo en un jefe, espera a después de él:
-  // el aviso del jefe queda limpio y la mejora sabe a premio
-  const turn = (n) => n >= FIRST && (n - FIRST) % EVERY === 0;
+  // un instante después de empezar la calma
   on('wave', ({ n, phase, again }) => {
     if (phase !== 'calm' || !allowed()) return;
-    if (G.mode === 'hunt' ? n < 2 || again : isBossWave(n) || !(turn(n) || (isBossWave(n - 1) && turn(n - 1)))) return;
+    if (G.mode === 'hunt' ? n < 2 || again : !turn(n)) return;
     clearTimeout(pend);
     pend = setTimeout(open, 350);
   });

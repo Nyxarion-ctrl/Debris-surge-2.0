@@ -4,6 +4,7 @@
 //    en el anillo se van preparando de a un dibujo por paso: romper algo nuevo no da tirón
 //  · entre dibujo y dibujo la imagen sigue creciendo con la ley exacta de la explosión
 //  · cada una sale girada y a veces reflejada: no se ven dos iguales
+import { BALANCE as B } from '../config/balance.js';
 import { baked } from '../core/baked.js';
 import { swapRemove } from '../core/pool.js';
 import { prep } from '../core/prep.js';
@@ -22,7 +23,7 @@ const MAX_PX = () => (G?.touch ? 5.5e6 : 14e6); // 22 / 56 MB
 
 function sheetOf(r) {
   // tamaño de dibujo: el de la receta en esta pantalla, en escalones de 16 px
-  const px = (r.own ? (r.R > 0.5 ? 0.15 : r.R) : r.R * 1.1 * Math.min(1.25, Math.max(1, G.ES ?? 1))) * G.S * G.dpr * 2;
+  const px = (r.own ? (r.R > 0.5 ? 0.15 : r.R) : r.R * 1.1 * Math.min(1.25, G.ES ?? 1)) * G.S * G.dpr * 2;
   const w = Math.max(48, Math.min(G.touch ? 128 : 192, Math.ceil(px / 16) * 16));
   let s = sheets.get(r.key);
   if (s?.w === w) {
@@ -82,7 +83,7 @@ export function blast(id, x, y, o = {}) {
     swapRemove(LIVE, j);
   }
   const b = FREE.pop() ?? {};
-  const s = Math.max(0.75, Math.min(G.touch ? 1.35 : 1.65, (o.r ?? 0.015 * Math.max(1, (G.ES ?? 1) * 0.9)) / 0.015));
+  const s = Math.max(0.65, Math.min(B.size.blast[+G.touch], (o.r ?? 0.015 * (G.ES ?? 1) * 0.95) / 0.015));
   b.r = r;
   b.x = x;
   b.y = y;

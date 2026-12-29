@@ -89,7 +89,11 @@ const punch = (dt, d, a) => (dt < d ? 1 + a * (1 - dt / d) ** 2 : 1);
 const put = (ctx, img, x, y, k = 1, ky = k) => ctx.drawImage(img, x - (img.w * k) / 2, y - (img.h * ky) / 2, img.w * k, img.h * ky);
 
 function drawPlate(ctx, G, t, d) {
-  const { x, y, tier } = S;
+  const { tier } = S;
+  const z0 = d * plateK(G);
+  ctx.setTransform(z0, 0, 0, z0, S.x * d, S.y * d); // desde aquí, el centro de la placa es (0, 0)
+  const x = 0;
+  const y = 0;
   const c = G.combo;
   const k = punch(t - S.up, 0.35, 0.22);
   const open = out3((t - S.shown) / 0.2);
@@ -104,7 +108,7 @@ function drawPlate(ctx, G, t, d) {
     ctx.drawImage(glowDot(COL[tier]), x - 150 * (1.4 - up * 0.4), y - 46, 300 * (1.4 - up * 0.4), 92);
     ctx.globalCompositeOperation = 'source-over';
   }
-  if (open < 0.9) return;
+  if (open < 0.9) return ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.globalAlpha = 1;
   // carriles: tiempo que queda (se cierra hacia el centro; al final parpadea) y camino al
   // siguiente multiplicador
@@ -130,15 +134,17 @@ function drawPlate(ctx, G, t, d) {
   }
   const z = punch(q, 0.4, 0.18);
   put(ctx, multNum(S.mult, tier, d), mx, my, z, z * (q < 0.4 ? Math.abs(Math.cos((q / 0.4) * Math.PI * 2)) : 1));
+  ctx.setTransform(d, 0, 0, d, 0, 0);
 }
 // se acabó: la placa se parte en dos y cae
 function drawBroken(ctx, t, d) {
   const k = (t - S.gone) / 0.42;
   if (k >= 1 || k < 0) return;
   const P = plate(S.tier, d);
+  const z = plateK(GG);
   ctx.globalAlpha = (1 - k) * 0.9;
   for (const s of [-1, 1]) {
-    ctx.setTransform(d, 0, 0, d, (S.x + s * k * 16) * d, (S.y + k * k * 30) * d);
+    ctx.setTransform(d * z, 0, 0, d * z, (S.x + s * k * 16) * d, (S.y + k * k * 30) * d);
     ctx.rotate(s * k * 0.3);
     ctx.drawImage(P, s < 0 ? 0 : P.width / 2, 0, P.width / 2, P.height, s < 0 ? -P.w / 2 : 0, -P.h / 2, P.w / 2, P.h);
   }
@@ -146,7 +152,9 @@ function drawBroken(ctx, t, d) {
 }
 
 // tamaño de los rótulos: que tapen lo justo
-const scaleOf = (G) => (G.touch ? Math.min(0.9, G.W / 430, G.H / 520) : Math.max(0.78, Math.min(1.1, G.H / 920)));
+const scaleOf = (G) => (G.touch ? Math.min(0.74, G.W / 590, G.H / 600) : Math.max(0.62, Math.min(0.92, G.H / 1120)));
+// la placa y la cadena, igual: del tamaño justo para leerse de reojo
+const plateK = (G) => (G.touch ? Math.min(0.88, Math.max(0.74, G.W / 500)) : Math.max(0.78, Math.min(1, G.H / 940)));
 function drawMilestone(ctx, G, t, d) {
   const T = SHOW[M.tier];
   const s = t - M.t;
@@ -222,9 +230,12 @@ function drawChain(ctx, t, d) {
   const open = out3((t - H.first) / 0.22);
   const k = punch(s, 0.2, 0.22);
   ctx.globalAlpha = a * open;
+  const z = d * plateK(GG);
+  ctx.setTransform(z, 0, 0, z, H.x * d, H.y * d);
   // los eslabones se tensan con cada golpe
-  put(ctx, chain(H.tier, d), H.x, H.y, (0.6 + 0.4 * open) * (1 + (k - 1) * 0.5), k);
-  drawNumber(ctx, digits(CHAIN_COL[H.tier], 46, d), H.n, H.x, H.y - 8, punch(s, 0.18, 0.4) * (H.n > 99 ? 0.75 : 1));
+  put(ctx, chain(H.tier, d), 0, 0, (0.6 + 0.4 * open) * (1 + (k - 1) * 0.5), k);
+  drawNumber(ctx, digits(CHAIN_COL[H.tier], 46, d), H.n, 0, -8, punch(s, 0.18, 0.4) * (H.n > 99 ? 0.75 : 1));
+  ctx.setTransform(d, 0, 0, d, 0, 0);
 }
 
 // Lo de cada nivel, hecho antes de alcanzarlo (core/prep.js): al empezar los dos primeros y, al

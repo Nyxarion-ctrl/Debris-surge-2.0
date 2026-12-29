@@ -1,4 +1,5 @@
 // Partículas, ondas, esquirlas, nubes y textos flotantes desde pools.
+import { BALANCE as B } from '../config/balance.js';
 import { baked, onRebake } from '../core/baked.js';
 import { createPool, swapRemove } from '../core/pool.js';
 import { on } from '../core/events.js';
@@ -41,7 +42,7 @@ let fxMul = 1;
 // gotas): en táctil la pantalla es pequeña y se perdían; en PC algo más grandes también.
 // Solo cambia el dibujo, no el alcance de daño. setFxSize lo activa mientras se crean.
 let fxSize = 1;
-export const hzVis = () => (G?.touch ? 1.6 : 1.2);
+export const hzVis = () => (G?.touch ? 1.5 : 1.15);
 export function setFxSize(k) {
   fxSize = k;
 }
@@ -272,6 +273,7 @@ const popFree = [];
 export function popup(x, y, text, color, size = 14, tag = '') {
   if (tag) for (const p of pops) if (p.tag === tag) p.life = Math.min(p.life, 0.08);
   if (pops.length >= POPN || !G) return;
+  size = Math.round(size * B.size.popup[+G.touch]);
   const h = Math.ceil(30 * G.dpr);
   if (!popPage || h !== POPH) {
     if (pops.length) return; // cambió la resolución con rótulos en pantalla: espera al siguiente
