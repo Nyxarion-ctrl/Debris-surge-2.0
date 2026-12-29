@@ -1,8 +1,9 @@
 // Motor de audio: contexto, buses y efectos compartidos. Todo es síntesis (sin archivos).
 //
-//   voces de música → canal (con envíos) → music → filtro (pausa) ─┐
-//   voces de efectos → sfx ─────────────────────────────────────────┼→ master → compresor → salida
-//   reverb de música (larga) y de efectos (corta), eco de música ──┘
+//   voces de música → canal (con envíos) → music → filtro (pausa) → compresor ─┐
+//   voces de efectos → sfx → master → compresor ────────────────────────────────┴→ limitador → salida
+//   reverb de música (larga) y eco van a music · reverb de efectos (corta), a sfx
+// Un compresor para cada uno: con uno solo, cada explosión bajaba también la música (~5 dB).
 export const A = {
   ctx: null,
   master: null,
@@ -94,24 +95,35 @@ export function prepareAudio() {
   if (!AC) return;
   const ctx = (A.ctx = new AC({ latencyHint: A.low ? 'balanced' : 'interactive' }));
 
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -14;
-  comp.knee.value = 10;
-  comp.ratio.value = 4;
-  comp.attack.value = 0.004;
-  comp.release.value = 0.2;
-  comp.connect(ctx.destination);
-  A.out = comp; // mezcla final (también la toma el clip: recordAudio)
-
-  A.master = ctx.createGain();
-  A.master.gain.value = 0.85;
-  A.master.connect(comp);
+  const squash = (threshold, knee, ratio, attack, release, out) => {
+    const c = ctx.createDynamicsCompressor();
+    c.threshold.value = threshold;
+    c.knee.value = knee;
+    c.ratio.value = ratio;
+    c.attack.value = attack;
+    c.release.value = release;
+    c.connect(out);
+    return c;
+  };
+  const bus = (out) => {
+    const g = ctx.createGain();
+    g.gain.value = 0.85;
+    g.connect(squash(-14, 10, 4, 0.004, 0.2, out));
+    return g;
+  };
+  // Limitador: solo toca los picos de la suma. (su ganancia automática se compensa con trim)
+  const trim = ctx.createGain();
+  trim.gain.value = 0.88;
+  trim.connect(ctx.destination);
+  A.out = trim; // mezcla final (también la toma el clip: recordAudio)
+  const lim = (A.lim = squash(-2, 0, 20, 0.002, 0.12, trim));
+  A.master = bus(lim);
 
   A.musicFilter = ctx.createBiquadFilter();
   A.musicFilter.type = 'lowpass';
   A.musicFilter.frequency.value = 20000;
   A.musicFilter.Q.value = 0.7;
-  A.musicFilter.connect(A.master);
+  A.musicFilter.connect(bus(lim));
   A.music = ctx.createGain();
   A.music.gain.value = mg();
   A.music.connect(A.musicFilter);
@@ -177,7 +189,38 @@ export function prepareAudio() {
     if (document.hidden) ctx.suspend();
     else if (!A.adHold) ctx.resume(); // durante un anuncio sigue en silencio
   });
+  // Si el sistema detiene el audio a media partida (aviso, llamada, auriculares que se conectan,
+  // otra app), antes volvía solo con un toque NUEVO: con el dedo apoyado, la música quedaba muda.
+  ctx.addEventListener('statechange', () => {
+    if (ctx.state === 'running') woke = true;
+    else setTimeout(wake, 80);
+  });
+  setInterval(wake, 500);
   for (const fn of readyFns.splice(0)) fn();
+}
+
+// Vigilante: reanuda lo que se detuvo sin pedirlo y reinicia un reloj de audio congelado (dice
+// «en marcha» pero no avanza: pasa al cambiar de altavoz a auriculares)
+let woke = false; // el jugador ya lo activó con su primer gesto
+let clock = -1;
+let stuck = 0;
+function wake() {
+  const { ctx } = A;
+  if (!woke || document.hidden || A.adHold) {
+    clock = -1;
+    return;
+  }
+  const again = () => ctx.resume().catch(() => {}); // aún ocupado (llamada): se reintenta luego
+  if (ctx.state !== 'running') {
+    stuck = 0;
+    again();
+    return;
+  }
+  stuck = ctx.currentTime === clock ? stuck + 1 : 0;
+  clock = ctx.currentTime;
+  if (stuck < 3) return;
+  stuck = 0;
+  ctx.suspend().then(again, again);
 }
 
 // Canal de música: entrada con volumen y envíos a reverb, eco y ensanchado (uno por capa)

@@ -5,21 +5,17 @@
 //   0 calma · 1 oleada SURGE · 2 combo alto · 3 Kessler a punto de colapsar
 // Los cambios de intensidad se aplican al empezar el compás siguiente (suena musical).
 import { A, onReady, channel, setDelayTime } from './engine.js';
-import { voice as liveVoice, cachedVoice } from './synth.js';
+import { cachedVoice, forgetNotes, voice as liveVoice } from './synth.js';
 import { TRACKS } from './tracks.js';
 
-// El planificador corre en el hilo principal (setInterval): si un fotograma pesado lo
-// retrasa más que el margen programado, las notas llegaban tarde y empezaban "en el pasado":
-// su envolvente saltaba de golpe al volumen → chasquidos y estática cada vez que caían los
-// FPS. Ahora: margen amplio (en táctil 0,4 s, que cubre cualquier tirón normal) y las
-// notas que aun así llegasen tarde se omiten en vez de sonar cortadas.
-// s que se programan por adelantado. En pantallas táctiles 0,8: un fotograma pesado o el
-// navegador frenando el temporizador (más de 0,4 s sin revisar) cortaba la música.
-const LOOKAHEAD = A.low ? 0.8 : 0.22; // A.low = pantalla táctil
-// Celular y tableta: notas grabadas (synth.cachedVoice, menos carga para su hilo de audio).
-// PC: síntesis en vivo de cada nota, como siempre (cada repetición suena algo distinta:
-// el ruido y el soplo arrancan en otro punto), porque le sobra CPU.
-const voice = A.low ? cachedVoice : liveVoice;
+// El planificador corre en el hilo del juego (setInterval): si un fotograma pesado lo retrasa más
+// que lo ya programado, la música se corta. Por eso va 1 s por delante, que cubre cualquier tirón;
+// las notas que aun así llegasen tarde se omiten (empezar «en el pasado» daba chasquidos).
+const LOOKAHEAD = 1;
+// Las notas se graban una vez y luego se reproducen (synth.cachedVoice): sintetizarlas en vivo
+// ocupaba en PC el triple del hilo de audio. El menú va en vivo: tiene pocas notas y muy largas, y
+// grabarlas llenaba la memoria que necesitan las pistas de la partida.
+let voice = liveVoice;
 const TICK = 25; // ms entre revisiones del planificador
 
 const S = {
@@ -33,6 +29,7 @@ const S = {
   timer: 0,
   gain: null,
   duck: null,
+  notes: '', // pista cuyas notas están grabadas
 };
 
 // Patrón: 'x' normal, 'X' acento, 'o' suave, '.' silencio. Se repite según su largo.
@@ -157,8 +154,7 @@ function tickSched() {
   if (!S.track || A.ctx.state !== 'running') return;
   const stepDur = 60 / S.track.bpm / 4;
   const horizon = A.ctx.currentTime + LOOKAHEAD;
-  // Si nos quedamos atrás (pestaña lenta), saltamos al presente sin ráfaga de notas
-  if (S.nextT < A.ctx.currentTime - 0.25) S.nextT = A.ctx.currentTime + 0.05;
+  // Si nos quedamos atrás, las notas perdidas se saltan pero el compás sigue en su sitio
   while (S.nextT < horizon) {
     // con la música apagada no se sintetiza nada (antes seguía creando ~170 nodos de audio por
     // segundo en silencio); el compás sigue corriendo para volver a tiempo al encenderla
@@ -178,6 +174,11 @@ function start(id) {
     setTimeout(() => old.disconnect(), 2500);
   }
   S.track = tr;
+  voice = id === 'menu' ? liveVoice : cachedVoice;
+  if (voice === cachedVoice && S.notes !== id) {
+    S.notes = id;
+    forgetNotes(); // solo se guardan las notas de la última pista de partida
+  }
   S.step = 0;
   S.level = S.target;
   build(tr);

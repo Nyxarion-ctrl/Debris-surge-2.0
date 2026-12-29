@@ -221,6 +221,7 @@ const NOTES = new Map(); // clave → AudioBuffer (null mientras se graba)
 const NOTE_MAX_S = 2.5; // notas más largas: siempre en vivo
 const NOTE_BUDGET_S = 40; // segundos de audio guardados como máximo (memoria acotada)
 let noteSecs = 0;
+let noteGen = 0;
 let rendering = 0;
 const queue = [];
 const noteLen = (p) => {
@@ -246,10 +247,12 @@ function pump() {
     return;
   }
   rendering = 1;
+  const gen = noteGen;
   voice(off.destination, 0, { ...p, vol: 1, pan: 0, full: true });
   off
     .startRendering()
     .then((buf) => {
+      if (gen !== noteGen) return; // cambió la pista mientras se grababa
       NOTES.set(key, buf);
       noteSecs += buf.duration;
     })
@@ -259,10 +262,16 @@ function pump() {
       setTimeout(pump, 0);
     });
 }
+export function forgetNotes() {
+  NOTES.clear();
+  queue.length = noteSecs = 0;
+  noteGen++;
+}
 export function cachedVoice(dest, t, p) {
   const ctx = A.ctx;
   if (!ctx || typeof OfflineAudioContext === 'undefined' || noteLen(p) > NOTE_MAX_S) return voice(dest, t, p);
-  const key = keyOf(p);
+  // la percusión de ruido guarda 3 tomas y las alterna: que no suene a copia
+  const key = keyOf(p) + (p.wave === 'noise' && noteLen(p) < 0.5 ? (Math.random() * 3) | 0 : '');
   const buf = NOTES.get(key);
   if (!buf) {
     // aún no grabada: suena en vivo y se encola su grabación (una sola vez)
