@@ -92,6 +92,8 @@ export function drawNumber(ctx, img, n, x, y, k) {
 
 // ─── Placa ───
 export const PLATE = { bar: 124, pip: 124 };
+// hueco del multiplicador: sigue el corte del separador y las esquinas de la placa
+const SLOT = [47, -13, 74, -13, 80, -7, 80, 6, 74, 12, 40.5, 12];
 export function plate(tier, d) {
   const c = COL[tier];
   return image(`pl${tier}`, 180 + tier * 15, tier === 5 ? 68 : 54, d, (g) => {
@@ -144,7 +146,20 @@ export function plate(tier, d) {
     g.strokeStyle = rgba(c, 0.5);
     g.lineWidth = 1;
     g.beginPath();
-    for (const x of [-43, 41]) { g.moveTo(x + 3, -11); g.lineTo(x - 3, 10); }
+    g.moveTo(-40, -11);
+    g.lineTo(-46, 10);
+    g.stroke();
+    // compartimento del multiplicador: hundido en la placa, con su mismo metal
+    poly(g, SLOT);
+    g.fillStyle = grad(g, -13, 12, [0, 'rgba(3,5,14,.92)'], [1, rgba(mix(c, '#050816', 0.6), 0.92)]);
+    g.fill();
+    g.save();
+    g.clip();
+    glow(g, c, MULT.x, 12, 26, 12, 0.35);
+    g.restore();
+    poly(g, SLOT);
+    g.strokeStyle = metal(g, c, -13, 12);
+    g.lineWidth = 1.1;
     g.stroke();
     g.fillStyle = mix(c, '#ffffff', 0.5);
     for (const s of [-1, 1]) for (const y of [-h + 9, h - 9]) g.fillRect(s * (w - 7) - 1, y - 1, 2, 2);
@@ -169,23 +184,11 @@ export const rails = (tier, d) => image(`rl${tier}`, 124, 8, d, (g) => {
   g.fillStyle = q;
   g.fillRect(-62, 0.5, 124, 3);
 });
-// multiplicador: chapa propia, más caliente cuanto más alto
-export const multColor = (m) => (m <= 1 ? '#64748b' : COL[Math.min(5, 1 + Math.floor(((m - 1) / 3) * 4.01))]);
-export const badge = (m, d) => image(`mu${m}`, 52, 32, d, (g) => {
-  const c = multColor(m);
-  if (m > 1) glow(g, c, 0, 0, 26, 16, 0.5);
-  poly(g, [-20, -10, -14, -13, 20, -13, 23, -8, 20, 10, 14, 13, -20, 13, -23, 8]);
-  g.fillStyle = grad(g, -13, 13, [0, mix(c, '#050816', 0.35)], [1, mix(c, '#050816', 0.8)]);
-  g.fill();
-  g.strokeStyle = metal(g, c, -13, 13);
-  g.lineWidth = 1.5;
-  g.stroke();
-  g.font = `800 15px ${MONO}`;
-  g.lineWidth = 3;
-  g.strokeStyle = '#050816';
-  g.strokeText(`×${m}`, 0, 0.5, 40);
-  g.fillStyle = m > 1 ? '#ffffff' : '#94a3b8';
-  g.fillText(`×${m}`, 0, 0.5, 40);
+// multiplicador: la cifra, del metal de su placa, para el compartimento de la derecha (plate → SLOT)
+export const MULT = { x: 61.5, y: -0.5 };
+export const multNum = (m, tier, d) => image(`mu${m}:${tier}`, 42, 28, d, (g) => {
+  g.globalAlpha = m > 1 ? 1 : 0.6;
+  metalText(g, `×${m}`, 0, 0.5, 17, COL[tier], MONO, 30);
 });
 
 // ─── CELEBRACIONES (x5 … x25) ───

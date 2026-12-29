@@ -6,7 +6,7 @@ import { on } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
 import { prep } from '../core/prep.js';
 import { glowDot } from './sprites.js';
-import { COL, CHAIN_COL, PLATE, plate, rails, digits, drawNumber, badge, multColor, word, motif, rays, chain } from './art/combo.js';
+import { COL, CHAIN_COL, PLATE, plate, rails, digits, drawNumber, MULT, multNum, word, motif, rays, chain } from './art/combo.js';
 
 const C = B.combo;
 const MS = B.milestones;
@@ -117,18 +117,19 @@ function drawPlate(ctx, G, t, d) {
   const D = digits(COL[tier], 28, d);
   const L = String(c.n).length;
   drawNumber(ctx, D, c.n, x - 2, y - 1, (L > 3 ? 0.72 : L > 2 ? 0.92 : 1) * punch(t - S.hit, 0.16, 0.32));
-  // multiplicador: al subir gira como una chapa y suelta su luz
+  // multiplicador: al subir, la cifra da la vuelta dentro de su hueco, que se enciende
   const q = t - S.multT;
-  const mc = multColor(S.mult);
+  const mx = x + MULT.x;
+  const my = y + MULT.y;
   if (q < 0.5) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 1 - q / 0.5;
-    const r = 24 + q * 90;
-    ctx.drawImage(glowDot(mc), x + 63 - r, y - r, r * 2, r * 2);
+    ctx.drawImage(glowDot(COL[tier]), mx - 26, my - 15, 52, 30);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
-  put(ctx, badge(S.mult, d), x + 63, y, punch(q, 0.4, 0.7), punch(q, 0.4, 0.7) * (q < 0.4 ? Math.abs(Math.cos((q / 0.4) * Math.PI * 2)) : 1));
+  const z = punch(q, 0.4, 0.18);
+  put(ctx, multNum(S.mult, tier, d), mx, my, z, z * (q < 0.4 ? Math.abs(Math.cos((q / 0.4) * Math.PI * 2)) : 1));
 }
 // se acabó: la placa se parte en dos y cae
 function drawBroken(ctx, t, d) {
@@ -233,7 +234,7 @@ function prepTier(k, d) {
   const q = `cb${k}`;
   prep(`${q}p`, () => { plate(k, d); rails(k, d); });
   prep(`${q}d`, () => digits(COL[k], 28, d));
-  prep(`${q}b`, () => badge(1 + k * C.multStep, d));
+  prep(`${q}b`, () => multNum(1 + k * C.multStep, k, d));
   if (k < 5) {
     const ds = Math.round(d * scaleOf(GG) * 50) / 50;
     prep(`${q}m`, () => motif(k, ds));
