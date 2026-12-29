@@ -19,6 +19,7 @@ import { titanRail, titanMount, titanLive } from './art/titan.js';
 import { phantomLive } from './art/phantom.js';
 import { wardenLive, droneArt, droneTip } from './art/warden.js';
 import { WOUNDS, hurtSprite } from './art/wounds.js';
+import { prep } from '../core/prep.js';
 import { auroraLive, auroraVeil } from './art/aurora.js';
 import { seraphLive, seraphHalo } from './art/seraph.js';
 import { novaLive, novaCorona } from './art/nova.js';
@@ -624,6 +625,13 @@ function idle(g, kind, t) {
 //  boost: 0..1 habilidad activa · thrust: 0..1 velocidad · side: -1..1 giro lateral
 //  o: { dmg: vidas perdidas, deployed: drones fuera (Warden) }
 // -------------------------------------------------------------------------------------
+// Cascos dañados de la nave en juego, hechos antes del primer golpe
+const HURT_READY = new WeakSet();
+function prepHurt(spr, skin, M) {
+  if (HURT_READY.has(spr)) return;
+  HURT_READY.add(spr);
+  for (const mask of [1, 3, 7]) prep(`w${skin.id}${spr.width}${mask}`, () => hurtSprite(spr, skin, M, mask));
+}
 // Casco: una imagen. Con M.split va en tres partes (centro y dos velas, cada una con su giro)
 const SAILS = [0, 0, 0, 0];
 function hullImage(g, M, img, iw = img.width, ih = img.height) {
@@ -679,6 +687,7 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   rcs(g, M, c, side, t);
   // Cuerpo + daños (recortados a la silueta). Nova gira despacio: sus heridas giran con ella.
   const spr = staticSprite(skin, ppu);
+  if (G.phase === 'playing' && skin === G.skin) prepHurt(spr, skin, M);
   const spin = skin.motion?.idle === 'spin';
   g.save();
   if (spin) g.rotate(t * 0.25);

@@ -354,3 +354,7 @@ export const ice = () => image('ice', TOUCH ? 96 : 128, (g, r) => {
   }
   line(g, '#e0f2fe', 0.03, 0.8);
 });
+
+// Todo lo de este archivo es fijo: se puede dejar hecho en el menú
+export const ZONE_JOBS = [...Object.keys(FOG).flatMap((k) => [0, 1, ...(EDGE[k] ? [2] : [])].map((l) => [k, l])), ...Object.keys(AURA), 'ice'];
+export const warmZone = (j) => (Array.isArray(j) ? fog(j[0], j[1]) : j === 'ice' ? ice() : aura(j));

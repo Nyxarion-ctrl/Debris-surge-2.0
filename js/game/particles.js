@@ -217,6 +217,11 @@ function drawBursts(ctx, out) {
   ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
 }
 
+// Deja hecha la ráfaga que se va a ver (mismos datos que burst)
+export function prepBurst(color, n, speed, size, life) {
+  const S = burstStrip(color, Math.round(n * fxMul), (size * (1 + (fxSize - 1) * 0.5)) / (speed * reach(life)), life);
+  if (!S.wide) for (let f = 0; f < BF; f++) if (!(S.done & (1 << f))) bakeBurst(S, f, color);
+}
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
   const cr = crowd();
   if (G && n * fxMul >= 4.5 && speed > 0.02) {

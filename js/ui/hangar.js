@@ -1,6 +1,7 @@
 // Hangar · Estación orbital: bahía central con la unidad en su plataforma (o su demostración),
 // expediente técnico (clase, rareza, descripción, habilidad, características, requisitos) y
 // la rejilla con las 10 unidades. Todo sale de js/config/skins.js (fuente única).
+import { prepUi } from '../core/prep.js';
 import { SKINS, RARITY, getSkin, isUnlocked, reqValue, dressed, hasFounder, finishOf, ownsFinish } from '../config/skins.js';
 import { FINISH_SHOP } from '../config/economy.js';
 import { trialCost } from '../game/economy.js';
@@ -205,10 +206,10 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
         ${locked ? '<svg class="i skin-card__lock"><use href="#i-lock"/></svg>' : ''}</button>`;
       return li;
     }));
-    // Las miniaturas se dibujan una vez, ya con el layout calculado.
+    // Las miniaturas se dibujan una vez, ya con el layout calculado, de una en una (core/prep.js)
     grid.querySelectorAll('.skin-card').forEach((b) => {
       const sk = dressed(getSkin(b.dataset.id), getSave());
-      drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25, b.classList.contains('is-locked'));
+      prepUi(() => b.isConnected && drawPreview(b.querySelector('canvas'), sk, 0.4, 1.25, b.classList.contains('is-locked')));
     });
   }
 

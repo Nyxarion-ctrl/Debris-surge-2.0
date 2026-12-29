@@ -264,7 +264,6 @@ export default {
   'pause.title': '一時停止',
   'pause.resume': '再開',
   'pause.restart': 'リスタート',
-  'pause.quit': 'メニューへ',
 
   'over.title': '軌道喪失',
   "over.titleChain": "パルス切れ",
@@ -620,8 +619,6 @@ export default {
   'howto.expel.d': '惑星と重いデブリ・有毒デブリの間に入り、パルスで点線リングの外へ弾き出そう。',
   'howto.protect': '軌道を守れ',
   'howto.protect.d': '飽和度が100%になるか、重いものが惑星に落ちるとライフを失う。ケスラーでは100%で終了。',
-  'howto.pc': "左クリック長押し：移動 · 右クリック：パルス · E：アビリティ · Esc：一時停止",
-  'howto.touch': 'ドラッグで移動 · タップでパルス · ボタンでスキル',
   'howto.ok': 'OK',
 
   'menu.archive': 'アーカイブ',
@@ -657,11 +654,6 @@ export default {
   'ach.cat.collect': 'コレクション',
   'ach.cat.units': '艦隊',
   'ach.cat.feats': '伝説',
-  "menu.hangarSub": "機体",
-  "menu.achSub": "トロフィー",
-  "menu.misSub": "デイリー",
-  "menu.rkSub": "記録",
-  "menu.howtoSub": "ガイド",
   "mis.kicker": "作戦センター",
   "mis.title": "ミッション",
   "mis.daily": "デイリーミッション",

@@ -23,17 +23,20 @@ const DUR = 6; // s de juego por grabación de cadena…
 const MAX = 9; // …y hasta aquí si la cadena sigue
 const TAIL = 1.6; // s que se dejan tras el último eslabón
 const BOSS = { max: 8, tail: 3.6 }; // s antes de reiniciar la toma del jefe · s tras vencerlo
-// CELULAR: copiar la pantalla y codificar vídeo compite con el juego justo en las cadenas, que es
-// cuando más se dibuja. Por eso ahí: 24 copias por segundo a menor tamaño, las cadenas graban
-// desde el tercer eslabón (no con cada pulso) con un descanso entre tomas, solo se empieza si el
-// juego va fluido y, si grabar lo frena, la toma se corta y no se insiste en esa sesión.
+// Copiar la pantalla y codificar vídeo compite con el juego justo en las cadenas, que es cuando
+// más se dibuja. Por eso, en PC y celular: solo se graba lo que puede superar al clip guardado,
+// con un descanso entre tomas y si el juego va fluido; si grabar lo frena, la toma se corta y a
+// la segunda no se insiste en esa sesión. El celular además copia 24 veces por segundo, a menor
+// tamaño y desde el tercer eslabón.
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const FPS = TOUCH ? 24 : 30;
 const SIDE = TOUCH ? 432 : 540; // px del lado corto del vídeo
 const FRAME = 1000 / FPS - 3; // ms entre copias, con margen para el vsync
-const REST = 20; // s entre tomas de cadena (celular)
+const REST = TOUCH ? 20 : 8; // s entre tomas de cadena
 const FL = { ema: 16.7, last: 0, bad: 0, base: 16.7, strikes: 0, rest: 0 };
-const fluid = () => !TOUCH || (FL.strikes < 2 && FL.ema < 18.5);
+const fluid = () => FL.strikes < 2 && FL.ema < 18.5;
+// ¿una cadena que va por n puede dar un clip mejor que el guardado?
+const worth = (n) => !C.best?.boss && n > (C.best?.n ?? 0) / 2 && performance.now() > FL.rest && fluid();
 // ritmo real entre fotogramas (una resta por fotograma); corta la toma si se nota el freno
 function pace(now) {
   const ms = now - FL.last;
@@ -70,13 +73,14 @@ export function initClip(G, canvas) {
   pickMime();
   if (!C.mime || !HTMLCanvasElement.prototype.captureStream) return;
   const ok = () => G.phase === 'playing' && !G.modeCfg?.tutorial && !document.body.classList.contains('lowfx');
-  // empieza ANTES de la cadena: con un pulso que lanza 3+ piezas o con el primer eslabón
-  on('pulse', (e) => !TOUCH && e.hits >= 3 && !C.job && ok() && start('chain'));
+  const chain = () => {
+    FL.rest = performance.now() + (DUR + REST) * 1000;
+    start('chain');
+  };
+  // en PC empieza ANTES de la cadena: con un pulso que lanza 3+ piezas o con el segundo eslabón
+  on('pulse', (e) => !TOUCH && e.hits >= 3 && !C.job && ok() && worth(e.hits) && chain());
   on('carom', (e) => {
-    if (!C.job && (TOUCH ? e.n >= 3 && e.n > (C.best?.boss ? Infinity : (C.best?.n ?? 0) / 2) && performance.now() > FL.rest && fluid() : e.n === 2) && ok()) {
-      FL.rest = performance.now() + (DUR + REST) * 1000;
-      start('chain');
-    }
+    if (!C.job && e.n >= (TOUCH ? 3 : 2) && ok() && worth(e.n)) chain();
     const j = C.job;
     if (!j) return;
     if (e.n > j.n) {
@@ -108,7 +112,6 @@ export function initClip(G, canvas) {
   });
 }
 
-export const canClip = () => !!C.mime;
 export const bestClip = () => C.best;
 export function resetClip() {
   if (C.job) stop(true);
@@ -216,7 +219,7 @@ function bake(w, h, ship) {
 // Tras dibujar cada fotograma: copia reducida + rótulos (solo mientras graba, 30 por segundo)
 export function tickClip() {
   const now = performance.now();
-  if (TOUCH) pace(now);
+  pace(now);
   const j = C.job;
   if (!j) return;
   // el tiempo de la toma solo corre jugando (en pausa el vídeo está detenido)

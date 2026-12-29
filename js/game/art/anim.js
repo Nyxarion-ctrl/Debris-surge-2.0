@@ -2,6 +2,7 @@
 // Se dibujan encima del sprite, en coordenadas locales de la pieza (1 = su radio),
 // así giran y escalan con ella. Solo drawImage con 'lighter': barato aunque haya muchas.
 import { baked, bakedWeak } from '../../core/baked.js';
+import { prep } from '../../core/prep.js';
 import { glowDot } from '../sprites.js';
 
 const TAU = Math.PI * 2;
@@ -93,6 +94,41 @@ let LOOPED = false; // horneando: los ritmos se ajustan para que la tira cierre
 const hzOf = (hz) => (LOOPED ? Math.max(1, Math.round(hz * PER)) / PER : hz);
 const radOf = (w) => (LOOPED ? (Math.round((w * PER) / TAU) * TAU) / PER : w);
 
+function bakeStrip(S, anim, f) {
+  S.done[f] = 1;
+  const g = S.cv.getContext('2d');
+  const k = S.Z / 2 / S.R;
+  g.setTransform(k, 0, 0, k, (f % SCOL) * S.Z + S.Z / 2, ((f / SCOL) | 0) * S.Z + S.Z / 2);
+  g.save();
+  g.beginPath();
+  g.rect(-S.R, -S.R, S.R * 2, S.R * 2);
+  g.clip();
+  LOOPED = true;
+  rawAnim(g, anim, (f / SN) * PER, 0, 1, 99);
+  LOOPED = false;
+  g.restore();
+}
+// Antes de que la pieza se vea: la tira entera (celular) o sus destellos (PC)
+let serial = 0;
+const ID = new WeakMap();
+export function prepAnim(anim) {
+  if (!anim) return;
+  let id = ID.get(anim);
+  if (!id) ID.set(anim, (id = ++serial));
+  if (!TOUCH || parts(anim) < 1.4) {
+    prep(`a${id}`, () => {
+      for (const c of [anim.pulse?.[0], anim.flick?.[2], anim.sweep?.[0], ...(anim.lights ?? []).map((l) => l[2]), ...(anim.puff ?? []).map((l) => l[3]), ...(anim.drip ?? []).map((l) => l[3])]) if (c) glowDot(c);
+      if (TOUCH) for (const kind of ['puff', 'drip']) for (const p of anim[kind] ?? []) loopStrip(p, kind);
+    }, true);
+    return;
+  }
+  for (let n = 0; n < SN; n += 6) prep(`a${id}:${n}`, () => {
+    if (n && !strips.has(anim)) return; // ya se soltó por memoria: no se rehace por adelantado
+    const S = strip(anim);
+    for (let f = n; f < n + 6; f++) if (!S.done[f]) bakeStrip(S, anim, f);
+  }, true);
+}
+
 // px: tamaño real en pantalla (px por radio). En celular, una luz que no llega a 2 px no se manda.
 export function drawAnim(ctx, anim, t, seed, alpha = 1, px = 99) {
   if (!anim) return;
@@ -101,20 +137,7 @@ export function drawAnim(ctx, anim, t, seed, alpha = 1, px = 99) {
   const f = Math.floor((((t + seed * 7.3) % PER) / PER) * SN + SN) % SN;
   const cx = (f % SCOL) * S.Z;
   const cy = ((f / SCOL) | 0) * S.Z;
-  if (!S.done[f]) {
-    S.done[f] = 1;
-    const g = S.cv.getContext('2d');
-    const k = S.Z / 2 / S.R;
-    g.setTransform(k, 0, 0, k, cx + S.Z / 2, cy + S.Z / 2);
-    g.save();
-    g.beginPath();
-    g.rect(-S.R, -S.R, S.R * 2, S.R * 2);
-    g.clip();
-    LOOPED = true;
-    rawAnim(g, anim, (f / SN) * PER, 0, 1, 99);
-    LOOPED = false;
-    g.restore();
-  }
+  if (!S.done[f]) bakeStrip(S, anim, f);
   const op = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = alpha;

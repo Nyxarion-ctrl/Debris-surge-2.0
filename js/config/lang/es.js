@@ -264,7 +264,6 @@ export default {
   'pause.title': 'Pausa',
   'pause.resume': 'Continuar',
   'pause.restart': 'Reiniciar',
-  'pause.quit': 'Salir al menú',
 
   'over.title': 'Órbita perdida',
   "over.titleChain": "Sin pulsos",
@@ -620,8 +619,6 @@ export default {
   'howto.expel.d': 'Ponte entre el planeta y lo pesado o tóxico y lanza un pulso para sacarlo más allá del anillo punteado.',
   'howto.protect': 'Protege la órbita',
   'howto.protect.d': 'Si la saturación llega al 100 % o algo pesado cae al planeta, pierdes una vida. En Kessler, al 100 % se acaba la partida.',
-  'howto.pc': "Mantener clic izquierdo: mover · Clic derecho: pulso · E: habilidad · Esc: pausa",
-  'howto.touch': 'Arrastra para mover · Toca para lanzar un pulso · Botón para la habilidad',
   'howto.ok': 'Entendido',
 
   'menu.archive': 'Archivo',
@@ -736,11 +733,6 @@ export default {
   "ht.tip3": "Guarda energía: el pulso gasta y se recarga solo con el tiempo.",
   "ht.tip4": "Deja la órbita limpia al final de una oleada para ganar un bono.",
   "ht.tip5": "Cada unidad se mueve distinto: prueba varias en el hangar y desbloquea más jugando.",
-  "menu.hangarSub": "Naves",
-  "menu.achSub": "Trofeos",
-  "menu.misSub": "Diarias",
-  "menu.rkSub": "Récords",
-  "menu.howtoSub": "Guía",
   "mis.kicker": "Centro de operaciones",
   "mis.title": "Misiones",
   "mis.daily": "Misiones diarias",

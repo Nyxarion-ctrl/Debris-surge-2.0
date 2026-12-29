@@ -248,15 +248,14 @@ const SHAPES = {
   },
 };
 
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 // pxR: radio en píxeles de dispositivo. Se agrupa por tamaños para limitar la caché.
 // dmg: grietas del casco pesado por embestidas (0 intacto · 1 · 2)
 // exact: para lo que se pinta UNA sola vez (el manual): siempre del tamaño
 // pedido, nunca el provisional de otro tamaño (se quedaba borroso para siempre)
 export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
-  // celular: escalones del 20 % (siempre hacia arriba: nunca pierde nitidez). Con pasos de 3 px
-  // cada pieza de tamaño algo distinto pedía su propio dibujo a mitad de partida
-  const bucket = TOUCH ? Math.ceil(4 * 1.2 ** Math.ceil(Math.log(Math.max(4, pxR) / 4) / Math.log(1.2) - 1e-6)) : Math.max(4, Math.ceil(pxR / 3) * 3);
+  // escalones del 20 % (siempre hacia arriba: nunca pierde nitidez). Con pasos de 3 px cada pieza
+  // de tamaño algo distinto pedía su propio dibujo a mitad de partida
+  const bucket = Math.ceil(4 * 1.2 ** Math.ceil(Math.log(Math.max(4, pxR) / 4) / Math.log(1.2) - 1e-6));
   const key = `${type.id}:${variant}:${dmg}:${bucket}`;
   let c = cache.get(key);
   if (c) {
@@ -277,8 +276,10 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
   budget--;
   const size = Math.ceil(bucket * PAD * 2);
   c = canvas(size);
-  // en memoria (sin GPU): el recorte lee sus píxeles una vez sin frenar la tarjeta gráfica
-  const g = c.getContext('2d', { willReadFrequently: true });
+  // el recorte se mide leyendo los píxeles UNA vez por diseño (en memoria, sin frenar la tarjeta
+  // gráfica); los demás tamaños del mismo diseño ya lo conocen
+  const known = TRIM.get(lk);
+  const g = c.getContext('2d', known ? undefined : { willReadFrequently: true });
   g.translate(size / 2, size / 2);
   g.scale(bucket, bucket);
   const seed = [...type.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + variant * 977;
@@ -293,7 +294,8 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
   } else if (type.id === 'hulk' && dmg > 0) drawDamaged(g, variant % HULKS.length, dmg, lw, (gg, L) => art(gg, rng(seed), L));
   else if (art) art(g, rng(seed), lw, variant);
   else (SHAPES[type.pu ? 'token' : type.id] ?? SHAPES.token)(g, rng(seed), type, lw);
-  c.trim = trimBox(c);
+  c.trim = known ? trimOf(known, size) : trimBox(c);
+  if (!known) TRIM.set(lk, c.trim[2] / size);
   c.use = ++tick;
   c.lk = lk;
   px += size * size;
@@ -312,6 +314,11 @@ function hulkSeed(v) {
 // siendo alrededor del centro. El margen del halo (PAD) dejaba hasta 4-5× de píxeles
 // transparentes que la GPU igualmente procesaba por cada pieza y fotograma.
 // Devuelve [x0, y0, lado] en px del sprite.
+const TRIM = new Map(); // diseño → qué parte del sprite ocupa
+function trimOf(k, n) {
+  const half = Math.min(n / 2, Math.ceil((n * k) / 2) + 2);
+  return [n / 2 - half, n / 2 - half, half * 2];
+}
 function trimBox(c) {
   const n = c.width;
   try {

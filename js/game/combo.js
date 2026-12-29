@@ -4,17 +4,19 @@
 // En el HTML solo quedan tres anclas invisibles: css/hud.css decide dónde va cada cosa.
 import { on } from '../core/events.js';
 import { BALANCE as B } from '../config/balance.js';
+import { prep } from '../core/prep.js';
 import { glowDot } from './sprites.js';
 import { COL, CHAIN_COL, PLATE, plate, rails, digits, drawNumber, badge, multColor, word, motif, rays, chain } from './art/combo.js';
 
 const C = B.combo;
 const MS = B.milestones;
-const S = { on: false, x: 0, y: 0, tier: 0, mult: 1, shown: 0, hit: -9, up: -9, multT: -9, gone: -9, n0: 0 };
+const S = { on: false, x: 0, y: 0, tier: 0, mult: 1, shown: 0, hit: -9, up: -9, multT: -9, gone: -9, ready: 0 };
 const M = { t: -9, tier: 0, x: 0, y: 0 };
 const H = { t: -9, tier: 0, n: 0, x: 0, y: 0, first: -9 };
 const WIDE = 430; // ancho del rótulo (lo que cabe en un celular)
 const SHOW = [1.1, 1.2, 1.3, 1.4, 1.9];
 let anchor = {};
+let GG = null;
 const now = () => performance.now() / 1000;
 const tierOf = (n) => {
   let k = 0;
@@ -76,10 +78,9 @@ export function resetCombo(G) {
   S.mult = 1;
   M.t = H.t = S.gone = -9;
   if (!G?.dpr) return;
-  plate(0, G.dpr);
-  digits(COL[0], 28, G.dpr);
-  rails(0, G.dpr);
-  badge(1, G.dpr);
+  GG = G;
+  S.ready = 0;
+  for (const k of [0, 1, 2]) prepTier(k, G.dpr);
 }
 
 const out3 = (k) => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
@@ -225,18 +226,21 @@ function drawChain(ctx, t, d) {
   drawNumber(ctx, digits(CHAIN_COL[H.tier], 46, d), H.n, H.x, H.y - 8, punch(s, 0.18, 0.4) * (H.n > 99 ? 0.75 : 1));
 }
 
-// lo del siguiente nivel, listo antes de alcanzarlo (una imagen por fotograma)
-let step = 0;
-function warm(G, d) {
-  const n = G.combo.n;
-  const k = tierOf(n);
-  if (k >= MS.length || n < MS[k] - 3) return;
-  const j = step++ % 6;
-  if (j === 0) plate(k + 1, d);
-  else if (j === 1) digits(COL[k + 1], 28, d);
-  else if (j === 2) rails(k + 1, d);
-  else if (j === 5 && k === 4) rays(d);
-  else (j === 3 ? motif : word)(k, Math.round(d * scaleOf(G) * 50) / 50, WIDE);
+// Lo de cada nivel, hecho antes de alcanzarlo (core/prep.js): al empezar los dos primeros y, al
+// subir, el siguiente
+function prepTier(k, d) {
+  if (k > MS.length) return;
+  const q = `cb${k}`;
+  prep(`${q}p`, () => { plate(k, d); rails(k, d); });
+  prep(`${q}d`, () => digits(COL[k], 28, d));
+  prep(`${q}b`, () => badge(1 + k * C.multStep, d));
+  if (k < 5) {
+    const ds = Math.round(d * scaleOf(GG) * 50) / 50;
+    prep(`${q}m`, () => motif(k, ds));
+    prep(`${q}w`, () => word(k, ds, WIDE));
+    if (k === 4) prep(`${q}r`, () => rays(d));
+  }
+  if (k < 4) prep(`${q}c`, () => { chain(k, d); digits(CHAIN_COL[k], 46, d); });
 }
 
 export function drawCombo(ctx, G) {
@@ -251,7 +255,7 @@ export function drawCombo(ctx, G) {
   ctx.globalCompositeOperation = 'source-over';
   if (S.on) {
     drawPlate(ctx, G, t, d);
-    warm(G, d);
+    if (S.tier !== S.ready) prepTier((S.ready = S.tier) + 2, d);
   } else if (b) drawBroken(ctx, t, d);
   if (h) drawChain(ctx, t, d);
   if (m) drawMilestone(ctx, G, t, d);

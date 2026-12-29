@@ -1,6 +1,7 @@
 // Tipos de debris, peligros y power-ups (datos) + creación/limpieza con pool.
 import { BALANCE as B } from '../config/balance.js';
 import { createPool, swapRemove } from '../core/pool.js';
+import { emit } from '../core/events.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, shareAt, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, SPECIAL_ROCKS, hazardMass } from '../config/hazards.js';
@@ -222,6 +223,7 @@ export function spawn(G, type, inRing = false, force = false) {
   if (!inRing) setSpeed(d, entrySpeed(d, type, G.wave?.n ?? 1, G.touch ? B.waves.pace.touch : B.waves.pace.desk));
   initHazard(G, d, inRing);
   if (!inRing) fitSpeed(G, d, type);
+  emit('born', d);
   G.debris.push(d);
   return d;
 }

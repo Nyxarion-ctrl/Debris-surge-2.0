@@ -18,7 +18,8 @@
 // vez que se ve y después es UNA imagen por fotograma, en PC (a más resolución) y en celular.
 import { baked } from '../core/baked.js';
 import { on } from '../core/events.js';
-import { burst } from './particles.js';
+import { burst, prepBurst } from './particles.js';
+import { prep } from '../core/prep.js';
 import { glowDot } from './sprites.js';
 import { TAU } from './physics.js';
 import { rgba, mix } from './color.js';
@@ -756,25 +757,37 @@ function sheetOf(L, sk, px) {
   if (sheets.size >= SHEETS) sheets.delete(sheets.keys().next().value);
   cv.width = w * COLS; // (dar tamaño también lo limpia)
   cv.height = h * (N / COLS);
-  S = { cv, w, h, px, done: new Uint8Array(N) };
+  S = { cv, w, h, px, n: 0, done: new Uint8Array(N) };
   sheets.set(key, S);
   return S;
 }
-function cell(ctx, S, L, sk, f, a) {
+let made = 0;
+function bakeCell(S, L, sk, f) {
   const x = (f % COLS) * S.w;
   const y = ((f / COLS) | 0) * S.h;
+  S.done[f] = 1;
+  S.n++;
+  const g = S.cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.save();
+  g.beginPath();
+  g.rect(x, y, S.w, S.h);
+  g.clip();
+  g.setTransform(S.px, 0, 0, S.px, x + S.w / 2, y + H0 * S.px);
+  boom(g, L, castOf(L, 0), 1 / sk, L.dur * ((f + 0.5) / N) ** P);
+  g.restore();
+}
+function cell(ctx, S, L, sk, f, a) {
   if (!S.done[f]) {
-    S.done[f] = 1;
-    const g = S.cv.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.save();
-    g.beginPath();
-    g.rect(x, y, S.w, S.h);
-    g.clip();
-    g.setTransform(S.px, 0, 0, S.px, x + S.w / 2, y + H0 * S.px);
-    boom(g, L, castOf(L, 0), 1 / sk, L.dur * ((f + 0.5) / N) ** P);
-    g.restore();
+    // uno nuevo por fotograma; si falta otro, el más cercano ya hecho
+    if (made++ && S.n) for (let i = 1; i < N; i++) {
+      if (S.done[f - i]) { f -= i; break; }
+      if (S.done[f + i]) { f += i; break; }
+    }
+    if (!S.done[f]) bakeCell(S, L, sk, f);
   }
+  const x = (f % COLS) * S.w;
+  const y = ((f / COLS) | 0) * S.h;
   ctx.globalAlpha = a;
   ctx.drawImage(S.cv, x, y, S.w, S.h, -W, -H0, W * 2, H0 + H1);
 }
@@ -848,14 +861,35 @@ function stand(ctx, M, h) {
   );
 }
 
+const scarPx = (PX, sk) => Math.min(160, Math.ceil((PX * sk) / 20) * 20);
+const sheetPx = (PX, sk) => Math.min(G.touch ? 108 : 132, Math.ceil((PX * sk * (G.touch ? 0.62 : 1)) / 12) * 12);
+// La pieza viene hacia el planeta: su huella y su columna, hechas antes del golpe
+export function prepHit(d) {
+  const T = d.type;
+  const kind = T.id === 'hulk' ? 'hulk' : T.fuse ? 'unstable' : T.group;
+  const L = LOOK[d.special ? `h_${d.special}` : T.id] ?? LOOK[kind] ?? ROCK;
+  const sk = sizeOf({ r: d.r, cls: T.cls ?? d.cls }, kind);
+  const PX = G.planetR * G.S * G.dpr;
+  const key = `h${L.id}:${sk}`;
+  prep(`${key}s`, () => L.scar && scarOf(L, sk, scarPx(PX, sk)));
+  if (L.fire > 0.3) prep(`${key}b`, () => prepBurst(L.hot, Math.round(4 + sk * 5), 0.24 + sk * 0.1, 0.007 * sk, 0.5));
+  for (let f = 0; f < N; f += 2) prep(`${key}${f}`, () => {
+    const px = sheetPx(PX, sk);
+    if (sheets.size >= SHEETS && !sheets.has(`${L.id}:${sk}:${px}`)) return; // sin sitio: al golpear
+    const S = sheetOf(L, sk, px);
+    for (const i of [f, f + 1]) if (!S.done[i]) bakeCell(S, L, sk, i);
+  });
+}
+
 // Coordenadas del mundo (planeta en 0,0). Después de dibujar el planeta.
 export function drawPlanetHits(ctx) {
+  made = 0;
   if ((!HITS.length && !SCARS.length) || !G) return;
   const M = ctx.getTransform();
   const PX = G.planetR * Math.hypot(M.a, M.b); // px reales del radio del planeta
   for (const s of SCARS) {
     if (s.t <= 0) continue;
-    const [cold, hot] = scarOf(s.L, s.sk, Math.min(160, Math.ceil((PX * s.sk) / 20) * 20));
+    const [cold, hot] = scarOf(s.L, s.sk, scarPx(PX, s.sk));
     const t = s.t;
     stand(ctx, M, s);
     ctx.globalCompositeOperation = 'source-over';
@@ -870,7 +904,7 @@ export function drawPlanetHits(ctx) {
   for (const h of HITS) {
     if (h.t < 0) continue;
     stand(ctx, M, h);
-    const S = sheetOf(h.L, h.sk, Math.min(G.touch ? 108 : 132, Math.ceil((PX * h.sk * (G.touch ? 0.62 : 1)) / 12) * 12));
+    const S = sheetOf(h.L, h.sk, sheetPx(PX, h.sk));
     const q = Math.min(N - 1.001, Math.max(0, (h.t / h.L.dur) ** (1 / P) * N - 0.5));
     const f = q | 0;
     ctx.globalCompositeOperation = 'source-over';

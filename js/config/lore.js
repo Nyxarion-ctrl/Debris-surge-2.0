@@ -19,7 +19,6 @@
 // PERSONAJES: aparecen en la Tripulación cuando se desbloquea su primer expediente.
 // Retratos dibujados en js/ui/portraits.js.
 
-export const LORE_YEAR = 2189;
 
 export const CHARACTERS = [
   {
@@ -243,4 +242,3 @@ export const FILES = [
   },
 ];
 
-export const FILE_BY_ID = Object.fromEntries(FILES.map((f) => [f.id, f]));

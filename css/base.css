@@ -239,7 +239,6 @@ kbd {
 .panel__head > .panel__title,
 .panel__head > .panel__titles { grid-column: 2; justify-self: center; min-width: 0; text-align: center; }
 .panel__title { font: 700 22px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
-.panel__title--center { text-align: center; margin-bottom: 6px; }
 .panel__count { margin-left: auto; }
 .stack { display: grid; gap: 12px; }
 

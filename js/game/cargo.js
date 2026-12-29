@@ -14,6 +14,8 @@
 //   seraph  Plumas de luz     cada pieza es una pluma; el pulso lanza plumas teledirigidas
 // Más carga = nave más pesada. Si te golpean pierdes la mitad.
 import { emit, on } from '../core/events.js';
+import { prep } from '../core/prep.js';
+import { debrisSprite } from './sprites.js';
 import { launch } from './orbital.js';
 import { newChain } from './scoring.js';
 import { TAU, radialImpulse } from './physics.js';
@@ -134,6 +136,9 @@ export function cargoAdd(d) {
   if (!G || G.phase !== 'playing' || d.type.pu) return;
   const k = cfg();
   const it = { type: d.type, variant: d.variant, r: d.r, a: Math.random() * TAU };
+  // su miniatura de la bodega (0,005–0,007), antes de que haga falta
+  const px = 0.006 * G.S * G.dpr;
+  prep(`k${it.type.id}:${it.variant}`, () => debrisSprite(it.type, it.variant, px), true);
   if (k.kind === 'hive') {
     C.made++;
     if (C.made % k.cap === 0 && C.drones.length < k.drones) spawnDrone();

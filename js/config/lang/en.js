@@ -264,7 +264,6 @@ export default {
   'pause.title': 'Paused',
   'pause.resume': 'Resume',
   'pause.restart': 'Restart',
-  'pause.quit': 'Quit to menu',
 
   'over.title': 'Orbit lost',
   "over.titleChain": "Out of pulses",
@@ -620,8 +619,6 @@ export default {
   'howto.expel.d': 'Get between the planet and heavy or toxic debris, then pulse to launch it past the dashed ring.',
   'howto.protect': 'Protect the orbit',
   'howto.protect.d': 'If saturation hits 100% or something heavy falls on the planet, you lose a life. In Kessler, 100% ends the run.',
-  'howto.pc': "Hold left click: move · Right click: pulse · E: ability · Esc: pause",
-  'howto.touch': 'Drag to move · Tap to pulse · Button for your ability',
   'howto.ok': 'Got it',
 
   'menu.archive': 'Archive',
@@ -736,11 +733,6 @@ export default {
   "ht.tip3": "Save energy: pulses cost energy and it recharges over time.",
   "ht.tip4": "Leave the orbit clean at the end of a wave to earn a bonus.",
   "ht.tip5": "Every unit moves differently: try several in the hangar and unlock more by playing.",
-  "menu.hangarSub": "Ships",
-  "menu.achSub": "Trophies",
-  "menu.misSub": "Daily",
-  "menu.rkSub": "Records",
-  "menu.howtoSub": "Guide",
   "mis.kicker": "Operations center",
   "mis.title": "Missions",
   "mis.daily": "Daily missions",

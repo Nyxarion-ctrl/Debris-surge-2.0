@@ -9,6 +9,7 @@ import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.j
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
 import { drawCombo } from './combo.js';
+import { forgetPrep } from '../core/prep.js';
 import { createGLBatch } from './gl/batch.js';
 import { BENCH_COPIES } from '../core/bench.js';
 import { pushTrail, drawTrail } from './trail.js';
@@ -218,6 +219,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     setViewport(w, h, dpr);
     updateCamera(0);
     clearSpriteCache(canvas.width * canvas.height);
+    forgetPrep();
     buildBackdrop(G);
   }
 
@@ -419,6 +421,10 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const lowFx = G.quality === 'low';
     for (const d of G.debris) {
       if (d.dead || d.state === 'absorbing') continue; // la absorción la dibuja absorb.js
+      // fuera de la pantalla no se dibuja: al nacer aún no se ve y da tiempo a preparar su imagen
+      const [ex, ey] = HAZARD_VIEW.toScreen(d.x, d.y);
+      const er = d.r * DV * k * 3;
+      if (ex < -er || ey < -er || ex > canvas.width + er || ey > canvas.height + er) continue;
       const scale = 1;
       const img = debrisSprite(d.type, d.variant, d.r * DV * kq, d.dmg);
       const hs = SPRITE_PAD * scale;

@@ -10,6 +10,7 @@
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
 import { baked, onRebake } from '../../core/baked.js';
+import { prep } from '../../core/prep.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
 import { playNebula, dropPlayNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
@@ -217,7 +218,8 @@ function buildRocks(G, lay, N) {
   rocks = { sprites, items, sand, ax, ay, dx, dy, nx, ny, width };
 }
 
-function drawRocks(ctx, G, rt, dt, alpha) {
+// gc: lote WebGL (PC). Las rocas son solo imágenes: van en él con las estrellas, 60 órdenes menos
+function drawRocks(ctx, G, rt, dt, alpha, gc = ctx) {
   if (!rocks) return;
   const { sprites, items, sand, ax, ay, dx, dy, nx, ny, width } = rocks;
   const m = Math.min(G.W, G.H);
@@ -295,27 +297,25 @@ function drawRocks(ctx, G, rt, dt, alpha) {
     const x = ax + dx * o.t + nx * o.off * width + sx * o.depth;
     const y = ay + dy * o.t + ny * o.off * width + sy * o.depth;
     const r = o.r * d;
-    ctx.globalAlpha = alpha * o.a * edge;
+    gc.globalAlpha = alpha * o.a * edge;
     const c = Math.cos(o.rot);
     const s = Math.sin(o.rot);
-    ctx.setTransform(c, s, -s, c, x * d, y * d);
-    ctx.drawImage(sprites[o.spr], -r, -r, r * 2, r * 2);
+    gc.setTransform(c, s, -s, c, x * d, y * d);
+    gc.drawImage(sprites[o.spr], -r, -r, r * 2, r * 2);
     // destello: la cara metálica capta la luz una vez por vuelta
-    if (o.glint >= 0) {
-      const f = Math.cos(o.rot - o.glint);
-      if (f > 0.93) {
-        ctx.setTransform(1, 0, 0, 1, x * d, y * d);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * edge * ((f - 0.93) / 0.07);
-        ctx.fillStyle = '#fff7e6';
-        const L2 = r * 3.2;
-        ctx.fillRect(-L2, -0.5 * d, L2 * 2, 1 * d);
-        ctx.fillRect(-0.5 * d, -L2, 1 * d, L2 * 2);
-        ctx.globalCompositeOperation = 'source-over';
-      }
+    const f = o.glint >= 0 ? Math.cos(o.rot - o.glint) : 0;
+    if (f > 0.93) {
+      gc.setTransform(1, 0, 0, 1, x * d, y * d);
+      gc.globalCompositeOperation = 'lighter';
+      gc.globalAlpha = alpha * edge * ((f - 0.93) / 0.07);
+      const L2 = r * 3.6;
+      gc.drawImage(lightDot('#fff7e6', 0.4), -L2, -d, L2 * 2, d * 2);
+      gc.drawImage(lightDot('#fff7e6', 0.4), -d, -L2, d * 2, L2 * 2);
+      gc.globalCompositeOperation = 'source-over';
     }
   }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  gc.setTransform(1, 0, 0, 1, 0, 0);
+  gc.globalAlpha = 1;
   ctx.globalAlpha = 1;
 }
 
@@ -428,10 +428,9 @@ const NOP = { drawImage() {} };
 export function drawPlayFast(ctx, G, rt, dt, gl = null) {
   if (!drawPlayBase(ctx, G)) return false;
   drawLiveStars(ctx, G, rt, dt, gl?.ctx || null);
-  // El lote se pega aquí: las estrellas quedan sobre la nebulosa y DEBAJO de los
-  // asteroides y la estación, igual que cuando se dibujaban una a una.
+  // el lote (estrellas y, encima, asteroides) se pega sobre la nebulosa y debajo de la estación
+  drawRocks(ctx, G, rt, dt, 1, gl?.ctx);
   if (gl) gl.flush();
-  drawRocks(ctx, G, rt, dt, 1);
   drawPlayBodies(ctx, G, rt, 1);
   return true;
 }
@@ -471,6 +470,8 @@ function stationKit(s) {
   wg.translate(ww / 2, wh / 2);
   paintWing(wg, S);
   ST = { s, k, S, fw, fh, atlas, ag: atlas.getContext('2d'), done: new Uint8Array(ST_N), wing, ww, wh };
+  const me = ST;
+  for (let i = 0; i < ST_N; i += 2) prep(`st${Math.round(s * 10)}:${i}`, () => { if (ST === me) for (const f of [i, i + 1]) stationFrame(me, f); });
   return ST;
 }
 function stationFrame(K, i) {

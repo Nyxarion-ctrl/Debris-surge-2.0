@@ -2,6 +2,7 @@
 // (sprites del catálogo), sus puntos y el nombre de la habilidad de la unidad equipada.
 import { t } from '../core/i18n.js';
 import { onRebake } from '../core/baked.js';
+import { prepUi } from '../core/prep.js';
 import { TYPES, rockOf } from '../game/entities.js';
 import { SPECIAL_ROCKS } from '../config/hazards.js';
 import { drawSpecial } from '../game/hazardfx.js';
@@ -25,7 +26,9 @@ const SP = ['volatile', 'shrapnel', 'splitter', 'energy'];
 const SP_S = 64; // lado de su lienzo (px)
 const PU = [['field', 'pu_field', '#22d3ee'], ['shield', 'pu_shield', '#34d399'], ['overcharge', 'pu_over', '#fde047'], ['slow', 'pu_slow', '#c084fc'], ['double', 'pu_double', '#f59e0b'], ['planet', 'pu_planet', '#60a5fa']];
 
-function paint(cv, id, S = 76) {
+// Los ~65 dibujos del manual entran de a poco (core/prep.js): abrirlo no congela la pantalla
+const paint = (cv, id, S) => prepUi(() => paintNow(cv, id, S));
+function paintNow(cv, id, S = 76) {
   const type = TYPES[id];
   if (!type) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);

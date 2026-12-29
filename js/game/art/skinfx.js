@@ -762,7 +762,3 @@ export function drawBeam(ctx, M, id, c, x0, y0, x1, y1, w, f = 0) {
   ctx.drawImage(img, 0, -0.5, 1, 1);
   ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
 }
-export function glowAt(ctx, col, x, y, r, a) {
-  ctx.globalAlpha = a;
-  ctx.drawImage(glowDot(col), x - r, y - r, r * 2, r * 2);
-}

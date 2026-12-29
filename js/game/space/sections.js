@@ -21,36 +21,38 @@ const rnd = (s) => () => {
 function bake(G, seed, c0, c1, c2, starTint, stars = 260) {
   const w = Math.ceil(G.W * G.dpr);
   const h = Math.ceil(G.H * G.dpr);
-  const c = canvas(w, h);
-  const g = c.getContext('2d');
   const r = rnd(seed);
-  const gr = g.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.62);
-  gr.addColorStop(0, c0);
-  gr.addColorStop(0.55, c1);
-  gr.addColorStop(1, c2);
-  g.fillStyle = gr;
-  g.fillRect(0, 0, w, h);
+  // Los degradados son manchas suaves: se pintan a un cuarto de tamaño y se amplían (16 veces
+  // menos píxeles, a la vista igual). Las estrellas sí van a resolución completa.
+  const lw = Math.ceil(w / 4);
+  const lh = Math.ceil(h / 4);
+  const low = canvas(lw, lh);
+  const l = low.getContext('2d');
+  const wash = (x, y, y0, r0, r1, ...stops) => {
+    const gr = l.createRadialGradient(x, y0, r0, x, y, r1);
+    stops.forEach((col, i) => gr.addColorStop(i / (stops.length - 1), col));
+    l.fillStyle = gr;
+    l.fillRect(0, 0, lw, lh);
+  };
+  const far = Math.hypot(lw, lh);
+  wash(lw * 0.5, lh * 0.5, lh * 0.42, 0, far * 0.62, c0, c1, c2);
   // velos de color suaves
   for (let i = 0; i < 5; i++) {
-    const x = r() * w;
-    const y = r() * h;
-    const R = (0.25 + r() * 0.35) * Math.max(w, h);
-    const v = g.createRadialGradient(x, y, 0, x, y, R);
-    v.addColorStop(0, starTint.replace('A', '.07'));
-    v.addColorStop(1, starTint.replace('A', '0'));
-    g.fillStyle = v;
-    g.fillRect(0, 0, w, h);
+    const x = r() * lw;
+    const y = r() * lh;
+    wash(x, y, y, 0, (0.25 + r() * 0.35) * Math.max(lw, lh), starTint.replace('A', '.07'), starTint.replace('A', '0'));
   }
+  const c = canvas(w, h);
+  const g = c.getContext('2d');
+  g.drawImage(low, 0, 0, w, h);
   const n = Math.round(stars * (w * h) / (1600 * 900 * G.dpr * G.dpr) + 80);
   // estrellas con el mismo estilo realista que el menú y la partida (starfield.js); el tono
   // de la sección lo dan el degradado y los velos
   bakeSectionStars(g, w, h, G.dpr, n, r);
   g.globalAlpha = 1;
-  const vig = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.hypot(w, h) * 0.6);
-  vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(0,0,0,.55)');
-  g.fillStyle = vig;
-  g.fillRect(0, 0, w, h);
+  l.clearRect(0, 0, lw, lh);
+  wash(lw / 2, lh / 2, lh / 2, Math.min(lw, lh) * 0.35, far * 0.6, 'rgba(0,0,0,0)', 'rgba(0,0,0,.55)');
+  g.drawImage(low, 0, 0, w, h);
   return c;
 }
 

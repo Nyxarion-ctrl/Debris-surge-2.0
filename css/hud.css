@@ -765,10 +765,9 @@ body.is-touch .upg__lv kbd { display: none; }
 
 /* Avisos pequeños junto a su control: habilidad (hud.js · abTag) y reloj de Blitz */
 .ctrls { position: relative; }
-.ctrl-tag, .time-tag { position: absolute; opacity: 0; pointer-events: none; white-space: nowrap; font-weight: 700; }
+.ctrl-tag { position: absolute; opacity: 0; pointer-events: none; white-space: nowrap; font-weight: 700; }
 .ctrl-tag { right: 0; bottom: calc(100% + 12px); padding: 5px 10px; border-radius: 99px; font-size: 11px; letter-spacing: .08em; color: #f0abfc; background: rgba(4, 7, 20, .82); border: 1px solid rgba(240, 171, 252, .45); }
 body[data-hand='left'].is-touch .ctrl-tag { right: auto; left: 0; }
-.time-tag { right: 100%; top: 0; margin-right: 8px; font-size: 14px; color: var(--ok); }
 .wb[data-kind='escape'] { --c: var(--warn); }
 
 /* CELULAR vertical: avisos arriba, bajo el combo, fuera del anillo; si hay una pista de la

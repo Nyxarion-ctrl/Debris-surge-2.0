@@ -134,7 +134,6 @@ export function fieldMaxK(id, w = 0) {
   if (w <= 0.001) return f.max;
   return ((1 - w) * f.max + w) * norm(f, w);
 }
-export const fieldMotif = (id) => FIELD[id]?.motif ?? 'forge';
 
 // Dirección de la proa en el mundo (el modelo apunta a −y)
 export const noseOf = (s) => s.rot - Math.PI / 2;

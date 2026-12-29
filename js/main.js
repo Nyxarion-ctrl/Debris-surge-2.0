@@ -7,6 +7,8 @@ import { initPlatform, loadingDone, gameplay, midgame, rewarded, canRewarded, bu
 import { G, resetRun } from './core/state.js';
 import { createLoop } from './core/loop.js';
 import { warmBackdrop } from './game/backdrop.js';
+import { initReady, readyMenu } from './game/ready.js';
+import { runPrep } from './core/prep.js';
 import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
 import { initTutorial, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
 import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
@@ -712,6 +714,8 @@ function render(dt) {
     if (G.phase === 'playing') hud.update();
     ui.tick(rt);
   }
+  // lo que está por verse se pinta en el tiempo que sobra (core/prep.js)
+  runPrep(performance.now() - r0, G.phase !== 'playing');
   // El medidor sigue vivo con el mundo congelado: así se ve que no se está dibujando
   if (save.fps || BENCH) {
     benchFrame(frozen ? null : renderer.glStats);
@@ -780,6 +784,7 @@ async function start() {
   initTangle(G);
   initCargo(G);
   initHazardFx(G);
+  initReady();
   initPowerFx(G);
   initPulseWave();
   initPlanetHits(G);
@@ -814,6 +819,7 @@ async function start() {
   if (EDITION === 'supporter' || ownsItem(STORE.founder)) grantFounder();
   ui.refresh();
   loadingDone();
+  readyMenu(); // se va haciendo de a poco con el menú a la vista
   try {
     sessionStorage.removeItem('ds2:bootTry'); // cargó bien: se reinicia el contador de reintentos
   } catch {

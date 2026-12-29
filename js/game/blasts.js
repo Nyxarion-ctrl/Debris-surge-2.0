@@ -6,6 +6,7 @@
 //  · cada una sale girada y a veces reflejada: no se ven dos iguales
 import { baked } from '../core/baked.js';
 import { swapRemove } from '../core/pool.js';
+import { prep } from '../core/prep.js';
 import { G } from '../core/state.js';
 import { TAU } from './physics.js';
 import { recipe, hasBlast, boxAt } from './art/blasts.js';
@@ -106,27 +107,18 @@ export const blastOf = (type, kind) => {
   return hasBlast(id) ? id : hasBlast(kind) ? kind : 'normal';
 };
 
-let scan = 0;
-let next = 0;
-// lo que ya flota en el anillo, preparado antes de que se rompa: un dibujo por paso
-function warm() {
-  const L = G.debris;
-  if (!L.length) return;
-  for (let i = 0; i < 6; i++) {
-    const d = L[(scan = (scan + 1) % L.length)];
-    if (!d?.type || d.dead || d.type.pu) continue;
-    const id = d.type.id === 'hulk' ? 'hulkBreak' : d.type.fuse ? 'coreBlast' : d.special || blastOf(d.type, d.type.cat ?? d.type.group);
-    const r = recipe(id);
-    if (!r) continue;
+// Deja hechos los dibujos de una rotura (con la memoria llena no se adelanta nada)
+export function prepBlast(id, color) {
+  const r = recipe(id, color);
+  if (!r) return;
+  for (let f = 0; f < r.f; f++) prep(`b${r.key}${f}`, () => {
+    if (held > MAX_PX() * 0.92) return;
     const s = sheetOf(r);
-    if (s.n >= r.f) continue;
-    for (let f = 0; f < r.f; f++) if (!s.fr[f]) return bake(s, f);
-  }
+    if (!s.fr[f]) bake(s, f);
+  });
 }
 export function updateBlasts(dt) {
   clock += dt;
-  // (con la memoria llena no se adelanta nada: lo que falte se pinta al romperse)
-  if (G?.debris && LIVE.length < 14 && (next ^= 1) && held < MAX_PX() * 0.92) warm();
   const q = Math.exp(-1.8 * dt);
   for (let i = LIVE.length - 1; i >= 0; i--) {
     const b = LIVE[i];
@@ -145,14 +137,29 @@ export function clearBlasts() {
   while (LIVE.length) FREE.push(LIVE.pop());
 }
 // M: matriz del mundo · out: fuera de pantalla
+let made = 0; // dibujos nuevos en este fotograma: uno como mucho; si falta otro, se usa el más cercano
+function frameOf(s, f) {
+  if (s.fr[f]) return s.fr[f];
+  if (made < 1) {
+    made++;
+    return bake(s, f);
+  }
+  for (let i = 1; i < s.fr.length; i++) {
+    const c = s.fr[f - i] ?? s.fr[f + i];
+    if (c) return c;
+  }
+  return null;
+}
 export function drawBlasts(ctx, M, out) {
+  made = 0;
   for (const b of LIVE) {
     const u = b.t / b.d;
     const R = b.R * boxAt(u);
     if (out(b, R)) continue;
     const s = sheetOf(b.r);
     const f = Math.min(b.r.f - 1, (u ** (1 / POW) * b.r.f) | 0);
-    const img = s.fr[f] ?? bake(s, f);
+    const img = frameOf(s, f);
+    if (!img) continue;
     const c = b.c * R;
     const n = b.s * R;
     const m = b.m;

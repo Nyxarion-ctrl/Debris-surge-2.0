@@ -146,26 +146,11 @@ function build() {
     }
   }
 }
-// Tramo de cinta entre el punto j e i, desplazado `off` sobre la normal, con anchos w0 → w1
-function band(ctx, i, off, w0, w1, col, j = i - 1, offj = off) {
-  const ax = PX[j] + LX[j] * offj;
-  const ay = PY[j] + LY[j] * offj;
-  const bx = PX[i] + LX[i] * off;
-  const by = PY[i] + LY[i] * off;
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.moveTo(ax + NX[j] * w0, ay + NY[j] * w0);
-  ctx.lineTo(bx + NX[i] * w1, by + NY[i] * w1);
-  ctx.lineTo(bx - NX[i] * w1, by - NY[i] * w1);
-  ctx.lineTo(ax - NX[j] * w0, ay - NY[j] * w0);
-  ctx.closePath();
-  ctx.fill();
-}
 // Cinta completa: width(i) → semiancho, color(i) → color del tramo que termina en i.
-// Celular (2.ª vuelta): un polígono por TANDA de 4 puntos que pasa por los cuatro: la curva y el
+// Un polígono por TANDA de puntos (2 en PC, 4 en celular) que pasa por todos: la curva y el
 // ancho son exactos punto por punto; solo el brillo va por tandas. `off2`: la cinta gemela (el otro
 // motor), del mismo color, va en el mismo relleno.
-const RSTEP = 4;
+const RSTEP = TOUCH ? 4 : 2;
 function side(ctx, off, width, a, k, first) {
   for (let i = a - 1; i <= k; i++) {
     const o = off(i);
@@ -183,20 +168,14 @@ function side(ctx, off, width, a, k, first) {
   ctx.closePath();
 }
 function ribbon(ctx, off, width, color, from = 1, to = M, off2 = null) {
-  if (TOUCH) {
-    for (let i = Math.max(1, from); i < to; i += RSTEP) {
-      const k = Math.min(i + RSTEP - 1, Math.ceil(to) - 1);
-      ctx.fillStyle = color((i + k) >> 1);
-      ctx.beginPath();
-      side(ctx, off, width, i, k, true);
-      if (off2) side(ctx, off2, width, i, k, true);
-      ctx.fill();
-    }
-    return;
+  for (let i = Math.max(1, from); i < to; i += RSTEP) {
+    const k = Math.min(i + RSTEP - 1, Math.ceil(to) - 1);
+    ctx.fillStyle = color((i + k) >> 1);
+    ctx.beginPath();
+    side(ctx, off, width, i, k, true);
+    if (off2) side(ctx, off2, width, i, k, true);
+    ctx.fill();
   }
-  if (off2) ribbon(ctx, off2, width, color, from, to);
-  const a = Math.max(1, from);
-  for (let i = a; i < to; i++) band(ctx, i, off(i), width(i - 1), width(i), color(i));
 }
 function dot(ctx, col, x, y, r, a) {
   if (a <= 0.01) return;
