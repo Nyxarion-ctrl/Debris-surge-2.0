@@ -31,6 +31,7 @@ import { createRenderer } from './game/renderer.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { initMilestones } from './ui/milestones.js';
+import { initCombo } from './game/combo.js';
 import { initJuice, tickJuice, timeScale, resetJuice } from './game/juice.js';
 import { resetTrail, setTrailTint } from './game/trail.js';
 import { initFx } from './game/fx.js';
@@ -800,6 +801,7 @@ async function start() {
   });
   applyOpts();
   initMilestones(document.getElementById('hud'));
+  initCombo(document.getElementById('hud'));
   initCoach(G, document.getElementById('hud'), save, () => store.save());
   initKessler(G, document.getElementById('hud'));
   initClip(G, canvas);

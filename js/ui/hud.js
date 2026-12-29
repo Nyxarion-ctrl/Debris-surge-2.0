@@ -2,12 +2,12 @@
 import { TIERS, tierOf } from '../config/signalRanks.js';
 import { t } from '../core/i18n.js';
 import { on } from '../core/events.js';
-import { BALANCE as B } from '../config/balance.js';
 import { lifeIcon } from './lifeIcons.js';
 import { getLang } from '../core/i18n.js';
 import { medal, achIcon } from './achIcons.js';
 import { waveLeft, huntFat } from '../game/waves.js';
 import { hasMark, clock } from '../config/modes.js';
+import { resetCombo } from '../game/combo.js';
 
 const BREAK = [
   { transform: 'scale(1.35)', filter: 'brightness(2.2)' },
@@ -40,9 +40,9 @@ export function createHud(root, G) {
   const el = {
     score: $('score'), best: $('best'), wave: $('wave'), phase: $('phase'), pill: $('wavePill'),
     meter: $('meter'), sat: $('sat'), satFill: $('satFill'), lives: $('lives'), time: $('time'),
-    combo: $('combo'), comboN: $('comboN'), comboMult: $('comboMult'), energy: $('energy'),
+    energy: $('energy'),
     wb: $('wb'), wbEye: $('wbEye'), wbTitle: $('wbTitle'), wbSub: $('wbSub'), wbCount: $('wbCount'),
-    toasts: $('toasts'), achs: $('achs'), flash: $('flash'), comboBar: $('comboBar'), ability: root.querySelector('[data-press="ability"]'), pulseBtn: root.querySelector('[data-press="pulse"]'),
+    toasts: $('toasts'), achs: $('achs'), flash: $('flash'), ability: root.querySelector('[data-press="ability"]'), pulseBtn: root.querySelector('[data-press="pulse"]'),
     ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'), abTag: $('abTag'),
   };
   let prev = {};
@@ -135,9 +135,6 @@ export function createHud(root, G) {
         el.pulseBtn.classList.toggle('is-low', v < 17);
       }); // el estilo está en .energy (antes se ponía en la barra y no se veía)
     });
-    put('cbar', Math.round((G.combo.n ? G.combo.t / B.combo.window : 0) * 60), (v) => {
-      el.comboBar.style.transform = `scaleX(${v / 60})`;
-    });
     put('ab', Math.round(G.sat.surge * 40), (v) => {
       el.ability.style.setProperty('--p', v / 40);
       el.ability.classList.toggle('is-ready', v >= 40);
@@ -156,14 +153,6 @@ export function createHud(root, G) {
     n.animate(TOAST, { duration: 1900, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => n.remove();
   }
 
-  on('combo', (n) => {
-    if (n < 2) return;
-    el.comboN.textContent = `x${n}`;
-    el.combo.classList.add('is-on');
-    el.comboN.animate(POP, { duration: 180, easing: 'ease-out' });
-  });
-  on('comboMult', (m) => { el.comboMult.textContent = m > 1 ? `×${m}` : ''; });
-  on('comboEnd', () => el.combo.classList.remove('is-on'));
   // Aviso grande de oleada de JEFE y de FASE DE RECUPERACIÓN (con cuenta atrás)
   let wbKind = '';
   function banner(kind, eye, title, sub) {
@@ -318,8 +307,7 @@ export function createHud(root, G) {
     update,
     reset() {
       prev = {};
-      el.combo.classList.remove('is-on');
-      el.comboMult.textContent = '';
+      resetCombo(G);
       el.toasts.replaceChildren();
       achQueue.length = 0;
       el.wb.classList.remove('is-on');

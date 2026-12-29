@@ -54,7 +54,7 @@ function pace(now) {
 }
 const C = {
   G: null, src: null, comp: null, g: null, job: null, best: null, mime: '', sound: '', stopT: 0, prev: 0,
-  lastT: 0, band: null, bandY: 0, bandK: '', fs: 0, fScore: '', sc: -1, scS: '', live: 0, liveT: 0, liveS: '', big: 0, fBig: '',
+  lastT: 0, band: null, bandY: 0, bandK: '', fs: 0, fScore: '', sc: -1, scS: '',
 };
 
 const firstType = (list) => list.find((m) => MediaRecorder.isTypeSupported?.(m)) ?? '';
@@ -83,9 +83,6 @@ export function initClip(G, canvas) {
       j.n = e.n;
       j.end = Math.min(MAX, Math.max(j.end, j.t + TAIL)); // sigue creciendo: que no se corte
     }
-    C.live = e.n;
-    C.liveS = `×${e.n}`;
-    C.liveT = performance.now();
   });
   // La Maraña: al núcleo le queda un impacto
   on('tangleHit', (e) => {
@@ -156,7 +153,6 @@ function start(kind) {
     else C.mime = ''; // este navegador no puede: no se vuelve a intentar
     return;
   }
-  C.live = 0;
   C.lastT = 0;
   C.prev = 0;
   C.sc = -1;
@@ -240,7 +236,7 @@ export function tickClip() {
   const fs = C.fs;
   g.drawImage(C.src, 0, 0, w, h);
   g.drawImage(C.band, 0, C.bandY);
-  // puntaje arriba y el contador de la cadena mientras crece (el HUD no sale en el vídeo)
+  // puntaje arriba (el HUD no sale en el vídeo; combo y cadena sí, van en el lienzo)
   const sc = C.G.score;
   if (sc !== C.sc) {
     C.sc = sc;
@@ -250,22 +246,6 @@ export function tickClip() {
   g.textAlign = 'left';
   g.font = C.fScore;
   g.fillText(C.scS, fs * 0.6, fs * 1.4);
-  const age = (now - C.liveT) / 1000;
-  if (C.live >= 2 && age < 1.1 && j.won < 0) {
-    const big = Math.round(fs * (2.2 + Math.min(C.live, 20) * 0.06) * (age < 0.12 ? 1 + (0.12 - age) * 3 : 1));
-    if (big !== C.big) {
-      C.big = big;
-      C.fBig = `800 ${big}px "Space Grotesk", system-ui, sans-serif`;
-    }
-    g.globalAlpha = Math.min(1, (1.1 - age) * 3);
-    g.textAlign = 'center';
-    g.font = C.fBig;
-    g.lineWidth = Math.max(2, big * 0.08);
-    g.strokeStyle = C.live >= 12 ? '#e879f9' : C.live >= 8 ? '#f43f5e' : C.live >= 5 ? '#fb923c' : '#fde68a';
-    g.strokeText(C.liveS, w / 2, h * 0.3);
-    g.fillText(C.liveS, w / 2, h * 0.3);
-    g.globalAlpha = 1;
-  }
   // rótulo del remate: aparece medio segundo después de que estalle
   if (j.won >= 0 && j.t - j.won > 0.5) {
     const k = Math.min(1, (j.t - j.won - 0.5) * 4);

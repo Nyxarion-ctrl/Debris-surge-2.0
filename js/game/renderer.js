@@ -8,6 +8,7 @@ import { drawEcho } from './echo.js';
 import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
+import { drawCombo } from './combo.js';
 import { createGLBatch } from './gl/batch.js';
 import { BENCH_COPIES } from '../core/bench.js';
 import { pushTrail, drawTrail } from './trail.js';
@@ -315,6 +316,8 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawFlash(ctx, canvas.width, canvas.height);
+    if (G.phase === 'playing' || G.phase === 'paused') drawCombo(ctx, G);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     // sonda de ?bench=copy: copias extra, casi invisibles, para medir su coste real
     if (BENCH_COPIES && glCanvas) {
       ctx.globalAlpha = 0.002;

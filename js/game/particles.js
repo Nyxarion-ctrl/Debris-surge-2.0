@@ -752,7 +752,8 @@ export function initParticles() {
   on('absorb', (e) => pts() && e.pts > 0 && popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
   on('expel', (e) => pts() && e.pts > 0 && popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
   on('hulkBreak', (e) => pts() && e.pts && popup(e.x, e.y - 0.04, `+${e.pts}`, '#c4b5fd', 16));
-  on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15, 'cadena'));
+  // (desde ×3 la cuenta va en grande: combo.js)
+  on('carom', (e) => e.n < 3 && popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15, 'cadena'));
   // Reacción en cadena (modo): pulso devuelto por una cadena larga
   on('pulsesGain', (e) => e.x != null && popup(e.x * 0.86, e.y * 0.86 - 0.05, t('toast.pulses', { n: e.n }), '#5eead4', 15));
   // pulso: la onda propia de cada nave vive en pulsewave.js
