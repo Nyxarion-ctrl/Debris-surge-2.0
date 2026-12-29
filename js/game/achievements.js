@@ -35,7 +35,7 @@ const freshRun = () => ({
   rAbsorbed: 0, rExpelled: 0, combo: 0, wave: 0, hunt: 0, score: 0, kessT: 0,
   caromMax: 0, pulseHits: 0, abilityKills: 0, curKills: 0, rAbilities: 0, rHazards: 0,
   hitless: 0, lastLife: 0, surgeX25: 0, multMax: 0, overloadSurvive: 0, zeroSat: 0, speedrun: 0,
-  runMinutes: 0, runCats: 0, catMask: 0, puTrio: 0, puSet: new Set(), pacifist: 0, rPulses: 0,
+  runMinutes: 0, runCats: 0, catMask: 0, puTrio: 0, pacifist: 0, rPulses: 0,
   huntClean: 0, shieldSave: 0, record: 0, hit: false, overloaded: false, lastDist: 0,
   rBosses: 0, rRelief: 0, bossFlawless: 0, huntFlawless: 0, bossHit: false,
   chainScore: 0, chainWave: 0, chainLink: 0, dailyScore: 0,
@@ -181,11 +181,10 @@ export function initAchievements(game, saveData, saveFn) {
       setL('allAbilities', bits(life.abilityMask));
     }
   });
-  on('powerup', (e) => {
+  on('powerup', () => {
     if (!playing()) return;
     addL('powerups');
-    run.puSet.add(e.id);
-    maxR('puTrio', run.puSet.size);
+    maxR('puTrio', G.mods.filter((m) => m.src.startsWith('pu:')).length);
   });
   on('shieldBreak', () => {
     addL('shields');

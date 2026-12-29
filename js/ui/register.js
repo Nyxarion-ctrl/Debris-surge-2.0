@@ -30,7 +30,7 @@ export function nextGoal(save) {
       const n = Math.max(1, r.games - save.stats.games);
       return t(n === 1 ? 'reg.next.games1' : 'reg.next.games', { n, mode });
     }
-    if (r.wave) return t('reg.next.wave', { n: r.wave, mode });
+    if (r.tangles) return t('reg.next.tangle', { mode });
   }
   return t('reg.next.best', { n: (save.best.normal ?? 0).toLocaleString() });
 }

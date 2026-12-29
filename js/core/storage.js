@@ -28,6 +28,8 @@ const DEFAULTS = {
   seen: [], // novedades ya presentadas (avisos de una sola vez: game/coach.js)
   modesAll: false, // todos los modos abiertos (jugadores de antes de los modos progresivos)
   modesV1: false, // migración de modos progresivos ya aplicada
+  modesKeep: [], // modos que ya tenía abiertos cuando los requisitos subieron
+  modesV2: false,
   skinsV2: false, // migración de desbloqueos de la versión anterior ya aplicada
   skinsV3: false, // revisión única de desbloqueos con los requisitos del juego completo
   skinsV4: false, // reinicio único: todas las unidades bloqueadas salvo Recon

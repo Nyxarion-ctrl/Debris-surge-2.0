@@ -5,8 +5,8 @@
 // key: parámetro de su habilidad (config/skins.js) · step: cuánto sube por nivel. En total,
 // entre un 9 % y un 15 % de UN parámetro: se nota al jugar sin cambiar el nivel de la nave.
 // Nivel 3: además, la «luz de maestría» (dos destellos que orbitan la nave).
-export const MOD_RUNS = 5;
-export const MOD_COST = [80, 180, 320];
+export const MOD_RUNS = 10;
+export const MOD_COST = [150, 350, 700];
 export const MODULES = {
   recon: { key: 'radius', step: 0.04 },
   nova: { key: 'dur', step: 0.05 },

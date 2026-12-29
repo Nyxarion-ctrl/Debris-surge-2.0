@@ -49,7 +49,8 @@ export function createAchievementsScreen(root) {
       return `<li style="--ta:${TIER[tr].a};--tb:${TIER[tr].b}"><i></i><b class="mono">${n.filter((x) => x.st.done).length}<small>/${n.length}</small></b><span class="mono">${t(`ach.tier.${tr}`)}</span></li>`;
     }).join('');
     // Próximo logro: el pendiente más avanzado
-    const next = all.filter((x) => !x.st.done && x.a.goal).sort((x, y) => y.st.value / y.a.goal - x.st.value / x.a.goal)[0];
+    const near = (x) => (x.a.stat === 'units' ? (x.st.value - 1) / (x.a.goal - 1) : x.st.value / x.a.goal); // la nave inicial no cuenta como avance
+    const next = all.filter((x) => !x.st.done && x.a.goal).sort((x, y) => near(y) - near(x))[0];
     $('[data-ach="next"]').innerHTML = next
       ? `<span class="mono">${t('ach.next')}</span><b>${name(next.a)}</b><small>${desc(next.a)}</small>`
       : `<b>${t('ach.all')}</b>`;

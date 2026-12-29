@@ -5,10 +5,10 @@
 // × lo que rinde la nave de ese día × lo que rinde su anomalía: con una nave difícil, el Oro
 // pide menos puntos. Nada se consulta por internet.
 export const TIERS = [
-  { id: 'bronze', col: '#e0a070', base: 2000 },
-  { id: 'silver', col: '#cbd5e1', base: 5500 },
-  { id: 'gold', col: '#fcd34d', base: 12000 },
-  { id: 'legend', col: '#c4b5fd', base: 30000 },
+  { id: 'bronze', col: '#e0a070', base: 2500 },
+  { id: 'silver', col: '#cbd5e1', base: 7500 },
+  { id: 'gold', col: '#fcd34d', base: 17000 },
+  { id: 'legend', col: '#c4b5fd', base: 42000 },
 ];
 const SHIP = { recon: 0.53, nova: 0.69, phantom: 1.03, aurora: 1.19, chrono: 0.83, warden: 1.32, volt: 1.35, quantum: 0.74, titan: 1.75, seraph: 1.17 };
 const ANOM = { meteors: 0.57, toxic: 1.29, dense: 1.24, rush: 1.09 };

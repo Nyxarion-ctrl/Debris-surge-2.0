@@ -42,8 +42,12 @@ function rnd(seed) {
 // Solo entran las que el jugador ya puede cumplir: `wave` es la oleada en la que se estrena lo
 // que piden. Su mejor oleada se anota al empezar el día y la semana (S.bd, S.bw), así la lista
 // no cambia a mitad. Sin anotar (guardado de antes): todas, como hasta ahora
-// Igual con los modos: se mira cuáles tenía abiertos al empezar el periodo (S.gd, S.gw: partidas)
-const open = (m, slot) => !m.mode || modeOpen(m.mode, { modesAll: save.modesAll, stats: { games: (slot < 0 ? S.gw : S.gd) ?? Infinity } });
+// Igual con los modos: se mira cuáles tenía abiertos al empezar el periodo (S.gd, S.gw:
+// partidas · S.td, S.tw: Marañas vencidas)
+const open = (m, slot) => !m.mode || modeOpen(m.mode, {
+  modesAll: save.modesAll, modesKeep: save.modesKeep,
+  stats: { games: (slot < 0 ? S.gw : S.gd) ?? Infinity }, ach: { s: { tangles: slot < 0 ? S.tw : S.td } },
+});
 const fits = (m, slot) => open(m, slot) && (m.wave ?? 0) <= ((slot < 0 ? S.bw : S.bd) ?? 99) && (slot < 0 ? m.week != null : (m.slots ?? [0, 1, 2]).includes(slot));
 function pickIn(r, group, slot, avoid) {
   const pool = MISSION_TEMPLATES.filter((m) => m.group === group && fits(m, slot) && !avoid.includes(m.id));
@@ -104,6 +108,7 @@ function roll() {
     S.day = d;
     S.bd = bestWave();
     S.gd = save.stats.games;
+    S.td = save.ach.s.tangles ?? 0;
     dirty = 0.01;
   }
   const w = weekOf(d);
@@ -112,6 +117,7 @@ function roll() {
     S.week = w;
     S.bw = bestWave();
     S.gw = save.stats.games;
+    S.tw = save.ach.s.tangles ?? 0;
     dirty = 0.01;
   }
 }

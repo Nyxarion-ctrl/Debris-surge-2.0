@@ -413,8 +413,8 @@ export function createScreens(cb, G) {
   // Requisito de un modo cerrado: corto (botón) o largo (aviso)
   function reqText(m, long) {
     const r = modeReq(m) ?? {};
-    const k = r.wave ? 'wave' : 'games';
-    return t(`mode.lock.${k}${long ? '.long' : ''}`, { n: r.wave ?? r.games, mode: t(`mode.${m}`) });
+    const k = r.tangles ? 'tangle' : 'games';
+    return t(`mode.lock.${k}${long ? '.long' : ''}`, { n: r.games, mode: t(`mode.${m}`) });
   }
   function lockModes() {
     const save = cb.getSave();

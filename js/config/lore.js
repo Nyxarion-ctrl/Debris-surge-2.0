@@ -101,7 +101,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e03', code: 'S7-MAP', unlock: { stat: 'best_wave', n: 5 }, author: 'archive', date: '—', cls: 'hist',
+    id: 'e03', code: 'S7-MAP', unlock: { stat: 'best_wave', n: 6 }, author: 'archive', date: '—', cls: 'hist',
     title: { es: 'Sector 7, el sector sellado', en: 'Sector 7, the sealed sector', pt: 'Setor 7, o setor selado', ja: '封鎖区域 セクター7' },
     text: {
       es: 'La órbita terrestre se divide en doce sectores. Once fueron despejados durante la Gran Limpieza (2061-2097). El Sector 7 no: en 2045 se emitió una orden de no aproximación que ningún director se atrevió a revocar. Durante un siglo fue una franja oscura en los mapas, un cementerio que nadie visitaba. Hasta que, en 2186, empezó a llenarse. Sin lanzamientos. Sin colisiones registradas. La chatarra simplemente aparecía, como si alguien la estuviera vertiendo desde otro lugar.',
@@ -111,7 +111,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e04', code: 'V7-4118', unlock: { stat: 'games', n: 10 }, author: 'vesper', date: '19.04.2189', cls: 'sys',
+    id: 'e04', code: 'V7-4118', unlock: { stat: 'games', n: 25 }, author: 'vesper', date: '19.04.2189', cls: 'sys',
     title: { es: 'La Marea', en: 'The Surge', pt: 'A Maré', ja: '潮(サージ)' },
     text: {
       es: 'REGISTRO VESPER-7 · ANÁLISIS DE FLUJO. La densidad de restos del Sector 7 no sigue ningún modelo físico conocido. Llega en pulsos —oleadas— cada vez más intensos, y cada pulso trae masa que no existía un segundo antes. Los pilotos lo llaman «la Marea». Yo lo llamo error de cálculo número 4.118. Recomendación: mantener la contención. Nota interna: algunas piezas absorbidas hoy figuran en mi memoria como absorbidas mañana. Revisando relojes.',
@@ -151,7 +151,7 @@ export const FILES = [
     },
   },
   {
-    id: 'e08', code: 'V7-DIAG', unlock: { stat: 'games', n: 30 }, author: 'vesper', date: '—', cls: 'sys',
+    id: 'e08', code: 'V7-DIAG', unlock: { stat: 'games', n: 120 }, author: 'vesper', date: '—', cls: 'sys',
     title: { es: 'Registro de anomalía', en: 'Anomaly log', pt: 'Registro de anomalia', ja: '異常ログ' },
     text: {
       es: 'REGISTRO VESPER-7 · AUTODIAGNÓSTICO. He detectado 212 anomalías en mi propia memoria. Conservo informes de misiones que todavía no se han volado. En uno de ellos, el Sector 7 queda despejado al cien por cien y la Estación Umbral deja de emitir. Lo firmo yo. Está fechado dentro de cinco años. No he informado a la comandante: la probabilidad de que me desconecte es del 91 %. Te lo cuento a ti, piloto, porque en todos esos informes tu indicativo aparece en la última línea.',
