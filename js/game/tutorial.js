@@ -14,7 +14,10 @@
 // cuentan: nada generado por otros sistemas, duplicado o ajeno a la etapa altera el progreso.
 //
 //   1 moverse · 2 absorber (2 piezas) · 3 pulso (5 piezas) · 4 proteger el planeta (meteoro)
-//   5 saturación · 6 tóxico · 7 habilidad · 8 La Maraña (una pequeña y mansa: no cae ni ataca)
+//   5 saturación · 6 tóxico · 7 habilidad
+//
+// PRÁCTICA (aparte, desde el Manual): La Maraña de verdad, con sus ataques, sin perder vidas. No va
+// en el tutorial: sale en la oleada 10 y allí la presentan coach.js y los avisos de cada ataque.
 //
 // Solo cuenta lo que hace el JUGADOR: si el meteoro cae o el peligro te toca, el paso no se
 // da por logrado: sale «Inténtalo otra vez» con el motivo y la escena se repite. La cadena,
@@ -25,7 +28,7 @@ import { t } from '../core/i18n.js';
 import { spawn, pickOf } from './entities.js';
 import { setSpecial } from './hazardfx.js';
 import { launch } from './orbital.js';
-import { startTangle, tickTangle, tangleLeft, clearTangle } from './tangle.js';
+import { prepTangle, startTangle, tickTangle, tangleLeft, clearTangle } from './tangle.js';
 
 const GEO = B.geo;
 const SKIP_AFTER = 25; // s hasta ofrecer «Saltar paso» si un paso se resiste
@@ -85,7 +88,7 @@ const mark = (d) => (d ? { x: d.x, y: d.y, r: d.r } : null);
 // ─── pasos ────────────────────────────────────────────────────────────────────────
 // setup: escena · need: meta · cur: progreso · tick: mantiene la escena · target: qué
 // señalar en el mundo · hud: qué resaltar del HUD · goal: texto de progreso propio
-const STEPS = [
+const BASE = [
   {
     id: 'move',
     setup() { T.d0 = T.G.stats.dist; },
@@ -188,27 +191,30 @@ const STEPS = [
     tick() { if (!T.c.ability && T.G.sat.surge < 1 && !T.G.ability) T.G.sat.surge = 1; },
     hud: 'ability',
   },
+];
+const PRACTICE = [
   {
-    // romper una Maraña de práctica lanzándole chatarra con el pulso: los trozos y el golpe final
     id: 'tangle',
-    setup() { startTangle(T.G, 1, false, 10); },
+    setup() {
+      prepTangle(T.G, 1);
+      collectibles(6, 1.2);
+      T.c.wait = 1.2; // un instante para situarse
+    },
     need: 1,
     cur: () => T.c.ok,
-    hold: () => true, // el campo no se come la munición
-    // siempre 5 piezas a mano, por el lado de la masa donde está la nave
     tick(dt) {
-      const K = T.G.tangle;
-      if (!K || T.c.ok) return;
-      tickTangle(T.G, dt, () => 99);
-      if (K.form < 1 || alive(isCol).length >= 5) return;
-      const side = Math.sin(shipAngle() - K.a) < 0 ? -1 : 1;
-      putCol(K.a + side * rand(0.45, 0.85), rand(RIN() * 1.3, GEO.ringOut * 0.92));
+      if (T.c.ok || (T.c.wait -= dt) > 0) return;
+      if (!T.G.tangle) startTangle(T.G, 1);
+      // si llega a la Tierra no pasa nada: vuelve a empezar
+      else if (tickTangle(T.G, dt, () => T.G.debris.filter((d) => !d.dead && d.state === 'orbit' && isCol(d)).length) === 'fall') T.c.wait = 2;
     },
-    target: () => mark(nearest(alive(isCol))),
-    goal: () => t('tut.tangle.g', { n: tangleLeft(T.G) }),
-    hud: 'pulse',
+    goal: () => (T.G.tangle ? t('tut.tangle.g', { n: tangleLeft(T.G) }) : '…'),
+    long: true, // un combate: sin «Saltar paso»
   },
 ];
+let STEPS = BASE;
+let course = 'base'; // 'base' | 'tangle'
+export const setCourse = (c) => { course = c; };
 const isHaz = (d) => !!d.type.hazard;
 const cleared = () => T.c.absorb + T.c.expel;
 // el jugador ya hizo algo en este paso: movió la nave o lanzó un pulso
@@ -269,10 +275,11 @@ export function initTutorial(G, callbacks) {
   q('[data-tut-play]').addEventListener('click', () => T.cb.play());
   q('[data-tut-menu]').addEventListener('click', () => T.cb.menu());
   q('[data-tut-again]').addEventListener('click', () => T.cb.restart());
-  q('[data-tut-dots]').innerHTML = STEPS.map(() => '<i></i>').join('');
 }
 
 export function startTutorial() {
+  STEPS = course === 'tangle' ? PRACTICE : BASE;
+  T.el.querySelector('[data-tut-dots]').innerHTML = STEPS.map(() => '<i></i>').join('');
   T.run++;
   T.A = -1;
   T.V = -1;
@@ -353,7 +360,7 @@ function complete() {
 }
 
 function finish(ok) {
-  T.cb.done(ok);
+  if (STEPS === BASE) T.cb.done(ok);
   if (!ok) return T.cb.menu();
   T.G.tut.target = null;
   focusHud(null);
@@ -423,10 +430,10 @@ function render() {
   el.dataset.state = end ? 'end' : review ? 'review' : done ? 'done' : 'step';
   el.classList.toggle('is-retry', !!note);
   q('[data-tut-step]').textContent = end ? '✓' : `${T.V + 1}/${STEPS.length}`;
-  q('[data-tut-title]').textContent = end ? t('tut.end.t') : t(note ? 'tut.retry.t' : `tut.${STEPS[T.V].id}.t`);
-  q('[data-tut-text]').textContent = end ? t('tut.end.d') : txt(note || `tut.${STEPS[T.V].id}.d`);
+  q('[data-tut-title]').textContent = end ? t(STEPS === BASE ? 'tut.end.t' : 'tut.won.t') : t(note ? 'tut.retry.t' : `tut.${STEPS[T.V].id}.t`);
+  q('[data-tut-text]').textContent = end ? t(STEPS === BASE ? 'tut.end.d' : 'tut.won.d') : txt(note || `tut.${STEPS[T.V].id}.d`);
   q('[data-tut-prev]').hidden = end || T.V === 0;
-  q('[data-tut-pass]').hidden = end || review || done || T.time <= SKIP_AFTER;
+  q('[data-tut-pass]').hidden = end || review || done || STEPS[T.V].long || T.time <= SKIP_AFTER;
   const next = q('[data-tut-next]');
   next.hidden = end || !(done || review);
   next.textContent = review ? t('tut.back', { n: T.A + 1 }) : T.A + 1 >= STEPS.length ? t('tut.finish') : t('tut.continue');
@@ -474,7 +481,7 @@ export function updateTutorial(G, dt) {
     if (c.textContent !== txt2) c.textContent = txt2;
   }
   // a los 25 s sin lograrlo la tarjeta vuelve y se queda, con «Saltar paso» a la vista
-  if (T.time > SKIP_AFTER && !T.offered && T.V === T.A && !T.busy) {
+  if (T.time > SKIP_AFTER && !S.long && !T.offered && T.V === T.A && !T.busy) {
     T.offered = true;
     return show(T.A, false);
   }

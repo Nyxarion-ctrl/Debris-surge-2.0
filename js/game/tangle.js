@@ -173,8 +173,7 @@ export function prepTangle(g, k) {
 
 // k: número de jefe (1.º, 2.º…): crece con cada uno y con lo sucio que esté el anillo
 // hunt: La Cacería (cada una es la siguiente aparición y pesa más lo sucio que esté el anillo)
-// size: tamaño fijo y mansa: no cae, no ataca, no se rehace (la de práctica del tutorial)
-export function startTangle(g, k, hunt = false, size = 0) {
+export function startTangle(g, k, hunt = false) {
   const items = [];
   // aparece por un lado (nunca arriba, donde la taparían los avisos)
   const a = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.7;
@@ -185,7 +184,7 @@ export function startTangle(g, k, hunt = false, size = 0) {
   const loose = g.debris.filter((d) => !d.dead && d.type.cat && (d.state === 'orbit' || d.state === 'incoming'));
   const H = T.hunt;
   const fat = loose.length;
-  const n = size || (hunt ? Math.min(H.top, H.base + H.grow * j) + Math.min(H.dirt, fat) : Math.min(T.max, T.base + T.grow * (k - 1) + Math.min(T.dirt, loose.length)));
+  const n = (hunt ? Math.min(H.top, H.base + H.grow * j) + Math.min(H.dirt, fat) : Math.min(T.max, T.base + T.grow * (k - 1) + Math.min(T.dirt, loose.length)));
   const r0 = Math.min(GEO.ringOut * 0.98, g.halfW - 0.1);
   const K = (g.tangle = {
     x: Math.cos(a) * r0, y: Math.sin(a) * r0, a, r: r0, r0, R: 0.05, items, n0: n, form: 0,
@@ -232,12 +231,6 @@ export function startTangle(g, k, hunt = false, size = 0) {
   // cada aparición algo antes, sin bajar nunca de T.timeMin
   K.end = (g.planetR ?? GEO.planetR) + K.R * 0.55;
   K.fall = (r0 - K.end) / (T.timeMin + (T.time - T.timeMin) * 0.7 ** K.j);
-  if (size) {
-    K.fall = K.wakes = 0;
-    K.at.wait = K.stickT = Infinity;
-    K.tough = 1;
-    K.hp = K.hp0 = 3;
-  }
   emit('tangleForm', { x: K.x, y: K.y, r: K.R, fat });
 }
 

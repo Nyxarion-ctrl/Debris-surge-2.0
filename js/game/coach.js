@@ -9,7 +9,10 @@
 // chatarra cerca de la nave. Un pulso junto a él desata una reacción en cadena grande en
 // los primeros segundos (es lo que hace especial al juego: todo choca con todo).
 //
-// El tutorial interactivo completo (8 pasos) sigue disponible en «Cómo jugar».
+// Lo demás se cuenta la primera vez que pasa, en cualquier partida (NEWS): peligros, combo y
+// multiplicador, anillo que se llena, carga y mejoras a la manera de su nave, La Maraña…
+//
+// El tutorial interactivo completo (7 pasos) sigue disponible en «Cómo jugar».
 import { BALANCE as B } from '../config/balance.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';
@@ -22,9 +25,9 @@ const GEO = B.geo;
 const C = { G: null, grace: false, urgT: 0, on: false, step: -1, t: 0, shown: 0, el: null, start: null, done: new Set(), save: null, persist: null, newsT: 0, news: null, life: 6, chainT: Infinity, outT: 0, gap: 0 };
 
 // CELULAR: cada aviso dura lo que se tarda en leerlo (por caracteres, vale también para
-// japonés) y no más: 2,6 s los cortos, 4,5 s los largos. En PC se mantienen los tiempos de
+// japonés) y no más: 2,6 s los cortos, 5,5 s los largos. En PC se mantienen los tiempos de
 // siempre (max de cada paso, 6 s las novedades).
-const readTime = (txt) => Math.min(4.5, Math.max(2.6, 1.4 + txt.length * 0.042));
+const readTime = (txt) => Math.min(5.5, Math.max(2.6, 1.4 + txt.length * 0.042));
 
 // NOVEDADES: cada mecánica nueva se presenta UNA vez en la vida del jugador, en el momento
 // en que aparece por primera vez (en cualquier partida). Así nada llega todo de golpe.
@@ -39,6 +42,8 @@ function toPlanet(d) {
   return b > 0 || disc < 0 ? Infinity : (-b - Math.sqrt(disc)) / v;
 }
 // urgent: se muestra en cuanto pasa, aunque haya otro aviso en pantalla (lo reemplaza)
+// en la primera partida, el combo y la carga esperan a que se sepa usar el pulso
+const able = () => !C.on || C.done.has('pulse');
 const NEWS = [
   // lo que más vidas cuesta al empezar: meteoros que van al planeta. Se avisa a tiempo de
   // desviarlo (impacto en < 3,5 s) y, si golpea en la primera partida, se explica sin costar vida
@@ -47,6 +52,10 @@ const NEWS = [
   // los dos modos con reglas propias: qué cambia, la primera vez que se juegan
   { id: 'kessler', when: () => C.G.mode === 'kessler' && C.G.t > 1.5 },
   { id: 'hunt', when: () => C.G.mode === 'hunt' && C.G.wave.bosses > 0 && !C.G.tangle },
+  // el anillo se llena: antes de que cueste una vida (Kessler ya lo explica a su manera)
+  { id: 'sat', urgent: true, when: () => C.G.saturation > 0.6 && C.G.mode !== 'kessler' },
+  // el primer multiplicador: qué es el número pequeño de la placa del combo
+  { id: 'mult', when: () => C.G.combo.mult > 1 && able() },
   { id: 'pu', when: () => ring((d) => d.type.pu) },
   { id: 'oddity', when: () => ring((d) => d.type.cat === 'oddity') },
   { id: 'special', when: () => ring((d) => d.special) },
@@ -57,7 +66,7 @@ const NEWS = [
   // cómo se vence: en cuanto termina de formarse
   { id: 'tangle', when: () => C.G.tangle?.form >= 1 },
   { id: 'boss', when: () => C.G.wave?.boss && !C.G.wave.tangle && C.G.wave.phase === 'calm' },
-  { id: 'cargo', when: () => cargoFill() >= 0.5 },
+  { id: 'cargo', when: () => cargoFill() >= 0.5 && able() },
   // trozos, púas o gotas que vienen hacia la nave: el pulso los desvía
   { id: 'deflect', when: () => threatsNear(C.G.sat, 0.24) },
 ];
@@ -77,6 +86,8 @@ export function initCoach(G, root, save, persist) {
   C.save = save;
   C.persist = persist;
   C.el = root.querySelector('[data-coach]');
+  // quien ya lleva partidas sabe esto: no se le explica ahora
+  if (save.stats.games > 3) for (const id of ['sat', 'mult']) if (!save.seen.includes(id)) save.seen.push(id);
   on('pulse', (e) => e.hits > 0 && learn('pulse'));
   on('surgeReady', () => { C.ready = true; });
   on('ability', () => learn('ability'));
@@ -140,8 +151,8 @@ function put(txt) {
 }
 
 function card(key) {
-  const txt = t(key);
-  C.life = C.G.touch ? readTime(txt) : 6;
+  const txt = t(key, { g: t(`pw.${C.G.skin.model}`) }); // {g}: lo que su nave suma a las mejoras
+  C.life = C.G.touch ? readTime(txt) : Math.max(6, readTime(txt) + 1);
   put(txt);
 }
 

@@ -10,7 +10,7 @@ import { warmBackdrop } from './game/backdrop.js';
 import { initReady, readyMenu } from './game/ready.js';
 import { runPrep } from './core/prep.js';
 import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
-import { initTutorial, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
+import { initTutorial, setCourse, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
 import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
 import { detectTier } from './core/device.js';
 import { watchGPU } from './core/gpuwatch.js';
@@ -180,7 +180,7 @@ const ui = createScreens({
   toggleMusic: () => { store.set('music', !save.music); setMusic(save.music); },
   setQuality: (q) => { store.set('quality', q); applyQuality(); },
   howtoDone: () => store.set('tutorial', true),
-  startTutorial: () => startRun('tutorial'),
+  startTutorial: (course) => { setCourse(course); startRun('tutorial'); },
   setOpt: (k, v) => { store.set(k, v); applyOpts(); },
   wipe: () => { store.wipe(); location.reload(); },
 }, G);
