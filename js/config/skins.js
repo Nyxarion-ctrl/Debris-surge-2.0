@@ -229,7 +229,7 @@ const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind
 // (aunque en el futuro cambien los requisitos). No hay estados duplicados.
 // MODO PRUEBA: true = todas las unidades disponibles para probarlas (no toca el guardado).
 // Ponerlo en false para publicar el juego con los requisitos de desbloqueo.
-export const TEST_UNLOCK_ALL = false;
+export const TEST_UNLOCK_ALL = true;
 
 // Pack Fundador (compra en CrazyGames o «Edición de apoyo» de itch.io): adelanta la Seraph
 // (también se puede ganar jugando) y da el acabado Fundador a todas las unidades
