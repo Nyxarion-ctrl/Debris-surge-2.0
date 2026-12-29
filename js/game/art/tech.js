@@ -350,35 +350,6 @@ const trace = (g, P, x, y) => {
   }
   g.closePath();
 };
-// parte fija de la herida (se hornea) · jag(g, r): contorno irregular (ship.js)
-export function breachArt(g, c, jag, rot, mesh) {
-  g.fillStyle = rad(g, 0, 0, 0.42, [[0, 'rgba(2,6,23,.92)'], [0.45, 'rgba(2,6,23,.6)'], [1, 'rgba(2,6,23,0)']]);
-  g.fillRect(-0.45, -0.45, 0.9, 0.9);
-  g.save();
-  g.rotate(rot);
-  g.strokeStyle = 'rgba(2,6,23,.9)';
-  g.lineWidth = 0.02;
-  g.beginPath();
-  for (const [a, l] of [[0.3, 0.42], [2.2, 0.36], [3.7, 0.44], [5.2, 0.33]]) {
-    g.moveTo(Math.cos(a) * 0.1, Math.sin(a) * 0.1);
-    g.lineTo(Math.cos(a + 0.16) * l * 0.6, Math.sin(a + 0.16) * l * 0.6);
-    g.lineTo(Math.cos(a - 0.04) * l, Math.sin(a - 0.04) * l);
-  }
-  g.stroke();
-  g.restore();
-  jag(g, 0.17);
-  g.fillStyle = mesh === 'slab' ? rad(g, 0, 0, 0.18, [[0, '#fff7ed'], [0.25, c.flame], [0.7, '#5b1f07'], [1, '#0c0605']]) : mesh === 'gem' ? rad(g, 0, 0, 0.19, [[0, '#050818'], [0.42, '#120f3a'], [0.58, '#3b2a8c'], [0.7, '#1d7fa6'], [0.8, '#2fbf8f'], [0.9, '#c9a227'], [1, '#c2417a']]) : mesh === 'plume' ? rad(g, 0, 0, 0.18, [[0, '#ffffff'], [0.35, '#fff3c4'], [0.75, c.b], [1, '#3b0764']]) : '#03060f';
-  g.fill();
-  g.save();
-  g.clip();
-  g.strokeStyle = mesh === 'slab' || mesh === 'gem' || mesh === 'plume' ? 'rgba(12,6,20,.85)' : rgba(c.a, 0.6);
-  g.lineWidth = mesh === 'slab' ? 0.03 : 0.018;
-  g.scale(0.56, 0.56);
-  g.beginPath();
-  for (const P of MESH[mesh]) trace(g, P, 0, 0);
-  g.stroke();
-  g.restore();
-}
 const ORBIT = [-0.45, -0.45, 0.9, 0.9];
 function orbit(q, c) {
   q.strokeStyle = c.a;

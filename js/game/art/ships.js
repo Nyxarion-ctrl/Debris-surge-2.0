@@ -12,6 +12,7 @@ import { novaDraw } from './nova.js';
 import { quantumDraw } from './quantum.js';
 import { auroraDraw } from './aurora.js';
 import { seraphDraw } from './seraph.js';
+import { WOUNDS } from './wounds.js';
 import { baked } from '../../core/baked.js';
 import { rgba, tintCanvas } from '../color.js';
 import { TAU } from '../physics.js';
@@ -277,8 +278,7 @@ export function seraphWings(g, c, t = null, boost = 0, dmg = 0) {
 //  CATÁLOGO DE MODELOS
 //  ext: medio tamaño del sprite (radios) · engines: [x, y, ancho, largo] llamas hacia +y
 //  lights: [x, y, color ('a'|'b'|#hex), hz, fase, tamaño] · core: [x, y, r] brillo central
-//  dmg: tres puntos donde aparecen los daños (uno por vida perdida, en orden)
-//  dmgStyle: herida propia de cada unidad (ship.js · WOUNDS: una por modelo)
+//  dmg: dónde está cada daño, uno por vida perdida (art/wounds.js) · dmgStyle: qué suelta (shipfx.js · LEAKS)
 // =====================================================================================
 // (se reexportan: el resto del juego las importa de aquí)
 export { PHANTOM_MUZZLE } from './phantom.js';
@@ -292,52 +292,45 @@ export const MODELS = {
     // luces: x, y, color, ritmo, fase, tamaño y, si lleva lámpara dibujada, su radio (las de las alas las siguen)
     lights: [[-2.88, 0.26, '#f43f5e', 0.8, 0, 0.5, 0.042], [2.88, 0.26, '#34d399', 0.8, 0.5, 0.5, 0.042]],
     core: [0, 0, 0.5],
-    dmg: [[-1.5, 0.06], [0.52, 0.44], [2.05, 0.16]],
   },
   phantom: {
-    ext: [2.1, 2.25], dmgStyle: 'phantom', dmgScale: 1.4, draw: phantomDraw, scale: 1.08, glowA: 0.9,
+    ext: [2.1, 2.25], dmgStyle: 'phantom', draw: phantomDraw, scale: 1.08, glowA: 0.9,
     split: 0.565, splitY: 1.15, hurt: [1, 0], wraith: true, drive: 'flame', // guadañas sueltas y estela fantasma
     engines: [[-0.25, 0.98, 0.62, 0.8], [0.25, 0.98, 0.62, 0.8]],
     lights: [[-1.8, 0.74, '#ffffff', 0.9, 0, 0.4, 0.03], [1.8, 0.74, '#ffffff', 0.9, 0.5, 0.4, 0.03]],
     core: [0, 0.35, 0.4],
-    dmg: [[1.2, 0.26], [-0.98, 0.2], [0.24, 0.3]],
   },
   volt: {
     // épica: antes era la más pequeña y apagada del juego (1,05 · 0,6); ahora con presencia
-    ext: [1.88, 1.98], dmgStyle: 'volt', dmgScale: 1.4, draw: voltDraw, scale: 1.25, glowA: 1,
+    ext: [1.88, 1.98], dmgStyle: 'volt', draw: voltDraw, scale: 1.25, glowA: 1,
     split: 0.8, splitY: 1.2, hurt: [9, 0], drive: true,
     engines: [[-0.22, 1.1, 0.6, 0.85], [0.22, 1.1, 0.6, 0.85]],
     lights: [[-1.8, 0.98, 'a', 2.2, 0, 0.42], [1.8, 0.98, 'a', 2.2, 0.5, 0.42]], // en los pararrayos
     core: [0, 0.14, 0.45],
-    dmg: [[1.12, 0.12], [-0.56, -0.36], [0.3, 0.62]],
   },
   nova: {
     ext: [2.35, 2.35], dmgStyle: 'nova', draw: novaDraw, scale: 0.92, glowA: 1.1,
     engines: [], // la empuja su propia luz: la estrella crece al acelerar
     lights: [], // la que sale por los pétalos va en novaLive
     core: [0, 0, 1.3],
-    dmg: [[0.57, -1.39], [-0.57, 1.39], [0.2, 0.15]], // sobre dos pétalos grandes y la esfera
   },
   titan: {
-    ext: [1.75, 1.98], dmgStyle: 'titan', dmgScale: 1.4, draw: (g, c) => titanDraw(g, c, TITAN_GUNS), scale: 1.15, glowA: 1, drive: 'flame',
+    ext: [1.75, 1.98], dmgStyle: 'titan', draw: (g, c) => titanDraw(g, c, TITAN_GUNS), scale: 1.15, glowA: 1, drive: 'flame',
     engines: [[-0.55, 1.26, 1, 0.95], [0.55, 1.26, 1, 0.95]],
     lights: [[-1.545, 0.32, '#f43f5e', 0.7, 0, 0.5, 0.042], [1.545, 0.32, '#34d399', 0.7, 0.5, 0.5, 0.042], [0, -1.86, 'a', 0.7, 0, 0.4]],
     core: [0, 0.86, 0.42],
-    dmg: [[1.45, 0.3], [-1.4, 0.42], [0.36, -0.42]],
   },
   aurora: {
-    ext: [1.62, 1.74], dmgStyle: 'aurora', dmgScale: 1.25, draw: auroraDraw, scale: 1.12, glowA: 0.9,
+    ext: [1.62, 1.74], dmgStyle: 'aurora', draw: auroraDraw, scale: 1.12, glowA: 0.9,
     engines: [], // entidad: flota sin propulsores
     lights: [],
     core: [0, -0.1, 0.6],
-    dmg: [[1.06, 0.2], [-1.08, 0.3], [0.3, 0.5]], // hermana derecha · hermana izquierda · prisma
   },
   warden: {
-    ext: [1.8, 1.96], dmgStyle: 'warden', dmgScale: 1.4, draw: wardenDraw, scale: 1.12, glowA: 1.1, drive: 'flame',
+    ext: [1.8, 1.96], dmgStyle: 'warden', draw: wardenDraw, scale: 1.12, glowA: 1.1, drive: 'flame',
     engines: [[-WARDEN_PX, 1.08, 0.6, 0.7], [WARDEN_PX, 1.08, 0.6, 0.7], [0, 1.3, 0.8, 0.8]],
     lights: [[-1.33, -1.19, '#f43f5e', 0.8, 0, 0.48, 0.036], [1.33, -1.19, '#34d399', 0.8, 0.5, 0.48, 0.036]],
     core: [0, -0.2, 0.7],
-    dmg: [[1.32, 0.3], [-1.32, -0.34], [0.42, -0.62]],
   },
   chrono: {
     // under: los escudos del bastión giran a saltos por debajo del casco (art/chrono.js)
@@ -345,7 +338,6 @@ export const MODELS = {
     engines: [], // fortaleza: se reposiciona sin tobera visible
     lights: [[0, -1.76, 'b', 0.8, 0, 0.4, 0.032], [1.44, 0, 'b', 1, 0.25, 0.4], [-1.44, 0, 'b', 1, 0.75, 0.4]],
     core: [0, 0, 0.8],
-    dmg: [[1.0, -0.76], [-0.94, 0.82], [0.14, 1.12]], // cuna derecha · cuna izquierda · popa
   },
   quantum: {
     noGlint: true,
@@ -353,14 +345,13 @@ export const MODELS = {
     engines: [], // entidad: se desplaza por el vacío
     lights: [[-2.17, 0.39, 'b', 1.1, 0, 0.42], [2.17, -0.39, 'b', 1.1, 0.5, 0.42]], // cristales de los extremos
     core: [0, 0, 1.1],
-    dmg: [[1.87, -0.34], [-1.29, 0.73], [0.45, 0.64]], // extremo derecho · mitad frontal del aro
   },
   seraph: {
     // ext: solo el cuerpo (las alas van en vivo por debajo) · extFull: con las seis alas
-    ext: [0.98, 1.52], extFull: [3.7, 2.9], dmgStyle: 'seraph', dmgScale: 1.2, draw: seraphDraw, under: seraphWings, lightAt: seraphLight, scale: 1.05, glowA: 0.6,
+    ext: [0.98, 1.52], extFull: [3.7, 2.9], dmgStyle: 'seraph', draw: seraphDraw, under: seraphWings, lightAt: seraphLight, scale: 1.05, glowA: 0.6,
     engines: [], // entidad astral: vuela sin propulsión
     lights: [[-2.9, -0.95, 'a', 0.7, 0, 0.6], [2.9, -0.95, 'a', 0.7, 0.5, 0.6], [-1.15, -2.05, 'b', 1.1, 0.25, 0.5], [1.15, -2.05, 'b', 1.1, 0.75, 0.5], [0, -1.46, '#ffffff', 1.4, 0, 0.5]],
     core: [0, -0.13, 0.75],
-    dmg: [[0.12, -0.78], [-0.1, 0.42], [0.05, 0.95]], // armadura de la lanza (las alas se hieren aparte)
   },
 };
+for (const [id, M] of Object.entries(MODELS)) M.dmg = WOUNDS[id].at;

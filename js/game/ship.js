@@ -5,19 +5,20 @@
 // En cada frame solo se dibuja lo vivo: aura, llamas de sus motores, propulsores laterales,
 // luces, núcleo, destello de paneles, partes móviles propias (rotores, cristales, manecillas,
 // drones en sus bahías), animación de reposo y los DAÑOS acumulados por vida perdida.
-import { baked, bakedWeak, onRebake } from '../core/baked.js';
+import { baked, onRebake } from '../core/baked.js';
 import { glowDot } from './sprites.js';
 import { rgba, mix, tintCanvas } from './color.js';
 import { TAU } from './physics.js';
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { reconLive, reconSails } from './art/recon.js';
-import { drive, breachArt, mend, navLamp, navSpark, navBlink, wingPoint } from './art/tech.js';
+import { drive, mend, navLamp, navSpark, navBlink, wingPoint, rad } from './art/tech.js';
 import { chronoLive } from './art/chrono.js';
 import { voltRings } from './art/volt.js';
 import { titanRail, titanMount, titanLive } from './art/titan.js';
 import { phantomLive } from './art/phantom.js';
 import { wardenLive, droneArt, droneTip } from './art/warden.js';
+import { WOUNDS, hurtSprite } from './art/wounds.js';
 import { auroraLive, auroraVeil } from './art/aurora.js';
 import { seraphLive, seraphHalo } from './art/seraph.js';
 import { novaLive, novaCorona } from './art/nova.js';
@@ -252,6 +253,7 @@ const LIVE = {
     const out = o.repair && o.repair.k > 0.01 && o.repair.k < 0.99 ? wardenRepairBays(o.repair.i) : null;
     for (const [i, [x, y]] of WARDEN_BAYS.entries()) {
       if (out && out.includes(i)) continue; // ese dron está reparando la nave
+      if (WOUNDS.warden.at.some(([a, b], k) => k < (o.dmg ?? 0) && Math.hypot(a - x, b - y) < 0.3)) continue; // su celda ya no está
       hiveDrone(g, c, t + i, x, y + Math.sin(t * 3 + i) * 0.012, -Math.PI / 2, 0.2, 0);
     }
   },
@@ -259,104 +261,6 @@ const LIVE = {
   seraph: seraphLive, // art/seraph.js
 };
 
-// Disco de acreción y horizonte de la herida del Quantum (horneados una vez por color)
-const QV = baked(new Map());
-function quantumVortex(c) {
-  let cv = QV.get(c.a + c.b);
-  if (cv) return cv;
-  const N = 160;
-  cv = canvas(N, N);
-  const g = cv.getContext('2d');
-  g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
-  const gr = g.createRadialGradient(0, 0, 0.12, 0, 0, 1);
-  gr.addColorStop(0, rgba('#ffffff', 0.9));
-  gr.addColorStop(0.25, rgba(c.b, 0.75));
-  gr.addColorStop(0.6, rgba(c.a, 0.3));
-  gr.addColorStop(1, rgba(c.a, 0));
-  g.fillStyle = gr;
-  g.fillRect(-1, -1, 2, 2);
-  // brazos espirales de materia que cae
-  g.lineCap = 'round';
-  for (let arm = 0; arm < 3; arm++) {
-    g.beginPath();
-    for (let k = 0; k <= 24; k++) {
-      const u = k / 24;
-      const a = (arm / 3) * TAU + u * 4.2;
-      const r = 0.18 + u * 0.78;
-      if (k) g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    g.strokeStyle = rgba(arm % 2 ? c.a : '#f5d0fe', 0.65);
-    g.lineWidth = 0.07;
-    g.stroke();
-  }
-  QV.set(c.a + c.b, cv);
-  return cv;
-}
-// Chorro de materia del desgarro a la singularidad (forma fija por herida)
-const QS = baked(new Map());
-function qStream(c, i, ox, oy, u) {
-  const key = `${c.b}${i}:${u}`;
-  let cv = QS.get(key);
-  if (cv) return cv;
-  const R = 0.36;
-  const N = Math.ceil(R * 2 * u);
-  cv = canvas(N, N);
-  const g = cv.getContext('2d');
-  g.setTransform(N / (R * 2), 0, 0, N / (R * 2), N / 2, N / 2);
-  g.lineCap = 'round';
-  g.strokeStyle = c.b;
-  g.lineWidth = 0.03;
-  g.beginPath();
-  g.moveTo(0, 0);
-  g.quadraticCurveTo(ox * 0.5 - oy * 0.35, oy * 0.5 + ox * 0.35, ox, oy);
-  g.stroke();
-  if (QS.size > 24) QS.clear();
-  QS.set(key, cv);
-  return cv;
-}
-// Anillo de lente (círculo unidad: se escala a elipse y se gira al pegarlo)
-const QL = baked(new Map());
-function qLens(col, u) {
-  const key = `${col}:${u}`;
-  let cv = QL.get(key);
-  if (cv) return cv;
-  const N = Math.max(32, Math.min(256, Math.ceil(u * 0.8)));
-  cv = canvas(N, N);
-  const g = cv.getContext('2d');
-  g.setTransform(N / 2.2, 0, 0, N / 2.2, N / 2, N / 2);
-  g.strokeStyle = col;
-  g.lineWidth = 0.05;
-  g.beginPath();
-  g.arc(0, 0, 1, 0, TAU);
-  g.stroke();
-  if (QL.size > 16) QL.clear();
-  QL.set(key, cv);
-  return cv;
-}
-const QH = baked(new Map());
-function quantumHorizon(c) {
-  let cv = QH.get(c.b);
-  if (cv) return cv;
-  const N = 64;
-  cv = canvas(N, N);
-  const g = cv.getContext('2d');
-  g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
-  g.beginPath();
-  g.arc(0, 0, 0.78, 0, TAU);
-  g.fillStyle = '#000000';
-  g.fill();
-  g.strokeStyle = rgba('#f5d0fe', 0.95);
-  g.lineWidth = 0.12;
-  g.stroke();
-  g.strokeStyle = rgba(c.b, 0.7);
-  g.lineWidth = 0.08;
-  g.beginPath();
-  g.arc(0, 0, 0.92, 0, TAU);
-  g.stroke();
-  QH.set(c.b, cv);
-  return cv;
-}
 
 // Rayos de gloria de Seraph (horneados una vez; se pegan girando con 'lighter')
 
@@ -636,9 +540,12 @@ function rcs(g, M, c, side, t) {
 
 const colOf = (c, k) => (k === 'a' ? c.a : k === 'b' ? c.b : k);
 
-function lights(g, M, c, t, flicker, boost) {
+// luces que se fueron con el trozo arrancado (bits)
+const lost = (W, mask) => (W.off ?? []).reduce((b, L, i) => (mask >> i & 1 ? L.reduce((q, k) => q | (1 << k), b) : b), 0);
+function lights(g, M, c, t, flicker, boost, off = 0) {
   g.globalCompositeOperation = 'lighter';
-  for (const [x0, y0, k, hz, ph, size, lamp] of M.lights) {
+  for (const [n, [x0, y0, k, hz, ph, size, lamp]] of M.lights.entries()) {
+    if (off >> n & 1) continue;
     const p = (t * hz + ph) % 1;
     let v = lamp ? navBlink(p) : Math.max(0, 1 - Math.abs(p - 0.5) * 5);
     // va en un ala: la sigue cuando gira, se pliega o aletea
@@ -691,454 +598,10 @@ function glint(g, M, skin, t, spr) {
   g.restore();
 }
 
-// -------------------------------------------------------------------------------------
-//  Daños acumulados: cada vida perdida agrega una herida en el siguiente punto del modelo
-//  (quemadura, grietas, fuga de energía de su color). Desde el 2º daño las luces fallan
-//  y los motores tosen.
-// -------------------------------------------------------------------------------------
-const CRACKS = baked(new Map());
-function cracksFor(id, i) {
-  const key = `${id}:${i}`;
-  let c = CRACKS.get(key);
-  if (c) return c;
-  let seed = [...key].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 9) >>> 0;
-  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  c = [];
-  for (let k = 0; k < 4; k++) {
-    let a = rnd() * TAU;
-    const pts = [0, 0];
-    let x = 0;
-    let y = 0;
-    for (let s = 0; s < 3; s++) {
-      a += (rnd() - 0.5) * 1.2;
-      x += Math.cos(a) * (0.06 + rnd() * 0.09);
-      y += Math.sin(a) * (0.06 + rnd() * 0.09);
-      pts.push(x, y);
-    }
-    c.push(pts);
-  }
-  CRACKS.set(key, c);
-  return c;
-}
-
-// ─── Heridas acordes al material de cada unidad (M.dmgStyle) ──────────────────────────
-// Todas comparten la misma geometría de grietas (determinista por unidad y herida) pero
-// cada material se rompe distinto: metal perforado, recubrimiento furtivo, espejo solar,
-// bobina en cortocircuito, cristal, esfera de reloj, campo de vacío o luz astral.
-function crackPaths(g, x, y, cr, k = 1) {
-  for (const pts of cr) {
-    g.beginPath();
-    g.moveTo(x + pts[0] * k, y + pts[1] * k);
-    for (let i = 2; i < pts.length; i += 2) g.lineTo(x + pts[i] * k, y + pts[i + 1] * k);
-    g.stroke();
-  }
-}
-function scorch(g, x, y, r, a = 0.9) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  gr.addColorStop(0, `rgba(8,4,2,${a})`);
-  gr.addColorStop(0.55, `rgba(40,16,4,${a * 0.5})`);
-  gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr;
-  g.fillRect(x - r, y - r, r * 2, r * 2);
-}
-function jagged(g, x, y, cr, r0, n = 7) {
-  g.beginPath();
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * TAU;
-    const r = r0 + (Math.abs(cr[k % 4][2]) + Math.abs(cr[k % 4][3])) * 0.35;
-    g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  g.closePath();
-}
-function leakGlow(g, col, x, y, r, t, i) {
-  g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = 0.4 + 0.45 * Math.abs(Math.sin(t * (7 + i * 3) + i));
-  g.drawImage(glowDot(col), x - r, y - r, r * 2, r * 2);
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-}
-const pulse = (t, i, f = 9) => 0.5 + 0.35 * Math.sin(t * f + i * 2);
-
-// Generador determinista por herida (siempre la misma forma para la misma nave y vida)
-function woundRnd(cr) {
-  let seed = (Math.abs(cr[0][2] * 1e5 + cr[1][3] * 7e4 + cr[2][4] * 3e4) | 0) >>> 0 || 7;
-  return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-// Boquete con canto de varias capas (metal exterior, capa intermedia y fondo)
-function breach(g, x, y, cr, r0, n, layers) {
-  layers.forEach(([grow, col], k) => {
-    jagged(g, x, y, cr, r0 * grow, n + k);
-    g.fillStyle = col;
-    g.fill();
-  });
-}
-
-// Celular: las partes FIJAS de una herida (quemadura, lámina, panal, grietas, placas…) se
-// pintan UNA vez en una imagen y luego se pegan en su sitio y en el mismo orden de capas;
-// lo animado (brillos que laten, chispas, cables, arcos) sigue en vivo encima. Mismo
-// dibujo con muchas menos órdenes por fotograma. En PC se pinta todo en vivo, como siempre.
-// Clave: las grietas `cr` de cada nave y herida (únicas por nave y vida) + la parte.
-const STAMPS = bakedWeak();
-const STAMP_OS = 2; // sobremuestreo: la imagen guardada nunca se ve más blanda que en vivo
-// any: hornear también en PC (heridas rediseñadas que no tienen que coincidir con las de antes)
-function stamp(g, cr, part, x, y, r, paint, any = false) {
-  if (!TOUCH_DMG && !any) {
-    paint(g);
-    return;
-  }
-  const m = g.getTransform();
-  const px = Math.max(8, Math.min(512, Math.ceil(r * 2 * Math.hypot(m.a, m.b) * STAMP_OS)));
-  let parts = STAMPS.get(cr);
-  if (!parts) STAMPS.set(cr, (parts = new Map()));
-  const key = `${part}|${px}`;
-  let c = parts.get(key);
-  if (!c) {
-    if (parts.size > 24) parts.clear();
-    c = canvas(px, px);
-    const h = c.getContext('2d');
-    const k = px / (r * 2);
-    h.setTransform(k, 0, 0, k, px / 2 - x * k, px / 2 - y * k);
-    paint(h);
-    parts.set(key, c);
-  }
-  g.drawImage(c, x - r, y - r, r * 2, r * 2);
-}
-
-// Naves de 2189 (art/tech.js): hueco horneado con su material dentro; vivos solo el borde y la luz
-function techWound(g, x, y, i, c, t, cr, mesh) {
-  stamp(g, cr, mesh, x, y, 0.5, (q) => {
-    q.save();
-    q.translate(x, y);
-    breachArt(q, c, (h, r) => jagged(h, 0, 0, cr, r, 7), i * 1.3, mesh);
-    q.restore();
-  }, true);
-  const v = Math.sin(t * 19 + i * 4) + Math.sin(t * 7 + i) > -0.6 ? 1 : 0.25;
-  g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = rgba(c.leak, (0.65 + 0.3 * Math.sin(t * 5 + i)) * v);
-  g.lineWidth = 0.022;
-  jagged(g, x, y, cr, 0.17, 7);
-  g.stroke();
-  g.globalAlpha = 0.7 * v;
-  g.drawImage(glowDot(mesh === 'slab' ? c.flame : c.a), x - 0.16, y - 0.16, 0.32, 0.32);
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-}
-
-// Una herida PROPIA por unidad (cada vida perdida añade una, en los puntos M.dmg)
-const WOUNDS = {
-  // ORBITAL RECON: la cerámica se parte y asoma la malla de energía, que parpadea y se escapa
-  recon: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'hex'),
-
-  // SOLAR NOVA (espejos solares): el espejo se cuartea en telaraña con un trozo caído
-  // (se ve el sustrato negro) y por la herida rezuma plasma naranja que gotea
-  nova(g, x, y, i, c, t, cr) {
-    const rnd = woundRnd(cr);
-    // trozo de espejo caído
-    const pts = [];
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * TAU + rnd() * 0.6;
-      const r = 0.07 + rnd() * 0.07;
-      pts.push(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
-    const spokes = [];
-    for (let k = 0; k < 10; k++) spokes.push([(k / 10) * TAU + rnd() * 0.3, 0.22 + rnd() * 0.16]);
-    stamp(g, cr, 'nova0', x, y, 0.47, (g) => {
-      scorch(g, x, y, 0.45, 0.6);
-      g.beginPath();
-      for (let k = 0; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
-      g.closePath();
-      g.fillStyle = '#120802';
-      g.fill();
-    }, true);
-    // plasma que rezuma del hueco
-    const k1 = 0.55 + 0.45 * Math.sin(t * 3 + i);
-    g.fillStyle = rad(g, x, y, 0.13, [[0, `rgba(255,251,235,${k1})`], [0.4, 'rgba(251,146,60,.85)'], [1, 'rgba(194,65,12,0)']]);
-    g.fillRect(x - 0.13, y - 0.13, 0.26, 0.26);
-    // gota de plasma que cae y se estira
-    const d = (t * 0.6 + i * 0.37) % 1;
-    g.fillStyle = rgba('#fb923c', 1 - d);
-    g.beginPath();
-    g.ellipse(x + 0.02, y + 0.06 + d * 0.3, 0.025, 0.04 + d * 0.03, 0, 0, TAU);
-    g.fill();
-    // telaraña del espejo: radios y anillos concéntricos irregulares (fija: va encima del plasma)
-    stamp(g, cr, 'nova1', x, y, 0.42, (g) => {
-      g.strokeStyle = 'rgba(255,251,235,.85)';
-      g.lineWidth = 0.013;
-      for (const [a, r] of spokes) {
-        g.beginPath();
-        g.moveTo(x + Math.cos(a) * 0.08, y + Math.sin(a) * 0.08);
-        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-        g.stroke();
-      }
-      for (const rr2 of [0.13, 0.2, 0.28]) {
-        g.beginPath();
-        spokes.forEach(([a, r], k) => {
-          if (r < rr2) return;
-          const px = x + Math.cos(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
-          const py = y + Math.sin(a) * rr2 * (0.9 + 0.2 * ((k * 0.37) % 1));
-          if (k) g.lineTo(px, py);
-          else g.moveTo(px, py);
-        });
-        g.stroke();
-      }
-    }, true);
-    leakGlow(g, '#fdba74', x, y, 0.24, t, i);
-  },
-
-  // PHANTOM WRAITH: el camuflaje se rompe en cuadros
-  phantom: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'pixel'),
-
-  // AURORA PRISM: la faceta salta y se ve el arcoíris de dentro
-  aurora: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'gem'),
-
-  // CHRONO BASTION: cristal de tiempo astillado
-  chrono: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'shard'),
-
-  // SWARM MATRIARCH: el caparazón se abre y se ve el panal
-  warden: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'hex'),
-
-  // ARC TEMPEST: los conductores quedan al aire
-  volt: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'arc'),
-
-  // QUANTUM VOID (campo de vacío): una fisura negra que respira con lente gravitatoria
-  // (anillos que se curvan) y motas de luz que caen en espiral hacia dentro
-  quantum(g, x, y, i, c, t, cr) {
-    if (i === 0) return techWound(g, x, y, i, c, t, cr, 'shard');
-    const rnd = woundRnd(cr);
-    const stars = [];
-    for (let k = 0; k < 7; k++) stars.push([rnd() * TAU, rnd() * 0.11, 0.006 + rnd() * 0.009]);
-    const shards = [];
-    for (let k = 0; k < 3; k++) shards.push([rnd() * TAU, 0.2 + rnd() * 0.06, rnd() * TAU]);
-    // parte fija: el blindaje del toroide desgarrado en capas (violeta, índigo, negro), el
-    // vacío lleno de estrellas que asoma por el agujero, placas arrancadas y grietas
-    stamp(g, cr, 'q0', x, y, 0.5, (g) => {
-      g.fillStyle = rad(g, x, y, 0.46, [[0, 'rgba(24,4,48,.85)'], [0.6, 'rgba(24,4,48,.45)'], [1, 'rgba(24,4,48,0)']]);
-      g.fillRect(x - 0.46, y - 0.46, 0.92, 0.92);
-      breach(g, x, y, cr, 0.1, 9, [[1.65, '#c026d3'], [1.4, '#6b21a8'], [1.15, '#2e1065'], [0.9, '#000000']]);
-      for (const [a, d, r] of stars) {
-        g.beginPath();
-        g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, r, 0, TAU);
-        g.fillStyle = r > 0.011 ? '#f5d0fe' : '#ffffff';
-        g.fill();
-      }
-      for (const [a, d, rot] of shards) {
-        const sx = x + Math.cos(a) * d;
-        const sy = y + Math.sin(a) * d;
-        g.save();
-        g.translate(sx, sy);
-        g.rotate(rot);
-        g.beginPath();
-        g.moveTo(-0.05, -0.02);
-        g.lineTo(0.045, -0.035);
-        g.lineTo(0.055, 0.02);
-        g.lineTo(-0.035, 0.03);
-        g.closePath();
-        const gr = g.createLinearGradient(0, -0.035, 0, 0.03);
-        gr.addColorStop(0, '#f3e8ff');
-        gr.addColorStop(1, '#581c87');
-        g.fillStyle = gr;
-        g.fill();
-        g.strokeStyle = 'rgba(15,4,30,.8)';
-        g.lineWidth = 0.008;
-        g.stroke();
-        g.restore();
-      }
-      g.lineCap = 'round';
-      g.strokeStyle = 'rgba(0,0,0,.75)';
-      g.lineWidth = 0.04;
-      crackPaths(g, x, y, cr, 1.5);
-      g.strokeStyle = rgba(c.b, 0.85);
-      g.lineWidth = 0.014;
-      crackPaths(g, x, y, cr, 1.5);
-    }, true);
-    // borde del desgarro ardiendo en magenta a pulsos: un único trazo, así que se hornea
-    // opaco y se pega con la transparencia del momento (idéntico, sin rehacer el contorno)
-    g.globalAlpha = 0.45 + 0.45 * pulse(t, i, 6);
-    stamp(g, cr, 'q1', x, y, 0.3, (g) => {
-      g.strokeStyle = c.b;
-      g.lineWidth = 0.022;
-      jagged(g, x, y, cr, 0.1 * 1.65, 9);
-      g.stroke();
-    }, true);
-    g.globalAlpha = 1;
-    leakGlow(g, c.leak, x, y, 0.16, t, i);
-  },
-
-  // GOLDEN TITAN: el blindaje se abre y se ve el alma fundida
-  titan: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'slab'),
-
-  // SERAPH ASCENDANT: la placa se abre y se ve la luz de la que está hecha (además, cada vida
-  // perdida hiere un ala: art/ships.js · seraphWings)
-  seraph: (g, x, y, i, c, t, cr) => techWound(g, x, y, i, c, t, cr, 'plume'),
-};
-const FXM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-// Efectos de herida que SALEN de la silueta (no se recortan): energía que escapa
-const WOUND_FX = {
-  // Quantum: motas de luz que caen en espiral hacia la fisura y lente gravitatoria visible
-  // Quantum: la herida abre una MINI SINGULARIDAD fuera del casco: disco de acreción que
-  // gira (horneado: 1 imagen girada), horizonte negro con su borde de luz, anillo de lente
-  // que se deforma, materia que cae en espiral y a ratos una descarga hacia el toroide.
-  // Celular: 5 motas y 1 anillo de lente (PC: 8 y 2).
-  quantum(g, i, c, t, M = g.getTransform()) {
-    if (i === 0) return; // el extremo del aro: basta con su herida
-    // la singularidad flota justo FUERA del toroide (hacia fuera de la nave), así el
-    // desgarro del blindaje se sigue viendo, y un chorro de materia los une.
-    // Todo lo que tiene forma fija (disco, anillo de lente, chorro, horizonte) está horneado:
-    // aquí solo se colocan con su giro, escala y brillo del momento.
-    const [dx, dy] = MODELS.quantum.dmg[i] ?? [1, 0];
-    const dl = Math.hypot(dx, dy) || 1;
-    const ox = (dx / dl) * 0.24;
-    const oy = (dy / dl) * 0.2;
-    const u = Math.max(16, Math.round(Math.hypot(M.a, M.b) / 8) * 8); // px por unidad
-    const put = (img, x, y, rot, sx, sy, r) => {
-      const cs = Math.cos(rot);
-      const sn = Math.sin(rot);
-      g.setTransform((M.a * cs + M.c * sn) * sx, (M.b * cs + M.d * sn) * sx, (-M.a * sn + M.c * cs) * sy, (-M.b * sn + M.d * cs) * sy, M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f);
-      g.drawImage(img, -r, -r, r * 2, r * 2);
-    };
-    g.globalCompositeOperation = 'lighter';
-    // chorro de materia del desgarro a la singularidad
-    g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 6 + i);
-    put(qStream(c, i, ox, oy, u), 0, 0, 0, 1, 1, 0.36);
-    // disco de acreción girando (aplastado en perspectiva): giro y aplastado en una matriz
-    g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 4 + i);
-    {
-      const a = -t * 1.6 - i;
-      const cs = Math.cos(a) * 0.36;
-      const sn = Math.sin(a) * 0.36;
-      // matriz = M · trasladar(ox, oy) · escalar(1, 0,72) · girar(a)
-      const a1 = cs;
-      const b1 = sn * 0.72;
-      const c1 = -sn;
-      const d1 = cs * 0.72;
-      g.setTransform(M.a * a1 + M.c * b1, M.b * a1 + M.d * b1, M.a * c1 + M.c * d1, M.b * c1 + M.d * d1, M.a * ox + M.c * oy + M.e, M.b * ox + M.d * oy + M.f);
-      g.drawImage(quantumVortex(c), -1, -1, 2, 2);
-    }
-    // anillos de lente que se deforman (horneados: se giran y escalan)
-    const lens = TOUCH_DMG ? 1 : 2;
-    for (let r = 0; r < lens; r++) {
-      const R = 0.24 + r * 0.09 + 0.025 * Math.sin(t * 3 + r + i);
-      g.globalAlpha = 0.55 - r * 0.2;
-      put(qLens(r ? c.a : c.b, u), ox, oy, t * 0.5 + r, R * 1.3, R * 0.75, 1.1);
-    }
-    g.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
-    const motes = TOUCH_DMG ? 4 : 8;
-    for (let m = 0; m < motes; m++) {
-      const q = (t * 0.7 + m / motes + i * 0.2) % 1;
-      const a = m * 0.9 + q * 6;
-      const R = 0.46 * (1 - q);
-      g.globalAlpha = Math.sin(q * Math.PI);
-      g.drawImage(glowDot(m % 2 ? c.a : '#ffffff'), ox + Math.cos(a) * R - 0.035, oy + Math.sin(a) * R * 0.75 - 0.035, 0.07, 0.07);
-    }
-    // descarga ocasional del horizonte hacia el blindaje
-    const k = (t * 0.8 + i * 0.37) % 1;
-    if (k < 0.12) {
-      g.globalAlpha = 1 - k / 0.12;
-      const a = Math.floor(t * 0.8 + i) * 2.3;
-      zigzag(g, ox, oy, ox + Math.cos(a) * 0.42, oy + Math.sin(a) * 0.3, '#f5d0fe', 0.016, Math.floor(t * 30), 5, 0.25);
-    }
-    // horizonte de sucesos: negro absoluto con su borde de luz (encima del disco)
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
-    g.drawImage(quantumHorizon(c), ox - 0.1, oy - 0.1, 0.2, 0.2);
-  },
-  // Seraph: la luz de la que está hecha se le escapa hacia arriba
-  seraph(g, i, c, t) {
-    g.globalCompositeOperation = 'lighter';
-    for (let m = 0; m < 3; m++) {
-      const u = (t * 0.55 + m / 3 + i * 0.3) % 1;
-      g.globalAlpha = Math.sin(u * Math.PI) * 0.9;
-      g.drawImage(glowDot(m % 2 ? c.leak : '#fffbeb'), Math.sin(u * 6 + m * 2) * 0.09 - 0.055, -u * 0.55 - 0.055, 0.11, 0.11);
-    }
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = 'source-over';
-  },
-  // Arc Tempest: un arco que salta fuera del casco de vez en cuando
-  volt(g, i, c, t) {
-    if ((t * 2.3 + i * 0.37) % 1 > 0.18) return;
-    g.globalCompositeOperation = 'lighter';
-    const a = t * 7 + i * 2;
-    zigzag(g, 0, 0, Math.cos(a) * 0.45, Math.sin(a) * 0.45, c.b, 0.025, t * 60 + i, 6, 0.4);
-    zigzag(g, 0, 0, Math.cos(a) * 0.45, Math.sin(a) * 0.45, '#ffffff', 0.01, t * 70 + i, 6, 0.3);
-    g.globalCompositeOperation = 'source-over';
-  },
-};
-function rad(g, x, y, r, stops) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  for (const [o, col] of stops) gr.addColorStop(o, col);
-  return gr;
-}
-function wound(g, x, y, i, skin, t, style) {
-  (WOUNDS[style] ?? WOUNDS.metal)(g, x, y, i, skin.colors, t, cracksFor(skin.id, i));
-}
-
-// Las heridas se pintan en una capa aparte y se RECORTAN con la silueta del modelo:
-// nunca sobresalen del casco aunque caigan cerca de un borde.
-const layers = baked(new Map());
-// Herida que se está reparando: se desvanece en la segunda mitad de la reparación
+// ─── Daños: cada vida perdida rompe una parte distinta de la nave (art/wounds.js) ───
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const healA = (k) => 1 - smooth((k - 0.4) / 0.45);
-let fadeL = null;
-// Celular y tableta: la capa de daños se rehace como mucho 30 veces por segundo y entre
-// medias se reutiliza. Medido (CPU ×4, como un móvil): dibujar Recon sana 0,8 ms; con dos
-// heridas 4,1 ms, porque esta capa se repintaba entera, se recortaba a la silueta y se
-// pegaba en cada fotograma (y en pantallas de 90–120 Hz eso es casi la mitad del fotograma).
 const TOUCH_DMG = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-function damageLayer(skin, M, spr, t, level, rep = null) {
-  const key = `${spr.width}x${spr.height}`;
-  let L = layers.get(key);
-  if (!L) {
-    L = canvas(spr.width, spr.height);
-    if (layers.size > 6) layers.clear();
-    layers.set(key, L);
-  }
-  if (TOUCH_DMG) {
-    const sig = `${skin.id}${skin.fin ?? ''}|${level}|${rep ? `${rep.i}:${Math.round(rep.k * 20)}` : ''}`;
-    if (L.sig === sig && Math.abs(t - L.t) < 1 / 30) return L;
-    L.sig = sig;
-    L.t = t;
-  }
-  const g = L.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'source-over';
-  g.clearRect(0, 0, L.width, L.height);
-  const k = L.width / (M.ext[0] * 2);
-  g.setTransform(k, 0, 0, k, L.width / 2, L.height / 2);
-  // Las heridas se dibujan a escala de la nave (antes quedaban diminutas y se parecían)
-  const S = M.dmgScale ?? 1.7;
-  for (let i = 0; i < Math.min(level, M.dmg.length); i++) {
-    if (rep && i === rep.i) continue;
-    g.save();
-    g.translate(M.dmg[i][0], M.dmg[i][1]);
-    g.scale(S, S);
-    wound(g, 0, 0, i, skin, t, M.dmgStyle);
-    g.restore();
-  }
-  // la herida en reparación va en su propia capa y se funde poco a poco (sus funciones
-  // usan globalAlpha internamente: así el desvanecido no interfiere con ellas)
-  if (rep && rep.i < Math.min(level, M.dmg.length)) {
-    const a = healA(rep.k);
-    if (a > 0.01) {
-      if (!fadeL || fadeL.width !== L.width || fadeL.height !== L.height) fadeL = canvas(L.width, L.height);
-      const f = fadeL.getContext('2d');
-      f.setTransform(1, 0, 0, 1, 0, 0);
-      f.clearRect(0, 0, fadeL.width, fadeL.height);
-      f.setTransform(k, 0, 0, k, L.width / 2, L.height / 2);
-      f.translate(M.dmg[rep.i][0], M.dmg[rep.i][1]);
-      f.scale(S, S);
-      wound(f, 0, 0, rep.i, skin, t, M.dmgStyle);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = a;
-      g.drawImage(fadeL, 0, 0);
-      g.globalAlpha = 1;
-    }
-  }
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'destination-in';
-  g.drawImage(spr, 0, 0);
-  g.globalCompositeOperation = 'source-over';
-  return L;
-}
 
 // -------------------------------------------------------------------------------------
 //  Animación en reposo (desplazamiento/rotación/escala suaves según la unidad)
@@ -1226,29 +689,30 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
     g.drawImage(spr, -M.ext[0], -M.ext[1] + 0.3 * thrust, M.ext[0] * 2, M.ext[1] * 2);
     g.globalAlpha = 1;
   }
-  hullImage(g, M, spr);
-  if (dmg) {
-    hullImage(g, M, damageLayer(skin, M, spr, t, dmg, o.repair));
-    const fx = WOUND_FX[M.dmgStyle];
-    if (fx) {
-      // cada efecto se coloca con UNA matriz (antes guardar/trasladar/escalar/restaurar:
-      // 4 órdenes por herida); el estado lo devuelve el restore de más abajo
-      const S = M.dmgScale ?? 1.7;
-      const m0 = g.getTransform();
-      for (let i = 0; i < Math.min(dmg, M.dmg.length); i++) {
-        if (o.repair && i === o.repair.i && healA(o.repair.k) < 0.5) continue;
-        const [wx, wy] = M.dmg[i];
-        FXM.a = m0.a * S;
-        FXM.b = m0.b * S;
-        FXM.c = m0.c * S;
-        FXM.d = m0.d * S;
-        FXM.e = m0.a * wx + m0.c * wy + m0.e;
-        FXM.f = m0.b * wx + m0.d * wy + m0.f;
-        g.setTransform(FXM.a, FXM.b, FXM.c, FXM.d, FXM.e, FXM.f);
-        fx(g, i, c, t, FXM);
-      }
-      g.setTransform(m0.a, m0.b, m0.c, m0.d, m0.e, m0.f);
+  // heridas: van grabadas en la imagen del casco (0 órdenes). En reparación, la herida se funde con
+  // el casco ya sano
+  const W = WOUNDS[skin.model];
+  const all = (1 << Math.min(3, dmg)) - 1;
+  const rep = o.repair && all >> o.repair.i & 1 ? o.repair : null;
+  const body = hurtSprite(spr, skin, M, all);
+  hullImage(g, M, body);
+  if (rep) {
+    g.globalAlpha = 1 - healA(rep.k);
+    hullImage(g, M, hurtSprite(spr, skin, M, all & ~(1 << rep.i)));
+    g.globalAlpha = 1;
+  }
+  if (all && W) { // y la chispa viva de cada una
+    const m1 = g.getTransform();
+    const pp = Math.hypot(m1.a, m1.b);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      if (!(all >> i & 1) || (rep && i === rep.i && healA(rep.k) < 0.5)) continue;
+      const [x, y] = W.at[i];
+      const p = M.split && Math.abs(x) > M.split ? wingPoint(SAILS, M.split, x, y) : W.at[i];
+      W.live(g, m1, i, c, t, pp, p[0], p[1]);
     }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
   }
   g.restore();
   LIVE[skin.model]?.(g, c, t, { boost, deployed: o.deployed, gun: o.gun, guns: o.guns, net: o.net, energy: o.energy, repair: o.repair, dmg, sails: SAILS });
@@ -1262,9 +726,9 @@ export function drawSatellite(g, skin, t, boost = 0, thrust = 0, side = 0, o = {
   }
   g.save();
   if (spin) g.rotate(t * 0.25);
-  if (!M.noGlint && G.gfx.halo >= 1) glint(g, M, skin, t + skin.id.length, spr);
+  if (!M.noGlint && G.gfx.halo >= 1) glint(g, M, skin, t + skin.id.length, body);
   g.restore();
-  lights(g, M, c, t, dmg >= 2, boost);
+  lights(g, M, c, t, dmg >= 2, boost, W && all ? lost(W, all) : 0);
   g.restore();
 }
 
@@ -1556,5 +1020,4 @@ export function drawSilhouette(g, skin, fill = '#0b1220', rim = 'rgba(148,163,18
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
   GL = null;
-  fadeL = null;
 });
