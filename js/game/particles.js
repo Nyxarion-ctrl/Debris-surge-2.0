@@ -7,13 +7,14 @@ import { G, DV } from '../core/state.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU } from './physics.js';
 import { mix } from './color.js';
+import { blast, blastCount, updateBlasts, drawBlasts, clearBlasts } from './blasts.js';
 
 const parts = [];
 const rings = [];
 const pops = [];
 const partPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 0, color: '' }), null, 200);
 const ringPool = createPool(() => ({ x: 0, y: 0, r: 0, vr: 0, life: 0, max: 1, color: '', w: 0 }), null, 16);
-const popPool = createPool(() => ({ x: 0, y: 0, text: '', life: 0, max: 1, color: '', size: 14 }), null, 24);
+const popPool = createPool(() => ({ x: 0, y: 0, life: 0, max: 1, tex: null, tag: '' }), (p) => { if (p.tex) popFree.push(p.tex); p.tex = null; }, 24);
 // Esquirlas (trozos sólidos que giran) y nubes (gas, polvo) para las destrucciones
 const shards = [];
 const clouds = [];
@@ -45,15 +46,15 @@ export function setFxSize(k) {
   fxSize = k;
 }
 export const setParticleDensity = (k) => { fxMul = k; };
-// CELULAR, saturación: cuando ya hay mucho en pantalla (chispas, esquirlas y también piezas en
+// SATURACIÓN: cuando ya hay mucho en pantalla (chispas, esquirlas y también piezas en
 // órbita por encima de 35), las explosiones SIGUIENTES sueltan menos. Una rotura suelta sale
 // siempre completa; en una cadena con la órbita llena los destellos ya se tapan unos a otros
 let skip = 0;
 let skipOne = 0;
 const crowd = () => {
-  if (!G?.touch) return 1;
-  const load = parts.length + bursts.length * 4 + shards.length + Math.max(0, G.debris.length - 35) * 2;
-  return Math.max(0.35, Math.min(1, 1.35 - load / 230));
+  if (!G) return 1;
+  const load = parts.length + bursts.length * 4 + shards.length + blastCount() * 3 + Math.max(0, G.debris.length - 35) * 2;
+  return Math.max(0.35, Math.min(1, 1.35 - load / (G.touch ? 230 : 420)));
 };
 
 // Formas de esquirla en radio 1 (x, y alternados)
@@ -103,7 +104,7 @@ export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
   clouds.push(c);
 }
 
-// ─── RÁFAGAS HORNEADAS (celular) ─────────────────────────────────────────────────────
+// ─── RÁFAGAS HORNEADAS ─────────────────────────────────────────────────────
 // Una explosión son 10–30 chispas que salen del mismo punto, frenan igual y se apagan. Eran 10–30
 // órdenes por explosión y fotograma: los picos de una partida (más de 200) venían casi enteros de
 // aquí. Todas siguen la misma ley, así que la ráfaga completa se dibuja como UNA imagen que crece:
@@ -114,7 +115,7 @@ export function cloud(x, y, vx, vy, r0, r1, color, life = 1, a = 0.45) {
 const bursts = [];
 const burstPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, v: 0, life: 0, max: 1, c: 1, s: 0, m: 1, tex: null }), null, 40);
 const BF = 14; // fotogramas de la tira
-const BZ = 96; // px por fotograma
+const BZ = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 96 : 128; // px por fotograma
 const strips = baked(new Map());
 const FR = 2.2; // rozamiento de las chispas (el mismo de updateParticles)
 const reach = (t) => (1 - Math.exp(-FR * t)) / FR;
@@ -132,7 +133,7 @@ function burstStrip(color, n, q, life) {
     strips.set(key, S);
     return S;
   }
-  if (strips.size >= 26) strips.delete(strips.keys().next().value);
+  if (strips.size >= 16) strips.delete(strips.keys().next().value);
   const cv = Object.assign(document.createElement('canvas'), { width: BZ * 7, height: BZ * 2 });
   const L = [];
   for (let i = 0; i < N; i++) L.push(rand(0, TAU), rand(0.3, 1), rand(0.6, 1), rand(0.6, 1.4) * 2 ** (qi / 2));
@@ -201,7 +202,7 @@ function drawBursts(ctx, out) {
     // Una ráfaga ancha de chispas pequeñas es casi toda vacío: pegarla como imagen haría mezclar
     // cientos de miles de píxeles transparentes. Esas van en 2–4 rellenos (halo y núcleo de
     // todas sus chispas); la imagen queda para las compactas, donde casi todo el cuadro es luz.
-    if (S.wide && R * G.S * G.dpr > 34) {
+    if (S.wide && R * G.S * G.dpr > BZ * 0.36) {
       sparkPath(ctx, b, S, u, E, M);
       continue;
     }
@@ -218,7 +219,7 @@ function drawBursts(ctx, out) {
 
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
   const cr = crowd();
-  if (G?.touch && n * fxMul >= 4.5 && speed > 0.02) {
+  if (G && n * fxMul >= 4.5 && speed > 0.02) {
     if (bursts.length >= 48) return;
     const s = size * (1 + (fxSize - 1) * 0.5);
     const b = burstPool.acquire();
@@ -256,10 +257,48 @@ export function ring(x, y, color, r0, vr, life, w = 0.006) {
   rings.push(r);
 }
 
-export function popup(x, y, text, color, size = 14) {
-  if (pops.length > 18) return;
+// NÚMEROS Y RÓTULOS FLOTANTES: el texto (contorno oscuro, relleno con luz arriba) se pinta una vez al
+// nacer en un hueco de una lámina compartida; después es una imagen que entra con rebote y sube
+let popPage = null;
+let POPH = 0;
+const POPN = 20;
+const popFree = [];
+// tag: rótulo que se va actualizando (la cadena): el nuevo sustituye al anterior
+export function popup(x, y, text, color, size = 14, tag = '') {
+  if (tag) for (const p of pops) if (p.tag === tag) p.life = Math.min(p.life, 0.08);
+  if (pops.length >= POPN || !G) return;
+  const h = Math.ceil(30 * G.dpr);
+  if (!popPage || h !== POPH) {
+    if (pops.length) return; // cambió la resolución con rótulos en pantalla: espera al siguiente
+    POPH = h;
+    popPage = Object.assign(document.createElement('canvas'), { width: Math.ceil(300 * G.dpr) * 2, height: (h * POPN) / 2 });
+    popFree.length = 0;
+    for (let i = 0; i < POPN; i++) popFree.push({ x: (i & 1) * (popPage.width / 2), y: (i >> 1) * h, w: 0 });
+  }
+  const s = popFree.pop();
+  if (!s) return;
+  const W = popPage.width / 2;
+  const g = popPage.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(s.x, s.y, W, h);
+  g.font = FONTS[size * G.dpr] ??= `800 ${size * G.dpr}px "JetBrains Mono", monospace`;
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  g.lineJoin = 'round';
+  s.w = Math.min(W, Math.ceil(g.measureText(text).width + 12 * G.dpr));
+  const cx = s.x + s.w / 2;
+  const cy = s.y + h / 2;
+  const max = s.w - 8 * G.dpr;
+  g.strokeStyle = 'rgba(3,7,18,.8)';
+  g.lineWidth = 4 * G.dpr;
+  g.strokeText(text, cx, cy, max);
+  const q = g.createLinearGradient(0, cy - size * G.dpr * 0.5, 0, cy + size * G.dpr * 0.5);
+  q.addColorStop(0, mix(color, '#ffffff', 0.7));
+  q.addColorStop(0.55, color);
+  g.fillStyle = q;
+  g.fillText(text, cx, cy, max);
   const p = popPool.acquire();
-  p.x = x; p.y = y; p.text = text; p.color = color; p.size = size; p.life = p.max = 0.9;
+  p.x = x; p.y = y; p.life = p.max = 0.9; p.tex = s; p.tag = tag;
   pops.push(p);
 }
 
@@ -275,8 +314,8 @@ function tick(list, pool, dt, fn) {
 
 export function updateParticles(dt) {
   const f = Math.exp(-2.2 * dt);
-  // celular: con mucha chispa viva, las que ya salieron se apagan antes (no salen menos de golpe)
-  const fast = G?.touch ? Math.min(2, 1 + Math.max(0, parts.length - 90) / 130) : 1;
+  // con mucha chispa viva, las que ya salieron se apagan antes (no salen menos de golpe)
+  const fast = Math.min(2, 1 + Math.max(0, parts.length - 90) / 130);
   if (fast > 1) for (const p of parts) p.life -= dt * (fast - 1);
   tick(parts, partPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
   tick(bursts, burstPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
@@ -297,10 +336,11 @@ export function updateParticles(dt) {
     c.vx *= fs;
     c.vy *= fs;
     c.rot += c.vr * dt;
-    // celular: cada trozo al rojo deja su rastro en un trazo común (drawChunks) y alguna chispa
-    if (c.hot && fxMul >= 1 && Math.random() < dt * (G?.touch ? 3 : 14)) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
+    // cada trozo al rojo deja su rastro en un trazo común (drawChunks) y alguna chispa
+    if (c.hot && fxMul >= 1 && Math.random() < dt * 3) burst(c.x, c.y, c.hot, 1, 0.03, c.r * 0.35, 0.35);
   }
   const fc = Math.exp(-1.6 * dt);
+  updateBlasts(dt);
   tick(clouds, cloudPool, dt, (c) => { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= fc; c.vy *= fc; });
 }
 
@@ -312,11 +352,11 @@ export function updateParticles(dt) {
 // aplastada (el «volteo»): una transformación afín. Así que la figura con su relleno, su
 // mitad en sombra (o con brillo) y su borde se dibuja UNA vez por figura y color, y cada
 // esquirla se pega con su matriz: 2 llamadas (setTransform + drawImage). Misma geometría.
-const SK = 22; // px del dibujo por unidad de la figura (en celular las esquirlas miden 4–14 px)
+const SK = BZ > 96 ? 34 : 22; // px del dibujo por unidad de la figura (las esquirlas miden 4–20 px)
 // Todas las figuras van en un lienzo compartido (páginas de 1024 px): crear un lienzo por figura
 // en plena explosión daba tirones, y con una sola imagen de origen la GPU las pinta juntas
 const PAGE = 1024;
-const SLOT = 78;
+const SLOT = BZ > 96 ? 112 : 78;
 const PER = Math.floor(PAGE / SLOT);
 let page = null;
 let slot = 0;
@@ -393,7 +433,6 @@ function shardSprite(shape, color, mode, flat = 1) {
 let MT = null; // transformación del mundo durante drawParticles
 
 function drawShard(ctx, p) {
-  if (!G?.touch) return drawShardPC(ctx, p); // PC: dibujo original sin cambios
   const k = p.life / p.max;
   const s = p.size * (0.55 + 0.45 * k);
   const flip = Math.cos(p.fl);
@@ -417,67 +456,6 @@ function drawShard(ctx, p) {
 }
 const GL = []; // destellos de las esquirlas de este fotograma (x, y, tamaño, brillo)
 
-// Versión de PC: el dibujo original, intacto (la optimización es solo para celular)
-function drawShardPC(ctx, p) {
-  const k = p.life / p.max;
-  const s = p.size * (0.55 + 0.45 * k);
-  const flip = Math.cos(p.fl);
-  const sy = 0.3 + 0.7 * Math.abs(flip);
-  const c = Math.cos(p.rot);
-  const n = Math.sin(p.rot);
-  const pts = p.shape;
-  ctx.globalAlpha = Math.min(1, k * 1.6);
-  const path = () => {
-    ctx.beginPath();
-    for (let i = 0; i < pts.length; i += 2) {
-      const lx = pts[i] * s;
-      const ly = pts[i + 1] * s * sy;
-      const x = p.x + lx * c - ly * n;
-      const y = p.y + lx * n + ly * c;
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
-    ctx.closePath();
-  };
-  path();
-  ctx.fillStyle = p.color;
-  ctx.fill();
-  if (fxMul < 1 && !p.glow) return; // calidad Ligera: esquirla plana (sin sombra ni destello)
-  if (p.glow) {
-    // núcleo caliente/brillante
-    const g = s * 0.9;
-    ctx.drawImage(glowDot('#ffffff'), p.x - g * 0.5, p.y - g * 0.5, g, g);
-    return;
-  }
-  // sombra en la mitad opuesta a la luz y destello al encararse
-  const lit = flip > 0 ? 1 : 0;
-  ctx.fillStyle = lit ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.32)';
-  ctx.beginPath();
-  const m = pts.length / 2;
-  for (let i = 0; i <= m / 2; i++) {
-    const j = (i * 2) % pts.length;
-    const lx = pts[j] * s;
-    const ly = pts[j + 1] * s * sy;
-    const x = p.x + lx * c - ly * n;
-    const y = p.y + lx * n + ly * c;
-    if (i) ctx.lineTo(x, y);
-    else ctx.moveTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-  path();
-  ctx.strokeStyle = 'rgba(0,0,0,.35)';
-  ctx.lineWidth = s * 0.1;
-  ctx.stroke();
-  // destello breve cuando la cara se encara a la luz
-  if (flip > 0.9) {
-    const g = s * 0.8 * (flip - 0.9) * 10;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(glowDot('#ffffff'), p.x - g, p.y - g, g * 2, g * 2);
-    ctx.globalCompositeOperation = 'source-over';
-  }
-}
-
 // La pieza se parte en trozos DE SU PROPIO DIBUJO: cuñas con bordes de rotura dentados que
 // salen despedidas girando y se apagan. e: { x, y, vx, vy, r, rot, d | type+variant }
 // o: { n, speed, hot (color del borde al rojo / brillante), inherit, life }
@@ -496,7 +474,7 @@ export function chunkify(e, o = {}) {
   if (!img) return;
   const r = e.r ?? 0.015;
   const pxU = img.width / (SPRITE_PAD * 2); // px del sprite por radio
-  const n = o.n ?? (G.quality === 'low' ? 3 : Math.max(4, Math.min(6, Math.round(3 + r / 0.007))));
+  const n = o.n ?? (G.quality === 'low' ? 3 : crowd() < 0.8 ? 3 : Math.max(3, Math.min(5, Math.round(2 + r / 0.007))));
   const rot = e.rot ?? 0;
   const base = Math.random() * TAU;
   const cx0 = (Math.random() - 0.5) * 0.25;
@@ -615,7 +593,6 @@ function bake(img, poly, cut, pxU, hot) {
 
 let hotN = 1; // marca del fotograma: qué trozos ya dejaron su rastro
 function drawChunks(ctx) {
-  if (!G?.touch) return drawChunksPC(ctx); // PC: dibujo original sin cambios
   // rastro incandescente: los trozos del mismo color, en un solo trazo por nivel de brillo
   if (fxMul >= 1) {
     ctx.globalCompositeOperation = 'lighter';
@@ -659,23 +636,8 @@ function drawChunks(ctx) {
   ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
 }
 
-// Versión de PC: el dibujo original, intacto (la optimización es solo para celular)
-function drawChunksPC(ctx) {
-  for (const c of chunks) {
-    const k = c.life / c.max;
-    const sc = c.r * (0.7 + 0.3 * Math.min(1, k * 2));
-    const t = c.tex;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, k * 2.5);
-    ctx.translate(c.x, c.y);
-    ctx.rotate(c.rot);
-    ctx.scale(sc, sc);
-    ctx.drawImage(t.img, t.sx, t.sy, TEX, TEX, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
-    ctx.restore();
-  }
-}
-
 export function clearParticles() {
+  clearBlasts();
   shoves.length = 0;
   for (const c of chunks) freeTex.push(c.tex);
   chunks.length = 0;
@@ -688,8 +650,7 @@ export function clearParticles() {
 const byCol = new Map(); // chispas por color (listas reutilizadas)
 // ctx con transformación de mundo aplicada; los textos se dibujan en píxeles de pantalla.
 export function drawParticles(ctx, G) {
-  MT = null;
-  if (G?.touch && (shards.length || chunks.length || bursts.length)) MT = ctx.getTransform(); // una vez por fotograma (celular)
+  MT = ctx.getTransform(); // una vez por fotograma
   // Lo que cae fuera de la pantalla no se manda a dibujar (en vertical, el anillo casi toca los
   // lados y muchas chispas salen), y las chispas casi apagadas tampoco: no se ven
   const vx0 = -G.ox / G.S;
@@ -704,17 +665,18 @@ export function drawParticles(ctx, G) {
     ctx.globalAlpha = c.a * Math.min(1, k * 1.8) * Math.min(1, (1 - k) * 8 + 0.2);
     ctx.drawImage(glowDot(c.color), c.x - r, c.y - r, r * 2, r * 2);
   }
+  if (blastCount()) drawBlasts(ctx, MT, out);
   if (chunks.length) drawChunks(ctx);
   GL.length = 0;
   for (const p of shards) if (!p.glow && !out(p, p.size * 2.6)) drawShard(ctx, p);
   ctx.globalCompositeOperation = 'lighter';
   for (const p of shards) if (p.glow && !out(p, p.size * 2.6)) drawShard(ctx, p);
-  if (G.touch && MT) ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
+  ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
   for (let i = 0; i < GL.length; i += 4) {
     ctx.globalAlpha = GL[i + 3];
     ctx.drawImage(glowDot('#ffffff'), GL[i] - GL[i + 2], GL[i + 1] - GL[i + 2], GL[i + 2] * 2, GL[i + 2] * 2);
   }
-  if (bursts.length && MT) drawBursts(ctx, out);
+  if (bursts.length) drawBursts(ctx, out);
   // Las chispas suman luz: el orden no cambia el resultado. Agrupadas por color, las del mismo
   // color salen seguidas de la misma imagen y la GPU las pinta en una sola tanda
   for (const l of byCol.values()) l.length = 0;
@@ -765,21 +727,20 @@ export function drawParticles(ctx, G) {
   ctx.globalCompositeOperation = 'source-over';
 
   if (pops.length) {
-    ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    let size = 0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const p of pops) {
+      if (!p.tex) continue;
       const a = p.life / p.max;
-      ctx.globalAlpha = Math.min(1, a * 2);
-      // la fuente solo se asigna si cambia de tamaño (asignar ctx.font obliga a analizar la
-      // cadena y buscar la fuente: era lo más caro de los números flotantes)
-      if (p.size !== size) {
-        size = p.size;
-        ctx.font = FONTS[size] ??= `700 ${size}px "JetBrains Mono", monospace`;
-      }
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, G.ox + p.x * G.S, G.oy + p.y * G.S);
+      const t = (1 - a) * p.max;
+      // entra de golpe (crece de más y se asienta), sube y se apaga
+      const k = (t < 0.07 ? 0.5 + (t / 0.07) * 0.75 : t < 0.18 ? 1.25 - ((t - 0.07) / 0.11) * 0.25 : 1);
+      const w = p.tex.w * k;
+      const h = POPH * k;
+      ctx.globalAlpha = Math.min(1, a * 2.4);
+      // siempre entero dentro de la pantalla
+      const X = Math.max(w / 2, Math.min(G.W * G.dpr - w / 2, (G.ox + p.x * G.S) * G.dpr));
+      const Y = Math.max(h / 2, Math.min(G.H * G.dpr - h / 2, (G.oy + p.y * G.S) * G.dpr));
+      ctx.drawImage(popPage, p.tex.x, p.tex.y, p.tex.w, POPH, X - w / 2, Y - h / 2, w, h);
     }
   }
   ctx.globalAlpha = 1;
@@ -791,7 +752,7 @@ export function initParticles() {
   on('absorb', (e) => pts() && e.pts > 0 && popup(e.x, e.y - 0.03, `+${e.pts}`, e.color, 13));
   on('expel', (e) => pts() && e.pts > 0 && popup(e.x * 0.94, e.y * 0.94, `+${e.pts}`, '#fde68a', 16));
   on('hulkBreak', (e) => pts() && e.pts && popup(e.x, e.y - 0.04, `+${e.pts}`, '#c4b5fd', 16));
-  on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15));
+  on('carom', (e) => popup(e.x * 0.9, e.y * 0.9 + 0.04, t('toast.carom', { n: e.n }), '#f0abfc', 15, 'cadena'));
   // Reacción en cadena (modo): pulso devuelto por una cadena larga
   on('pulsesGain', (e) => e.x != null && popup(e.x * 0.86, e.y * 0.86 - 0.05, t('toast.pulses', { n: e.n }), '#5eead4', 15));
   // pulso: la onda propia de cada nave vive en pulsewave.js
@@ -799,23 +760,21 @@ export function initParticles() {
     ring(e.x, e.y, e.color, 0.02, 0.9, 0.6, 0.014);
     burst(e.x, e.y, e.color, 24, 0.5, 0.016, 0.7);
   });
-  on('powerup', (e) => ring(e.x, e.y, e.color, 0.01, 0.4, 0.5, 0.008));
-  on('clank', (e) => burst(e.x, e.y, '#e2e8f0', 4, 0.3, 0.008, 0.25));
+  on('powerup', (e) => blast('gain', e.x, e.y, { color: e.color, k: 1.4 }));
+  on('clank', (e) => blast('clank', e.x, e.y));
   on('shove', (e) => {
     if (shoves.length < 6) {
       shoves.push({ x: e.x, y: e.y, sx: e.sx, sy: e.sy, a: e.a, k: e.k, R: Math.hypot(e.x - e.sx, e.y - e.sy) * 1.45, color: G.skin?.colors?.a ?? '#67e8f9', life: 0.45, max: 0.45 });
     }
-    burst(e.x, e.y, '#e2e8f0', 3 + Math.round(e.k * 4), 0.22, 0.007, 0.3, Math.cos(e.a) * 0.08, Math.sin(e.a) * 0.08);
+    blast('clank', e.x, e.y, { k: 0.8 + e.k * 0.6 });
   });
   on('hit', (e) => {
-    // contra el planeta basta la onda roja: el golpe lo cuenta planethit.js y las chispas rosas lo tapaban
-    if (!e.planet) burst(e.x, e.y, '#f43f5e', 20, 0.45, 0.018, 0.7);
-    ring(e.x, e.y, '#f43f5e', 0.02, 0.6, e.planet ? 0.4 : 0.5, e.planet ? 0.007 : 0.012);
+    // contra el planeta basta la onda roja: el golpe lo cuenta planethit.js
+    blast(e.planet ? 'hitPlanet' : 'hit', e.x, e.y);
   });
   on('shieldBreak', (e) => ring(e.x, e.y, '#34d399', 0.03, 0.5, 0.5, 0.012));
   on('planetShield', (e) => {
-    burst(e.x, e.y, '#bfdbfe', 14, 0.4, 0.012, 0.55);
-    ring(e.x, e.y, '#60a5fa', 0.01, 0.35, 0.45, 0.01);
+    blast('gain', e.x, e.y, { color: '#60a5fa', k: 1.3 });
     ring(0, 0, '#60a5fa', (G.planetR ?? 0.08) * 1.2, 0.25, 0.6, 0.008);
   });
   on('clean', () => ring(0, 0, '#22d3ee', 0.08, 1.4, 1, 0.012));
@@ -829,6 +788,8 @@ export function initParticles() {
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
+  popPage = null;
+  pops.length = 0;
   page = null;
   slot = 0;
   sheet = null;

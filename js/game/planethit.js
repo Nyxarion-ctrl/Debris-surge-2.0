@@ -14,15 +14,15 @@
 // Los tóxicos y los especiales aguantan un instante en el suelo (el aviso de hazardfx.js) y su
 // columna sale justo cuando sueltan lo suyo (wait).
 //
-// CELULAR (y PC en Ligera): el impacto entero —suelo, onda, columna, fuego y humo— se hornea en
-// una tira de dibujos la primera vez que se ve y después es UNA imagen por fotograma. En PC se
-// dibuja en vivo con la misma receta.
+// El impacto entero —suelo, onda, columna, fuego y humo— se hornea en una tira de dibujos la primera
+// vez que se ve y después es UNA imagen por fotograma, en PC (a más resolución) y en celular.
 import { baked } from '../core/baked.js';
 import { on } from '../core/events.js';
 import { burst } from './particles.js';
 import { glowDot } from './sprites.js';
 import { TAU } from './physics.js';
 import { rgba, mix } from './color.js';
+import { puff, rnd } from './art/blasts.js';
 
 const HITS = []; // impactos activos (se liberan al terminar)
 const SCARS = []; // huellas en la superficie
@@ -83,8 +83,7 @@ const LOOK = {
 for (const [k, L] of Object.entries(LOOK)) L.id ??= k; // (clave de las tiras y huellas horneadas)
 
 // ─── Azar fijo ───────────────────────────────────────────────────────────────────────
-// Cada receta tiene su reparto; en vivo (PC) hay cuatro y además se refleja al azar
-const rnd = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+// Cada receta tiene su reparto y además se refleja al azar
 const casts = new Map();
 function castOf(L, v) {
   let c = casts.get(L);
@@ -116,34 +115,6 @@ function castOf(L, v) {
     swarm: some(L.swarm, () => ({ q: r() * TAU, w: 2.2 + r() * 2.6, R: 0.1 + r() * 0.42, h: 0.12 + r() * 0.4, s: 0.008 + r() * 0.009 })),
   };
   return c[v];
-}
-
-// Bocanada con relieve (lóbulos iluminados desde arriba): una imagen por color
-const puffs = baked(new Map());
-function puff(lit, mid, dark) {
-  const k = lit + mid + dark;
-  let c = puffs.get(k);
-  if (c) return c;
-  c = Object.assign(document.createElement('canvas'), { width: 96, height: 96 });
-  const g = c.getContext('2d');
-  g.translate(48, 48);
-  const r = rnd(4242);
-  const blob = (x, y, R, col, a) => {
-    const gr = g.createRadialGradient(x, y - R * 0.25, 0, x, y, R);
-    gr.addColorStop(0, rgba(col, a));
-    gr.addColorStop(0.6, rgba(col, a * 0.7));
-    gr.addColorStop(1, rgba(col, 0));
-    g.fillStyle = gr;
-    g.fillRect(x - R, y - R * 1.3, R * 2, R * 2.4);
-  };
-  for (let i = 0; i < 11; i++) {
-    const q = (i / 11) * TAU + r();
-    blob(Math.cos(q) * 21, Math.sin(q) * 21, 15 + r() * 7, Math.sin(q) > 0.1 ? dark : mid, 0.7);
-  }
-  blob(0, 2, 27, mid, 0.85);
-  for (let i = 0; i < 7; i++) blob((r() - 0.5) * 36, -6 - r() * 16, 8 + r() * 6, lit, 0.62);
-  puffs.set(k, c);
-  return c;
 }
 
 // ─── El impacto, en su propio espacio ─────────────────────────────────────────────────
@@ -760,7 +731,7 @@ function scarOf(L, sk, px) {
   return S;
 }
 
-// ─── TIRA HORNEADA (celular) ──────────────────────────────────────────────────────────
+// ─── TIRA HORNEADA ──────────────────────────────────────────────────────────
 // Los primeros instantes llevan más dibujos (es cuando todo va rápido): t = dur·(f/N)^P.
 // Cada dibujo se hornea la primera vez que toca, así que ni el primer impacto da un tirón.
 const N = 32;
@@ -882,7 +853,6 @@ export function drawPlanetHits(ctx) {
   if ((!HITS.length && !SCARS.length) || !G) return;
   const M = ctx.getTransform();
   const PX = G.planetR * Math.hypot(M.a, M.b); // px reales del radio del planeta
-  const strips = G.touch || G.quality === 'low';
   for (const s of SCARS) {
     if (s.t <= 0) continue;
     const [cold, hot] = scarOf(s.L, s.sk, Math.min(160, Math.ceil((PX * s.sk) / 20) * 20));
@@ -900,11 +870,7 @@ export function drawPlanetHits(ctx) {
   for (const h of HITS) {
     if (h.t < 0) continue;
     stand(ctx, M, h);
-    if (!strips) {
-      boom(ctx, h.L, castOf(h.L, h.v), 1 / h.sk, h.t, 0.7);
-      continue;
-    }
-    const S = sheetOf(h.L, h.sk, Math.min(108, Math.ceil((PX * h.sk * 0.62) / 12) * 12));
+    const S = sheetOf(h.L, h.sk, Math.min(G.touch ? 108 : 132, Math.ceil((PX * h.sk * (G.touch ? 0.62 : 1)) / 12) * 12));
     const q = Math.min(N - 1.001, Math.max(0, (h.t / h.L.dur) ** (1 / P) * N - 0.5));
     const f = q | 0;
     ctx.globalCompositeOperation = 'source-over';

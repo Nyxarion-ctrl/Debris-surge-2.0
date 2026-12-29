@@ -21,7 +21,7 @@ import { emit } from '../core/events.js';
 import { onDestroy, newChain } from './scoring.js';
 import { kindOf } from './entities.js';
 import { hitHulk, jolt, CRIT } from './heavyhit.js';
-import { burst, ring, cloud } from './particles.js';
+import { blast } from './blasts.js';
 import { radialImpulse } from './physics.js';
 
 const J_REACT = 0.12; // velocidad relativa mínima para que haya reacción
@@ -56,7 +56,7 @@ export function react(G, a, b, j, explode) {
   // hace saltar chispas de la chatarra
   if (!fa || !fb) {
     const h = fa ? a : b;
-    if (fam(h) === 'meteor' && j > 0.2) burst((a.x + b.x) / 2, (a.y + b.y) / 2, '#fdba74', 4, 0.2, 0.005, 0.3);
+    if (fam(h) === 'meteor' && j > 0.2) blast('clank', (a.x + b.x) / 2, (a.y + b.y) / 2);
     return;
   }
   const scored = a.pushT > 0 || b.pushT > 0;
@@ -70,15 +70,10 @@ export function react(G, a, b, j, explode) {
   switch (key) {
     case 'meteor+meteor': {
       const ratio = Math.max(p.mass, q.mass) / Math.min(p.mass, q.mass);
-      burst(mx, my, '#fde68a', 10, 0.3, 0.006, 0.4);
-      ring(mx, my, '#fdba74', 0.008, 0.25, 0.3, 0.004);
+      blast('clash', mx, my);
       // fuego contra hielo: magma o bólido contra el cometa → estallido de vapor
       if ((hot(p) && rock(q) === 'h_comet') || (hot(q) && rock(p) === 'h_comet')) {
-        burst(mx, my, '#ffffff', 1, 0.001, 0.07, 0.2);
-        cloud(mx, my, 0, 0, 0.01, 0.11, '#e2e8f0', 1.6, 0.42);
-        cloud(mx, my, 0, 0, 0.01, 0.07, '#f8fafc', 1.1, 0.35);
-        burst(mx, my, '#bae6fd', 12, 0.3, 0.006, 0.5);
-        ring(mx, my, '#f1f5f9', 0.01, 0.4, 0.35, 0.005);
+        blast('steam', mx, my);
         emit('chem', { k: 'steam', x: mx, j });
       }
       if (ratio < 1.3) {
@@ -89,19 +84,13 @@ export function react(G, a, b, j, explode) {
       break;
     }
     case 'meteor+toxic': {
-      if (hot(p)) {
-        // llamarada: el producto se prende al contacto con la roca al rojo
-        burst(mx, my, '#fb923c', 14, 0.3, 0.012, 0.5);
-        cloud(mx, my, 0, 0, 0.01, 0.06, '#7c2d12', 1, 0.35);
-      }
-      burst(mx, my, '#d9f99d', 6, 0.2, 0.006, 0.4);
+      blast(hot(p) ? 'flare' : 'clash', mx, my); // roca al rojo: el producto se prende
       breakPiece(G, q, scored);
       emit('chem', { k: 'pierce', x: mx, j });
       break;
     }
     case 'meteor+hulk':
       hitHulk(G, q, mx, my);
-      burst(mx, my, '#fde68a', 12, 0.35, 0.005, 0.35);
       breakPiece(G, p, scored);
       emit('chem', { k: 'clang', x: mx, j });
       break;
@@ -122,11 +111,7 @@ export function react(G, a, b, j, explode) {
           if (id) o.chain = id;
         }
       }
-      burst(mx, my, '#ffffff', 1, 0.001, 0.05, 0.12);
-      burst(mx, my, '#bef264', 16, 0.32, 0.01, 0.55);
-      burst(mx, my, '#facc15', 8, 0.25, 0.008, 0.45);
-      ring(mx, my, '#d9f99d', 0.01, R / 0.3, 0.3, 0.006);
-      cloud(mx, my, 0, 0, 0.01, R * 0.7, '#65a30d', 1.3, 0.4);
+      blast('acidBoom', mx, my, { R });
       breakPiece(G, p, scored);
       breakPiece(G, q, scored);
       emit('chem', { k: 'acid', x: mx, j });
@@ -134,21 +119,17 @@ export function react(G, a, b, j, explode) {
     }
     case 'toxic+hulk':
       hitHulk(G, q, mx, my);
-      cloud(mx, my, 0, 0, 0.006, 0.04, '#84cc16', 1, 0.35);
       breakPiece(G, p, scored);
       emit('chem', { k: 'pierce', x: mx, j });
       break;
     case 'toxic+unstable':
       jolt(q, CRIT.t, mx, my);
-      burst(mx, my, '#fb7185', 10, 0.3, 0.008, 0.4);
-      burst(mx, my, '#bef264', 8, 0.25, 0.008, 0.4);
       breakPiece(G, p, scored);
       emit('chem', { k: 'acid', x: mx, j });
       break;
     case 'hulk+hulk':
       hitHulk(G, p, mx, my);
       hitHulk(G, q, mx, my);
-      burst(mx, my, '#fde68a', 14, 0.4, 0.005, 0.35);
       emit('chem', { k: 'clang', x: mx, j });
       break;
     case 'hulk+unstable':

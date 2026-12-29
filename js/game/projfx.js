@@ -413,6 +413,26 @@ export function projFireTrail() {
   return c;
 }
 
+// Estela y halo en una sola imagen (x: −1 cola → 0 cuerpo → 0,3 halo por delante). Al estirarse con
+// la velocidad, el halo se alarga con ella
+const STREAKS = baked(new Map());
+export function projStreak(col, fire) {
+  const key = col + (fire ? 'f' : '');
+  let c = STREAKS.get(key);
+  if (c) return c;
+  c = Object.assign(document.createElement('canvas'), { width: 208, height: 64 });
+  const g = c.getContext('2d');
+  const d = glowDot(col);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 0.9;
+  g.drawImage(d, 112, 0, 96, 64); // halo ceñido al cuerpo (centro en x = 160)
+  g.globalAlpha = 1;
+  if (fire) g.drawImage(projFireTrail(), 0, 8, 184, 48);
+  else g.drawImage(projTrail(col), 0, 14, 165, 36);
+  STREAKS.set(key, c);
+  return c;
+}
+
 // Coloca la imagen unidad: centro (x, y), giro `rot`, escala (sx, sy), con la matriz del mundo M
 export function placeImg(ctx, M, img, x, y, rot, sx, sy, ix, iy, iw, ih) {
   const c = Math.cos(rot);
@@ -432,8 +452,8 @@ export function warmProj(touch) {
   setProjRes(touch);
   const jobs = [];
   for (const k of Object.keys(PAINT)) for (let v = 0; v < (k === 'spike' ? 1 : 3); v++) jobs.push(() => projBody(k, v));
-  for (const c of ['#fdba74', '#d9f99d', '#fb923c', '#a8a29e', '#a3e635', '#65a30d']) jobs.push(() => projTrail(c));
-  jobs.push(projFireTrail);
+  for (const c of ['#fdba74', '#d9f99d', '#fb923c', '#a8a29e', '#a3e635', '#65a30d']) jobs.push(() => projStreak(c));
+  jobs.push(() => projStreak('#fb923c', true));
   const idle = self.requestIdleCallback ?? ((f) => setTimeout(f, 50));
   const next = () => {
     const j = jobs.shift();
