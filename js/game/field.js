@@ -42,7 +42,8 @@ export const FIELD = {
   // costados y algo por detrás, no por delante. Es la única que caza hacia atrás.
   volt: { lobes: [[-112, 1.62, 2.4], [112, 1.62, 2.4]], base: 0.5, motif: 'arcs' },
   // Dos puertas de cubierta, a 51° de la proa (absorb.js · pts ±1,32/−1,08)
-  warden: { lobes: [[-51, 1.62, 2.6], [51, 1.62, 2.6]], base: 0.48, motif: 'hive' },
+  // (con stats.field 0,95 queda igual de ancho que el Volt; antes era el más ancho de los diez)
+  warden: { lobes: [[-51, 1.5, 2.4], [51, 1.5, 2.4]], base: 0.55, motif: 'hive' },
 
   // ── Satélites y entidades: no giran, el campo es parejo ─────────────────────
   // Horno solar en el núcleo: anillo ancho y regular

@@ -1,27 +1,74 @@
-// Warden Hive: drones en formación que fijan, embisten y vuelven a su puesto; con la
+// Warden Hive: drones que protegen a la nave: SOLO van a por los peligros (meteoros y tóxicos
+// primero; después trozos, cascos y núcleos). Fijan, embisten y destruyen; con su último golpe se
+// destruyen junto al peligro. Nunca tocan chatarra, piezas especiales ni power-ups. Con la
 // habilidad se cierran en un hexágono enlazado que lanza ondas. Los nodos de control del
 // casco se enlazan con cada dron.
 import { emit } from '../../core/events.js';
 import { launch } from '../orbital.js';
-import { newChain } from '../scoring.js';
+import { newChain, onDestroy } from '../scoring.js';
+import { hitHulk } from '../heavyhit.js';
+import { explode } from '../missile.js';
+import { matOf } from '../entities.js';
+import { proxOf } from '../tangle.js';
 import { TAU, radialImpulse } from '../physics.js';
 import { hiveDrone } from '../ship.js';
 import { WARDEN_BAYS, WARDEN_NODES } from '../art/ships.js';
 import { springTo, dashTo, turnTo, separate, slot } from '../drone.js';
-import { K, C, alive, shipU, shipPoint, nearest, push, glow } from './kit.js';
+import { K, C, alive, shipU, shipPoint, push, glow } from './kit.js';
+
+// Peligro que más urge: el más cercano a la NAVE, antes si viene hacia ella (closing). Lo pesado
+// espera a que no quede ningún meteoro ni tóxico cerca. La Maraña, siempre que esté a tiro
+const GUARD = 0.58; // hasta dónde vigilan, desde la nave
+function threat() {
+  const s = K.G.sat;
+  let best = null;
+  let bk = Infinity;
+  for (const d of K.G.debris) {
+    if (!alive(d) || d.pushT > 0 || C.claimed.has(d)) continue;
+    const main = d.type.hazard || d.spit === 1;
+    if (!main && !d.type.heavy) continue;
+    const dx = s.x - d.x;
+    const dy = s.y - d.y;
+    const L = Math.hypot(dx, dy) || 1e-6;
+    if (L > GUARD) continue;
+    const k = L - Math.max(0, (d.vx * dx + d.vy * dy) / L) * 0.4 + (main ? 0 : 1);
+    if (k < bk) {
+      bk = k;
+      best = d;
+    }
+  }
+  if (best && bk < 0.7) return best;
+  const m = proxOf(K.G);
+  return m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < 0.5 ? m : best;
+}
+// Impacto: el meteoro o el tóxico se desintegra (sin soltar lo suyo); al resto lo golpea y aparta
+function ram(dr, d) {
+  const G = K.G;
+  if (d.type.hazard) onDestroy(G, d, true);
+  else {
+    if (d.type.id === 'hulk') hitHulk(G, d, d.x, d.y, dr.ang, 0, 0, 0.6);
+    if (alive(d)) push(d, dr.vx, dr.vy, 0.6, newChain(G));
+  }
+  emit('abilityFx', { kind: 'ram' });
+  C.fx.push({ k: 'ram', x: d.x, y: d.y, t: 0 });
+  dr.charges -= d.prox || d.type.heavy ? 0.5 : 1; // contra La Maraña y lo pesado aguanta el doble
+  if (dr.charges > 0) return;
+  dr.gone = true; // se destruye con él
+  explode(dr.x, dr.y, 0.02, d.prox ? 'metal' : matOf(d), 0.9, G.skin.colors.flame);
+}
 
 export function spawnDrone() {
   const i = C.drones.length % WARDEN_BAYS.length;
   const [bx, by] = WARDEN_BAYS[i];
   const p = shipPoint(bx, by);
-  C.drones.push({ x: p.x, y: p.y, vx: 0, vy: 0, ang: (K.G.sat.rot ?? 0) - Math.PI / 2, mode: 'form', target: null, charges: 4, cool: 0.5, trail: [], home: false });
+  C.drones.push({ x: p.x, y: p.y, vx: 0, vy: 0, ang: (K.G.sat.rot ?? 0) - Math.PI / 2, mode: 'form', target: null, charges: 2, cool: 0.5, trail: [] });
   emit('abilityFx', { kind: 'ram' });
 }
 
 export function updateHive(dt) {
   const s = K.G.sat;
   // Warden: colmena en formación. Cada dron tiene su puesto en un anillo que gira despacio;
-  // sale a embestir (fijar → embestir → volver) y regresa a su puesto. Con la habilidad
+  // sale a embestir peligros (fijar → embestir → volver) y regresa a su puesto. Con la habilidad
   // activa la colmena se cierra en un hexágono enlazado que lanza ondas sincronizadas.
   const hex = K.G.ability?.id === 'drones' ? 1 : 0;
   C.hexK += (hex - C.hexK) * Math.min(1, dt * 3.5);
@@ -33,25 +80,20 @@ export function updateHive(dt) {
     // en hexágono los puestos caen en los vértices (60° exactos)
     const sl = slot(s.x, s.y, i, C.hexK > 0.5 ? 6 : n, R, C.form);
     if (dr.target && (!alive(dr.target) || dr.target.pushT > 0)) {
+      C.claimed.delete(dr.target);
       dr.target = null;
       dr.mode = 'form';
-    }
-    if (dr.home) {
-      springTo(dr, s.x, s.y, dt, 9);
-      turnTo(dr, Math.atan2(s.y - dr.y, s.x - dr.x), dt, 8);
-      if (Math.hypot(s.x - dr.x, s.y - dr.y) < 0.012) dr.gone = true;
-      continue;
     }
     if (dr.mode === 'form') {
       springTo(dr, sl.x, sl.y, dt, 11);
       turnTo(dr, sl.a + Math.PI / 2, dt, 7); // proa en la dirección del giro
       if (dr.cool <= 0 && C.hexK < 0.5) {
-        const t = nearest(dr.x, dr.y, 0.5, C.claimed, true, true) ?? nearest(dr.x, dr.y, 0.28, C.claimed, true);
+        const t = threat();
         if (t) {
           dr.target = t;
-          C.claimed.add(t);
+          if (!t.prox) C.claimed.add(t);
           dr.mode = 'lock';
-          dr.lockT = 0.2;
+          dr.lockT = 0.14;
         }
       }
     } else if (dr.mode === 'lock') {
@@ -60,19 +102,20 @@ export function updateHive(dt) {
       if ((dr.lockT -= dt) <= 0) dr.mode = 'dash';
     } else if (dr.mode === 'dash') {
       const d = dr.target;
-      const L = dashTo(dr, d.x, d.y, dt, C.boost > 0 ? 1.7 : 1.25);
+      // va a donde estará el peligro, no a donde está
+      const sp = C.boost > 0 ? 1.8 : 1.4;
+      const lead = Math.min(0.3, Math.hypot(d.x - dr.x, d.y - dr.y) / sp);
+      dashTo(dr, d.x + (d.vx ?? 0) * lead, d.y + (d.vy ?? 0) * lead, dt, sp);
+      const L = Math.hypot(d.x - dr.x, d.y - dr.y);
       turnTo(dr, Math.atan2(dr.vy, dr.vx), dt, 20);
-      if (L < d.r + 0.012) {
-        push(d, dr.vx, dr.vy, 0.6, newChain(K.G));
-        emit('abilityFx', { kind: 'ram' });
-        C.fx.push({ k: 'ram', x: d.x, y: d.y, t: 0 });
+      if (L < d.r + 0.014) {
+        ram(dr, d);
         C.claimed.delete(d);
         dr.target = null;
         dr.mode = 'form';
         dr.cool = C.boost > 0 ? 0.15 : 0.45;
         dr.vx *= -0.3;
         dr.vy *= -0.3;
-        if (--dr.charges <= 0) dr.home = true;
       }
     }
     if (dr.mode !== 'form' || Math.hypot(dr.vx, dr.vy) > 0.25) {
@@ -99,7 +142,7 @@ export function drawHive(ctx, rt, lw, c) {
   // Colmena: enlaces del hexágono (con la habilidad), estelas, miras y drones
   if (C.hexK > 0.05 && C.drones.length > 1) {
     ctx.globalCompositeOperation = 'lighter';
-    const ds = C.drones.filter((d) => d.mode === 'form' && !d.home);
+    const ds = C.drones.filter((d) => d.mode === 'form');
     ctx.lineWidth = lw * 1.3;
     for (let i = 0; i < ds.length; i++) {
       const a = ds[i];
@@ -179,7 +222,7 @@ export function drawHive(ctx, rt, lw, c) {
     const d = dr.target;
     if (d && alive(d)) {
       // mira: se cierra mientras fija, se queda fija durante la embestida
-      const lk = dr.mode === 'lock' ? dr.lockT / 0.2 : 0;
+      const lk = dr.mode === 'lock' ? dr.lockT / 0.14 : 0;
       const r = d.r * (1.6 + lk * 1.4);
       ctx.globalAlpha = 0.8;
       ctx.strokeStyle = c.b;

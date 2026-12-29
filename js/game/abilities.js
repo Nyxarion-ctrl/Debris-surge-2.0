@@ -38,6 +38,7 @@ function segDist(px, py, ax, ay, bx, by) {
 // cada habilidad lo trata igual que a las piezas, con su propia física. fn(p, r, k) → true lo
 // destruye; k: 'bit' · 'zone' · 'ray' · 'pend' (hazardfx.eachLoose). La demo del hangar no tiene
 const loose = (W, fn) => W.loose?.(fn);
+const PRIZE = new Set(['special', 'ancient', 'legendary', 'oddity']); // lo que los drones respetan
 // alcance de contacto: una nube se deshace cuando la habilidad entra de verdad en ella
 const SERAPH_HALO = 0.062;
 const touch = (r, k) => (k === 'zone' || k === 'ray' ? r * 0.55 : r);
@@ -608,11 +609,15 @@ export const ABILITIES = {
           springTo(dr, sl.x, sl.y, dt, 11);
           turnTo(dr, sl.a + Math.PI / 2, dt, 7);
           if (dr.cool <= 0) {
+            // primero los peligros; la chatarra común, solo si no queda ninguno. Los power-ups y
+            // las piezas valiosas no se tocan
             let best = null;
-            let bd = ab.range;
+            let bd = ab.range + 1;
             for (const d of W.debris) {
-              if (!W.active(d) || st.claimed.has(d) || d.pushT > 0) continue;
-              const k = dist(d, dr);
+              if (!W.active(d) || st.claimed.has(d) || d.pushT > 0 || d.type.pu || PRIZE.has(d.type.cat)) continue;
+              const near = dist(d, dr);
+              if (near >= ab.range) continue;
+              const k = near + (d.type.hazard || d.type.heavy || d.spit === 1 ? 0 : 1);
               if (k < bd) {
                 bd = k;
                 best = d;
@@ -635,10 +640,13 @@ export const ABILITIES = {
           const L = dashTo(dr, d.x, d.y, dt, ab.speed * 1.3);
           turnTo(dr, Math.atan2(dr.vy, dr.vx), dt, 20);
           if (L < d.r + 0.012) {
-            outward(d, 0.7);
-            d.vx += dr.vx * 0.25;
-            d.vy += dr.vy * 0.25;
-            W.launch(d);
+            if (d.type.hazard && !d.prox) W.kill(d); // el meteoro o el tóxico se desintegra
+            else {
+              outward(d, 0.7);
+              d.vx += dr.vx * 0.25;
+              d.vy += dr.vy * 0.25;
+              W.launch(d);
+            }
             W.fx('ram', d.x, d.y);
             st.hits.push({ x: d.x, y: d.y, t: 0 });
             st.claimed.delete(d);
