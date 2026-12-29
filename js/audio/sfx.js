@@ -320,6 +320,32 @@ export const SFX = {
     blip(t + 0.1, 86, 0.07, 0.05, 'square');
     blip(t + 0.2, 86, 0.07, 0.05, 'square');
   },
+  // Cable de La Maraña: silba, chasquea en la punta y se queda vibrando
+  whip(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 500, 5200, 0.3, 3], a: 0.22, d: 0.12, vol: 0.16, pan: p });
+    voice(WET, t + 0.33, { wave: 'noise', flt: ['highpass', 2600], d: 0.05, vol: 0.3, pan: p });
+    voice(WET, t + 0.33, { wave: 'square', f: 1900, f2: 260, pt: 0.06, d: 0.09, vol: 0.09, pan: p });
+    voice(DRY, t + 0.36, { wave: 'sawtooth', f: 74, vib: [31, 60], flt: ['lowpass', 900, 260, 0.45, 5], d: 0.5, vol: 0.09, pan: p });
+  },
+  // Barrido: zumbido que pasa de lado a lado
+  swing(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 300, 1500, 0.9, 2.4], a: 0.5, d: 1.1, vol: 0.15, pan: p });
+    voice(DRY, t, { wave: 'sawtooth', f: 58, f2: 92, pt: 0.9, vib: [13, 45], flt: ['lowpass', 420, 1100, 0.9, 5], a: 0.25, d: 1.3, vol: 0.1, pan: -p * 0.5 });
+  },
+  // Aviso: el cable se enrolla y se tensa
+  coil(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(DRY, t, { wave: 'sawtooth', f: 95, f2: 250, pt: 0.75, vib: [19, 40], flt: ['bandpass', 500, 1900, 0.75, 5], a: 0.3, d: 0.5, vol: 0.075, pan: p });
+    for (let i = 0; i < 3; i++) blip(t + 0.12 + i * 0.13, 84 + i * 2, 0.06, 0.045, 'square');
+  },
   clank(x) {
     if (!ok() || !gate('clank', 0.045)) return;
     voice(DRY, now(), { wave: 'square', f: R(900, 1500), fm: [1.41, 2, 0.03], d: 0.04, vol: 0.035, pan: panOf(x) });

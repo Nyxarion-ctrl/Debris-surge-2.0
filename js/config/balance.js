@@ -123,38 +123,49 @@ export const BALANCE = Object.freeze({
     //  lift: cuánto la aleja cada pulso cercano (el pulso solo no la rompe) · hitV/hardV: velocidad de choque que arranca 1
     //  trozo o 2 · debris: piezas que suelta al terminar · feed/ring: cada cuánto llega chatarra y hasta cuánta · stick: s entre pegadas
     tangle: {
-      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 68, timeMin: 50, formT: 1.3,
+      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 100, timeMin: 92, formT: 1.3,
       lift: 0.0012, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, feedTouch: 0.95, ring: 9, stick: 0.8,
       debris: 9, pts: 40,
       // En La Cacería el tamaño depende sobre todo de lo que dejes sin limpiar (`dirt`)
       // debris/out: piezas que suelta al romperse y con qué fuerza (se quedan en el anillo)
       hunt: {
-        base: 20, grow: 2, top: 32, dirt: 14, debris: 13, out: 0.2,
+        // step: cuánto endurece cada una (sale una tras otra: 1 sería como en Normal)
+        step: 0.6, base: 20, grow: 2, top: 32, dirt: 14, debris: 13, out: 0.2,
         // y ataca más seguido que en Normal (cambia estos valores de `atk`; el aviso es el mismo:
         // aprieta por ritmo, no por sorpresa). rest: si deja de atacar mientras se rehace
-        atk: { first: 2.5, spitFrom: 0, rage: [1.25, 1.4], rest: false, gap: { desk: [2.5, 2.5], touch: [3.2, 2.8] } },
+        atk: { first: 2.5, rest: false, gap: { desk: [2, 2], touch: [2.8, 2.2] } },
       },
       // EL NÚCLEO DESPIERTA a la mitad (dos veces desde el 2.º jefe): `wakeT` s atrayendo la
       // chatarra suelta para rehacerse, hasta `regain` trozos; mientras, el daño baja a `shell`
       wakeT: 2.6, regain: 7, wakeR: 0.5, pull: 0.75, shell: 0.35,
-      // GOLPE FINAL: con el núcleo destapado, `hp` impactos (uno cada `hpGap` s como mucho)
-      hp: 3, hpGap: 0.5,
-      // ATAQUES. Hay que cuidar dos cosas: la nave (LATIGAZO: un cable marca su línea y la
-      // cruza) y el planeta (TROZO: lo escupe, rodea el anillo y cae; el pulso lo desvía y, si
-      // vuelve a ella, le arranca `back` trozos más). Cada valor es [límite, extra]: vale
-      // límite + extra·ease^j, con j = apariciones anteriores (oleada 10 → 0, 30 → 1, 50 → 2…).
-      // Aprieta siempre un poco más y nunca pasa del límite de lo que da tiempo a esquivar.
-      //  gap: s entre ataques · warn: s de aviso · fly: s que vuela el trozo · both: desde qué j
-      //  puede lanzar los dos a la vez (táctil: nunca; allí va siempre un ataque cada vez)
-      //  spitFrom: desde qué j se turnan trozo y latigazo · twice: desde qué j el latigazo es
-      //  doble, uno sí y uno no (el segundo, con su aviso, va a donde te moviste) · rage: ritmo
-      //  al perder media corteza y con el núcleo destapado · calm: respiro mínimo tras un ataque
+      // GOLPE FINAL: con el núcleo destapado, `hp` impactos (tras cada uno se cierra `hpGap` s).
+      // tough: golpes que cuesta cada trozo. Los dos: [1.ª aparición, + por cada una, tope]
+      hp: [4, 0.5, 7], hpGap: 1, tough: [1.15, 0.12, 2.4],
+      // ATAQUES (game/tangleAtk.js). Cada valor doble es [límite, extra]: vale límite + extra·ease^j,
+      // con j = apariciones anteriores (oleada 10 → 0, 30 → 1, 50 → 2…). Aprieta siempre un poco
+      // más y nunca pasa del límite de lo que da tiempo a esquivar.
+      //  first: s hasta el primero · gap: s entre ataques · calm: respiro mínimo tras uno (mercy: si te acertó) · rage: ritmo
+      //  al perder media corteza y con el núcleo destapado · chainFrom: desde qué j encadena de dos
+      //  en dos con el núcleo al aire · twice: desde qué j el latigazo repite · fork: desde qué j salen
+      //  dos cables en V · rest: no ataca mientras se rehace · w: medio ancho del cable
       atk: {
-        ease: 0.8, first: 4, spitFrom: 1, twice: 2, rage: [1.15, 1.25], calm: 1.4, rest: true,
-        gap: { desk: [3, 4], touch: [4, 4.5] },
-        desk: { warn: [0.8, 0.5], fly: [2.4, 0.9], both: 3 },
-        touch: { warn: [1.1, 0.5], fly: [3.2, 0.9], both: Infinity },
-        lash: 0.24, w: 0.013, reach: 0.09, turn: 2.5, back: 3,
+        ease: 0.87, first: 4, calm: 1.5, mercy: 3, rage: [1.1, 1.2], rest: true, chainFrom: 2, twice: 3, fork: { desk: 5, touch: 6 },
+        w: 0.013, reach: 0.09,
+        gap: { desk: [3, 2.8], touch: [3.1, 3.1] },
+        // warn: s de aviso · fly: s que vuela cada trozo · shots: trozos por ráfaga [1.ª aparición, tope],
+        // uno más cada tres apariciones
+        // · both: desde qué j van latigazo y ráfaga a la vez · arc: medio sector del barrido (rad) ·
+        // speed: su giro (rad/s)
+        desk: { warn: [0.85, 0.5], fly: [2.6, 1], shots: [2, 4], both: 5, arc: [1.4, -0.6], speed: [1.35, -0.55] },
+        touch: { warn: [1.15, 0.5], fly: [3.4, 1], shots: [2, 3], both: Infinity, arc: [1.2, -0.5], speed: [1.15, -0.45] },
+        lash: { out: 0.36, hold: [0.55, -0.3], back: 0.32 }, // s: sale · queda tenso · se recoge
+        // every: s entre trozo y trozo · later: s de más que tarda cada uno en caer · back: trozos de
+        // más que arranca si se lo devuelves · turns: cuánto rodea cada uno (rad)
+        spit: { every: 0.6, later: 0.85, back: 2, turns: [1.7, 2.1, 2.7, 3] },
+        sweep: { len: 0.5, bend: 0.4 },
+        // n: piezas del escudo (+1 cada dos apariciones, hasta max) · half: medio arco que tapa · turn: lo que
+        // gira para seguir a la nave (rad/s) · life: s que lo sostiene · every: ataques entre uno y otro
+        hook: { from: 1, n: 3, min: 2, max: 6, range: 0.5, half: 0.75, turn: [1, -0.55], out: 0.45, in: 0.5, life: 8, every: 3 },
       },
     },
     // RITMO por plataforma. move: aumento de velocidad de desplazamiento por oleada (tope

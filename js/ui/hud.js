@@ -196,7 +196,9 @@ export function createHud(root, G) {
   on('tangleWake', () => toast(t('toast.wake'), 'danger'));
   on('tangleAim', () => toast(t('toast.whip'), 'danger'));
   on('tangleSpit', () => toast(t('toast.spit'), 'danger'));
-  on('tangleBare', () => toast(t('toast.bare'), 'warn'));
+  on('tangleSweep', () => toast(t('toast.sweep'), 'danger'));
+  on('tangleHook', () => toast(t('toast.hook'), 'warn'));
+  on('tangleBare', () => toast(t('toast.bare', { n: G.tangle?.hp ?? 4 }), 'warn'));
   on('bossLast', (e) => toast(t('toast.bossLast', { n: e.t }), 'warn'));
   on('repaired', () => toast(t('toast.repaired'), 'ok'));
   // Señal del día: al empezar, la transmisión presenta la nave y la anomalía de hoy (4 s)

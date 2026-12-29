@@ -24,7 +24,7 @@ import { spawn, spawnCluster, pickType, pickOf, directShare } from './entities.j
 import { onClean } from './scoring.js';
 import { hash, withSeed } from '../core/rng.js';
 import { afk } from '../core/state.js';
-import { startTangle, tickTangle, tangleLeft, tangleTime } from './tangle.js';
+import { prepTangle, startTangle, tickTangle, tangleLeft, tangleTime } from './tangle.js';
 import { startKessler, tickKesslerMode } from './kesslerMode.js';
 
 const W = B.waves;
@@ -47,6 +47,9 @@ const clusterSize = (G) => (G.touch ? mp(G).clusterTouch : 0) || mp(G).cluster;
 const every = () => BOSS.every;
 // La Maraña: jefes 1.º, 3.º, 5.º… en los modos de supervivencia
 const TANGLE_MODES = new Set(['normal', 'daily']);
+// número de aparición de La Maraña en esta oleada
+const rankNow = (G) => (G.modeCfg.hunt ? G.wave.n * 2 - 1 : Math.round(G.wave.n / every()));
+const readyTangle = (G) => withSeed(seedOf(G, G.wave.n, 0x7aa), () => prepTangle(G, rankNow(G)));
 export const isTangleWave = (G, n) => G.modeCfg.hunt || isBossWave(n) && TANGLE_MODES.has(G.mode) && Math.round(n / every()) % 2 === 1;
 export const isBossWave = (n) => every() > 0 && n > 0 && n % every() === 0;
 // Ajustes de jefe/recuperación del modo (La Cacería: menos descanso y una reparación de cada dos)
@@ -282,7 +285,7 @@ function setPhase(G, phase) {
     w.plan = [];
     w.planI = 0;
     w.budget = 0;
-    withSeed(seedOf(G, w.n, 0x7a9), () => (G.modeCfg.hunt ? startTangle(G, w.n * 2 - 1, true) : startTangle(G, Math.round(w.n / every()))));
+    withSeed(seedOf(G, w.n, 0x7a9), () => startTangle(G, rankNow(G), !!G.modeCfg.hunt));
     emit('wave', { n: w.n, phase, boss: true, tangle: true });
     w.phase = 'clear'; // no hay plan que lanzar: directo a vencerla
     w.t = tangleTime(G);
@@ -345,6 +348,7 @@ export function startMode(G) {
   if (!G.modeCfg.hunt) return;
   const w = G.wave;
   w.boss = w.tangle = true;
+  readyTangle(G);
   w.t = G.modeCfg.start;
   for (let i = 0; i < 6; i++) spawn(G, pickOf(G, 'collect'), true, true); // primera munición
   emit('wave', { n: 1, phase: 'calm', boss: true, tangle: true });
@@ -361,6 +365,7 @@ function nextWave(G) {
   w.drip = 0;
   w.boss = isBossWave(w.n) || !!G.modeCfg.hunt;
   w.tangle = isTangleWave(G, w.n);
+  if (w.tangle) readyTangle(G);
   w.theme = G.modeCfg.hunt ? null : waveTheme(w.n, mp(G));
   w.phase = 'calm';
   w.t = w.boss ? BOSS.warn : restOf(w.n, W.calmDur, TN.calmMin);
