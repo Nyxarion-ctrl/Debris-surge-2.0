@@ -128,7 +128,12 @@ export const BALANCE = Object.freeze({
       debris: 9, pts: 40,
       // En La Cacería el tamaño depende sobre todo de lo que dejes sin limpiar (`dirt`)
       // debris/out: piezas que suelta al romperse y con qué fuerza (se quedan en el anillo)
-      hunt: { base: 20, grow: 2, top: 32, dirt: 14, debris: 13, out: 0.2 },
+      hunt: {
+        base: 20, grow: 2, top: 32, dirt: 14, debris: 13, out: 0.2,
+        // y ataca más seguido que en Normal (cambia estos valores de `atk`; el aviso es el mismo:
+        // aprieta por ritmo, no por sorpresa). rest: si deja de atacar mientras se rehace
+        atk: { first: 2.5, spitFrom: 0, rage: [1.25, 1.4], rest: false, gap: { desk: [2.5, 2.5], touch: [3.2, 2.8] } },
+      },
       // EL NÚCLEO DESPIERTA a la mitad (dos veces desde el 2.º jefe): `wakeT` s atrayendo la
       // chatarra suelta para rehacerse, hasta `regain` trozos; mientras, el daño baja a `shell`
       wakeT: 2.6, regain: 7, wakeR: 0.5, pull: 0.75, shell: 0.35,
@@ -141,10 +146,14 @@ export const BALANCE = Object.freeze({
       // Aprieta siempre un poco más y nunca pasa del límite de lo que da tiempo a esquivar.
       //  gap: s entre ataques · warn: s de aviso · fly: s que vuela el trozo · both: desde qué j
       //  puede lanzar los dos a la vez (táctil: nunca; allí va siempre un ataque cada vez)
+      //  spitFrom: desde qué j se turnan trozo y latigazo · twice: desde qué j el latigazo es
+      //  doble, uno sí y uno no (el segundo, con su aviso, va a donde te moviste) · rage: ritmo
+      //  al perder media corteza y con el núcleo destapado · calm: respiro mínimo tras un ataque
       atk: {
-        ease: 0.8, first: 4, spitFrom: 1,
-        desk: { gap: [4, 5], warn: [0.8, 0.5], fly: [2.4, 0.9], both: 3 },
-        touch: { gap: [5, 6], warn: [1.1, 0.5], fly: [3.2, 0.9], both: Infinity },
+        ease: 0.8, first: 4, spitFrom: 1, twice: 2, rage: [1.15, 1.25], calm: 1.4, rest: true,
+        gap: { desk: [3, 4], touch: [4, 4.5] },
+        desk: { warn: [0.8, 0.5], fly: [2.4, 0.9], both: 3 },
+        touch: { warn: [1.1, 0.5], fly: [3.2, 0.9], both: Infinity },
         lash: 0.24, w: 0.013, reach: 0.09, turn: 2.5, back: 3,
       },
     },

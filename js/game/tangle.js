@@ -12,9 +12,11 @@
 //
 // ATAQUES (config: waves.tangle.atk). Todo lo MAGENTA es suyo y hace daño:
 //   LATIGAZO  marca una línea hacia la nave y la cruza con un cable: quien siga en ella, −1 vida.
-//   TROZO     desde la 2.ª aparición: escupe una pieza que rodea el anillo y cae al planeta. El
+//   TROZO     desde la 2.ª aparición (en La Cacería, desde la 1.ª): escupe una pieza que rodea el anillo y cae al planeta. El
 //             pulso (o cualquier pieza lanzada) la desvía; devuelta a la masa hace más daño.
 // Cada aparición ataca más seguido y avisa menos, hasta un límite que siempre deja reaccionar.
+// Además se enfurece al ir perdiendo y, desde la 3.ª, el latigazo es doble uno sí y uno no. En
+// La Cacería ataca aún más seguido (waves.tangle.hunt.atk).
 //
 // Mientras dura no hay meteoros ni tóxicos: una sola cosa que vigilar (waves.js la lanza y
 // decide el final: 'bossDown' o 'bossEscape').
@@ -44,6 +46,7 @@ import { burst, ring, cloud, popup, shard } from './particles.js';
 import { mod } from './modifiers.js';
 
 const T = B.waves.tangle;
+const HUNT = { ...T.atk, ...T.hunt.atk }; // ataques en La Cacería
 const GEO = B.geo;
 const LID = 4; // piezas que tapan el núcleo al empezar
 const GOLD = Math.PI * (3 - Math.sqrt(5));
@@ -173,7 +176,7 @@ export function startTangle(g, k, hunt = false, size = 0) {
     sum: 0, quill: 0, quillT: 0, jam: 0, ab: null, // daño acumulado y estado de armas
     wakes: k > 1 ? 2 : 1, wake: 0, room: 0, hp: T.hp, hpT: 0,
     // ataques: j apariciones anteriores · whip/aim: s desde que empezó el aviso (−1 = nada)
-    j, look, atkT: T.atk.first, atkN: 0, whip: -1, wa: 0, wl: 0, struck: false, aim: -1, shot: null, sa: 0, sd: 1, sr: 0, su: 0, told: 0,
+    j, look, atk: hunt ? HUNT : T.atk, rage: 0, twice: false, lashN: 1, atkT: hunt ? HUNT.first : T.atk.first, atkN: 0, whip: -1, wa: 0, wl: 0, struck: false, aim: -1, shot: null, sa: 0, sd: 1, sr: 0, su: 0, told: 0,
   });
   // los peligros que quedaran de la oleada anterior salen del anillo (sin puntos): durante el
   // combate solo hay que vigilar la masa
@@ -574,7 +577,6 @@ export function tickTangle(g, dt, feed) {
 
 // ─── ataques ───
 const lim = ([a, b], j) => a + b * T.atk.ease ** j;
-export const tangleGap = (j, touch) => lim((touch ? T.atk.touch : T.atk.desk).gap, j);
 // El trozo en vuelo deja de ser una amenaza (la masa cayó o se rompió)
 function dropShot(K) {
   const d = K.shot;
@@ -584,25 +586,39 @@ function dropShot(K) {
     d.ballistic = false;
   }
 }
+// Se enfurece al perder media corteza (1) y con el núcleo destapado (2). No se calma
+function fury(K) {
+  const now = K.items.length <= T.core ? 2 : K.items.length - T.core <= (K.n0 - T.core) / 2 ? 1 : 0;
+  if (now <= K.rage) return;
+  K.rage = now;
+  ring(K.x, K.y, HOT, K.R, 0.7, 0.45, 0.009);
+}
 function attacks(g, K, ts, hold) {
-  const A = T.atk;
+  const A = K.atk;
   const m = g.touch ? A.touch : A.desk;
   if (K.shot && (K.shot.dead || K.shot.spit !== 1)) K.shot = null;
   if (K.shot && !K.shot.frozen) fly(K, ts, lim(m.fly, K.j));
+  if (K.atkT < Infinity) fury(K);
   if (hold) return; // tiempo detenido o prisma: no puede atacar
   if (K.jam > 0) ts *= 0.4; // paralizada por los rayos de Volt: ataca más lento
   const warn = lim(m.warn, K.j);
   if (K.whip >= 0) lash(g, K, ts, warn);
   if (K.done || g.phase !== 'playing') return;
   if (K.aim >= 0 && (K.aim += ts) >= warn) spit(g, K);
-  // al despertar tira de la chatarra: la primera vez (y siempre en táctil) no ataca a la vez
-  if (K.wake > 0 && (g.touch || !K.j)) return;
-  if ((K.atkT -= ts) > 0) return;
-  if (K.whip >= 0 || K.aim >= 0 || (K.shot && g.touch)) return;
-  K.atkT = lim(m.gap, K.j);
+  // al despertar tira de la chatarra: la primera vez (y siempre en táctil) no ataca a la vez.
+  // En La Cacería no hay pausa
+  if (A.rest && K.wake > 0 && (g.touch || !K.j)) return;
+  K.atkT -= ts * (K.rage ? A.rage[K.rage - 1] : 1);
+  if (K.whip >= 0 || K.aim >= 0 || (K.shot && g.touch)) {
+    K.atkT = Math.max(K.atkT, A.calm); // siempre queda un respiro al terminar
+    return;
+  }
+  if (K.atkT > 0) return;
+  K.atkT = lim(g.touch ? A.gap.touch : A.gap.desk, K.j);
   const n = K.atkN++;
-  const can = K.j >= A.spitFrom && K.items.length > T.core && !K.shot;
-  const throws = can && (K.j === A.spitFrom ? n % 3 === 1 : n % 2 === 1);
+  // (nunca gasta el último trozo de corteza: el núcleo solo lo destapa el jugador)
+  const can = K.j >= A.spitFrom && K.items.length > T.core + 1 && !K.shot;
+  const throws = can && n % 2 === 1;
   if (throws) {
     K.aim = 0;
     K.sd = Math.random() < 0.5 ? -1 : 1;
@@ -610,15 +626,19 @@ function attacks(g, K, ts, hold) {
     K.told |= 2;
   }
   if (!throws || (K.j >= m.both && n % 4 === 3)) {
-    // la línea se fija al empezar el aviso: basta con salirse de ella
-    K.whip = 0;
-    K.struck = false;
-    K.wa = Math.atan2(g.sat.y - K.y, g.sat.x - K.x);
-    K.wl = Math.hypot(g.sat.x - K.x, g.sat.y - K.y) + A.reach;
+    K.twice = K.j >= A.twice && !throws && (++K.lashN) % 2 === 0; // uno sí, uno no
+    takeAim(g, K);
     if (!(K.told & 1)) emit('tangleAim', { x: K.x, y: K.y });
     K.told |= 1;
   }
   emit('tangleWarn', { x: K.x, y: K.y });
+}
+// la línea se fija al empezar el aviso: basta con salirse de ella
+function takeAim(g, K) {
+  K.whip = 0;
+  K.struck = false;
+  K.wa = Math.atan2(g.sat.y - K.y, g.sat.x - K.x);
+  K.wl = Math.hypot(g.sat.x - K.x, g.sat.y - K.y) + T.atk.reach;
 }
 // Latigazo: aviso y, al acabar, el cable cruza la línea durante A.lash s
 function lash(g, K, ts, warn) {
@@ -630,6 +650,11 @@ function lash(g, K, ts, warn) {
   if (K.whip > warn + A.lash) {
     K.whip = -1;
     if (!K.struck) emit('tangleMiss', { x: K.x, y: K.y }); // latigazo esquivado
+    if (K.twice && !K.struck) { // doble: el segundo, a donde te moviste (si ya acertó, perdona)
+      K.twice = false;
+      takeAim(g, K);
+      emit('tangleWarn', { x: K.x, y: K.y });
+    }
     return;
   }
   if (K.struck) return;
