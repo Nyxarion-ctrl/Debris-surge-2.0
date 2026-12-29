@@ -24,7 +24,7 @@ import { PHANTOM_MUZZLE } from './art/ships.js';
 import { burst, ring } from './particles.js';
 import { rgba } from './color.js';
 import { matOf } from './entities.js';
-import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow, REACH } from './cargo/kit.js';
+import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow, zap, REACH } from './cargo/kit.js';
 import { assistOn, pickTarget } from './aim.js';
 import { proxOf, proxPath, strike } from './tangle.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
@@ -201,23 +201,7 @@ export function cargoRelease() {
     case 'arc': { // rayos en cadena: cada pieza magnetizada es un rayo que salta 3 veces
       const hit = new Set();
       for (const it of C.items) {
-        let from = { x: s.x, y: s.y };
-        const pts = [from];
-        for (let j = 0; j < 3; j++) {
-          const d = nearest(from.x, from.y, j ? 0.24 : 0.45, hit, true);
-          if (!d) break;
-          if (d.prox) {
-            // contra la masa, el rayo salta por dentro, de trozo en trozo
-            pts.push(...proxPath(G, 3));
-            strike(G, pts[1].x, pts[1].y, 1, chain);
-            break;
-          }
-          hit.add(d);
-          push(d, d.x - from.x, d.y - from.y, 0.55, chain);
-          pts.push({ x: d.x, y: d.y });
-          from = d;
-        }
-        if (pts.length > 1) C.bolts.push({ pts, t: 0, col: it.type.color, seed: Math.random() * 99 });
+        zap(hit, chain, it.type.color);
       }
       if (C.items.length) emit('abilityFx', { kind: 'zap' });
       C.items.length = 0;

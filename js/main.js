@@ -27,6 +27,7 @@ import { hasMark, markOf, bestText } from './config/modes.js';
 import { initRepair, tickRepair } from './game/repair.js';
 import { tickScoring } from './game/scoring.js';
 import { tickMods } from './game/modifiers.js';
+import { resetPower, tickPower } from './game/power.js';
 import { sweep, clearAll, resetRarity } from './game/entities.js';
 import { initParticles, updateParticles, clearParticles, setParticleCap, setParticleDensity } from './game/particles.js';
 import { createRenderer } from './game/renderer.js';
@@ -330,6 +331,7 @@ function startRun(mode) {
   ui.show(null);
   loop.setPaused(false);
   resetMusicState();
+  resetPower();
   muffleMusic(false);
   playMusic(MUSIC[mode] ?? 'normal');
   if (save.engine) startEngine(G.skin);
@@ -649,6 +651,7 @@ function update(rawDt) {
   if (G.phase === 'playing') {
     G.t += dt;
     tickMods(G, dt);
+    tickPower(G, dt);
     updatePlayer(G, inp, dt);
     updateCargo(dt);
     updateHazardFx(dt);

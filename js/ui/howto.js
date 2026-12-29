@@ -134,6 +134,7 @@ export function createHowto(root, getSkin) {
       $('[data-ht="pu"]').innerHTML = PU.map(([k, , col]) => `<li style="--c:${col}">
         <canvas class="ht-card__img"></canvas><b>${t(`pu.${k}`)}</b>
         <p>${t(`ht.pu.${k}.d`)}</p></li>`).join('');
+      $('[data-ht="puNote"]').innerHTML = `${t('pw.note')} ${SKINS.map((s) => `<b>${s.name}</b> ${t(`pw.${s.model}`)}`).join(' · ')}`;
       root.querySelectorAll('[data-ht="cats"] canvas').forEach((cv, i) => paint(cv, CATS[i][1]));
       root.querySelectorAll('[data-ht="haz"] canvas').forEach((cv, i) => paint(cv, HAZ[i][1]));
       root.querySelectorAll('[data-ht="pu"] canvas').forEach((cv, i) => paint(cv, PU[i][1]));

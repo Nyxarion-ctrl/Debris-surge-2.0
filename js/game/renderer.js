@@ -1,5 +1,5 @@
 // Orquestador del dibujado en canvas: tamaño/DPR, capas del mundo y el satélite.
-import { baked, onRebake } from '../core/baked.js';
+import { baked } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { setViewport, updateCamera, DV } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
@@ -58,44 +58,6 @@ function tailSprite(col, cls, tl, tw) {
   if (TAILS.size > 24) TAILS.clear();
   TAILS.set(key, cv);
   return cv;
-}
-const SHIELD_LV = Array.from({ length: 9 }, () => []); // celdas del escudo planetario por brillo
-
-// Cúpula del escudo planetario horneada para celular (ver drawPlanetShield)
-const DOME = 192;
-let dome = null;
-function domeSheet(f, w) {
-  dome ??= { cv: Object.assign(document.createElement('canvas'), { width: DOME * 4, height: DOME * 4 }), done: 0 };
-  if (dome.done & (1 << f)) return dome.cv;
-  dome.done |= 1 << f;
-  const g = dome.cv.getContext('2d');
-  const u = DOME / 2 / 1.25;
-  g.setTransform(u, 0, 0, u, ((f % 4) + 0.5) * DOME, (((f / 4) | 0) + 0.5) * DOME);
-  g.globalAlpha = 0.22;
-  g.drawImage(glowDot('#60a5fa'), -1.25, -1.25, 2.5, 2.5);
-  g.save();
-  g.beginPath();
-  g.arc(0, 0, 1, 0, TAU);
-  g.arc(0, 0, 0.62, 0, TAU, true);
-  g.clip();
-  g.strokeStyle = '#93c5fd';
-  g.lineWidth = w;
-  const h = 0.16;
-  for (let q = -7; q <= 7; q++) {
-    for (let r = -7; r <= 7; r++) {
-      const cx = h * 1.5 * q;
-      const cy = h * Math.sqrt(3) * (r + q / 2);
-      const dist = Math.hypot(cx, cy);
-      if (dist > 1.08 || dist < 0.55) continue;
-      g.globalAlpha = 0.05 + (dist - 0.55) * 0.5 + (0.5 + 0.5 * Math.sin((f / 16) * TAU - dist * 9 + Math.atan2(cy, cx) * 2)) * 0.12;
-      g.beginPath();
-      for (let i = 0; i < 6; i++) g.lineTo(cx + Math.cos((i / 6) * TAU) * h * 0.9, cy + Math.sin((i / 6) * TAU) * h * 0.9);
-      g.closePath();
-      g.stroke();
-    }
-  }
-  g.restore();
-  return dome.cv;
 }
 
 // Vista mínima del mundo para dibujar habilidades (misma forma que su adaptador)
@@ -302,7 +264,6 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
       if (G.ultra) planetBloom(ctx, rt);
       drawPlanet(ctx, G, rt);
       drawPlanetHits(ctx);
-      drawPlanetShield(ctx, rt);
       if (useGL) {
         // imágenes de las piezas por lotes en WebGL y se pegan aquí, en su sitio
         gb.begin();
@@ -346,7 +307,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
       world();
       drawPlayer(ctx, rt);
       world();
-      drawPowerFx(ctx, G, rt, 1 / G.S); // mejoras activas (pufx.js)
+      drawPowerFx(ctx, rt, dt); // mejoras activas (pufx.js)
       world();
       drawCargo(ctx, rt, 1 / G.S, M.k);
     } else if (G.death) {
@@ -590,97 +551,6 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     ctx.globalAlpha = 1;
   }
 
-  // Escudo planetario activo: cúpula de energía de celdas hexagonales alrededor del planeta,
-  // con un brillo que la recorre y ondas que suben por ella. No caduca: dura hasta el
-  // próximo impacto (scoring.damage la consume). Se despliega creciendo al activarse.
-  function drawPlanetShield(ctx, rt) {
-    const m = G.mods.find((x) => 'pshield' in x.mods);
-    if (!m) return;
-    const lw = 1 / G.S;
-    const R0 = (G.planetR ?? GEO.planetR) * 1.22;
-    const born = Math.min(1, (m.age ?? 1) / 0.5);
-    const e = 1 - (1 - born) ** 3;
-    const R = R0 * (0.8 + 0.2 * e);
-    const a = e;
-    world();
-    ctx.globalCompositeOperation = 'lighter';
-    if (G.touch) {
-      // celular: la cúpula (resplandor y celdas con su ola) horneada en 16 pasos
-      const f = Math.floor((((rt * 2.2) % TAU) / TAU) * 16) % 16;
-      ctx.globalAlpha = a;
-      const h0 = R * 1.25;
-      ctx.drawImage(domeSheet(f, lw / R), (f % 4) * DOME, ((f / 4) | 0) * DOME, DOME, DOME, -h0, -h0, h0 * 2, h0 * 2);
-      return domeRim(ctx, R, rt, lw, a);
-    }
-    ctx.globalAlpha = a * 0.22;
-    const gs = R * 1.25;
-    ctx.drawImage(glowDot('#60a5fa'), -gs, -gs, gs * 2, gs * 2);
-    // celdas hexagonales (más visibles hacia el borde, como una cúpula curva)
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, R, 0, TAU);
-    ctx.arc(0, 0, R * 0.62, 0, TAU, true);
-    ctx.clip();
-    const h = R * 0.16;
-    ctx.strokeStyle = '#93c5fd';
-    ctx.lineWidth = lw;
-    // las celdas del mismo brillo van en UN trazo: antes, uno por celda (~45 por fotograma)
-    const lv = SHIELD_LV;
-    for (const l of lv) l.length = 0;
-    for (let q = -7; q <= 7; q++) {
-      for (let r = -7; r <= 7; r++) {
-        const cx = h * 1.5 * q;
-        const cy = h * Math.sqrt(3) * (r + q / 2);
-        const dist = Math.hypot(cx, cy) / R;
-        if (dist > 1.08 || dist < 0.55) continue;
-        const wave = 0.5 + 0.5 * Math.sin(rt * 2.2 - dist * 9 + Math.atan2(cy, cx) * 2);
-        const al = 0.05 + (dist - 0.55) * 0.5 + wave * 0.12;
-        lv[Math.min(lv.length - 1, Math.floor((al / 0.44) * lv.length))].push(cx, cy);
-      }
-    }
-    for (let l = 0; l < lv.length; l++) {
-      if (!lv[l].length) continue;
-      ctx.globalAlpha = a * ((l + 0.5) / lv.length) * 0.44;
-      ctx.beginPath();
-      for (let n = 0; n < lv[l].length; n += 2) {
-        for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * TAU;
-          const x = lv[l][n] + Math.cos(ang) * h * 0.9;
-          const y = lv[l][n + 1] + Math.sin(ang) * h * 0.9;
-          if (i) ctx.lineTo(x, y);
-          else ctx.moveTo(x, y);
-        }
-        ctx.closePath();
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-    domeRim(ctx, R, rt, lw, a);
-  }
-  function domeRim(ctx, R, rt, lw, a) {
-    ctx.globalAlpha = a * (0.55 + 0.12 * Math.sin(rt * 2.4));
-    ctx.strokeStyle = '#60a5fa';
-    ctx.lineWidth = lw * 2.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, R, 0, TAU);
-    ctx.stroke();
-    // dos destellos que recorren la cúpula en sentidos opuestos
-    ctx.strokeStyle = '#dbeafe';
-    ctx.lineWidth = lw * 2.6;
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = a * 0.85;
-    ctx.beginPath();
-    for (let i = 0; i < 2; i++) {
-      const hh = i ? Math.PI - rt * 0.6 : rt * 0.9;
-      ctx.moveTo(Math.cos(hh) * R, Math.sin(hh) * R);
-      ctx.arc(0, 0, R, hh, hh + 0.5);
-    }
-    ctx.stroke();
-    ctx.lineCap = 'butt';
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
   // La destrucción final: la nave tiembla/cambia según su secuencia hasta desaparecer
   function drawDying(ctx, rt) {
     const look = deathLook(G);
@@ -787,8 +657,3 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     },
   };
 }
-
-// la gráfica se reinició: lo horneado se rehace al volver a pedirlo
-onRebake(() => {
-  dome = null;
-});

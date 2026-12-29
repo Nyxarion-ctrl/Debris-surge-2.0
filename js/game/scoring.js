@@ -1,8 +1,9 @@
 // Reglas de puntaje, combo, carambolas, daño y fin de partida.
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
-import { mod, hasMod, dropMod, addMod } from './modifiers.js';
-import { POWERUPS, kindOf } from './entities.js';
+import { mod, hasMod } from './modifiers.js';
+import { givePower, spendShield } from './power.js';
+import { kindOf } from './entities.js';
 import { shatterHulk } from './shatter.js';
 import { detonate } from './orbital.js';
 
@@ -75,7 +76,7 @@ export function onAbsorb(G, d, fromAbility = false) {
   const pts = G.modeCfg.chainOnly ? 0 : award(G, d.type.pts);
   const pu = d.type.pu;
   if (pu) {
-    addMod(G, `pu:${pu}`, POWERUPS[pu].mods, POWERUPS[pu].dur);
+    givePower(G, pu);
     emit('powerup', { id: pu, x: d.x, y: d.y, color: d.type.color, d });
   }
   emit('absorb', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, pts, color: d.type.color, combo: G.combo.n, d });
@@ -160,11 +161,7 @@ export function damage(G, x, y, planet = false, src = '') {
   const s = G.sat;
   if (!planet && (s.invuln > 0 || hasMod(G, 'invuln'))) return false;
   // Escudo planetario: el planeta aguanta el próximo impacto (no la sobrecarga del anillo)
-  if (planet && src !== 'overload' && hasMod(G, 'pshield')) {
-    dropMod(G, 'pshield');
-    emit('planetShield', { x, y });
-    return true;
-  }
+  if (planet && src !== 'overload' && spendShield(G, 'pshield', 'planetShield', x, y)) return true;
   // PRIMERA PARTIDA de la vida del jugador: el primer meteoro que golpea el planeta no quita
   // vida; la guía (coach.js) explica en ese momento que cada impacto cuesta una
   if (planet && src !== 'overload' && G.firstRun && !G.graceUsed && !G.modeCfg.time) {
@@ -173,10 +170,8 @@ export function damage(G, x, y, planet = false, src = '') {
     return true;
   }
   // El escudo de la nave protege a la nave (el planeta tiene su propia mejora)
-  if (!planet && hasMod(G, 'shield')) {
-    dropMod(G, 'shield');
-    s.invuln = 0.6;
-    emit('shieldBreak', { x: s.x, y: s.y });
+  if (!planet && spendShield(G, 'shield', 'shieldBreak', s.x, s.y)) {
+    s.invuln = Math.max(s.invuln, 0.6);
     return true;
   }
   s.invuln = B.sat.invuln * mod(G, 'armor'); // mejora «Blindaje» (upgrades.js)

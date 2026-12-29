@@ -97,18 +97,6 @@ export const matOf = (d) => {
   return 'metal';
 };
 
-// Duración de cada mejora según lo que hace: las más fuertes duran menos (pulso infinito,
-// crono-lento), la que solo da puntos dura más. Los escudos (nave y planeta) no caducan:
-// duran hasta que reciben un golpe (dur: Infinity). Animaciones: js/game/pufx.js
-export const POWERUPS = {
-  field: { mods: { field: 1.8 }, dur: 12 },
-  shield: { mods: { shield: 1 }, dur: Infinity }, // hasta el próximo golpe
-  overcharge: { mods: { freePulse: 1 }, dur: 8 },
-  slow: { mods: { time: 0.5 }, dur: 7 },
-  double: { mods: { score: 2 }, dur: 15 }, // ×2 puntos (como en la V1)
-  planet: { mods: { pshield: 1 }, dur: Infinity }, // escudo planetario: hasta el próximo impacto
-};
-
 export const VARIANTS = 4;
 // Primera tirada: peligros, power-ups o "recolectable" (que luego decide categoría y diseño)
 const COLLECT = { collect: true, weight: COLLECTIBLE_WEIGHT };

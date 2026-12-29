@@ -1,4 +1,5 @@
 // HUD en DOM: solo escribe cuando un valor cambia (nunca re-pinta todo por frame).
+import { GIFTS, POWERUPS } from '../config/powerups.js';
 import { TIERS, tierOf } from '../config/signalRanks.js';
 import { t } from '../core/i18n.js';
 import { on } from '../core/events.js';
@@ -221,7 +222,11 @@ export function createHud(root, G) {
   on('overload', () => toast(t('toast.overload'), 'danger'));
   on('shieldBreak', () => toast(t('toast.shield'), 'ok'));
   on('planetShield', () => toast(t('toast.pshield'), 'ok'));
-  on('powerup', (e) => toast(t(`pu.${e.id}`), 'accent'));
+  on('powerup', (e) => {
+    const k = `pw.${G.skin.model}`;
+    const sh = !Number.isFinite(POWERUPS[e.id].dur);
+    toast(`${t(`pu.${e.id}`)} · ${sh ? (GIFTS[G.skin.model].hits || GIFTS[G.skin.model].back ? t(`${k}.s`) : t('pw.break', { g: t(k) })) : t(k)}`, 'accent');
+  });
   // Habilidad: el aviso sale junto a su botón, no en el centro de la pantalla
   function abTag(text, tag = el.abTag) {
     tag.textContent = text;

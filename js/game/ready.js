@@ -10,15 +10,16 @@ import { prepAnim } from './art/anim.js';
 import { BLAST_IDS, recipe } from './art/blasts.js';
 import { warmZone, ZONE_JOBS } from './art/zones.js';
 import { prepBlast, blastOf } from './blasts.js';
+import { prepPower } from './pufx.js';
 import { prepHit } from './planethit.js';
 
 export function initReady() {
   on('born', (d) => {
     const { type: T, variant: v } = d;
-    if (T.pu) return;
     const px = d.r * DV * G.S * G.dpr;
     prep(`s${T.id}:${v}:${Math.round(px)}`, () => debrisSprite(T, v, px), true);
     prepAnim(T.animV?.[v] ?? T.anim);
+    if (T.pu) return prepPower(T.pu);
     if (T.id === 'hulk') for (const k of [1, 2]) prep(`s${T.id}:${v}:${k}`, () => debrisSprite(T, v, px, k));
     prepBlast(T.id === 'hulk' ? 'hulkBreak' : T.fuse ? 'coreBlast' : d.special || blastOf(T, T.cat ?? T.group));
     if (!T.hazard && !T.heavy && !T.fuse) prepBlast(/legendary|ancient|oddity/.test(T.cat) ? 'gain' : 'absorb', T.color);

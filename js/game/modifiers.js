@@ -10,6 +10,7 @@ export function addMod(G, src, mods, dur) {
   m.mods = mods;
   m.t = m.dur = dur;
   m.age = 0; // s desde que se activó (animación de despliegue; vale también si dur es Infinity)
+  return m;
 }
 
 export function mod(G, key) {
@@ -19,10 +20,6 @@ export function mod(G, key) {
 }
 
 export const hasMod = (G, key) => G.mods.some((m) => key in m.mods);
-
-export function dropMod(G, key) {
-  for (let i = G.mods.length - 1; i >= 0; i--) if (key in G.mods[i].mods) G.mods.splice(i, 1);
-}
 
 export function tickMods(G, dt) {
   for (let i = G.mods.length - 1; i >= 0; i--) {

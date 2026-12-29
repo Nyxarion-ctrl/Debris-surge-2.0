@@ -63,56 +63,7 @@ export function drawPowerupMarks(g, view, rt, lw) {
 
     // 2) órbita de tres arcos con un satélite en la punta de cada uno (gira despacio)
     const rot = rt * 0.9 + d.seed * TAU;
-    if (G.touch) touchMark(g, d, col, R, rot, lw, rt, near, G.ES);
-    if (G.touch) continue;
-    g.beginPath();
-    for (let k = 0; k < 3; k++) {
-      const a = rot + (k * TAU) / 3;
-      g.moveTo(d.x + Math.cos(a) * R, d.y + Math.sin(a) * R);
-      g.arc(d.x, d.y, R, a, a + 1.25);
-    }
-    g.globalAlpha = 0.75;
-    g.strokeStyle = INK;
-    g.lineWidth = lw * 2.6;
-    g.stroke();
-    g.globalAlpha = 0.85 + 0.15 * near;
-    g.strokeStyle = col;
-    g.lineWidth = lw * (1 + near * 0.5);
-    g.stroke();
-    g.fillStyle = '#ffffff';
-    g.beginPath(); // los tres satélites en un solo relleno
-    for (let k = 0; k < 3; k++) {
-      const a = rot + (k * TAU) / 3 + 1.25;
-      const px = d.x + Math.cos(a) * R;
-      const py = d.y + Math.sin(a) * R;
-      g.moveTo(px + lw * 1.5, py);
-      g.arc(px, py, lw * 1.5, 0, TAU);
-    }
-    g.fill();
-
-    // 3) chincheta con «+» encima (siempre derecha): al aparecer o al acercarse la nave
-    const fresh = Math.max(0, 1 - (rt - d.pmT) / PIN_NEW);
-    const show = Math.max(fresh, Math.min(1, near * 2.5));
-    if (show > 0.02) {
-      const t = 0.0058 * G.ES;
-      const bob = Math.sin(rt * 3 + d.seed * 6) * t * 0.18;
-      const x = d.x;
-      const y = d.y - R - t * 1.9 + bob;
-      g.globalAlpha = show;
-      // gota invertida: círculo con punta hacia la mejora
-      g.beginPath();
-      g.arc(x, y, t, Math.PI * 0.8, Math.PI * 2.2);
-      g.lineTo(x, y + t * 1.7);
-      g.closePath();
-      g.fillStyle = INK;
-      g.strokeStyle = INK;
-      g.lineWidth = lw * 2.4;
-      g.stroke();
-      g.fillStyle = col;
-      g.fill();
-      g.strokeStyle = '#ffffff';
-      plus(g, x, y, t * 0.5, lw * 1.5);
-    }
+    mark(g, d, col, R, rot, lw, rt, near, G.ES);
   }
   g.globalAlpha = 1;
   g.lineCap = 'butt';
@@ -120,8 +71,8 @@ export function drawPowerupMarks(g, view, rt, lw) {
   view.world();
 }
 
-// CELULAR: la órbita con sus satélites, la chincheta y el aviso de borde son imágenes horneadas
-// (una por color): 3 órdenes por mejora en pantalla en vez de 7, y 2 en el borde en vez de 5
+// La órbita con sus satélites, la chincheta y el aviso de borde son imágenes horneadas (una por
+// color): 3 órdenes por mejora en pantalla y 2 en el borde
 const SPR = baked(new Map());
 function spr(kind, col, n, paint) {
   const key = kind + col;
@@ -135,7 +86,7 @@ function spr(kind, col, n, paint) {
   SPR.set(key, cv);
   return cv;
 }
-function touchMark(g, d, col, R, rot, lw, rt, near, ES) {
+function mark(g, d, col, R, rot, lw, rt, near, ES) {
   const q = Math.max(2, Math.round((lw / R) * 40)); // grosor de línea respecto al radio, en pasos
   const w = q / 40;
   const B = 1.25;
@@ -209,54 +160,28 @@ function edgeMarks(g, view, rt) {
     const x = cx + dx * k;
     const y = cy + dy * k;
     const a = Math.atan2(dy, dx);
-    if (G.touch) {
-      const col = off[i + 2];
-      const disc = spr('e', col, 96, (h) => {
-        h.scale(1 / 1.35, 1 / 1.35);
-        h.globalAlpha = 0.9;
-        h.beginPath();
-        h.arc(0, 0, 1.25, 0, TAU);
-        h.fillStyle = INK;
-        h.fill();
-        h.beginPath();
-        h.arc(0, 0, 1, 0, TAU);
-        h.fillStyle = col;
-        h.fill();
-        h.globalAlpha = 1;
-        h.strokeStyle = '#ffffff';
-        plus(h, 0, 0, 0.5, 0.25);
-      });
-      g.globalAlpha = 0.85 + 0.15 * Math.sin(rt * 6);
-      g.drawImage(disc, x - s * 1.35, y - s * 1.35, s * 2.7, s * 2.7);
-      g.beginPath();
-      g.moveTo(x + Math.cos(a) * s * 2, y + Math.sin(a) * s * 2);
-      g.lineTo(x + Math.cos(a + 0.5) * s * 1.3, y + Math.sin(a + 0.5) * s * 1.3);
-      g.lineTo(x + Math.cos(a - 0.5) * s * 1.3, y + Math.sin(a - 0.5) * s * 1.3);
-      g.closePath();
-      g.fillStyle = col;
-      g.fill();
-      continue;
-    }
-    g.globalAlpha = 0.9;
-    g.beginPath();
-    g.arc(x, y, s * 1.25, 0, TAU);
-    g.fillStyle = INK;
-    g.fill();
-    // flecha pequeña hacia fuera
-    g.beginPath();
-    g.moveTo(x + Math.cos(a) * s * 2, y + Math.sin(a) * s * 2);
-    g.lineTo(x + Math.cos(a + 0.5) * s * 1.3, y + Math.sin(a + 0.5) * s * 1.3);
-    g.lineTo(x + Math.cos(a - 0.5) * s * 1.3, y + Math.sin(a - 0.5) * s * 1.3);
-    g.closePath();
-    g.fillStyle = off[i + 2];
-    g.fill();
-    g.beginPath();
-    g.arc(x, y, s, 0, TAU);
-    g.globalAlpha = 0.75 + 0.25 * Math.sin(rt * 6);
-    g.fill();
-    g.globalAlpha = 1;
-    g.strokeStyle = '#ffffff';
-    plus(g, x, y, s * 0.5, 2 * G.dpr);
+    const col = off[i + 2];
+    const disc = spr('e', col, 128, (h) => { // flecha hacia fuera (derecha) y disco
+      h.scale(0.5, 0.5);
+      h.globalAlpha = 0.9;
+      h.beginPath();
+      h.arc(0, 0, 1.25, 0, TAU);
+      h.fillStyle = INK;
+      h.fill();
+      h.fillStyle = col;
+      h.beginPath();
+      h.arc(0, 0, 1, 0, TAU);
+      h.moveTo(1.95, 0);
+      h.lineTo(1.12, 0.62);
+      h.lineTo(1.12, -0.62);
+      h.fill();
+    });
+    g.globalAlpha = 0.85 + 0.15 * Math.sin(rt * 6);
+    g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x, y);
+    g.drawImage(disc, -s * 2, -s * 2, s * 4, s * 4);
+    g.setTransform(1, 0, 0, 1, x, y);
+    const cross = spr('x', '#ffffff', 48, (h) => { h.strokeStyle = '#ffffff'; plus(h, 0, 0, 0.7, 0.34); });
+    g.drawImage(cross, -s * 0.72, -s * 0.72, s * 1.44, s * 1.44);
   }
   g.lineCap = 'butt';
 }

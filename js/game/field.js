@@ -18,10 +18,9 @@
 // en otro sitio. Así el cambio es de carácter, no de potencia, y el balance se mantiene.
 import { TAU } from './physics.js';
 import { rgba } from './color.js';
-import { glowDot } from './sprites.js';
 import { baked } from '../core/baked.js';
-import { hexes, light, wire } from './art/tech.js';
-import { stamp, scaleOf, coreImg, markImg, drawBeam, fxImg } from './art/skinfx.js';
+import { hexes, wire } from './art/tech.js';
+import { stamp, scaleOf, coreImg, markImg, drawBeam } from './art/skinfx.js';
 
 // lobes: [ángulo° desde la proa, alcance, cierre] — cuanto mayor el cierre, más estrecho
 // base: alcance mínimo en cualquier dirección (nunca hay un punto ciego total)
@@ -145,7 +144,6 @@ export const noseOf = (s) => s.rot - Math.PI / 2;
 const STEPS = 48;
 // Celular: el Campo amplio lleva el MISMO dibujo con menos órdenes (el borde de energía
 // reutiliza el trazado del campo, menos motas y contornos secundarios con menos puntos)
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 function shapePath(ctx, id, nose, r, t, k = 1, w = 0, steps = STEPS) {
   ctx.beginPath();
@@ -395,62 +393,6 @@ export function drawField(ctx, G, rt, col, lw) {
   const r = G.fieldR;
   const w = G.fieldWide ?? 0;
   bakedField(ctx, G, rt, col, lw, id, r, w);
-  if (w > 0.01) boost(ctx, G, rt, col, lw, r, id, Math.min(1, w / 0.5));
-}
-
-// ─── CAMPO AMPLIO (power-up) ─────────────────────────────────────────────────
-// Sobre el campo de cada nave, en SU color y siguiendo SU forma exacta: un borde de energía
-// pegado al contorno, tres nodos que lo recorren, motas que caen hacia la toma desde el
-// borde y su animación propia reforzada (más barridos, más raíles, más hexágonos…).
-// `d` = cuánto está desplegado (entra y sale con la apertura de la forma).
-const hash = (n) => {
-  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return v - Math.floor(v);
-};
-function boost(ctx, G, rt, col, lw, r, id, d) {
-  const nose = noseOf(G.sat);
-  const w = G.fieldWide ?? 0;
-  const at = (a, k = 1) => {
-    const m = fieldShape(id, a, rt, w) * r * k;
-    return [Math.cos(a + nose) * m, Math.sin(a + nose) * m];
-  };
-  const prevOp = ctx.globalCompositeOperation;
-  ctx.globalCompositeOperation = 'lighter';
-  // su marco, abierto del todo y girando
-  const M = ctx.getTransform();
-  ctx.globalAlpha = (0.4 + 0.12 * Math.sin(rt * 4)) * d;
-  stamp(ctx, M, fxImg('fieldwide', { a: col, b: col }, scaleOf(M) * r, wideRim), 0, 0, r * 1.05, rt * 0.3);
-  // tres nodos que recorren el contorno
-  const dot = glowDot(col);
-  for (let i = 0; i < 3; i++) {
-    const [x, y] = at(rt * 0.9 + (i * TAU) / 3);
-    const g = lw * 6;
-    ctx.globalAlpha = 0.85 * d;
-    ctx.drawImage(dot, x - g, y - g, g * 2, g * 2);
-  }
-  // motas atraídas: salen del borde (de su forma) y caen hacia la nave
-  const motes = TOUCH ? 6 : 10;
-  for (let i = 0; i < motes; i++) {
-    const p = (rt * 0.55 + hash(i)) % 1;
-    const a = hash(i * 3.7) * TAU + p * 1.6;
-    const [x, y] = at(a, 1 - p * 0.8);
-    const g = lw * (2.5 + 3 * (1 - p));
-    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.75 * d;
-    ctx.drawImage(dot, x - g, y - g, g * 2, g * 2);
-  }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = prevOp;
-}
-
-// aro del Campo amplio: tres tramos de energía
-function wideRim(g, c) {
-  light(g, c.a, 0.02, (q) => {
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * TAU;
-      q.moveTo(Math.cos(a) * 0.94, Math.sin(a) * 0.94);
-      q.arc(0, 0, 0.94, a, a + 1.5);
-    }
-  });
 }
 
 // Contorno de una pluma (para el campo de Seraph): de la punta (radio r0) al cañón

@@ -248,7 +248,7 @@ export function createHangar(root, { equip, getSave, getEquipped, trial, canRewa
     q('abDesc').textContent = t(`ab.${sk.ability.id}.d`);
     q('cgName').textContent = t(`cargo.${sk.model}`);
     q('cgDesc').textContent = t(`cargo.${sk.model}.d`);
-    q('abChips').innerHTML = abilityChips(sk).map(([k, v]) => `<span class="chip"><b>${k}</b> ${v}</span>`).join('');
+    q('abChips').innerHTML = abilityChips(sk).map(([k, v]) => `<span class="chip"><b>${k}</b> ${v}</span>`).join('') + `<span class="chip"><b>${t('pw.title')}</b> ${t(`pw.${sk.model}`)}</span>`;
     renderStats(sk);
     const lines = reqLines(sk, save);
     const req = q('req');

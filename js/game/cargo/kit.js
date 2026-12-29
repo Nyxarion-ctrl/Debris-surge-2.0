@@ -7,7 +7,7 @@ import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
 import { MODELS } from '../art/ships.js';
 import { matOf } from '../entities.js';
 import { explode } from '../missile.js';
-import { proxOf, strike } from '../tangle.js';
+import { proxOf, proxPath, strike } from '../tangle.js';
 
 export const K = { G: null };
 export const C = { charge: null, recoil: 0, items: [], heat: 0, missiles: 0, drones: [], shots: [], bolts: [], fx: [], queue: [], tur: 0, made: 0, boost: 0, spin: 0, form: 0, hexK: 0, wave: 0, claimed: new Set() };
@@ -85,6 +85,26 @@ export function blast(x, y, R, chain, hit = null) {
   }
   C.fx.push({ k: 'boom', x, y, R, t: 0 });
   explode(x, y, R * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.02 : 0.8, K.G.skin.colors.flame);
+}
+
+// Rayo en cadena desde la nave: salta hasta 3 piezas (hit: las que ya recibieron uno)
+export function zap(hit, chain, col) {
+  let from = { x: K.G.sat.x, y: K.G.sat.y };
+  const pts = [from];
+  for (let j = 0; j < 3; j++) {
+    const d = nearest(from.x, from.y, j ? 0.24 : 0.45, hit, true);
+    if (!d) break;
+    if (d.prox) { // contra la masa, el rayo salta por dentro, de trozo en trozo
+      pts.push(...proxPath(K.G, 3));
+      strike(K.G, pts[1].x, pts[1].y, 1, chain);
+      break;
+    }
+    hit.add(d);
+    push(d, d.x - from.x, d.y - from.y, 0.55, chain);
+    pts.push({ x: d.x, y: d.y });
+    from = d;
+  }
+  if (pts.length > 1) C.bolts.push({ pts, t: 0, col, seed: Math.random() * 99 });
 }
 
 export function piece(ctx, it, x, y, size, rot, k) {
