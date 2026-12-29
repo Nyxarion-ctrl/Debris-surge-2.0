@@ -875,7 +875,7 @@ export default {
   "cargo.aurora": "Refracción",
   "cargo.aurora.d": "La chatarra se cristaliza en esquirlas (hasta 9). El pulso las dispara y cada una rebota en hasta 3 piezas.",
   "cargo.warden": "Colmena",
-  "cargo.warden.d": "Cada 5 piezas fabrica un dron (hasta 6) que protege la nave: solo ataca peligros, meteoros y tóxicos primero. Destruye dos y se destruye con el último. El pulso los acelera.",
+  "cargo.warden.d": "Cada 5 piezas fabrica un dron (hasta 6) que protege la nave: solo ataca peligros cercanos, meteoros y tóxicos primero. Destruye dos y se destruye con el último. El pulso los acelera.",
   "cargo.chrono": "Reloj de carga",
   "cargo.chrono.d": "Cada pieza ocupa una de las 12 horas. El pulso las dispara en secuencia, girando como una manecilla.",
   "cargo.quantum": "Masa crítica",

@@ -379,12 +379,12 @@ export const ABILITIES = {
           let best = null;
           let bd = ab.range;
           for (const d of W.debris) {
-            if (!W.active(d) || st.claimed.has(d)) continue;
+            if (!W.active(d) || st.claimed.has(d) || dist(d, W.sat) > ab.range) continue; // alcance: desde la nave
             const k = Math.hypot(d.x - m.x, d.y - m.y);
             if (k < bd) { bd = k; best = d; }
           }
           const boss = W.prox?.();
-          if (boss) m.target = boss;
+          if (boss && dist(boss, W.sat) - boss.r < ab.range) m.target = boss;
           else if (best) { m.target = best; st.claimed.add(best); }
           else if (!m.bit) {
             // sin piezas a tiro, el misil caza lo que anda suelto (trozos, gotas y nubes)
@@ -417,7 +417,7 @@ export const ABILITIES = {
         const d = m.target;
         const hit = d && Math.hypot(d.x - m.x, d.y - m.y) < d.r + 0.01;
         const got = !d && m.bit && Math.hypot(m.bit.x - m.x, m.bit.y - m.y) < 0.022;
-        if (hit || got || m.age > ab.life || Math.hypot(m.x, m.y) > 1.6) {
+        if (hit || got || m.age > ab.life || dist(m, W.sat) > ab.range + 0.06) { // detona al llegar a su alcance
           m.dead = true;
           if (d) st.claimed.delete(d);
           if (hit && d.prox) W.launch(d);
@@ -615,15 +615,16 @@ export const ABILITIES = {
             let bd = ab.range + 1;
             for (const d of W.debris) {
               if (!W.active(d) || st.claimed.has(d) || d.pushT > 0 || d.type.pu || PRIZE.has(d.type.cat)) continue;
+              if (dist(d, W.sat) > ab.range) continue; // alcance: desde la nave
               const near = dist(d, dr);
-              if (near >= ab.range) continue;
               const k = near + (d.type.hazard || d.type.heavy || d.spit === 1 ? 0 : 1);
               if (k < bd) {
                 bd = k;
                 best = d;
               }
             }
-            const boss = W.prox?.();
+            let boss = W.prox?.();
+            if (boss && dist(boss, W.sat) - boss.r > ab.range) boss = null;
             if (boss || best) {
               dr.target = boss ?? best;
               if (!boss) st.claimed.add(best);

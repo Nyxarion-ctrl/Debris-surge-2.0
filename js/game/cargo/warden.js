@@ -14,11 +14,10 @@ import { TAU, radialImpulse } from '../physics.js';
 import { hiveDrone } from '../ship.js';
 import { WARDEN_BAYS, WARDEN_NODES } from '../art/ships.js';
 import { springTo, dashTo, turnTo, separate, slot } from '../drone.js';
-import { K, C, alive, shipU, shipPoint, push, glow } from './kit.js';
+import { K, C, REACH, alive, shipU, shipPoint, push, glow } from './kit.js';
 
 // Peligro que más urge: el más cercano a la NAVE, antes si viene hacia ella (closing). Lo pesado
 // espera a que no quede ningún meteoro ni tóxico cerca. La Maraña, siempre que esté a tiro
-const GUARD = 0.58; // hasta dónde vigilan, desde la nave
 function threat() {
   const s = K.G.sat;
   let best = null;
@@ -30,7 +29,7 @@ function threat() {
     const dx = s.x - d.x;
     const dy = s.y - d.y;
     const L = Math.hypot(dx, dy) || 1e-6;
-    if (L > GUARD) continue;
+    if (L > REACH.warden.guard) continue;
     const k = L - Math.max(0, (d.vx * dx + d.vy * dy) / L) * 0.4 + (main ? 0 : 1);
     if (k < bk) {
       bk = k;
@@ -39,7 +38,7 @@ function threat() {
   }
   if (best && bk < 0.7) return best;
   const m = proxOf(K.G);
-  return m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < 0.5 ? m : best;
+  return m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < REACH.warden.guard ? m : best;
 }
 // Impacto: el meteoro o el tóxico se desintegra (sin soltar lo suyo); al resto lo golpea y aparta
 function ram(dr, d) {
@@ -79,7 +78,8 @@ export function updateHive(dt) {
     dr.cool -= dt;
     // en hexágono los puestos caen en los vértices (60° exactos)
     const sl = slot(s.x, s.y, i, C.hexK > 0.5 ? 6 : n, R, C.form);
-    if (dr.target && (!alive(dr.target) || dr.target.pushT > 0)) {
+    // muerto, ya apartado o demasiado lejos de la nave: no lo persigue
+    if (dr.target && (!alive(dr.target) || dr.target.pushT > 0 || (!dr.target.prox && Math.hypot(dr.target.x - s.x, dr.target.y - s.y) > REACH.warden.guard + 0.06))) {
       C.claimed.delete(dr.target);
       dr.target = null;
       dr.mode = 'form';

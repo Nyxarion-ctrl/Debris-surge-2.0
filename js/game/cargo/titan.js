@@ -5,7 +5,7 @@ import { emit } from '../../core/events.js';
 import { newChain } from '../scoring.js';
 import { TITAN_GUNS } from '../art/ships.js';
 import { burst } from '../particles.js';
-import { K, C, alive, shipPoint, nearest, shoot } from './kit.js';
+import { K, C, REACH, alive, shipPoint, nearest, shoot } from './kit.js';
 
 // Cañones de ala del Titan: giro con límite de velocidad y topes mecánicos, ambos fijan el
 // mismo blanco (sincronizados), disparan solo cuando apuntan y alternan cañón con retroceso.
@@ -33,7 +33,7 @@ export function updateTitanGuns(dt) {
   const s = K.G.sat;
   // Blanco compartido: se mantiene mientras siga vivo y a tiro (evita saltar entre piezas)
   let d = TG.target;
-  if (!d || !alive(d) || Math.hypot(d.x - s.x, d.y - s.y) > 0.38) d = TG.target = C.items.length ? nearest(s.x, s.y, 0.34, null, true, true) : null;
+  if (!d || !alive(d) || Math.hypot(d.x - s.x, d.y - s.y) > REACH.titan.guns + 0.03) d = TG.target = C.items.length ? nearest(s.x, s.y, REACH.titan.guns, null, true, true) : null;
   TG.lock = !!d;
   for (const [i, [gx, gy, , lo, hi]] of TITAN_GUNS.entries()) {
     // en reposo vuelven a la proa con un barrido muy suave
@@ -63,7 +63,7 @@ export function updateTitanGuns(dt) {
     const L = 0.52 * k;
     const p = shipPoint(gx + bx * ca + L * sa, gy + bx * sa - L * ca);
     const a = (s.rot ?? 0) + TG.aim[i] - Math.PI / 2;
-    shoot({ x: p.x, y: p.y, a, sp: 1.8, force: 0.32, chain: newChain(K.G), kind: 'tracer', it, target: d, turn: 6, life: 0.7 });
+    shoot({ x: p.x, y: p.y, a, sp: 1.8, force: 0.32, chain: newChain(K.G), kind: 'tracer', it, target: d, turn: 6, life: 0.7, far: REACH.titan.guns + 0.06 });
     C.fx.push({ k: 'muzzle', x: p.x, y: p.y, a, t: 0 });
     burst(p.x, p.y, K.G.skin.colors.flame, 4, 0.16, 0.004, 0.22);
     TG.rec[i] = 1;

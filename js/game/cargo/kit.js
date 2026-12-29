@@ -12,6 +12,17 @@ import { proxOf, strike } from '../tangle.js';
 export const K = { G: null };
 export const C = { charge: null, recoil: 0, items: [], heat: 0, missiles: 0, drones: [], shots: [], bolts: [], fx: [], queue: [], tur: 0, made: 0, boost: 0, spin: 0, form: 0, hexK: 0, wave: 0, claimed: new Set() };
 
+// ALCANCE de lo que cada nave lanza sola, desde la nave (el anillo acaba a 0,32 y el borde de la
+// pantalla está a 0,5): nada caza fuera de la zona que la nave defiende. Sube con la categoría; la
+// Seraph, mítica, es la que más lejos llega.
+//   guard  hasta dónde vigilan los drones · guns torretas · shot hasta dónde buscan y vuelan los
+//   proyectiles (al llegar se deshacen) · hop salto de un blanco al siguiente
+export const REACH = {
+  aurora: { shot: 0.27, hop: 0.13 },
+  warden: { guard: 0.25 },
+  titan: { shot: 0.28, hop: 0.14, guns: 0.24 },
+  seraph: { shot: 0.38, hop: 0.18 },
+};
 export const alive = (d) => d && d.type && !d.dead && d.state !== 'absorbing' && d.state !== 'expelled';
 export const shipU = () => B.sat.r * K.G.ES * 0.9 * (MODELS[K.G.skin.model]?.scale ?? 1);
 export function shipPoint(px, py) {
@@ -62,7 +73,7 @@ export function push(d, dx, dy, f, chain) {
 }
 
 export function shoot(o) {
-  C.shots.push({ trail: [], hit: new Set(), life: 1.4, delay: 0, pierce: 0, bounce: 0, turn: 0, acc: 0, ...o, vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp, rot: Math.random() * TAU, seed: Math.random() });
+  C.shots.push({ trail: [], hit: new Set(), life: 1.4, delay: 0, pierce: 0, bounce: 0, turn: 0, acc: 0, ...o, vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp, rot: Math.random() * TAU, seed: Math.random(), ox: o.x, oy: o.y });
 }
 
 export function blast(x, y, R, chain, hit = null) {

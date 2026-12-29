@@ -279,7 +279,7 @@ export const WOUNDS = {
 
   // ═══ TITAN · blindaje de oro ═══
   titan: {
-    at: [[1.27, 0.32], [-1.14, 0.0], [0.34, -0.7]],
+    at: [[1.27, 0.32], [-1.06, 0.1], [0.34, -0.7]],
     off: [[1], [], []],
     hit: [
       (g, c) => { // mordisco en la góndola derecha: el oro fundido gotea
@@ -301,19 +301,52 @@ export const WOUNDS = {
         }
         on(g);
       },
-      (g, c) => { // tres zarpazos que atraviesan los lanzadores de la góndola izquierda
-        soot(g, -1.12, 0, 0.6, 0.6, '14,6,2');
-        for (const [d, k] of [[-0.2, 0.86], [0, 1], [0.2, 0.8]]) {
-          const x0 = -1.42 + d;
-          const L = [x0 + 0.02, -0.52 * k, x0 + 0.24, -0.1, x0 + 0.5, 0.5 * k];
-          const P = [L[0], L[1], L[2] + 0.055, L[3] - 0.03, L[4], L[5], L[2] - 0.045, L[3] + 0.05];
-          poly(g, P);
-          g.fillStyle = '#120603';
+      (g, c) => { // el lanzamisiles izquierdo reventó: tapas dobladas, tubos torcidos y el pozo ardiendo
+        soot(g, -1.07, 0.08, 0.66, 0.9, '12,5,2');
+        const P = [-1.36, -0.16, -1.24, -0.3, -1.1, -0.24, -0.94, -0.34, -0.82, -0.2, -0.86, -0.02, -0.76, 0.12, -0.86, 0.3, -1.0, 0.34, -1.1, 0.46, -1.24, 0.36, -1.38, 0.4, -1.34, 0.18, -1.42, 0.04];
+        hole(g, P, rad(g, -1.06, 0.1, 0.44, [[0, '#ffd98a'], [0.22, c.flame], [0.55, '#5b1f07'], [1, '#0d0402']]), () => {
+          for (const x of [-1.27, -1.08, -0.89]) stroke(g, [x + 0.09, -0.4, x + 0.09, 0.5], '#0d0402', 0.05); // tabiques
+          stroke(g, [-1.5, 0.02, -0.7, 0.07], '#0d0402', 0.045);
+          stroke(g, [-1.5, 0.0, -0.7, 0.05], '#a86a12', 0.012);
+          // celdas de acero fuera de su sitio: unas vacías y ardiendo, otras con la ojiva atascada
+          for (const [x, y, a, z, full] of [[-1.25, -0.1, -0.3, 0.085, 1], [-1.06, -0.12, 0.2, 0.08, 0], [-0.93, 0.0, 0.55, 0.075, 1], [-1.23, 0.13, 0.35, 0.08, 0], [-1.05, 0.12, -0.15, 0.09, 1], [-0.93, 0.21, -0.4, 0.07, 0], [-1.17, 0.31, 0.7, 0.075, 1]]) {
+            g.save();
+            g.translate(x, y);
+            g.rotate(a);
+            g.fillStyle = '#0a0604';
+            g.fillRect(-z * 1.18, -z * 1.18, z * 2.36, z * 2.36);
+            g.fillStyle = lin(g, -z, -z, z, z, [[0, '#8b94a3'], [0.3, '#4b5563'], [1, '#1f2530']]);
+            g.fillRect(-z, -z, z * 2, z * 2);
+            g.fillStyle = full ? '#0d0907' : rad(g, 0, 0, z, [[0, '#ffe9a8'], [0.45, c.flame], [1, '#3a1204']]);
+            g.fillRect(-z * 0.72, -z * 0.72, z * 1.44, z * 1.44);
+            if (full) {
+              g.beginPath();
+              g.arc(0, 0, z * 0.6, 0, TAU);
+              g.fillStyle = rad(g, -z * 0.2, -z * 0.2, z * 0.7, [[0, '#d6a23a'], [0.55, '#7a4a0e'], [1, '#2a1404']]);
+              g.fill();
+              g.beginPath();
+              g.arc(0, 0, z * 0.2, 0, TAU);
+              g.fillStyle = c.flame;
+              g.fill();
+            }
+            g.restore();
+          }
+        }, '#f3c14b', 0.024);
+        // tapas arrancadas: una colgando y dos dobladas hacia fuera
+        for (const [Q, a, b] of [
+          [[-1.36, -0.16, -1.24, -0.3, -1.36, -0.46, -1.52, -0.34], '#ffe9a8', '#8a5210'],
+          [[-0.82, -0.2, -0.94, -0.34, -0.84, -0.5, -0.68, -0.36], '#ffe9a8', '#a86a12'],
+          [[-1.1, 0.46, -1.24, 0.36, -1.3, 0.54, -1.14, 0.62], '#d9971f', '#5a2c06'],
+          [[-0.86, 0.3, -0.76, 0.12, -0.66, 0.2, -0.74, 0.36], '#f0c23c', '#6b3a08'],
+        ]) {
+          poly(g, Q);
+          g.fillStyle = lin(g, Q[4], Q[5], Q[0], Q[1], [[0, a], [1, b]]);
           g.fill();
-          stroke(g, [...P, P[0], P[1]], c.flame, 0.05, 0.55);
-          stroke(g, [...P, P[0], P[1]], '#ffd98a', 0.015);
-          stroke(g, [L[0], L[1], P[2] + 0.02, P[3], L[4], L[5]], '#fffdf3', 0.01, 0.8); // canto doblado
+          stroke(g, [...Q, Q[0], Q[1]], '#1c0c03', 0.018);
+          stroke(g, [Q[4], Q[5], Q[6], Q[7]], '#fff7dc', 0.012, 0.9);
         }
+        for (const [a, s1] of [[-2.7, 3], [2.5, 6], [-0.5, 9]]) crack(g, -1.07 + Math.cos(a) * 0.34, 0.08 + Math.sin(a) * 0.36, a, 0.28, s1, '#1c0c03', 0.018, 1);
+        bit(g, [-1.72, -0.5, -1.62, -0.56, -1.58, -0.44, -1.68, -0.4], '#e9a92c', '#1c0c03');
       },
       (g, c) => { // plancha del lomo levantada: cuadernas y horno
         const P = [0.16, -1.08, 0.36, -1.0, 0.44, -0.72, 0.5, -0.42, 0.3, -0.36, 0.2, -0.56];

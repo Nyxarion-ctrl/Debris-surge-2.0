@@ -111,9 +111,9 @@ export const SKINS = [
     colors: { body: '#111a14', a: '#84cc16', b: '#f59e0b', glow: '#bef264', flame: '#d9f99d', leak: '#f59e0b' },
     style: { aura: 'none' },
     motion: { follow: 0.9, speed: 0.9, bank: 0.5, idle: 'drift', steer: true, turn: 7 },
-    stats: { field: 1.1, pulse: 1, energy: 1.08 },
+    stats: { field: 0.95, pulse: 1, energy: 1.08 }, // campo contenido: su fuerte son los drones
     charge: 0.82,
-    ability: { id: 'drones', dur: 6, count: 6, speed: 1.15, range: 0.56 },
+    ability: { id: 'drones', dur: 6, count: 6, speed: 1.15, range: 0.34 },
     death: 'scatter', voice: 'warden', trail: 'hive',
     req: [{ kind: 'bosses', n: 6 }, { kind: 'absorbed', n: 8000 }],
   },
@@ -146,7 +146,7 @@ export const SKINS = [
     motion: { follow: 0.78, speed: 0.86, bank: 0.7, idle: 'pulse', steer: true, turn: 6.2 },
     stats: { field: 0.9, pulse: 1.32, energy: 1.06 }, // legendaria: 3,28 (rey del pulso)
     charge: 0.72,
-    ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.9, life: 1.6, blast: 0.075, force: 0.85 },
+    ability: { id: 'barrage', dur: 2.2, count: 18, gap: 0.085, speed: 1.55, accel: 5, agility: 7, range: 0.36, life: 1.6, blast: 0.075, force: 0.85 },
     death: 'reactor', voice: 'titan', trail: 'exhaust',
     req: [{ kind: 'hunt', n: 6 }, { kind: 'bosses', n: 15 }, { kind: 'hulk', n: 30 }],
   },
@@ -229,7 +229,7 @@ const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind
 // (aunque en el futuro cambien los requisitos). No hay estados duplicados.
 // MODO PRUEBA: true = todas las unidades disponibles para probarlas (no toca el guardado).
 // Ponerlo en false para publicar el juego con los requisitos de desbloqueo.
-export const TEST_UNLOCK_ALL = true;
+export const TEST_UNLOCK_ALL = false;
 
 // Pack Fundador (compra en CrazyGames o «Edición de apoyo» de itch.io): adelanta la Seraph
 // (también se puede ganar jugando) y da el acabado Fundador a todas las unidades

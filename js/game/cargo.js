@@ -22,7 +22,7 @@ import { PHANTOM_MUZZLE } from './art/ships.js';
 import { burst, ring } from './particles.js';
 import { rgba } from './color.js';
 import { matOf } from './entities.js';
-import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow } from './cargo/kit.js';
+import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow, REACH } from './cargo/kit.js';
 import { assistOn, pickTarget } from './aim.js';
 import { proxOf, proxPath, strike } from './tangle.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
@@ -239,8 +239,8 @@ export function cargoRelease() {
         const side = i % 2 ? 1 : -1;
         const p = shipPoint(side * 1.1, -0.05);
         const a = (s.rot ?? 0) - Math.PI / 2 + side * 0.9;
-        const target = nearest(p.x, p.y, 0.9, null, true, true);
-        shoot({ x: p.x, y: p.y, a, sp: 0.5, max: 1.5, acc: 4, force: 0.6, chain, kind: 'missile', target, turn: 7, blast: 0.08, life: 1.8, delay: i * 0.1 });
+        const target = nearest(s.x, s.y, REACH.titan.shot, null, true, true);
+        shoot({ x: p.x, y: p.y, a, sp: 0.5, max: 1.5, acc: 4, force: 0.6, chain, kind: 'missile', target, turn: 7, blast: 0.08, life: 1.8, delay: i * 0.1, far: REACH.titan.shot + 0.05, hop: REACH.titan.hop });
       }
       if (C.missiles) emit('abilityFx', { kind: 'launch' });
       C.missiles = 0;
@@ -250,9 +250,9 @@ export function cargoRelease() {
       const used = new Set();
       C.items.forEach((it) => {
         const a = it.a + C.spin;
-        const target = nearest(s.x, s.y, 0.6, used, true);
+        const target = nearest(s.x, s.y, REACH.aurora.shot, used, true);
         if (target) used.add(target);
-        shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.5, chain, kind: 'beam', it, target, turn: 14, bounce: 2 });
+        shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.5, chain, kind: 'beam', it, target, turn: 14, bounce: 2, far: REACH.aurora.shot + 0.05, hop: REACH.aurora.hop });
       });
       if (C.items.length) emit('abilityFx', { kind: 'trap' });
       C.items.length = 0;
@@ -290,11 +290,11 @@ export function cargoRelease() {
     case 'feather': { // plumas teledirigidas, una por objetivo (peligros primero)
       const used = new Set();
       C.items.forEach((it, i) => {
-        const target = nearest(s.x, s.y, 0.8, used, true, true) ?? nearest(s.x, s.y, 0.8, used, true);
+        const target = nearest(s.x, s.y, REACH.seraph.shot, used, true, true) ?? nearest(s.x, s.y, REACH.seraph.shot, used, true);
         if (target) used.add(target);
         const side = i % 2 ? 1 : -1;
         const a = (s.rot ?? 0) - Math.PI / 2 + side * (0.6 + (i % 5) * 0.25);
-        shoot({ x: s.x, y: s.y, a, sp: 0.7, max: 1.5, acc: 5, force: 0.55, chain, kind: 'feather', it, target, turn: 9, life: 1.6, delay: i * 0.025 });
+        shoot({ x: s.x, y: s.y, a, sp: 0.7, max: 1.5, acc: 5, force: 0.55, chain, kind: 'feather', it, target, turn: 9, life: 1.6, delay: i * 0.025, far: REACH.seraph.shot + 0.05, hop: REACH.seraph.hop });
       });
       if (C.items.length) emit('abilityFx', { kind: 'starCut' });
       C.items.length = 0;
@@ -376,14 +376,14 @@ export function updateCargo(dt) {
   for (const sh of C.shots) {
     if (sh.delay > 0) {
       sh.delay -= dt;
-      sh.x = s.x;
-      sh.y = s.y;
+      sh.x = sh.ox = s.x;
+      sh.y = sh.oy = s.y;
       continue;
     }
     sh.life -= dt;
     sh.rot += dt * 8;
     if (sh.target && !alive(sh.target)) sh.target = null;
-    if (!sh.target && (sh.kind === 'missile' || sh.kind === 'feather')) sh.target = nearest(sh.x, sh.y, 0.6, sh.hit, true);
+    if (!sh.target && (sh.kind === 'missile' || sh.kind === 'feather')) sh.target = nearest(sh.x, sh.y, sh.hop, sh.hit, true);
     let sp = Math.hypot(sh.vx, sh.vy) || 1e-6;
     if (sh.acc) sp = Math.min(sh.max ?? sp, sp + sh.acc * dt);
     if (sh.kind === 'missile') {
@@ -447,7 +447,7 @@ export function updateCargo(dt) {
         sh.pierce--;
       } else if (sh.bounce > 0) {
         sh.bounce--;
-        const n = nearest(sh.x, sh.y, 0.35, sh.hit, true);
+        const n = nearest(sh.x, sh.y, sh.hop ?? 0.35, sh.hit, true);
         if (n) {
           sh.target = n;
           const a = Math.atan2(n.y - sh.y, n.x - sh.x);
@@ -466,7 +466,10 @@ export function updateCargo(dt) {
       if (sh.kind !== 'slug') sh.dead = true; // el tiro del Phantom la atraviesa
       else burst(m.x + (m.x - sh.x) * 0.9, m.y + (m.y - sh.y) * 0.9, '#ecfeff', 8, 0.35, 0.009, 0.4);
     }
-    if (!sh.dead && (sh.life <= 0 || Math.hypot(sh.x, sh.y) > 1.3)) {
+    // se acabó su alcance: se deshace ahí (el misil detona)
+    const out = sh.far && Math.hypot(sh.x - sh.ox, sh.y - sh.oy) > sh.far;
+    if (!sh.dead && (out || sh.life <= 0 || Math.hypot(sh.x, sh.y) > 1.3)) {
+      if (out && !sh.blast) burst(sh.x, sh.y, G.skin.colors.a, G.touch ? 2 : 4, 0.09, 0.006, 0.3);
       if (sh.blast) blast(sh.x, sh.y, sh.blast, sh.chain);
       sh.dead = true;
     }

@@ -875,7 +875,7 @@ export default {
   "cargo.aurora": "Refração",
   "cargo.aurora.d": "A sucata cristaliza em estilhaços (até 9). O pulso os dispara e cada um ricocheteia em até 3 peças.",
   "cargo.warden": "Colmeia",
-  "cargo.warden.d": "A cada 5 peças fabrica um drone (até 6) que protege a nave: só ataca perigos, meteoros e tóxicos primeiro. Destrói dois e se destrói com o último. O pulso os acelera.",
+  "cargo.warden.d": "A cada 5 peças fabrica um drone (até 6) que protege a nave: só ataca perigos próximos, meteoros e tóxicos primeiro. Destrói dois e se destrói com o último. O pulso os acelera.",
   "cargo.chrono": "Relógio de carga",
   "cargo.chrono.d": "Cada peça ocupa uma das 12 horas. O pulso as dispara em sequência, girando como um ponteiro.",
   "cargo.quantum": "Massa crítica",

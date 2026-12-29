@@ -875,7 +875,7 @@ export default {
   "cargo.aurora": "Refraction",
   "cargo.aurora.d": "Scrap crystallizes into shards (up to 9). The pulse fires them and each ricochets through up to 3 pieces.",
   "cargo.warden": "Hive",
-  "cargo.warden.d": "Every 5 pieces builds a drone (up to 6) that guards the ship: it only attacks hazards, meteors and toxics first. It destroys two and goes down with the last one. The pulse speeds them up.",
+  "cargo.warden.d": "Every 5 pieces builds a drone (up to 6) that guards the ship: it only attacks nearby hazards, meteors and toxics first. It destroys two and goes down with the last one. The pulse speeds them up.",
   "cargo.chrono": "Cargo clock",
   "cargo.chrono.d": "Each piece takes one of the 12 hours. The pulse fires them in sequence, sweeping like a clock hand.",
   "cargo.quantum": "Critical mass",
