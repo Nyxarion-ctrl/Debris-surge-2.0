@@ -1,24 +1,23 @@
 // ABSORCIÓN PROPIA DE CADA NAVE
 // Cada unidad recoge el debris a su manera, por su propia toma y con su propio efecto:
-//   recon   Pinza de luz     los dos emisores de la horquilla lo atrapan y lo comprimen
-//   phantom Succión furtiva  se lo traga por debajo del casco, en un remolino violeta oscuro
-//   volt    Arco magnético   dos arcos desde las puntas de las alas lo sujetan y lo arrastran
-//   nova    Horno solar      la pieza se pone al rojo y cae en espiral al núcleo
-//   titan   Grúa de proa     dos raíles dorados la llevan recta a la bahía de proa
+//   recon   Pinza sónica     las dos hojas del diapasón le lanzan su haz y la comprimen
+//   phantom Manto furtivo    la cubre el camuflaje, tesela a tesela, y una sombra la arrastra
+//   volt    Jaula magnética  dos arcos desde los pararrayos la sujetan entre sus polos
+//   nova    Foco solar       cuatro espejos la ponen al rojo y cae en espiral a la estrella
+//   titan   Amarre de proa   cuatro mordazas de oro y dos raíles la llevan recta a la bahía
 //   aurora  Cristalización   haces prismáticos la convierten en cristal antes de entrar
-//   warden  Colmena          la envuelve una celda hexagonal y entra por la puerta de una cubierta
-//   chrono  Retroceso        da una vuelta y cuarto con ecos de sí misma, marcada por un reloj
+//   warden  Celda            la encierra una celda del panal y la cadena la mete por una puerta
+//   chrono  Retroceso        da una vuelta y cuarto con ecos de sí misma, entre doce cristales
 //   quantum Espaguetización  se estira y gira cada vez más rápido hacia la singularidad
 //   seraph  Ascensión        se vuelve luz y deja una estela de plumas al entrar al corazón
+// El marco y el haz de cada nave van horneados (art/skinfx.js): 1 imagen cada uno.
 // Las que entran por debajo (under) rodean el casco: nunca atraviesan cañones ni alas.
 import { BALANCE as B } from '../config/balance.js';
 import { TAU } from './physics.js';
 import { DV } from '../core/state.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
-import { zigzag } from './ship.js';
 import { MODELS } from './art/ships.js';
-
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+import { hasFx, drawBeam, markImg, stamp, scaleOf } from './art/skinfx.js';
 
 // pt: toma en unidades del modelo (proa = -y) · clear: radio que rodea sin tocar el casco
 // trig: a qué distancia (unidades del modelo) empieza a absorber · T: duración
@@ -161,6 +160,97 @@ function glow(ctx, col, x, y, r, a) {
   ctx.drawImage(glowDot(col), x - r, y - r, r * 2, r * 2);
 }
 
+// Marco que se cierra sobre la pieza
+function mark(ctx, M, m, c, d, R, rot, a) {
+  ctx.globalAlpha = a;
+  stamp(ctx, M, markImg(m, c, scaleOf(M) * d.r * 2.6), d.x, d.y, R, rot);
+}
+// Dos arcos en un mismo trazado
+function bolts(ctx, u, d, seed) {
+  ctx.beginPath();
+  for (const sx of [-1.8, 1.8]) {
+    const p = toWorld(sx * u, 0.98 * u);
+    const dx = d.x - p.x;
+    const dy = d.y - p.y;
+    ctx.moveTo(p.x, p.y);
+    for (let i = 1; i < 6; i++) {
+      const j = Math.sin(seed * 12.9 + i * 78.2 + sx) * 0.13;
+      ctx.lineTo(p.x + (dx * i) / 6 - dy * j, p.y + (dy * i) / 6 + dx * j);
+    }
+    ctx.lineTo(d.x, d.y);
+  }
+}
+// Efecto de captura de las naves de 2189 (la capa ya está elegida)
+function capture(ctx, M, d, t, m, c, I, u, rt, lw, k) {
+  ctx.globalCompositeOperation = 'lighter';
+  if (m === 'recon') {
+    ctx.globalAlpha = 0.55 + t * 0.35;
+    const w = d.r * (2.4 - t * 1.1);
+    for (const sx of [-0.365, 0.365]) {
+      const E = toWorld(sx * u, -1.43 * u);
+      drawBeam(ctx, M, m, c, E.x, E.y, d.x, d.y, w);
+    }
+    mark(ctx, M, m, c, d, d.r * (2.5 - t * 1.2), rt * 3, 1 - t * 0.5);
+    if (t > 0.8) glow(ctx, '#e0f2fe', I.x, I.y, u * (0.18 + (t - 0.8) * 1.2), (t - 0.8) * 4);
+  } else if (m === 'phantom') {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.85;
+    drawBeam(ctx, M, m, c, I.x, I.y, d.x, d.y, d.r * 2.6);
+    ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, c.b, I.x, I.y, u * (0.5 + t * 0.4), 0.3 + t * 0.4);
+  } else if (m === 'volt') {
+    bolts(ctx, u, d, Math.floor(rt * 28));
+    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = c.a;
+    ctx.lineWidth = lw * 4;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = lw * 1.1;
+    ctx.stroke();
+    mark(ctx, M, m, c, d, d.r * (2.3 - t), rt * 9, 0.95);
+  } else if (m === 'titan') {
+    ctx.globalAlpha = 0.9;
+    drawBeam(ctx, M, m, c, I.x, I.y, d.x, d.y, Math.max(d.r * 2.2, u * 0.4), (rt * 14) | 0);
+    glow(ctx, c.flame, I.x, I.y, u * 0.45, 0.85);
+  } else if (m === 'warden') {
+    ctx.globalAlpha = 0.9;
+    drawBeam(ctx, M, m, c, I.x, I.y, d.x, d.y, u * 0.3);
+    glow(ctx, c.b, I.x, I.y, u * 0.4, 0.8);
+  } else if (m === 'nova') {
+    const h = d.hist;
+    const n = h.length;
+    ctx.globalAlpha = 0.9;
+    if (n >= 8) drawBeam(ctx, M, m, c, h[n - 2], h[n - 1], d.x, d.y, d.r * 2.6 * (1 - t * 0.5));
+    mark(ctx, M, m, c, d, d.r * (3.2 - t * 1.6), -rt * 2.2, 1 - t * 0.6);
+  } else if (m === 'chrono') {
+    ctx.globalCompositeOperation = 'source-over';
+    const h = d.hist;
+    const s = d.r * SPRITE_PAD * (1 - t * 0.6);
+    const img = debrisSprite(d.type, d.variant, d.r * DV * k);
+    for (let i = 6; i < h.length; i += 6) {
+      ctx.globalAlpha = 0.34 * (1 - i / h.length);
+      ctx.drawImage(img, h[i] - s, h[i + 1] - s, s * 2, s * 2);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    mark(ctx, M, m, c, d, d.r * (2.6 - t), -t * TAU * 1.5, 0.95 - t * 0.3);
+  } else {
+    // quantum: la lente se cierra en el núcleo y la estela de la caída, en un trazo
+    ctx.globalAlpha = 0.85;
+    stamp(ctx, M, markImg(m, c, scaleOf(M) * u), I.x, I.y, u * (1.35 - t * 0.5), -0.18 + t * 2);
+    const h = d.hist;
+    if (h.length > 3) {
+      ctx.beginPath();
+      ctx.moveTo(h[0], h[1]);
+      for (let i = 2; i < h.length; i += 2) ctx.lineTo(h[i], h[i + 1]);
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = c.a;
+      ctx.lineWidth = lw * 2;
+      ctx.stroke();
+    }
+  }
+}
+
 // layer: 'under' antes de la nave · 'over' después
 export function drawAbsorb(ctx, layer, rt, lw, k) {
   if (!G) return;
@@ -168,135 +258,18 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
   const c = G.skin.colors;
   const m = G.skin.model;
   const u = unit();
+  let M = null;
   for (const d of G.debris) {
     if (d.dead || d.state !== 'absorbing' || d.lr == null) continue;
     const t = Math.min(1, d.at);
     const [ix, iy] = intake(d);
     const I = toWorld(ix, iy);
+    M ??= ctx.getTransform();
     ctx.save();
-    // efectos que van por debajo de la nave aunque la pieza vaya por encima
-    if (layer === 'under') {
-      if (m === 'recon') {
-        // pinza de luz: cada emisor de la horquilla lanza su haz y los dos se cierran sobre la
-        // pieza. Un relleno para los dos haces, un trazo para sus núcleos (una sola ruta cada uno)
-        ctx.globalCompositeOperation = 'lighter';
-        const w = d.r * (1.25 - t * 0.6);
-        ctx.beginPath();
-        for (const sx of [-1, 1]) {
-          const E = toWorld(sx * 0.365 * u, -1.43 * u);
-          const L = Math.hypot(d.x - E.x, d.y - E.y) || 1;
-          const nx = (-(d.y - E.y) / L) * w;
-          const ny = ((d.x - E.x) / L) * w;
-          ctx.moveTo(E.x - nx * 0.15, E.y - ny * 0.15);
-          ctx.lineTo(d.x + nx, d.y + ny);
-          ctx.lineTo(d.x - nx, d.y - ny);
-          ctx.lineTo(E.x + nx * 0.15, E.y + ny * 0.15);
-          ctx.closePath();
-        }
-        ctx.globalAlpha = 0.2 + t * 0.15;
-        ctx.fillStyle = c.a;
-        ctx.fill();
-        ctx.beginPath();
-        for (const sx of [-1, 1]) {
-          const E = toWorld(sx * 0.365 * u, -1.43 * u);
-          ctx.moveTo(E.x, E.y);
-          ctx.lineTo(d.x, d.y);
-        }
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 0.8;
-        ctx.stroke();
-        // anillo de captura que gira y se cierra sobre la pieza
-        ctx.globalAlpha = 0.9 * (1 - t);
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r * (1.8 - t * 0.6), rt * 6, rt * 6 + 4.2);
-        ctx.stroke();
-        // emisores encendidos y, al final, la compresión entre las puntas
-        const E1 = toWorld(-0.365 * u, -1.43 * u);
-        const E2 = toWorld(0.365 * u, -1.43 * u);
-        glow(ctx, c.a, E1.x, E1.y, u * 0.2, 0.85);
-        glow(ctx, c.a, E2.x, E2.y, u * 0.2, 0.85);
-        if (t > 0.8) glow(ctx, '#e0f2fe', I.x, I.y, u * (0.18 + (t - 0.8) * 1.2), (t - 0.8) * 4);
-      } else if (m === 'phantom') {
-        // remolino oscuro: estela de humo violeta y borde del casco que se ilumina
-        const h = d.hist;
-        for (let i = 2; i < h.length; i += 2) {
-          const f = 1 - i / h.length;
-          ctx.globalAlpha = 0.5 * f;
-          ctx.fillStyle = i % 4 ? '#1e1035' : c.b;
-          ctx.beginPath();
-          ctx.arc(h[i] + Math.sin(i + rt * 9) * d.r * 0.3, h[i + 1] + Math.cos(i + rt * 7) * d.r * 0.3, d.r * 0.5 * f, 0, TAU);
-          ctx.fill();
-        }
-        ctx.globalCompositeOperation = 'lighter';
-        glow(ctx, c.b, I.x, I.y, u * (0.5 + t * 0.4), 0.35 + t * 0.4);
-      } else if (m === 'volt') {
-        // dos arcos desde las puntas de las alas
-        for (const sx of [-1.55, 1.55]) {
-          const p = toWorld(sx * u, 0.55 * u);
-          ctx.globalAlpha = 0.9;
-          zigzag(ctx, p.x, p.y, d.x, d.y, c.a, lw * 1.4, rt * 30 + sx, 6, 0.25);
-          zigzag(ctx, p.x, p.y, d.x, d.y, '#ffffff', lw * 0.6, rt * 40 + sx * 3, 6, 0.15);
-        }
-        ctx.globalCompositeOperation = 'lighter';
-        glow(ctx, c.a, d.x, d.y, d.r * 2.6, 0.6);
-      } else if (m === 'titan') {
-        // dos raíles dorados con chevrones que avanzan hacia la bahía
-        const L = Math.hypot(d.x - I.x, d.y - I.y) || 1;
-        const ux = (d.x - I.x) / L;
-        const uy = (d.y - I.y) / L;
-        const w = Math.max(d.r * 0.9, u * 0.14);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 1.2;
-        ctx.globalAlpha = 0.75;
-        ctx.beginPath();
-        for (const sgn of [-1, 1]) {
-          ctx.moveTo(I.x - uy * w * sgn, I.y + ux * w * sgn);
-          ctx.lineTo(d.x - uy * w * sgn, d.y + ux * w * sgn);
-        }
-        ctx.stroke();
-        ctx.lineWidth = lw;
-        for (let s = (rt * 2.2) % 1; s < 1; s += 0.25) {
-          const px = d.x - ux * L * s;
-          const py = d.y - uy * L * s;
-          ctx.globalAlpha = 0.6 * (1 - s);
-          ctx.beginPath();
-          ctx.moveTo(px - uy * w * 0.8 + ux * w * 0.5, py + ux * w * 0.8 + uy * w * 0.5);
-          ctx.lineTo(px, py);
-          ctx.lineTo(px + uy * w * 0.8 + ux * w * 0.5, py - ux * w * 0.8 + uy * w * 0.5);
-          ctx.stroke();
-        }
-        glow(ctx, c.flame, I.x, I.y, u * 0.45, 0.85);
-      } else if (m === 'warden') {
-        // celda hexagonal girando alrededor de la pieza + amarre a la cubierta
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 1.1;
-        ctx.globalAlpha = 0.85;
-        const r = d.r * (1.9 - t * 0.7);
-        ctx.beginPath();
-        for (let i = 0; i <= 6; i++) {
-          const a = rt * 2 + (i / 6) * TAU;
-          ctx.lineTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
-        }
-        ctx.stroke();
-        ctx.globalAlpha = 0.45;
-        ctx.setLineDash([lw * 2, lw * 2]);
-        ctx.beginPath();
-        ctx.moveTo(I.x, I.y);
-        ctx.lineTo(d.x, d.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.globalCompositeOperation = 'lighter';
-        glow(ctx, c.b, I.x, I.y, u * 0.4, 0.8);
-      }
-    } else {
-      if (m === 'nova') {
-        ctx.globalCompositeOperation = 'lighter';
-        const h = d.hist;
-        for (let i = 2; i < h.length; i += 2) glow(ctx, i < 6 ? '#fde68a' : '#fb923c', h[i], h[i + 1], d.r * (1.4 - i / h.length), 0.5 * (1 - i / h.length));
-        glow(ctx, '#fb923c', d.x, d.y, d.r * (2 + t * 2), 0.4 + t * 0.5);
-      } else if (m === 'aurora') {
+    if (hasFx(m)) {
+      if (layer === st.layer) capture(ctx, M, d, t, m, c, I, u, rt, lw, k);
+    } else if (layer === 'over') {
+      if (m === 'aurora') {
         ctx.globalCompositeOperation = 'lighter';
         const cols = ['#67e8f9', '#f0abfc', '#fde68a'];
         cols.forEach((col, i) => {
@@ -309,53 +282,6 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
           ctx.lineTo(d.x, d.y);
           ctx.stroke();
         });
-      } else if (m === 'chrono') {
-        // ecos del pasado y esfera de reloj con su aguja
-        const h = d.hist;
-        for (let i = 4; i < h.length; i += 4) {
-          const f = 1 - i / h.length;
-          ctx.globalAlpha = 0.3 * f;
-          ctx.drawImage(debrisSprite(d.type, d.variant, d.r * DV * k), h[i] - d.r * SPRITE_PAD * (1 - t * 0.6), h[i + 1] - d.r * SPRITE_PAD * (1 - t * 0.6), 2 * d.r * SPRITE_PAD * (1 - t * 0.6), 2 * d.r * SPRITE_PAD * (1 - t * 0.6));
-        }
-        ctx.globalAlpha = 0.8 * (1 - t);
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw;
-        const r = d.r * 2;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, r, 0, TAU);
-        ctx.stroke();
-        ctx.beginPath(); // las 12 marcas en un solo trazo
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * TAU;
-          ctx.moveTo(d.x + Math.cos(a) * r * 0.82, d.y + Math.sin(a) * r * 0.82);
-          ctx.lineTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
-        }
-        ctx.stroke();
-        const ha = -Math.PI / 2 - t * TAU * 1.5;
-        ctx.beginPath();
-        ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x + Math.cos(ha) * r * 0.8, d.y + Math.sin(ha) * r * 0.8);
-        ctx.stroke();
-      } else if (m === 'quantum') {
-        // anillo de lente gravitatoria en la singularidad
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.5 * (1 - t) + 0.2;
-        ctx.strokeStyle = c.b;
-        ctx.lineWidth = lw * 1.4;
-        ctx.beginPath();
-        ctx.arc(I.x, I.y, u * (0.55 + t * 0.2), 0, TAU);
-        ctx.stroke();
-        const h = d.hist;
-        ctx.strokeStyle = c.a;
-        const st2 = TOUCH ? 6 : 2; // celular: tramos de 3 puntos (misma línea, menos trazos)
-        for (let i = 2; i < h.length; i += st2) {
-          ctx.globalAlpha = 0.5 * (1 - i / h.length);
-          ctx.lineWidth = lw * (2.4 - (i / h.length) * 2);
-          ctx.beginPath();
-          ctx.moveTo(h[i - 2], h[i - 1]);
-          for (let j = i; j < Math.min(h.length, i + st2); j += 2) ctx.lineTo(h[j], h[j + 1]);
-          ctx.stroke();
-        }
       } else if (m === 'seraph') {
         // cinta de luz dorada y plumas que se desprenden
         ctx.globalCompositeOperation = 'lighter';
@@ -412,7 +338,10 @@ export function drawAbsorb(ctx, layer, rt, lw, k) {
     // capas de color sobre la pieza
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    if (m === 'nova') glow(ctx, t > 0.6 ? '#fff7ed' : '#fb923c', d.x, d.y, d.r * 1.3 * scale, 0.35 + t * 0.6);
+    if (m === 'phantom') mark(ctx, M, m, c, d, d.r * 1.7, 0, Math.min(1, t * 2.2) * (1 - t * 0.4));
+    else if (m === 'warden') mark(ctx, M, m, c, d, d.r * (2.2 - t * 0.9), rt * 1.5, 0.9);
+    else if (m === 'titan') mark(ctx, M, m, c, d, d.r * (2.4 - Math.min(1, t * 3) * 0.9), 0, 1);
+    else if (m === 'nova') glow(ctx, t > 0.6 ? '#fff7ed' : '#fb923c', d.x, d.y, d.r * 1.3 * scale, 0.35 + t * 0.6);
     else if (m === 'aurora') {
       // se cristaliza: faceta de diamante que la envuelve
       ctx.globalAlpha = 0.85 * t + 0.15;

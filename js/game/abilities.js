@@ -14,9 +14,11 @@
 import { baked } from '../core/baked.js';
 import { glowDot } from './sprites.js';
 import { ring, burst, shard } from './particles.js';
-import { rgba } from './color.js';
+import { waveImg, coreImg, markImg, fxImg, stamp, scaleOf } from './art/skinfx.js';
+import { light, lin, rad, poly } from './art/tech.js';
+import { rgba, mix } from './color.js';
 import { TAU, radialImpulse, attract, damp } from './physics.js';
-import { zigzag, hiveDrone } from './ship.js';
+import { hiveDrone } from './ship.js';
 import { MODELS, WARDEN_BAYS } from './art/ships.js';
 import { steer, smoke, flightHiss, drawTrails, bandTrail, drawMissile, explode } from './missile.js';
 import { matOf } from './entities.js';
@@ -108,6 +110,72 @@ function glow(ctx, color, x, y, r, a = 1) {
   ctx.drawImage(glowDot(color), x - r, y - r, r * 2, r * 2);
 }
 
+// PIEZAS HORNEADAS de cada habilidad (art/skinfx.js): el mismo lenguaje de su casco y de su pulso
+// Recon: la onda de la habilidad va en su color principal (la del pulso, en el secundario)
+const SW = { a: '', b: '' };
+const SWAP = (c) => {
+  SW.a = c.b;
+  SW.b = c.a;
+  return SW;
+};
+// rayo quebrado que se añade al trazado en curso
+function bolt(ctx, x0, y0, x1, y1, seed, n = 8) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  ctx.moveTo(x0, y0);
+  for (let i = 1; i < n; i++) {
+    const v = Math.sin(seed * 91 + i * 12.9898) * 43758.5453;
+    const j = (v - Math.floor(v) - 0.5) * 0.2;
+    ctx.lineTo(x0 + (dx * i) / n - dy * j, y0 + (dy * i) / n + dx * j);
+  }
+  ctx.lineTo(x1, y1);
+}
+// placa: pega el frente (0) o la capa interior (1) de una nave
+const layer = (ctx, M, id, c, x, y, R, rot, a, k = 0, f = 0) => {
+  ctx.globalAlpha = a;
+  const px = Math.min(260, scaleOf(M) * R);
+  stamp(ctx, M, k ? coreImg(id, c, px) : waveImg(id, c, px, f), x, y, R, rot);
+};
+// Horizonte de la singularidad: negro absoluto, anillo de fotones y luz que se curva
+function hole(g, c) {
+  g.beginPath();
+  g.arc(0, 0, 0.98, 0, TAU);
+  g.fillStyle = rad(g, 0, 0, 0.98, [[0, '#000'], [0.6, '#05010d'], [0.66, '#ffffff'], [0.72, rgba(c.b, 0.9)], [0.85, rgba(c.b, 0.25)], [1, rgba(c.b, 0)]]);
+  g.fill();
+  g.beginPath();
+  g.arc(0, 0, 0.61, 0, TAU);
+  g.fillStyle = '#000';
+  g.fill();
+}
+// Mitad delantera del disco: pasa por encima del negro
+function brow(g, c) {
+  for (const [r, w, a] of [[0.95, 0.05, 0.35], [0.82, 0.07, 0.6], [0.7, 0.05, 0.95]]) {
+    g.beginPath();
+    g.ellipse(0, 0, r, r * 0.3, 0, 0.15, Math.PI - 0.15);
+    const col = r < 0.8 ? mix(c.b, '#ffffff', 0.6) : r > 0.9 ? c.a : c.b;
+    g.strokeStyle = lin(g, -r, 0, r, 0, [[0, rgba(col, 0)], [0.3, rgba(col, a)], [0.7, rgba(col, a)], [1, rgba(col, 0)]]);
+    g.lineWidth = w * 0.6;
+    g.stroke();
+  }
+}
+// Cristal de tiempo que encierra una pieza congelada
+function shardCage(g, c) {
+  const V = Array.from({ length: 6 }, (_, i) => [Math.sin((i / 6) * TAU) * (i % 3 ? 0.72 : 0.7), -Math.cos((i / 6) * TAU) * 0.95]);
+  poly(g, V.flat());
+  g.fillStyle = lin(g, -0.7, -0.9, 0.7, 0.9, [[0, 'rgba(255,255,255,.55)'], [0.4, rgba(c.a, 0.16)], [1, rgba(c.b, 0.42)]]);
+  g.fill();
+  light(g, c.a, 0.035, (q) => {
+    V.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y)));
+    q.closePath();
+    q.moveTo(...V[0]);
+    q.lineTo(-0.12, 0.1);
+    q.lineTo(...V[3]);
+    q.moveTo(...V[4]);
+    q.lineTo(-0.12, 0.1);
+    q.lineTo(...V[2]);
+  });
+}
+
 export const ABILITIES = {
   // ─── ORBITAL RECON · Onda de choque: un frente que viaja y empuja lo que alcanza ───
   shockwave: {
@@ -134,16 +202,12 @@ export const ABILITIES = {
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
+      // el diapasón suena: tres frentes seguidos, cada uno más débil
       const k = st.t / ab.dur;
+      const M = ctx.getTransform();
       ctx.globalCompositeOperation = 'lighter';
-      for (const [w, col, a] of [[0.03, c.a, 0.35], [0.01, '#ffffff', 0.9]]) {
-        ctx.globalAlpha = a * (1 - k);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = w;
-        ctx.beginPath();
-        ctx.arc(st.x, st.y, st.r, 0, TAU);
-        ctx.stroke();
-      }
+      if (k < 0.4) glow(ctx, '#ffffff', st.x, st.y, 0.07 * (1 - k), (1 - k / 0.4) * 0.9);
+      for (const [f, a] of [[1, 1], [0.72, 0.6], [0.46, 0.35]]) layer(ctx, M, 'recon', SWAP(c), st.x, st.y, Math.max(0.01, (st.r * f) / 0.88), k * 0.6 * f, a * (1 - k) ** 0.7);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     },
@@ -173,18 +237,15 @@ export const ABILITIES = {
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
-      const fade = Math.min(1, (ab.dur - st.t) * 2);
+      // cúpula de camuflaje: teselas que giran, línea de fallo al revés y un eco detrás
+      const fade = Math.min(1, (ab.dur - st.t) * 2) * Math.min(1, st.t * 5);
+      const M = ctx.getTransform();
+      const { x, y } = W.sat;
       ctx.globalCompositeOperation = 'lighter';
-      st.trail.forEach((p, i) => glow(ctx, c.b, p.x, p.y, 0.05 - i * 0.005, 0.25 * (1 - i / 7) * fade));
-      ctx.globalAlpha = 0.7 * fade;
-      ctx.strokeStyle = c.b;
-      ctx.lineWidth = lw * 1.5;
-      ctx.setLineDash([0.008, 0.01]);
-      ctx.lineDashOffset = -rt * 0.05;
-      ctx.beginPath();
-      ctx.arc(W.sat.x, W.sat.y, ab.radius, 0, TAU);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      for (let i = 2; i < st.trail.length; i += 2) layer(ctx, M, 'phantom', c, st.trail[i].x, st.trail[i].y, ab.radius * (1 - i * 0.07), rt, 0.16 * (1 - i / 7) * fade, 1);
+      const fl = Math.sin(rt * 23) + Math.sin(rt * 9.1) > -1.2 ? 1 : 0.35; // la señal se corta a ratos
+      layer(ctx, M, 'phantom', c, x, y, ab.radius / 0.93, rt * 0.5, 0.8 * fade * fl);
+      layer(ctx, M, 'phantom', c, x, y, ab.radius * 1.08, -rt * 1.3, 0.85 * fade, 1);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     },
@@ -232,33 +293,54 @@ export const ABILITIES = {
       return st.t < Math.max(ab.dur, st.chain.length * ab.hop + 0.3);
     },
     draw(ctx, W, st, ab, rt, lw, c) {
-      // Onda del PEM al inicio
-      if (st.t < 0.35) {
-        ctx.globalAlpha = 1 - st.t / 0.35;
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * 2;
+      const M = ctx.getTransform();
+      ctx.globalCompositeOperation = 'lighter';
+      // el frente del PEM sale con el rayo de su pulso
+      if (st.t < 0.4) {
+        const k = st.t / 0.4;
+        layer(ctx, M, 'volt', c, W.sat.x, W.sat.y, Math.max(0.01, (ab.radius * Math.min(1, st.t / 0.35)) / 0.86), rt * 0.5, (1 - k) ** 0.6, 0, (rt * 26) | 0);
+      }
+      // la cadena entera en cinco trazos: halo y núcleo de los rayos nuevos y de los viejos, y ramas
+      ctx.lineCap = 'round';
+      const seed = Math.floor(rt * 30);
+      for (const fresh of [true, false]) {
         ctx.beginPath();
-        ctx.arc(W.sat.x, W.sat.y, ab.radius * (st.t / 0.35), 0, TAU);
+        let n = 0;
+        for (const b of st.bolts) {
+          if (b.life > 0.15 !== fresh) continue;
+          bolt(ctx, b.x0, b.y0, b.x1, b.y1, b.seed + seed);
+          n++;
+        }
+        if (!n) continue;
+        ctx.globalAlpha = fresh ? 0.5 : 0.2;
+        ctx.strokeStyle = c.a;
+        ctx.lineWidth = lw * 6;
+        ctx.stroke();
+        ctx.globalAlpha = fresh ? 1 : 0.45;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = lw * 1.7;
         ctx.stroke();
       }
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (const b of st.bolts) {
-        const a = b.life / 0.3;
-        const seed = b.seed + Math.floor(rt * 30);
-        ctx.globalAlpha = a * 0.5;
-        zigzag(ctx, b.x0, b.y0, b.x1, b.y1, c.a, lw * 5, seed, 8, 0.35);
-        ctx.globalAlpha = a;
-        zigzag(ctx, b.x0, b.y0, b.x1, b.y1, '#ffffff', lw * 1.6, seed, 8, 0.35);
-        // Rama secundaria que se abre desde la mitad del rayo (tormenta, no un solo hilo)
-        const mx = (b.x0 + b.x1) / 2;
-        const my = (b.y0 + b.y1) / 2;
-        const bx = b.x1 - b.x0;
-        const by = b.y1 - b.y0;
-        ctx.globalAlpha = a * 0.7;
-        zigzag(ctx, mx, my, mx + bx * 0.35 - by * 0.3, my + by * 0.35 + bx * 0.3, c.b, lw * 1.1, seed + 3, 5, 0.4);
-        glow(ctx, c.b, b.x1, b.y1, 0.03, a);
+      if (st.bolts.length) {
+        ctx.beginPath();
+        for (const b of st.bolts) {
+          const mx = (b.x0 + b.x1) / 2;
+          const my = (b.y0 + b.y1) / 2;
+          const bx = b.x1 - b.x0;
+          const by = b.y1 - b.y0;
+          bolt(ctx, mx, my, mx + bx * 0.35 - by * 0.3, my + by * 0.35 + bx * 0.3, b.seed + seed + 3, 4);
+        }
+        ctx.globalAlpha = 0.6;
+        ctx.strokeStyle = c.b;
+        ctx.lineWidth = lw * 1.2;
+        ctx.stroke();
       }
+      // cada blanco queda un instante en la jaula magnética
+      for (const b of st.bolts) {
+        ctx.globalAlpha = b.life / 0.3;
+        stamp(ctx, M, markImg('volt', c, scaleOf(M) * 0.045), b.x1, b.y1, 0.03 + (0.3 - b.life) * 0.08, rt * 7 + b.seed);
+      }
+      ctx.lineCap = 'butt';
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     },
@@ -285,27 +367,16 @@ export const ABILITIES = {
       return st.t < ab.dur;
     },
     draw(ctx, W, st, ab, rt, lw, c) {
+      // la flor se abre: corona de pétalos en el borde que quema, espejos al revés por dentro
       const { x, y } = W.sat;
       const grow = Math.min(1, st.t * 4) * Math.min(1, (ab.dur - st.t) * 3);
+      if (grow <= 0.02) return;
       const R = ab.radius * grow;
+      const M = ctx.getTransform();
       ctx.globalCompositeOperation = 'lighter';
-      glow(ctx, c.b, x, y, R * 1.25, 0.35);
-      for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(rt * (1.5 + i * 0.7) * (i % 2 ? -1 : 1));
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = i === 1 ? '#fff7ed' : c.a;
-        ctx.lineWidth = lw * (3 - i);
-        ctx.beginPath();
-        for (let k = 0; k <= 48; k++) {
-          const a = (k / 48) * TAU;
-          const r = R * (0.92 + 0.08 * Math.sin(a * (5 + i) + rt * 8));
-          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
+      glow(ctx, c.b, x, y, R * 1.25, 0.24 + 0.05 * Math.sin(rt * 7));
+      layer(ctx, M, 'nova', c, x, y, (R / 0.92) * (1 + 0.025 * Math.sin(rt * 5)), rt * 0.7, 0.8 * grow);
+      layer(ctx, M, 'nova', c, x, y, R * 0.98, -rt * 1.1, 0.6 * grow, 1);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     },
@@ -429,44 +500,38 @@ export const ABILITIES = {
         if (!m.on || m.dead) continue;
         drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx), 0.009, c, rt, m.px * 9 + m.py, m.age > 0.16);
       }
-      // marcas de fijación sobre los objetivos: todas en un trazo (antes 4 por misil)
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw;
+      // fijación: cuatro mordazas que se cierran sobre cada blanco, todas en un relleno
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = c.a;
       ctx.beginPath();
       for (const m of st.ms) {
         const d = m.target;
         if (!m.on || m.dead || !d || !W.active(d)) continue;
-        const r = d.r * 1.9;
-        for (let k = 0; k < 4; k++) {
-          const a = rt * 4 + (k * TAU) / 4;
-          ctx.moveTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
-          ctx.arc(d.x, d.y, r, a, a + 0.55);
+        const r = d.r * (1.7 + Math.max(0, 0.5 - m.age) * 2.4);
+        const h = d.r * 0.55;
+        const w = Math.max(lw * 1.4, d.r * 0.16);
+        for (const sx of [-1, 1]) {
+          for (const sy of [-1, 1]) {
+            const X = d.x + sx * r;
+            const Y = d.y + sy * r;
+            ctx.moveTo(X, Y);
+            ctx.lineTo(X - sx * h, Y);
+            ctx.lineTo(X - sx * (h - w), Y - sy * w);
+            ctx.lineTo(X - sx * w, Y - sy * w);
+            ctx.lineTo(X - sx * w, Y - sy * (h - w));
+            ctx.lineTo(X, Y - sy * h);
+            ctx.closePath();
+          }
         }
       }
-      ctx.stroke();
-      // explosiones: destello, onda y esquirlas
+      ctx.fill();
+      // explosiones: destello del reactor y el frente de planchas de su pulso (2 imágenes)
+      const M = ctx.getTransform();
       ctx.globalCompositeOperation = 'lighter';
       for (const b of st.booms) {
         const k = b.t / 0.55;
-        glow(ctx, c.flame, b.x, b.y, ab.blast * (0.6 + k * 0.6), (1 - k) * 0.9);
-        glow(ctx, '#ffffff', b.x, b.y, ab.blast * 0.35 * (1 - k), 1 - k);
-        ctx.globalAlpha = (1 - k) * 0.85;
-        ctx.strokeStyle = c.a;
-        ctx.lineWidth = lw * (2.4 - k * 1.6);
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, ab.blast * (0.25 + k * 0.85), 0, TAU);
-        ctx.stroke();
-        ctx.strokeStyle = c.flame;
-        ctx.lineWidth = lw * 1.2;
-        ctx.beginPath();
-        for (let i = 0; i < 7; i++) {
-          const a = i * 0.9 + b.x * 40;
-          const r0 = ab.blast * (0.2 + k * 0.7);
-          ctx.moveTo(b.x + Math.cos(a) * r0, b.y + Math.sin(a) * r0);
-          ctx.lineTo(b.x + Math.cos(a) * r0 * 1.35, b.y + Math.sin(a) * r0 * 1.35);
-        }
-        ctx.stroke();
+        glow(ctx, k < 0.3 ? '#fff7ed' : c.flame, b.x, b.y, ab.blast * (0.9 + k * 0.3) * (1 - k * 0.4), (1 - k) * 0.95);
+        layer(ctx, M, 'titan', c, b.x, b.y, ab.blast * (0.25 + (1 - (1 - k) ** 2.4) * 0.8), b.x * 40, (1 - k) ** 0.8);
       }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
@@ -660,33 +725,45 @@ export const ABILITIES = {
     draw(ctx, W, st, ab, rt, lw, c) {
       const fade = st.t > ab.dur - 0.25 ? (ab.dur - st.t) / 0.25 : 1;
       ctx.globalCompositeOperation = 'lighter';
-      // hexágono exterior enlazado entre los drones que están en formación
+      const M = ctx.getTransform();
+      // enlace de los que están en formación: un trazo
       const fs = st.drones.filter((d) => d.mode === 'form' || d.mode === 'lock');
       if (fs.length > 2) {
-        ctx.lineWidth = lw * 1.1;
+        ctx.beginPath();
+        fs.forEach((d, i) => (i ? ctx.lineTo(d.x, d.y) : ctx.moveTo(d.x, d.y)));
+        ctx.closePath();
+        ctx.lineWidth = lw * 1.2;
         ctx.strokeStyle = c.b;
-        for (let i = 0; i < fs.length; i++) {
-          const a = fs[i];
-          const b2 = fs[(i + 1) % fs.length];
-          ctx.globalAlpha = 0.35 * fade * (0.7 + 0.3 * Math.sin(rt * 5 + i));
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b2.x, b2.y);
-          ctx.stroke();
-        }
+        ctx.globalAlpha = 0.4 * fade * (0.75 + 0.25 * Math.sin(rt * 5));
+        ctx.stroke();
       }
-      // impactos: anillo hexagonal que se abre
+      // cúpula del enjambre: el hexágono de mando gira con la formación
+      layer(ctx, M, 'warden', c, W.sat.x, W.sat.y, (W.shipU ?? 0.02) * (MODELS.warden?.scale ?? 1) * 3.5 * Math.min(1, st.t * 3), st.form, 0.5 * fade, 1);
+      // impactos: una celda que revienta (1 imagen)
       for (const h of st.hits) {
         const k = h.t / 0.4;
-        ctx.globalAlpha = (1 - k) * 0.9;
-        ctx.strokeStyle = c.b;
-        ctx.lineWidth = lw * (2 - k);
-        ctx.beginPath();
-        const r = 0.012 + k * 0.045;
-        for (let i = 0; i <= 6; i++) ctx.lineTo(h.x + Math.cos((i / 6) * TAU) * r, h.y + Math.sin((i / 6) * TAU) * r);
-        ctx.stroke();
-        glow(ctx, c.a, h.x, h.y, 0.03 * (1 - k), 1 - k);
+        ctx.globalAlpha = (1 - k) * 0.95;
+        stamp(ctx, M, markImg('warden', c, scaleOf(M) * 0.05), h.x, h.y, 0.014 + k * 0.05, h.x * 30 + k);
       }
+      // blancos fijados: mira de tres arcos, todas en un trazo
+      ctx.beginPath();
+      for (const dr of st.drones) {
+        const d = dr.target;
+        if (!d || !W.active(d)) continue;
+        const r = d.r * (1.7 + (dr.mode === 'lock' ? dr.lockT / 0.16 : 0) * 1.5);
+        for (let k = 0; k < 3; k++) {
+          const a = -rt * 3 + (k * TAU) / 3;
+          for (let q = 0; q < 3; q++) { // medio hexágono: tres vértices
+            const b = a + q * (TAU / 6) * 0.8;
+            if (q) ctx.lineTo(d.x + Math.cos(b) * r, d.y + Math.sin(b) * r);
+            else ctx.moveTo(d.x + Math.cos(b) * r, d.y + Math.sin(b) * r);
+          }
+        }
+      }
+      ctx.globalAlpha = 0.8 * fade;
+      ctx.strokeStyle = c.b;
+      ctx.lineWidth = lw * 1.3;
+      ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
       ctx.lineCap = 'round';
       for (const dr of st.drones) {
@@ -698,22 +775,6 @@ export const ABILITIES = {
           ctx.globalAlpha = 0.55 * k * fade;
           ctx.lineWidth = lw * (0.6 + k * 2.2);
         });
-        const d = dr.target;
-        if (d && W.active(d)) {
-          const lk = dr.mode === 'lock' ? dr.lockT / 0.16 : 0;
-          const r = d.r * (1.7 + lk * 1.5);
-          const sp = -rt * 3;
-          ctx.globalAlpha = 0.7 * fade;
-          ctx.strokeStyle = c.b;
-          ctx.lineWidth = lw * 1.1;
-          ctx.beginPath(); // los 3 arcos en un trazo
-          for (let k = 0; k < 3; k++) {
-            const a = sp + (k * TAU) / 3;
-            ctx.moveTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
-            ctx.arc(d.x, d.y, r, a, a + 0.7);
-          }
-          ctx.stroke();
-        }
         ctx.globalAlpha = fade;
         const thrust = dr.mode === 'dash' || dr.mode === 'out' ? 1 : Math.min(0.6, Math.hypot(dr.vx, dr.vy) * 1.5);
         hiveDrone(ctx, c, rt + st.drones.indexOf(dr), dr.x, dr.y, dr.ang ?? 0, 0.019, thrust);
@@ -767,44 +828,23 @@ export const ABILITIES = {
       W.fx('release', st.x, st.y);
     },
     draw(ctx, W, st, ab, rt, lw, c) {
+      // el giroscopio se abre: escudos que avanzan a saltos y los doce cristales al revés
       const on = Math.min(1, st.t * 4);
-      const R = ab.radius * on;
-      ctx.globalAlpha = 0.08;
-      ctx.fillStyle = c.a;
-      ctx.beginPath();
-      ctx.arc(st.x, st.y, R, 0, TAU);
-      ctx.fill();
-      ctx.globalAlpha = 0.6;
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw * 1.5;
-      ctx.stroke();
-      // Marcas horarias y segundero que avanza a saltos
-      ctx.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * TAU;
-        ctx.moveTo(st.x + Math.cos(a) * R * 0.9, st.y + Math.sin(a) * R * 0.9);
-        ctx.lineTo(st.x + Math.cos(a) * R, st.y + Math.sin(a) * R);
-      }
-      ctx.stroke();
-      const a = -Math.PI / 2 + Math.floor(st.t * 4) * (TAU / 20);
-      ctx.strokeStyle = c.b;
-      ctx.lineWidth = lw * 2;
-      ctx.beginPath();
-      ctx.moveTo(st.x, st.y);
-      ctx.lineTo(st.x + Math.cos(a) * R * 0.85, st.y + Math.sin(a) * R * 0.85);
-      ctx.stroke();
-      // Cristal de tiempo sobre cada pieza congelada
+      const out = Math.min(1, (ab.dur - st.t) * 3 + 0.15);
+      const R = ab.radius * (1 - (1 - on) ** 3);
+      if (R < 0.004) return;
+      const M = ctx.getTransform();
+      const s = st.t / 0.6;
+      const q = Math.min(1, (s % 1) / 0.35);
+      const step = (Math.floor(s) + 1 - (1 - q) ** 3) * (TAU / 16);
       ctx.globalCompositeOperation = 'lighter';
-      for (const d of st.frozen) {
-        if (!W.active(d)) continue;
-        ctx.globalAlpha = 0.45;
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineWidth = lw;
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) ctx.lineTo(d.x + Math.cos(k * (TAU / 6)) * d.r * 1.7, d.y + Math.sin(k * (TAU / 6)) * d.r * 1.7);
-        ctx.closePath();
-        ctx.stroke();
-      }
+      glow(ctx, c.a, st.x, st.y, R * 1.15, 0.2 * out);
+      layer(ctx, M, 'chrono', c, st.x, st.y, R / 0.95, step, 0.5 * out);
+      layer(ctx, M, 'chrono', c, st.x, st.y, R * 0.74, -step * 0.75, 0.5 * out, 1);
+      // cristal de tiempo sobre cada pieza congelada (1 imagen por pieza)
+      const cage = fxImg('cage', c, scaleOf(M) * 0.04, shardCage);
+      ctx.globalAlpha = 0.9 * out;
+      for (const d of st.frozen) if (W.active(d)) stamp(ctx, M, cage, d.x, d.y, d.r * 1.9, d.r * 90);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     },
@@ -857,37 +897,19 @@ export const ABILITIES = {
     draw(ctx, W, st, ab, rt, lw, c) {
       const grow = Math.min(1, st.t * 3) * Math.min(1, (ab.dur - st.t) * 4 + 0.1);
       const R = ab.eat * 1.3 * grow;
+      const M = ctx.getTransform();
       ctx.globalCompositeOperation = 'lighter';
       glow(ctx, c.a, st.x, st.y, R * 4, 0.35 * grow);
-      // Disco de acreción: arcos que giran
-      for (let i = 0; i < 4; i++) {
-        ctx.globalAlpha = 0.5 * grow;
-        ctx.strokeStyle = i % 2 ? c.b : c.a;
-        ctx.lineWidth = lw * (2.5 - i * 0.4);
-        ctx.beginPath();
-        const a = rt * (3 + i) + i;
-        ctx.ellipse(st.x, st.y, R * (1.5 + i * 0.35), R * (0.55 + i * 0.12), -0.3, a, a + 2.2);
-        ctx.stroke();
-      }
+      // la contención marca hasta dónde atrae y se sacude; dentro, la materia cae en espiral
+      layer(ctx, M, 'quantum', c, st.x, st.y, (ab.radius / 0.92) * grow, rt * 0.25 + Math.sin(rt * 9) * 0.03, 0.4 * grow);
+      layer(ctx, M, 'quantum', c, st.x, st.y, ab.radius * 0.86 * grow, rt * 2.2, 0.42 * grow, 1);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = grow;
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.arc(st.x, st.y, R, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = rgba(c.b, 0.9);
-      ctx.lineWidth = lw * 1.4;
-      ctx.stroke();
-      // Radio de atracción
-      ctx.globalAlpha = 0.18 * grow;
-      ctx.setLineDash([0.006, 0.012]);
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw;
-      ctx.beginPath();
-      ctx.arc(st.x, st.y, ab.radius, rt * 0.4, rt * 0.4 + TAU);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      stamp(ctx, M, fxImg('hole', c, scaleOf(M) * R * 1.65, hole), st.x, st.y, R * 1.65);
+      ctx.globalCompositeOperation = 'lighter';
+      stamp(ctx, M, fxImg('brow', c, scaleOf(M) * R * 2.6, brow), st.x, st.y, R * 2.6, -0.3 + Math.sin(rt * 1.7) * 0.08);
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
     },
   },
 

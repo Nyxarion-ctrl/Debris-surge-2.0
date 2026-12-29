@@ -1,27 +1,25 @@
 // Restos de la nave al ser destruida: la nave se parte en PEDAZOS REALES de su propio
 // diseño (trozos recortados de su sprite) que salen despedidos girando. Cada unidad tiene
-// su forma de romperse y su comportamiento: paneles que caen echando humo, píxeles que
-// fallan, trozos unidos por arcos, metal al rojo, chatarra pesada en llamas, esquirlas de
-// cristal, piezas que escapan como drones, engranajes congelados en el tiempo, restos
-// tragados por el vacío y plumas de luz que ascienden.
+// su forma de romperse: cerámica que se astilla, teselas que fallan, trozos unidos por arcos,
+// vidrio al rojo, planchas pesadas de oro, esquirlas de cristal, celdas de colmena, instantes
+// congelados, restos escupidos por el vacío y plumas de luz que ascienden.
 import { onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { wreckSprite, modelOf, zigzag } from './ship.js';
-import { burst, cloud, shard } from './particles.js';
-import { glowDot } from './sprites.js';
+import { burst, shard } from './particles.js';
 import { rand, TAU } from './physics.js';
 
 // Comportamiento por tipo de destrucción
 //  n: cortes radiales · rings: anillos de corte (piezas por corte) · v: velocidad
 //  spin: giro · drag: frenado · life · edge: color del borde caliente · extra: detalles
 const STYLE = {
-  breakup: { n: 6, rings: 2, v: 0.22, spin: 4, drag: 1.2, life: 2.2, edge: '#fb923c', smoke: '#475569' },
+  breakup: { n: 6, rings: 2, v: 0.22, spin: 4, drag: 1.2, life: 2.2, edge: 'a' },
   glitch: { n: 8, rings: 2, v: 0.26, spin: 2, drag: 2.2, life: 1.3, edge: 'b', pixel: true },
   overload: { n: 7, rings: 2, v: 0.3, spin: 6, drag: 1.6, life: 1.6, edge: 'a', arcs: true },
   solarflare: { n: 9, rings: 2, v: 0.32, spin: 5, drag: 1.4, life: 1.8, edge: 'b', heat: true },
-  reactor: { n: 5, rings: 2, v: 0.15, spin: 1.6, drag: 0.8, life: 2.8, edge: '#f97316', smoke: '#44403c', fire: true },
+  reactor: { n: 5, rings: 2, v: 0.15, spin: 1.6, drag: 0.8, life: 2.6, edge: '#fb923c', heat: true, slab: true },
   shatter: { n: 12, rings: 2, v: 0.36, spin: 9, drag: 1.5, life: 1.5, edge: 'prism', sparkle: true },
-  scatter: { n: 7, rings: 2, v: 0.2, spin: 3, drag: 0.4, life: 2, edge: 'a', thrust: true },
+  scatter: { n: 7, rings: 2, v: 0.2, spin: 3, drag: 1.1, life: 2, edge: 'a' },
   rewind: { n: 8, rings: 2, v: 0.28, spin: 5, drag: 5, life: 2.6, edge: 'a', frozen: true },
   collapse: { n: 9, rings: 2, v: 0.5, spin: 7, drag: 1.3, life: 2, edge: 'b', streak: true },
   ascend: { n: 8, rings: 2, v: 0.1, spin: 1.2, drag: 1, life: 2.4, edge: 'a', rise: true },
@@ -122,12 +120,12 @@ function bake(p) {
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(body, 0, 0);
   // máscara de tinte
-  if (st.heat || st.fire || st.streak) {
+  if (st.heat || st.streak) {
     const mask = mk(w, h);
     g = mask.getContext('2d');
     g.drawImage(body, 0, 0);
     g.globalCompositeOperation = 'source-in';
-    g.fillStyle = st.heat ? '#fff7ed' : st.fire ? '#1c0a04' : '#05010d';
+    g.fillStyle = st.heat ? '#fff7ed' : '#05010d';
     g.fillRect(0, 0, w, h);
     p.mask = mask;
   }
@@ -190,13 +188,6 @@ export function updateWreck(dt) {
       pieces.splice(i, 1);
       continue;
     }
-    if (st.thrust) {
-      // Warden: los trozos se encienden como drones y aceleran en curva
-      const a = Math.atan2(p.vy, p.vx) + Math.sin(W.t * 3 + p.seed) * dt * 2;
-      const sp = Math.hypot(p.vx, p.vy) + dt * 0.12;
-      p.vx = Math.cos(a) * sp;
-      p.vy = Math.sin(a) * sp;
-    }
     if (st.rise) {
       p.vy -= dt * 0.05;
       p.vx += Math.sin(W.t * 2 + p.seed) * dt * 0.02;
@@ -212,18 +203,14 @@ export function updateWreck(dt) {
     p.vy *= f;
     p.rot += p.vr * dt;
     // Rastros de cada trozo
-    if (st.smoke && Math.random() < dt * (st.fire ? 14 : 6)) {
-      cloud(p.x, p.y, -p.vx * 0.2, -p.vy * 0.2, 0.003, st.fire ? 0.02 : 0.014, st.smoke, 0.9, 0.3);
-      if (st.fire) burst(p.x, p.y, Math.random() < 0.5 ? '#fb923c' : '#fde68a', 2, 0.05, 0.006, 0.35);
-    }
     if (st.heat && Math.random() < dt * 8) burst(p.x, p.y, W.c.b, 1, 0.03, 0.005, 0.5);
     if (st.sparkle && Math.random() < dt * 5) burst(p.x, p.y, Math.random() < 0.5 ? W.c.a : W.c.b, 1, 0.02, 0.004, 0.4);
     if (st.rise && Math.random() < dt * 4) shard(p.x, p.y, 0, -0.02, 0.006, '#fffbeb', 'sliver', 1.2, true);
-    // Titan: dos trozos revientan de nuevo a mitad de su vida
-    if (st.fire && !p.boom && p.life < p.max * 0.55 && p.seed < 40) {
+    // Titan: dos planchas revientan de nuevo a mitad de su vida
+    if (st.slab && !p.boom && p.life < p.max * 0.55 && p.seed < 40) {
       p.boom = true;
-      burst(p.x, p.y, '#f97316', 12, 0.15, 0.012, 0.5);
-      cloud(p.x, p.y, 0, 0, 0.004, 0.03, '#44403c', 1, 0.35);
+      burst(p.x, p.y, W.c.flame, 10, 0.15, 0.01, 0.45);
+      for (let q = 0; q < 3; q++) shard(p.x, p.y, rand(-0.12, 0.12), rand(-0.12, 0.12), 0.008, q ? W.c.a : '#fff3c4', 'plate', 1);
     }
   }
   if (!pieces.length) W = null;
@@ -247,7 +234,7 @@ export function drawWreck(ctx, place, rt) {
       if (st.heat) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = a * Math.max(0, 0.8 - age * 1.6);
-      } else ctx.globalAlpha = a * Math.min(st.streak ? 0.8 : 0.55, age * 0.9);
+      } else ctx.globalAlpha = a * Math.min(0.8, age * 0.9);
       ctx.drawImage(p.mask, p.bx, p.by, p.bw, p.bh);
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -291,27 +278,18 @@ export function drawWreckWorld(ctx, rt, lw) {
       ctx.stroke();
     }
   }
-  if (st.thrust) {
-    // Cada trozo-dron enciende un pequeño propulsor
-    for (const p of pieces) {
-      const k = p.life / p.max;
-      const L = Math.hypot(p.vx, p.vy) || 1;
-      ctx.globalAlpha = 0.9 * k;
-      const s = 0.012;
-      ctx.drawImage(glowDot(c.b), p.x - (p.vx / L) * 0.008 - s / 2, p.y - (p.vy / L) * 0.008 - s / 2, s, s);
-    }
-  }
   if (st.frozen) {
-    // Esferas de tiempo congelado alrededor de cada trozo
+    // cada trozo queda encerrado en su instante: un aro por trozo, todos en un trazo
+    ctx.globalAlpha = 0.4 * Math.max(0, 1 - W.t / st.life);
+    ctx.strokeStyle = c.a;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
     for (const p of pieces) {
-      const k = p.life / p.max;
-      ctx.globalAlpha = 0.35 * k;
-      ctx.strokeStyle = c.a;
-      ctx.lineWidth = lw;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 0.014 + 0.004 * Math.sin(rt * 3 + p.seed), 0, TAU);
-      ctx.stroke();
+      const r = 0.014 + 0.004 * Math.sin(rt * 3 + p.seed);
+      ctx.moveTo(p.x + r, p.y);
+      ctx.arc(p.x, p.y, r, 0, TAU);
     }
+    ctx.stroke();
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';

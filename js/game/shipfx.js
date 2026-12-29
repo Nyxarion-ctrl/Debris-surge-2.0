@@ -10,7 +10,9 @@ import { on, emit } from '../core/events.js';
 import { burst, ring, shard, cloud } from './particles.js';
 import { glowDot } from './sprites.js';
 import { rand, TAU } from './physics.js';
-import { modelOf, zigzag } from './ship.js';
+import { modelOf, zigzag, hiveDrone } from './ship.js';
+import { bigWave } from './pulsewave.js';
+import { stamp, scaleOf, coreImg, waveImg } from './art/skinfx.js';
 import { spawnWreck, updateWreck, clearWreck } from './wreck.js';
 
 const U = B.sat.r * 0.9; // radio del modelo en unidades de mundo
@@ -35,80 +37,104 @@ function spray(x, y, n, speed, size, cols, shape, life, glow = false) {
   }
 }
 
+// piezas sueltas que salen de un punto del modelo, hacia fuera de la nave
+function shed(G, px, py, n, speed, size, cols, shape, life, glow = false) {
+  const [x, y] = toWorld(G, px, py);
+  const a0 = Math.atan2(y - G.sat.y, x - G.sat.x);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + rand(-0.7, 0.7);
+    const v = speed * rand(0.5, 1.1);
+    shard(x, y, Math.cos(a) * v, Math.sin(a) * v, size * rand(0.7, 1.4), cols[i % cols.length], shape, life, glow);
+  }
+  return [x, y];
+}
+const flashAt = (x, y, r = 0.12) => burst(x, y, '#ffffff', 1, 0.001, r, 0.2);
+const CERAMIC = ['#f8fafc', '#cbd5e1', '#7587a1'];
+
 // ─── Secuencias de destrucción ────────────────────────────────────────────────────
 // look(k, t) → { a: alpha, s: escala, j: temblor } mientras la nave sigue visible
+//   fx(ctx, M, G, k, t, rt): capa propia de la secuencia (1 a 7 imágenes horneadas)
+// El estallido de cada una es SU onda (pulsewave.js · bigWave): el mismo dibujo que su pulso.
 export const DEATHS = {
-  // Recon: se parte por los puntos dañados y estalla dejando caer sus paneles
+  // RECON: el diapasón entra en resonancia. Tres notas cada vez más fuertes; las velas se
+  // sueltan y el casco de cerámica se hace añicos con la última
   breakup: {
     gone: 0.95,
-    look: (k) => ({ a: 1, s: 1, j: k * 0.012 }),
+    look: (k) => ({ a: 1, s: 1, j: k * k * 0.014, fx: resonate }),
     at: [
-      [0.0, (x, y, c, G) => { const [px, py] = toWorld(G, ...modelOf(G.skin).dmg[0]); burst(px, py, '#fb923c', 10, 0.2, 0.01, 0.5); }],
-      [0.35, (x, y, c, G) => { const [px, py] = toWorld(G, ...modelOf(G.skin).dmg[2]); burst(px, py, '#fde68a', 12, 0.25, 0.012, 0.5); }],
-      [0.95, (x, y, c) => {
-        burst(x, y, '#ffffff', 1, 0.001, 0.09, 0.18);
-        burst(x, y, '#fb923c', 22, 0.35, 0.02, 0.8);
-        cloud(x, y, 0, 0, 0.01, 0.08, '#475569', 1.6, 0.4);
-        ring(x, y, c.a, 0.01, 0.45, 0.6, 0.008);
+      [0.0, (x, y, c, G) => shed(G, -1.9, 0.1, 3, 0.2, 0.0103, [c.a, '#123a80', '#e0f2fe'], 'quad', 1.2)],
+      [0.35, (x, y, c, G) => shed(G, 1.9, 0.1, 3, 0.22, 0.0103, [c.a, '#123a80', '#e0f2fe'], 'quad', 1.2)],
+      [0.7, (x, y, c, G) => { shed(G, -0.4, -1.4, 2, 0.2, 0.008, CERAMIC, 'chip', 1); shed(G, 0.4, -1.4, 2, 0.2, 0.008, CERAMIC, 'chip', 1); }],
+      [0.95, (x, y, c, G) => {
+        flashAt(x, y);
+        bigWave(G.skin, x, y, 0.3, 0.75);
+        spray(x, y, 6, 0.34, 0.0115, CERAMIC, 'chip', 1.2);
+        burst(x, y, c.a, 6, 0.4, 0.0108, 0.6);
       }],
     ],
   },
-  // Phantom: falla de camuflaje; se fragmenta en píxeles cian que se dispersan
+  // PHANTOM: el camuflaje se queda sin piel. Las teselas se van apagando y no hay explosión:
+  // queda un hueco con su forma que se cierra
   glitch: {
     gone: 0.8,
-    look: (k, t) => ({ a: Math.sin(t * 60) > 0 ? 0.9 : 0.25, s: 1 + Math.sin(t * 47) * 0.06 * k, j: k * 0.008, glitch: true }),
+    look: (k, t) => ({ a: Math.sin(t * 60) + Math.sin(t * 23) > -0.6 ? 0.95 - k * 0.4 : 0.15, s: 1, j: Math.sin(t * 31) > 0.6 ? 0.012 : 0, fx: unskin }),
     at: [
-      [0.8, (x, y, c) => {
-        spray(x, y, 14, 0.3, 0.005, [c.b, '#ecfeff', c.a], 'quad', 1, true);
-        ring(x, y, c.b, 0.005, 0.5, 0.5, 0.004);
-        ring(x, y, '#ffffff', 0.005, 0.25, 0.3, 0.003);
+      [0.2, (x, y, c, G) => shed(G, -1.3, 0.3, 3, 0.14, 0.0069, [c.b, '#1b2738', c.a], 'hexp', 0.9, true)],
+      [0.45, (x, y, c, G) => shed(G, 1.3, 0.3, 3, 0.14, 0.0069, [c.b, '#1b2738', c.a], 'hexp', 0.9, true)],
+      [0.8, (x, y, c, G) => {
+        bigWave(G.skin, x, y, 0.26, 0.6);
+        spray(x, y, 10, 0.28, 0.0069, [c.b, '#ecfeff', '#1b2738', c.a], 'hexp', 1, true);
       }],
     ],
   },
-  // Arc Tempest: sobrecarga eléctrica, arcos descontrolados y estallido PEM
+  // TEMPEST: las tres celdas del lomo revientan una tras otra y el arco se queda sin dueño
   overload: {
     gone: 1.0,
-    look: (k) => ({ a: 1, s: 1 + k * 0.08, j: k * 0.01, arcs: true }),
+    look: (k) => ({ a: 1, s: 1 + k * 0.05, j: 0.003 + k * 0.01, arcs: true, fx: cellsOut }),
     at: [
-      [0.3, (x, y, c) => burst(x, y, c.b, 8, 0.3, 0.006, 0.3)],
-      [0.6, (x, y, c) => burst(x, y, c.b, 10, 0.35, 0.006, 0.3)],
-      [1.0, (x, y, c) => {
-        burst(x, y, '#ffffff', 1, 0.001, 0.12, 0.2);
-        ring(x, y, c.a, 0.01, 0.8, 0.5, 0.012);
-        ring(x, y, c.b, 0.01, 0.5, 0.4, 0.006);
-        burst(x, y, c.b, 24, 0.55, 0.008, 0.5);
+      [0.25, (x, y, c, G) => { const [a, b] = shed(G, 0.2, 0.5, 2, 0.25, 0.008, ['#ffffff', c.a, c.b], 'chip', 0.7, true); burst(a, b, c.b, 4, 0.3, 0.0072, 0.3); }],
+      [0.5, (x, y, c, G) => { const [a, b] = shed(G, -0.2, 0.14, 2, 0.25, 0.008, ['#ffffff', c.a, c.b], 'chip', 0.7, true); burst(a, b, c.b, 5, 0.33, 0.0072, 0.3); }],
+      [0.75, (x, y, c, G) => { const [a, b] = shed(G, 0.2, -0.22, 2, 0.25, 0.008, ['#ffffff', c.a, c.b], 'chip', 0.7, true); burst(a, b, c.b, 6, 0.36, 0.0072, 0.3); }],
+      [1.0, (x, y, c, G) => {
+        flashAt(x, y, 0.14);
+        bigWave(G.skin, x, y, 0.36, 0.7);
+        burst(x, y, c.b, 11, 0.55, 0.0096, 0.5);
       }],
     ],
   },
-  // Solar Nova: se recalienta hasta volverse blanca y estalla como una pequeña estrella
+  // NOVA: la mente se apaga, los pétalos se sueltan uno a uno, la estrella se encoge y florece
+  // por última vez
   solarflare: {
     gone: 1.1,
-    look: (k) => ({ a: 1, s: 1 + k * 0.15, j: k * 0.006, heat: k }),
+    look: (k) => ({ a: 1, s: k < 0.7 ? 1 : 1 - (k - 0.7) * 2.2, j: k * 0.005, heat: k, fx: lastLight }),
     at: [
-      [1.1, (x, y, c) => {
-        burst(x, y, '#ffffff', 1, 0.001, 0.16, 0.25);
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * TAU;
-          shard(x, y, Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.014, i % 2 ? c.a : c.b, 'ray', 0.8, true);
-        }
-        burst(x, y, c.b, 26, 0.4, 0.016, 1);
-        ring(x, y, c.a, 0.01, 0.6, 0.7, 0.012);
-        cloud(x, y, 0, 0, 0.02, 0.12, c.b, 1.3, 0.35);
+      ...[0.15, 0.32, 0.49, 0.66].map((t, i) => [t, (x, y, c, G) => {
+        const a = ((i * 2 + 0.5) / 8) * TAU;
+        shed(G, Math.sin(a) * 1.6, -Math.cos(a) * 1.6, 2, 0.2, 0.0138, ['#fff3c4', c.a], 'sliver', 1.3, true);
+      }]),
+      [1.1, (x, y, c, G) => {
+        flashAt(x, y, 0.18);
+        bigWave(G.skin, x, y, 0.38, 0.95);
+        spray(x, y, 8, 0.36, 0.0126, ['#fff7dc', c.a, c.b], 'sliver', 1.3, true);
+        burst(x, y, c.b, 10, 0.4, 0.0168, 0.9);
       }],
     ],
   },
-  // Golden Titan: los motores revientan uno tras otro y el reactor se rompe
+  // TITAN: el calor del grafito ya no cabe. Salta un ala, salta la otra, la coraza se abre por
+  // las juntas y el reactor empuja todo el oro hacia fuera
   reactor: {
     gone: 1.15,
-    look: (k) => ({ a: 1, s: 1, j: 0.004 + k * 0.014 }),
+    look: (k) => ({ a: 1, s: 1 + k * 0.03, j: 0.004 + k * 0.014, fx: meltdown }),
     at: [
-      [0.2, (x, y, c, G) => { const [px, py] = toWorld(G, -0.6, 1.0); burst(px, py, '#fb923c', 14, 0.25, 0.014, 0.6); cloud(px, py, 0, 0.05, 0.01, 0.04, '#57534e', 1.2, 0.4); }],
-      [0.55, (x, y, c, G) => { const [px, py] = toWorld(G, 0.6, 1.0); burst(px, py, '#fb923c', 14, 0.25, 0.014, 0.6); cloud(px, py, 0, 0.05, 0.01, 0.04, '#57534e', 1.2, 0.4); }],
-      [1.15, (x, y, c) => {
-        burst(x, y, '#ffffff', 1, 0.001, 0.14, 0.22);
-        burst(x, y, '#f97316', 30, 0.4, 0.024, 1);
-        ring(x, y, c.a, 0.01, 0.7, 0.6, 0.014);
-        cloud(x, y, 0, 0, 0.02, 0.12, '#44403c', 1.8, 0.45);
+      [0.2, (x, y, c, G) => { const [a, b] = shed(G, -1.3, 0.1, 4, 0.2, 0.0126, ['#fff3c4', c.a, '#7a4d0c'], 'plate', 1.5); burst(a, b, c.flame, 6, 0.24, 0.0132, 0.5); }],
+      [0.55, (x, y, c, G) => { const [a, b] = shed(G, 1.3, 0.1, 4, 0.2, 0.0126, ['#fff3c4', c.a, '#7a4d0c'], 'plate', 1.5); burst(a, b, c.flame, 6, 0.24, 0.0132, 0.5); }],
+      [0.9, (x, y, c, G) => shed(G, 0, -1.5, 3, 0.18, 0.0115, ['#fff3c4', c.a], 'plate', 1.4)],
+      [1.15, (x, y, c, G) => {
+        flashAt(x, y, 0.17);
+        bigWave(G.skin, x, y, 0.36, 0.9);
+        spray(x, y, 9, 0.28, 0.0149, ['#fff3c4', c.a, '#9c6a10', '#1c1a18'], 'plate', 1.8);
+        burst(x, y, c.flame, 13, 0.4, 0.0216, 0.9);
+        cloud(x, y, 0, 0, 0.02, 0.1, '#292524', 1.2, 0.3);
       }],
     ],
   },
@@ -118,55 +144,56 @@ export const DEATHS = {
     look: (k) => ({ a: 1, s: 1 - k * 0.05, j: k * 0.004 }),
     at: [
       [0.9, (x, y, c) => {
-        spray(x, y, 10, 0.32, 0.008, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 1.2, true);
+        spray(x, y, 6, 0.32, 0.0092, [c.a, c.b, '#a5b4fc', '#ffffff'], 'sliver', 1.2, true);
         // trozos de la cuna y los largueros de platino
-        spray(x, y, 5, 0.22, 0.008, ['#f8fafc', '#cbd5e1', '#94a3b8'], 'quad', 1.3);
+        spray(x, y, 4, 0.22, 0.0092, ['#f8fafc', '#cbd5e1', '#94a3b8'], 'quad', 1.3);
         ring(x, y, c.a, 0.01, 0.4, 0.5, 0.006);
         ring(x, y, c.b, 0.01, 0.28, 0.6, 0.004);
-        burst(x, y, '#ffffff', 10, 0.3, 0.008, 0.4);
+        burst(x, y, '#ffffff', 5, 0.3, 0.0096, 0.4);
       }],
     ],
   },
-  // Warden Hive: los drones abandonan la nodriza y luego el panal explota
+  // MATRIARCH: suelta a sus seis drones para salvarlos y la colmena vacía se deshace en celdas
   scatter: {
     gone: 1.0,
-    look: (k) => ({ a: 1, s: 1, j: k * 0.008, deployed: true }),
+    look: (k) => ({ a: 1, s: 1, j: k * 0.008, deployed: true, fx: exodus }),
     at: [
-      [0.05, (x, y, c) => spray(x, y, 6, 0.35, 0.011, [c.a], 'tri', 1.4)],
-      [1.0, (x, y, c) => {
-        burst(x, y, '#ffffff', 1, 0.001, 0.1, 0.2);
-        burst(x, y, c.b, 22, 0.35, 0.018, 0.8);
-        ring(x, y, c.a, 0.01, 0.45, 0.55, 0.008);
+      [0.55, (x, y, c, G) => { shed(G, -1.3, 0, 3, 0.16, 0.0115, [c.a, '#93a08c', c.b], 'hexp', 1.3); shed(G, 1.3, 0, 3, 0.16, 0.0115, [c.a, '#93a08c', c.b], 'hexp', 1.3); }],
+      [1.0, (x, y, c, G) => {
+        flashAt(x, y);
+        bigWave(G.skin, x, y, 0.32, 0.8);
+        spray(x, y, 9, 0.28, 0.0115, [c.a, '#e6ebe2', c.b, '#3c4a38'], 'hexp', 1.4);
+        burst(x, y, c.b, 8, 0.35, 0.012, 0.6);
       }],
     ],
   },
-  // Chrono Bastion: el tiempo se detiene, el reloj se rompe y los engranajes flotan lento
+  // CHRONO: el giroscopio pierde el eje, retrocede, se detiene… y el instante se rompe
   rewind: {
     gone: 1.2,
-    look: (k, t) => ({ a: 1, s: 1, j: 0, spin: t * t * 9 }),
+    look: (k, t) => ({ a: 1, s: 1, j: 0, spin: k < 0.72 ? -Math.sin(k * 6.5) * 0.5 * k : -Math.sin(4.68) * 0.36, fx: lastInstant, t }),
     at: [
-      [1.2, (x, y, c) => {
-        for (let i = 0; i < 3; i++) ring(x, y, i ? c.b : c.a, 0.01, 0.05 + i * 0.04, 1.8, 0.006);
-        spray(x, y, 8, 0.1, 0.01, [c.a, c.b, '#e0f2fe'], 'rune', 2.2, true);
-        burst(x, y, '#e0f2fe', 14, 0.15, 0.01, 1.4);
+      ...[0.2, 0.42, 0.6].map((t, i) => [t, (x, y, c, G) => shed(G, i === 1 ? -1.7 : 1.7, i === 2 ? 1 : -1, 2, 0.09, 0.0103, [c.a, '#dfe8f2', c.b], 'rune', 1.8, true)]),
+      [1.2, (x, y, c, G) => {
+        bigWave(G.skin, x, y, 0.34, 1.3); // la onda sale a cámara lenta
+        spray(x, y, 8, 0.12, 0.0126, [c.a, c.b, '#ffffff', '#cfdbe8'], 'rune', 2.4, true);
+        burst(x, y, '#e0f2fe', 7, 0.15, 0.0096, 1.4);
       }],
     ],
   },
-  // Quantum Void: implosión hacia su propio núcleo y estallido violeta
+  // QUANTUM: las cuatro anclas ceden una a una; el vacío se traga su propio aro y se cierra
   collapse: {
     gone: 1.0,
-    look: (k) => ({ a: 1, s: Math.max(0.02, 1 - k ** 2), j: 0 }),
+    look: (k) => ({ a: 1, s: k < 0.62 ? 1 + k * 0.05 : Math.max(0.02, 1.03 - ((k - 0.62) / 0.38) ** 2), j: k * 0.006, dmg: k > 0.55 ? 4 : 3, fx: swallow }),
     at: [
-      [0.0, (x, y, c) => ring(x, y, c.a, 0.12, -0.11, 0.9, 0.006)],
-      // el aro se parte antes del colapso: astillas de obsidiana y de cristal
-      [0.3, (x, y, c) => {
-        spray(x, y, 6, 0.26, 0.009, ['#8f84b8', '#f3eeff', '#2a1f4d', c.a], 'sliver', 1.2);
-        burst(x, y, c.b, 6, 0.22, 0.006, 0.4);
-      }],
-      [1.0, (x, y, c) => {
-        ring(x, y, c.b, 0.005, 0.9, 0.6, 0.01);
-        ring(x, y, c.a, 0.005, 0.55, 0.5, 0.006);
-        burst(x, y, c.a, 26, 0.5, 0.01, 0.8);
+      ...[0.12, 0.26, 0.4, 0.55].map((t, i) => [t, (x, y, c, G) => {
+        const a = (i / 4) * TAU + 0.6;
+        const [px, py] = shed(G, Math.cos(a) * 1.9, Math.sin(a) * 0.72, 2, 0.18, 0.0092, ['#efeaff', '#8f82bd', '#1e1238'], 'chip', 1);
+        burst(px, py, c.b, 4, 0.2, 0.0072, 0.3);
+      }]),
+      [1.0, (x, y, c, G) => {
+        bigWave(G.skin, x, y, 0.42, 0.85);
+        burst(x, y, c.a, 8, 0.5, 0.0108, 0.8);
+        spray(x, y, 4, 0.4, 0.0092, ['#efeaff', c.b, '#1e1238'], 'sliver', 1.1, true);
       }],
     ],
   },
@@ -342,11 +369,89 @@ export function deathLook(G) {
   return D.look(G.death.t / D.gone, G.death.t);
 }
 
+// ─── Capas propias (coordenadas de mundo, en luz). u: mundo por unidad de modelo ───
+const unitOf = (G) => U * G.ES * (modelOf(G.skin).scale ?? 1);
+function lay(ctx, M, G, img, R, rot, a, sy = 1) {
+  ctx.globalAlpha = Math.max(0, Math.min(1, a));
+  stamp(ctx, M, img, G.sat.x, G.sat.y, R, rot, sy);
+}
+const imgs = (G, M, R) => {
+  const px = scaleOf(M) * R;
+  return [waveImg(G.skin.id, G.skin.colors, px), coreImg(G.skin.id, G.skin.colors, px)];
+};
+// Recon: tres notas; cada una, un frente que sale del diapasón
+function resonate(ctx, M, G, k, t) {
+  const [w] = imgs(G, M, 0.14);
+  for (const [t0, a] of [[0, 0.5], [0.35, 0.75], [0.62, 1]]) {
+    const q = (t - t0) / 0.33;
+    if (q > 0 && q < 1) lay(ctx, M, G, w, 0.03 + q * 0.11, q * 0.4, a * (1 - q));
+  }
+}
+// Phantom: líneas de fallo que recorren el casco
+function unskin(ctx, M, G, k, t) {
+  const [w, c] = imgs(G, M, 0.09);
+  const u = unitOf(G);
+  lay(ctx, M, G, w, u * (2.9 - k * 0.9), Math.floor(t * 14) * 0.7, 0.25 + k * 0.6);
+  lay(ctx, M, G, c, u * (1.2 + ((t * 3) % 1) * 1.8), Math.floor(t * 20), 0.9);
+}
+// Tempest: el anillo de rayos se cierra sobre el lomo con cada celda
+function cellsOut(ctx, M, G, k, t) {
+  const q = (t % 0.25) / 0.25;
+  lay(ctx, M, G, waveImg('volt', G.skin.colors, scaleOf(M) * 0.09, (t * 26) | 0), unitOf(G) * (3.4 - q * 2), t * 5, k * (0.3 + q * 0.7));
+}
+// Nova: los espejos buscan foco y la luz se concentra
+function lastLight(ctx, M, G, k, t) {
+  const [, c] = imgs(G, M, 0.1);
+  lay(ctx, M, G, c, unitOf(G) * (4.4 - k * k * 4), -t * (2 + k * 9), 0.4 + k * 0.6);
+  lay(ctx, M, G, c, unitOf(G) * (5.4 - k * k * 5), t * (1 + k * 7), k);
+}
+// Titan: galones al rojo que aprietan desde dentro y el aro de planchas que se marca
+function meltdown(ctx, M, G, k, t) {
+  const [w, c] = imgs(G, M, 0.1);
+  const u = unitOf(G);
+  lay(ctx, M, G, c, u * (1.1 + ((t * (1.5 + k * 3)) % 1) * 1.5), 0.39, 0.3 + k * 0.7);
+  if (k > 0.55) lay(ctx, M, G, w, u * 2.1, 0, (k - 0.55) * 2 * (0.6 + 0.4 * Math.sin(t * 40)));
+}
+// Matriarch: los seis drones salen de sus celdas y se alejan en abanico
+function exodus(ctx, M, G, k, t, rt) {
+  ctx.globalCompositeOperation = 'source-over';
+  const s = G.sat;
+  for (let i = 0; i < 6; i++) {
+    const q = Math.max(0, (t - 0.04 - (i % 3) * 0.09) / 0.8);
+    if (q <= 0 || q >= 1) continue;
+    const sd = i < 3 ? -1 : 1;
+    const [x0, y0] = toWorld(G, sd * 1.32, [-0.62, -0.02, 0.58][i % 3]);
+    const a = s.rot - Math.PI / 2 + sd * (0.35 + (i % 3) * 0.55) * Math.min(1, q * 2.2);
+    const r = q * q * 0.36;
+    ctx.globalAlpha = Math.min(1, (1 - q) * 3);
+    hiveDrone(ctx, G.skin.colors, rt + i, x0 + Math.cos(a) * r, y0 + Math.sin(a) * r, a, 0.019, 1);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+}
+// Chrono: los aros giran cada vez más lento, se paran en seco y tiemblan
+function lastInstant(ctx, M, G, k, t) {
+  const [w, c] = imgs(G, M, 0.12);
+  const u = unitOf(G);
+  const q = Math.min(1, k / 0.72);
+  const a = (1 - (1 - q) ** 3) * -5; // hacia atrás, frenando
+  const z = k > 0.72 ? Math.sin(t * 55) * 0.02 : 0;
+  lay(ctx, M, G, w, u * 2.7, a + z, 0.35 + k * 0.5);
+  lay(ctx, M, G, c, u * 3.5, -a * 0.8 - z, 0.3 + k * 0.6);
+}
+// Quantum: la materia cae hacia dentro, cada vez más deprisa
+function swallow(ctx, M, G, k, t) {
+  const [w, c] = imgs(G, M, 0.14);
+  const u = unitOf(G);
+  lay(ctx, M, G, c, u * 6 * (1 - k * 0.75), t * (3 + k * 9), 0.3 + k * 0.7);
+  if (k > 0.55) lay(ctx, M, G, w, u * 5 * Math.max(0.02, 1 - (k - 0.55) / 0.45), -t * 3, 0.9);
+}
+
 // Capas extra de la secuencia (arcos, calor, pilar de luz) en coordenadas de mundo
 export function drawDeathOverlay(ctx, G, look, rt, lw) {
   const { x, y } = G.sat;
   const c = G.skin.colors;
   ctx.globalCompositeOperation = 'lighter';
+  look.fx?.(ctx, ctx.getTransform(), G, G.death.t / DEATHS[G.death.type].gone, G.death.t, rt);
   if (look.arcs) {
     for (let i = 0; i < 3; i++) {
       const a = rt * 13 + i * 2.1;

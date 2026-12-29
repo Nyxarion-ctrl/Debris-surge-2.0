@@ -682,7 +682,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const jy = (Math.random() - 0.5) * look.j;
     ctx.globalAlpha = look.a;
     place(s.x + jx, s.y + jy - (look.rise ?? 0), s.rot + (look.spin ?? 0), B.sat.r * G.ES * 0.9 * look.s);
-    drawSatellite(ctx, G.skin, rt, look.heat ?? 0, 0, 0, { dmg: s.dmg, deployed: look.deployed });
+    drawSatellite(ctx, G.skin, rt, look.heat ?? 0, 0, 0, { dmg: look.dmg ?? s.dmg, deployed: look.deployed });
     ctx.globalAlpha = 1;
   }
 

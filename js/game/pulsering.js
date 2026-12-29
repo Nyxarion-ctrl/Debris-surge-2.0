@@ -39,6 +39,13 @@ export function drawPulseRing(ctx, G, rt, cx, cy, r, lw) {
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  if (CELLS[G.skin.id]) {
+    ctx.fillStyle = rgba(col, aMain);
+    cells(ctx, CELLS[G.skin.id], cx, cy, r, e, lw, col, aMain, G.skin.id === 'quantum' ? rt * 0.3 : 0);
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    return;
+  }
   // Pista de fondo, común: sitúa el recorrido sin robar atención
   ctx.lineWidth = lw * 2.2;
   ctx.strokeStyle = rgba('#94a3b8', fade * 0.15);
@@ -52,48 +59,44 @@ export function drawPulseRing(ctx, G, rt, cx, cy, r, lw) {
   ctx.lineCap = 'butt';
 }
 
+// CELDAS: la carga se llena pieza a pieza, con la pieza de cada casco. [cuántas, contorno] en
+// (hacia fuera, a lo largo) y en radios del anillo. Un trazo para las vacías y un relleno para
+// las cargadas; la que se está cargando crece.
+const CELLS = {
+  recon: [24, [-0.055, -0.06, 0.055, -0.02, 0.055, 0.07, -0.055, 0.03]], // muescas del resonador
+  chrono: [12, [-0.1, 0, 0, -0.065, 0.1, 0, 0, 0.065]], // los doce cristales
+  titan: [18, [-0.06, -0.14, 0.04, -0.14, 0.07, -0.1, 0.07, 0.1, 0.04, 0.14, -0.06, 0.14]], // planchas (las 18 celdas)
+  phantom: [30, [-0.022, -0.085, 0.022, -0.065, 0.022, 0.085, -0.022, 0.065]], // rendijas
+  volt: [12, [-0.11, -0.02, 0.03, -0.12, 0.01, -0.02, 0.12, -0.05, -0.03, 0.12, 0.0, 0.03]], // rayos tallados
+  warden: [12, Array.from({ length: 12 }, (_, i) => (i % 2 ? Math.sin : Math.cos)((i >> 1) * (TAU / 6)) * 0.15)], // celdas
+  nova: [16, [-0.08, 0, -0.02, -0.08, 0.13, 0, -0.02, 0.08]], // pétalos
+  quantum: [16, [-0.045, -0.16, 0.045, -0.175, 0.045, 0.175, -0.045, 0.16]], // segmentos de contención
+};
+function cell(ctx, P, cx, cy, r, a, k) {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  for (let i = 0; i < P.length; i += 2) {
+    const u = r * (1 + P[i] * k);
+    const v = r * P[i + 1] * k;
+    if (i) ctx.lineTo(cx + c * u - s * v, cy + s * u + c * v);
+    else ctx.moveTo(cx + c * u - s * v, cy + s * u + c * v);
+  }
+  ctx.closePath();
+}
+function cells(ctx, [n, P], cx, cy, r, e, lw, col, a, rot) {
+  const lit = e * n;
+  ctx.beginPath();
+  for (let i = Math.floor(lit); i < n; i++) cell(ctx, P, cx, cy, r, TOP + rot + ((i + 0.5) / n) * TAU, 1);
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = rgba(col, a * 0.3);
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < lit; i++) cell(ctx, P, cx, cy, r, TOP + rot + ((i + 0.5) / n) * TAU, Math.min(1, lit - i));
+  ctx.fill();
+}
+
 function style(ctx, id, cx, cy, r, e, end, rt, lw, col, a, fade) {
-  // ── RECON · escala de radar: el arco con marcas de medida y un testigo en la punta ──
-  if (id === 'recon') {
-    ctx.lineWidth = lw * 2.6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, TOP, end);
-    for (let i = 0; i <= 8; i++) {
-      const ang = TOP + (i / 8) * TAU;
-      const k = i / 8 <= e ? 1.16 : 1.08;
-      ctx.moveTo(px(cx, r * 1.0, ang), py(cy, r * 1.0, ang));
-      ctx.lineTo(px(cx, r * k, ang), py(cy, r * k, ang));
-    }
-    ctx.stroke();
-    return;
-  }
-  // ── NOVA · horno: banda gruesa con una segunda llama por dentro, palpitando ──
-  if (id === 'nova') {
-    const puls = 0.88 + 0.12 * Math.sin(rt * 7);
-    ctx.lineWidth = lw * 3.6 * puls;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, TOP, end);
-    ctx.stroke();
-    ctx.lineWidth = lw * 1.3;
-    ctx.strokeStyle = rgba('#fff7ed', a * 0.5);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.9, TOP, end);
-    ctx.stroke();
-    return;
-  }
-  // ── PHANTOM · mira de francotirador: línea finísima y una cruz en la punta ──
-  if (id === 'phantom') {
-    ctx.lineWidth = lw * 1.4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, TOP, end);
-    ctx.moveTo(px(cx, r * 0.82, end), py(cy, r * 0.82, end));
-    ctx.lineTo(px(cx, r * 1.18, end), py(cy, r * 1.18, end));
-    const t = end + 0.1;
-    ctx.moveTo(px(cx, r, end - 0.1), py(cy, r, end - 0.1));
-    ctx.lineTo(px(cx, r, t), py(cy, r, t));
-    ctx.stroke();
-    return;
-  }
+
   // ── AURORA · cristal: el arco crece a facetas rectas, no curvo ──
   if (id === 'aurora') {
     const F = 14;
@@ -109,100 +112,6 @@ function style(ctx, id, cx, cy, r, e, end, rt, lw, col, a, fade) {
       else ctx.moveTo(x, y);
     }
     ctx.stroke();
-    return;
-  }
-  // ── CHRONO · esfera de reloj: doce marcas horarias y la manecilla en la punta ──
-  if (id === 'chrono') {
-    ctx.lineWidth = lw * 2.4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, TOP, end);
-    for (let i = 0; i < 12; i++) {
-      const ang = TOP + (i / 12) * TAU;
-      const k = i % 3 === 0 ? 1.15 : 1.08;
-      ctx.moveTo(px(cx, r * 0.98, ang), py(cy, r * 0.98, ang));
-      ctx.lineTo(px(cx, r * k, ang), py(cy, r * k, ang));
-    }
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(px(cx, r * 0.72, end), py(cy, r * 0.72, end));
-    ctx.stroke();
-    return;
-  }
-  // ── WARDEN · panal: la carga se llena celda a celda ──
-  if (id === 'warden') {
-    const C = 10;
-    const n = Math.floor(e * C + 0.001);
-    const part = e * C - n;
-    ctx.lineWidth = lw * 1.8;
-    ctx.beginPath();
-    for (let i = 0; i < C; i++) {
-      const on = i < n;
-      if (!on && !(i === n && part > 0.15)) continue;
-      const ang = TOP + ((i + 0.5) / C) * TAU;
-      const hx = px(cx, r, ang);
-      const hy = py(cy, r, ang);
-      const hr = r * 0.17 * (on ? 1 : 0.55 + part * 0.45);
-      for (let k = 0; k <= 6; k++) {
-        const h = ang + (k / 6) * TAU;
-        const x = hx + Math.cos(h) * hr;
-        const y = hy + Math.sin(h) * hr;
-        if (k) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-      }
-    }
-    ctx.stroke();
-    return;
-  }
-  // ── VOLT · descarga: el arco va dentado y chisporrotea en la punta ──
-  if (id === 'volt') {
-    const N = Math.max(2, Math.round(e * 26));
-    ctx.lineWidth = lw * 2.2;
-    ctx.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const ang = TOP + u * e * TAU;
-      const j = (i % 2 ? 0.065 : -0.065) * (0.55 + 0.45 * Math.sin(rt * 26 + i));
-      const x = px(cx, r * (1 + j), ang);
-      const y = py(cy, r * (1 + j), ang);
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
-    ctx.stroke();
-    return;
-  }
-  // ── QUANTUM · disco de acreción: la carga cae en espiral hacia dentro ──
-  if (id === 'quantum') {
-    const N = Math.max(2, Math.round(e * 40));
-    ctx.lineWidth = lw * 2;
-    ctx.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const ang = TOP + u * e * TAU + rt * 0.6;
-      const rr = r * (1.1 - u * e * 0.26);
-      const x = px(cx, rr, ang);
-      const y = py(cy, rr, ang);
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
-    ctx.stroke();
-    return;
-  }
-  // ── TITAN · cinta de munición: bloques macizos que se van cargando ──
-  if (id === 'titan') {
-    const C = 12;
-    const n = e * C;
-    ctx.lineWidth = lw * 4.2;
-    ctx.lineCap = 'butt';
-    ctx.beginPath();
-    for (let i = 0; i < C; i++) {
-      if (i >= n) break;
-      const f = Math.min(1, n - i);
-      const a0 = TOP + (i / C) * TAU + 0.035;
-      const a1 = a0 + ((TAU / C) - 0.07) * f;
-      ctx.moveTo(px(cx, r, a0), py(cy, r, a0));
-      ctx.arc(cx, cy, r, a0, a1);
-    }
-    ctx.stroke();
-    ctx.lineCap = 'round';
     return;
   }
   // ── SERAPH · halo: dos arcos suaves y plumas cortas en la punta ──

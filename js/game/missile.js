@@ -153,34 +153,24 @@ function bodySprite(c, px) {
   cv.height = Math.ceil(BY * 2 * u) + 2;
   const g = cv.getContext('2d');
   g.setTransform(u, 0, 0, u, -BX0 * u + 1, BY * u + 1);
-  g.fillStyle = '#57534e';
-  g.beginPath();
-  g.moveTo(-0.55, -0.26);
-  g.lineTo(-1.15, -0.66);
-  g.lineTo(-1.02, -0.26);
-  g.moveTo(-0.55, 0.26);
-  g.lineTo(-1.15, 0.66);
-  g.lineTo(-1.02, 0.26);
-  g.fill();
-  g.fillStyle = '#78716c';
-  g.fillRect(0.25, -0.38, 0.2, 0.76);
-  g.fillStyle = '#292524';
-  g.fillRect(-1.12, -0.2, 0.16, 0.4);
-  const bg = g.createLinearGradient(0, -0.28, 0, 0.28);
-  bg.addColorStop(0, '#fef3c7');
-  bg.addColorStop(0.45, c.a);
-  bg.addColorStop(1, '#78350f');
-  g.fillStyle = bg;
-  g.fillRect(-0.98, -0.26, 1.55, 0.52);
-  g.fillStyle = 'rgba(28,25,23,.75)';
-  g.fillRect(-0.2, -0.26, 0.1, 0.52);
-  g.fillStyle = '#dc2626';
-  g.beginPath();
-  g.moveTo(0.57, -0.26);
-  g.quadraticCurveTo(1.3, 0, 0.57, 0.26);
-  g.fill();
-  g.fillStyle = '#fecaca';
-  g.fillRect(0.95, -0.05, 0.12, 0.1);
+  // dardo de una pieza: grafito, dos planos de oro, aletas sueltas y la carga encendida
+  const P = (p, f) => {
+    g.beginPath();
+    for (let q = 0; q < p.length; q += 2) g.lineTo(p[q], p[q + 1]);
+    g.closePath();
+    g.fillStyle = f;
+    g.fill();
+  };
+  for (const s of [-1, 1]) {
+    P([-0.5, s * 0.3, -1.05, s * 0.66, -1.15, s * 0.44, -0.9, s * 0.28], s < 0 ? '#fff3c4' : '#9c6a10');
+    P([0.45, s * 0.26, 0.15, s * 0.44, 0.05, s * 0.28], '#e7e0d6');
+  }
+  P([-1, -0.2, 0.6, -0.24, 1.3, 0, 0.6, 0.24, -1, 0.2], '#1c1a18');
+  P([-0.92, -0.2, 0.6, -0.24, 1.3, 0, -0.92, -0.03], '#fff3c4');
+  P([-0.92, 0.2, 0.6, 0.24, 1.3, 0, -0.92, 0.03], c.a);
+  P([-0.3, -0.24, -0.12, -0.24, -0.02, 0, -0.12, 0.24, -0.3, 0.24, -0.2, 0], '#1c1a18');
+  P([0.72, -0.1, 1.16, 0, 0.72, 0.1], '#fb923c');
+  P([-1.02, -0.13, -0.86, -0.13, -0.86, 0.13, -1.02, 0.13], '#fff7ed');
   if (BODY.size > 24) BODY.clear();
   BODY.set(key, cv);
   return cv;
