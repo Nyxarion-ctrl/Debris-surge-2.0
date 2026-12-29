@@ -111,7 +111,7 @@ export const SKINS = [
     colors: { body: '#111a14', a: '#84cc16', b: '#f59e0b', glow: '#bef264', flame: '#d9f99d', leak: '#f59e0b' },
     style: { aura: 'none' },
     motion: { follow: 0.9, speed: 0.9, bank: 0.5, idle: 'drift', steer: true, turn: 7 },
-    stats: { field: 0.95, pulse: 1, energy: 1.08 }, // campo contenido: su fuerte son los drones
+    stats: { field: 1.1, pulse: 1, energy: 1.08 },
     charge: 0.82,
     ability: { id: 'drones', dur: 6, count: 6, speed: 1.15, range: 0.56 },
     death: 'scatter', voice: 'warden', trail: 'hive',
@@ -229,7 +229,7 @@ const meets = (skin, save) => !skin.req || skin.req.every((r) => reqValue(r.kind
 // (aunque en el futuro cambien los requisitos). No hay estados duplicados.
 // MODO PRUEBA: true = todas las unidades disponibles para probarlas (no toca el guardado).
 // Ponerlo en false para publicar el juego con los requisitos de desbloqueo.
-export const TEST_UNLOCK_ALL = false;
+export const TEST_UNLOCK_ALL = true;
 
 // Pack Fundador (compra en CrazyGames o «Edición de apoyo» de itch.io): adelanta la Seraph
 // (también se puede ganar jugando) y da el acabado Fundador a todas las unidades
