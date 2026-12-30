@@ -71,10 +71,32 @@ export function fragGeom(v) {
   return G;
 }
 
+// La misma rotura con sus quiebros menudos (siempre los mismos): metal desgarrado, no un zigzag
+const FINE = new WeakMap();
+function fine(pts) {
+  let q = FINE.get(pts);
+  if (q) return q;
+  const R = rng(Math.round((pts[4] + pts[5] * 3 + 9) * 1e4));
+  q = pts;
+  for (let amp = 0.05; amp > 0.012; amp *= 0.55) {
+    const o = [q[0], q[1]];
+    for (let i = 2; i < q.length; i += 2) {
+      const [x0, y0, x1, y1] = [q[i - 2], q[i - 1], q[i], q[i + 1]];
+      const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const j = (R() - 0.5) * 2 * amp;
+      const t = 0.35 + R() * 0.3;
+      o.push(x0 + (x1 - x0) * t - ((y1 - y0) / l) * j, y0 + (y1 - y0) * t + ((x1 - x0) / l) * j, x1, y1);
+    }
+    q = o;
+  }
+  FINE.set(pts, q);
+  return q;
+}
+
 // Contorno de la pieza k: rotura k hacia fuera, arco exterior, rotura k+1 de vuelta
 function wedge(g, G, k) {
-  const c0 = G.cuts[k];
-  const c1 = G.cuts[(k + 1) % FRAG_N];
+  const c0 = fine(G.cuts[k]);
+  const c1 = fine(G.cuts[(k + 1) % FRAG_N]);
   let a = G.ang[k];
   let b = G.ang[(k + 1) % FRAG_N];
   if (b < a) b += TAU;
@@ -87,8 +109,8 @@ function wedge(g, G, k) {
 
 function cutPath(g, pts) {
   g.beginPath();
-  g.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  const q = fine(pts);
+  for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]);
 }
 
 // Borde desgarrado al rojo: solo sobre el metal (source-atop), de fuera hacia dentro:
@@ -99,15 +121,17 @@ function hotEdge(g, pts, lw, k = 1) {
   g.lineJoin = 'round';
   g.lineCap = 'round';
   cutPath(g, pts);
-  g.strokeStyle = 'rgba(8,4,20,.85)';
-  g.lineWidth = 0.16 * k;
+  g.strokeStyle = 'rgba(6,4,12,.7)'; // hollín
+  g.lineWidth = 0.13 * k;
   g.stroke();
-  g.strokeStyle = 'rgba(249,115,22,.85)';
-  g.lineWidth = 0.075 * k;
+  g.strokeStyle = 'rgba(214,74,18,.55)';
+  g.lineWidth = 0.05 * k;
   g.stroke();
-  g.strokeStyle = '#fde68a';
-  g.lineWidth = Math.max(lw, 0.028 * k);
+  g.strokeStyle = 'rgba(255,190,110,.95)'; // el filo, al rojo a tramos
+  g.lineWidth = Math.max(lw * 0.8, 0.016 * k);
+  g.setLineDash([0.16, 0.05, 0.05, 0.09]);
   g.stroke();
+  g.setLineDash([]);
   g.restore();
 }
 
@@ -135,7 +159,7 @@ export function drawFragment(g, v, k, lw, draw) {
   g.save();
   g.globalCompositeOperation = 'source-atop';
   circle(g, G.o[0], G.o[1], 0.22);
-  g.fillStyle = radial(g, G.o[0], G.o[1], 0.22, [[0, 'rgba(254,243,199,.95)'], [0.4, 'rgba(251,146,60,.7)'], [1, 'rgba(251,146,60,0)']]);
+  g.fillStyle = radial(g, G.o[0], G.o[1], 0.22, [[0, 'rgba(255,214,150,.7)'], [0.35, 'rgba(230,100,30,.5)'], [1, 'rgba(200,70,20,0)']]);
   g.fill();
   g.restore();
   // cables arrancados que asoman por la rotura
@@ -144,16 +168,16 @@ export function drawFragment(g, v, k, lw, draw) {
   const wy = c[5];
   const wa = G.ang[k] + Math.PI * 0.55;
   g.lineCap = 'round';
-  for (let i = 0; i < 2; i++) {
-    const a = wa + (i - 0.5) * 0.5;
+  for (let i = 0; i < 4; i++) {
+    const a = wa + (i - 1.5) * 0.3;
     g.beginPath();
     g.moveTo(wx, wy);
     g.quadraticCurveTo(wx + Math.cos(a) * 0.14, wy + Math.sin(a) * 0.14 + 0.04, wx + Math.cos(a + 0.4) * 0.24, wy + Math.sin(a + 0.4) * 0.24);
     g.strokeStyle = 'rgba(8,4,20,.9)';
-    g.lineWidth = 0.06;
-    g.stroke();
-    g.strokeStyle = i ? '#f43f5e' : '#facc15';
     g.lineWidth = 0.032;
+    g.stroke();
+    g.strokeStyle = ['#8f3226', '#b9b6ac', '#c08a2b', '#5c5a66'][i];
+    g.lineWidth = 0.017;
     g.stroke();
   }
   g.restore();
@@ -196,18 +220,18 @@ function drawCracks(g, v, stage, lw) {
     // placa hundida a lo largo de la grieta (sombra ancha)
     cutPath(g, pts);
     g.strokeStyle = `rgba(8,4,20,${stage === 1 ? 0.45 : 0.6})`;
-    g.lineWidth = stage === 1 ? 0.12 : 0.2;
+    g.lineWidth = stage === 1 ? 0.09 : 0.15;
     g.stroke();
     // la grieta: negra, con un filo de luz (metal doblado)
     cutPath(g, pts);
     g.strokeStyle = 'rgba(2,0,10,.95)';
-    g.lineWidth = stage === 1 ? 0.045 : 0.065;
+    g.lineWidth = stage === 1 ? 0.028 : 0.045;
     g.stroke();
     g.save();
-    g.translate(-0.025, -0.025);
+    g.translate(-0.02, -0.02);
     cutPath(g, pts);
     g.strokeStyle = 'rgba(221,214,254,.45)';
-    g.lineWidth = lw;
+    g.lineWidth = Math.min(lw, 0.014);
     g.stroke();
     g.restore();
     // ramas
@@ -219,14 +243,14 @@ function drawCracks(g, v, stage, lw) {
       g.moveTo(pts[i], pts[i + 1]);
       g.lineTo(pts[i] + Math.cos(a) * l, pts[i + 1] + Math.sin(a) * l);
       g.strokeStyle = 'rgba(2,0,10,.85)';
-      g.lineWidth = 0.03;
+      g.lineWidth = 0.018;
       g.stroke();
     }
     // etapa 2: el fondo de la grieta ya brilla (metal al rojo)
     if (stage >= 2) {
       cutPath(g, pts);
-      g.strokeStyle = 'rgba(249,115,22,.8)';
-      g.lineWidth = 0.022;
+      g.strokeStyle = 'rgba(255,130,50,.85)';
+      g.lineWidth = 0.014;
       g.stroke();
     }
   }

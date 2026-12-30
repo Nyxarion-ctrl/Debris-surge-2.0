@@ -138,10 +138,12 @@ export const NORMAL = Object.fromEntries([
           for (let r = 0; r < 17; r++) for (let c = 0; c < 28; c++) { // sarga 2×2
             const [u, v] = [-1 + c * t, -0.62 + r * t];
             const up = ((c + r) % 4) < 2;
-            a.C.fillStyle = up ? '#5d626b' : '#2f3239';
-            a.C.fillRect(u, v, t * 0.92, t * 0.92);
-            a.H.fillStyle = 'rgba(0,0,0,.2)';
-            a.H.fillRect(u, v, up ? 0.014 : t, up ? t : 0.014);
+            a.raw((H, C) => {
+              C.fillStyle = up ? '#5d626b' : '#2f3239';
+              C.fillRect(u, v, t * 0.92, t * 0.92);
+              H.fillStyle = 'rgba(0,0,0,.2)';
+              H.fillRect(u, v, up ? 0.014 : t, up ? t : 0.014);
+            });
           }
         });
       }

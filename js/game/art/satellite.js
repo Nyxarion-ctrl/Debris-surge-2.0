@@ -54,13 +54,7 @@ export const SATELLITE = Object.fromEntries([
           let [x, y] = [-0.9 + R() * 1.8, -0.75 + R() * 1.5];
           const q = [x, y];
           for (let k = 0; k < 3; k++) { if (k % 2) y += (R() - 0.5) * 0.5; else x += (R() - 0.5) * 0.7; q.push(x, y); }
-          a.C.globalAlpha = 0.55;
-          a.C.strokeStyle = '#4f8a62';
-          a.C.lineWidth = 0.013;
-          a.C.beginPath();
-          for (let k = 0; k < q.length; k += 2) a.C.lineTo(q[k], q[k + 1]);
-          a.C.stroke();
-          a.C.globalAlpha = 1;
+          a.ink(q, 'rgba(79,138,98,.55)', 0.013);
         }
         const chip = (x, y, w, h, t) => {
           for (let i = 0.02; i < w - 0.01; i += 0.036) a.add(B(x + i, y - 0.028, 0.017, h + 0.056, 0), { h: 0.42, c: '#c2bda8', b: 0, sh: 0 });
@@ -240,11 +234,7 @@ export const SATELLITE = Object.fromEntries([
         const q = [...sk(x, y)];
         let t = R() * TAU;
         for (let s = 0; s < 4; s++) { t += (R() - 0.5) * 0.9; q.push(q[q.length - 2] + Math.cos(t) * 0.09, q[q.length - 1] + Math.sin(t) * 0.09); }
-        a.C.strokeStyle = 'rgba(200,214,235,.6)';
-        a.C.lineWidth = 0.009;
-        a.C.beginPath();
-        for (let i = 0; i < q.length; i += 2) a.C.lineTo(q[i], q[i + 1]);
-        a.C.stroke();
+        a.ink(q, 'rgba(200,214,235,.6)');
       }
     });
     for (const y of [-0.68, 0.62]) a.add(Q(-0.96, y, 0.7, y, 0.7, y + 0.06, -0.96, y + 0.06), { h: 0.72, c: ALU, b: 0.02, s: 0.6 });
@@ -340,7 +330,7 @@ export const SATELLITE = Object.fromEntries([
 ]);
 
 export const SAT_LIFE = {
-  s_wheel: { box: [-0.62, -0.62, 0.62, 0.62], T: 0.9, draw(g, u) { // a esa velocidad los radios se funden: queda el brillo quieto del disco
+  s_wheel: { box: [-0.58, -0.58, 0.58, 0.58], T: 0.9, draw(g, u) { // a esa velocidad los radios se funden: queda el brillo quieto del disco
     clipTo(g, (c) => circle(c, 0, 0, WHEEL), () => {
       const gr = g.createRadialGradient(0, 0, 0.05, 0, 0, WHEEL);
       for (const [t, c] of [[0, '#8d9399'], [0.24, '#5b6067'], [0.26, '#24262a'], [0.7, '#33363b'], [0.74, '#7a6238'], [0.92, '#a88850'], [1, '#4a3a20']]) gr.addColorStop(t, c);
@@ -368,7 +358,7 @@ export const SAT_LIFE = {
     disc(g, '#c9ced2', -0.03, -0.035, 0.07);
     disc(g, '#ffffff', -0.045, -0.05, 0.025, 0.7 + 0.3 * sin(u, 2));
   } },
-  s_ion: { box: [-0.5, -1, 0.85, 0.35], T: 1.5, draw(g, u) {
+  s_ion: { box: [-0.41, -0.88, 0.76, 0.28], T: 1.5, draw(g, u) {
     const [x, y, rx, ry] = ION;
     g.rotate(0.35);
     glow(g, '#3f9fe8', x, y - 0.05, 0.66, 0.34 + 0.1 * sin(u, 2));
@@ -385,7 +375,7 @@ export const SAT_LIFE = {
       glow(g, '#5fb8f0', x + (i - 2) * 0.16, y - 0.1 - p * 0.5, 0.16 * (1 - p * 0.4), 0.42 * (1 - p) * Math.min(1, p * 6));
     }
   } },
-  s_tracker: { box: [-0.8, -0.85, 0.8, 0.6], T: 2.6, draw(g, u) {
+  s_tracker: { box: [-0.77, -0.77, 0.65, 0.74], T: 2.6, draw(g, u) {
     const [x, y, rx, ry] = LENS;
     g.rotate(0.1);
     g.save();

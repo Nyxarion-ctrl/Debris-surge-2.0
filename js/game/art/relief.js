@@ -136,6 +136,7 @@ function pen(N, S, seed) {
     g.lineWidth = w;
     g.stroke();
   };
+  const back = () => { for (const g of all) g.restore(); };
   const path = (q) => (typeof q === 'function' ? q : (g) => {
     g.beginPath();
     for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]);
@@ -157,8 +158,11 @@ function pen(N, S, seed) {
     M.fillStyle = `rgb(${Math.round(m * 255)},${Math.round(s * 255)},0)`;
     M.fill(p.rule);
   };
+  // Lo que se pide se apunta en ops y se pinta luego, de a poco (steps, abajo)
+  const ops = [];
   const a = {
-    R: rng(seed), H, C, L,
+    R: rng(seed), ops,
+    raw(fn) { ops.push(() => fn(H, C, L)); },
     // Chapa: h altura · c color · b bisel · m metal · s pulido · sh sombra
     add(p, { h = 0.5, c = '#8b939e', b = 0.02, m = 0.8, s = 0.5, sh = 1 } = {}) {
       H.save();
@@ -181,18 +185,20 @@ function pen(N, S, seed) {
         for (let i = n; i >= 0; i--) g.lineTo(x + f(i / n), y0 + i * d);
         g.closePath();
       };
-      H.save();
-      p(H);
-      H.clip();
-      H.fillStyle = lum(lo);
-      H.fillRect(-2, -2, 4, 4);
-      const pr = round(lo, h);
-      for (let i = 0; i < n; i++) {
-        const q = Math.max(f(i / n), f((i + 1) / n));
-        H.drawImage(pr, x - q, y0 + i * d - (i ? 0.004 : 0), q * 2, d + 0.008);
-      }
-      H.restore();
-      skin(p, c, m, s, sh);
+      ops.push(() => {
+        H.save();
+        p(H);
+        H.clip();
+        H.fillStyle = lum(lo);
+        H.fillRect(-2, -2, 4, 4);
+        const pr = round(lo, h);
+        for (let i = 0; i < n; i++) {
+          const q = Math.max(f(i / n), f((i + 1) / n));
+          H.drawImage(pr, x - q, y0 + i * d - (i ? 0.004 : 0), q * 2, d + 0.008);
+        }
+        H.restore();
+        skin(p, c, m, s, sh);
+      });
       return p;
     },
     ball(x, y, r, { h = 0.9, lo = 0.2, c = '#9aa3ad', m = 0.8, s = 0.6, sh = 1 } = {}) {
@@ -227,7 +233,12 @@ function pen(N, S, seed) {
     // Junta: surco fino. ink: cuánto oscurece el color
     cut(q, w = 0.012, d = 0.4, ink = 0.5) {
       stroke(H, path(q), `rgba(0,0,0,${d})`, w);
+      C.globalCompositeOperation = 'source-atop';
       stroke(C, path(q), `rgba(8,10,14,${ink})`, w * 0.85);
+      C.globalCompositeOperation = 'source-over';
+    },
+    ink(q, c, w = 0.009) { // trazo solo de color
+      stroke(C, path(q), c, w);
     },
     rivet(x, y, r = 0.011) {
       E(x, y, r)(H);
@@ -285,29 +296,31 @@ function pen(N, S, seed) {
     crumple(p, n, k = 0.3) {
       const z = [];
       for (let i = 0; i < n; i++) z.push([(a.R() - 0.5) * 2.2, (a.R() - 0.5) * 2.2, a.R() * TAU, 0.35 + a.R() * 0.65]);
-      const w = 64; // mapa de alturas pequeño: cada punto toma el plano del pliegue más cercano
-      const g = layer(4, w);
-      const D = g.createImageData(w, w);
-      for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-        const x = (i / w - 0.5) * 2.4 + Math.sin(j * 0.31) * 0.03;
-        const y = (j / w - 0.5) * 2.4 + Math.sin(i * 0.25) * 0.03;
-        let [b1, b2, q] = [9, 9, null];
-        for (const s of z) {
-          const d = (x - s[0]) ** 2 + (y - s[1]) ** 2;
-          if (d < b1) { b2 = b1; b1 = d; q = s; } else if (d < b2) b2 = d;
+      ops.push(() => {
+        const w = 64; // mapa de alturas pequeño: cada punto toma el plano del pliegue más cercano
+        const g = layer(4, w);
+        const D = g.createImageData(w, w);
+        for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+          const x = (i / w - 0.5) * 2.4 + Math.sin(j * 0.31) * 0.03;
+          const y = (j / w - 0.5) * 2.4 + Math.sin(i * 0.25) * 0.03;
+          let [b1, b2, q] = [9, 9, null];
+          for (const s of z) {
+            const d = (x - s[0]) ** 2 + (y - s[1]) ** 2;
+            if (d < b1) { b2 = b1; b1 = d; q = s; } else if (d < b2) b2 = d;
+          }
+          const v = ((x - q[0]) * Math.cos(q[2]) + (y - q[1]) * Math.sin(q[2])) * q[3] * 1.6 - Math.max(0, 0.05 - (Math.sqrt(b2) - Math.sqrt(b1))) * 5;
+          const e = (j * w + i) * 4;
+          D.data[e] = D.data[e + 1] = D.data[e + 2] = v > 0 ? 255 : 0;
+          D.data[e + 3] = Math.min(1, Math.abs(v) * k * 2) * 255;
         }
-        const v = ((x - q[0]) * Math.cos(q[2]) + (y - q[1]) * Math.sin(q[2])) * q[3] * 1.6 - Math.max(0, 0.05 - (Math.sqrt(b2) - Math.sqrt(b1))) * 5;
-        const e = (j * w + i) * 4;
-        D.data[e] = D.data[e + 1] = D.data[e + 2] = v > 0 ? 255 : 0;
-        D.data[e + 3] = Math.min(1, Math.abs(v) * k * 2) * 255;
-      }
-      g.putImageData(D, 0, 0);
-      H.save();
-      p(H);
-      H.clip(p.rule);
-      H.imageSmoothingQuality = 'high';
-      H.drawImage(pool[4], -1.2, -1.2, 2.4, 2.4);
-      H.restore();
+        g.putImageData(D, 0, 0);
+        H.save();
+        p(H);
+        H.clip(p.rule);
+        H.imageSmoothingQuality = 'high';
+        H.drawImage(pool[4], -1.2, -1.2, 2.4, 2.4);
+        H.restore();
+      });
     },
     // Curva toda la superficie de p en vertical (y0–y1): centro alto, bordes bajos
     bow(p, y0, y1, lo, h) {
@@ -340,22 +353,26 @@ function pen(N, S, seed) {
       H.restore();
     },
     clip(p, fn) {
-      for (const g of all) {
-        g.save();
-        p(g);
-        g.clip(p.rule);
-      }
+      ops.push(() => {
+          for (const g of all) {
+            g.save();
+            p(g);
+            g.clip(p.rule);
+          }
+      });
       fn();
-      for (const g of all) g.restore();
+      ops.push(back);
     },
     at(x, y, r, fn) {
-      for (const g of all) {
-        g.save();
-        g.translate(x, y);
-        g.rotate(r);
-      }
+      ops.push(() => {
+          for (const g of all) {
+            g.save();
+            g.translate(x, y);
+            g.rotate(r);
+          }
+      });
       fn();
-      for (const g of all) g.restore();
+      ops.push(back);
     },
     erase(p) {
       for (const g of [H, C, M]) {
@@ -365,6 +382,54 @@ function pen(N, S, seed) {
         g.fill(p.rule);
         g.restore();
       }
+    },
+    lamp(p, c, k = 1) { // piloto, ventana o rendija encendida
+      L.globalCompositeOperation = 'lighter';
+      L.globalAlpha = k;
+      p(L);
+      L.fillStyle = c;
+      L.fill(p.rule);
+      L.globalAlpha = 1;
+    },
+    // Coraza de nave: paneles de tonos parecidos, juntas quebradas y registros. s: tamaño de panel
+    plating(p, s = 0.2, { k = 0.14, rows = true, n = 12 } = {}) {
+      const { R } = a;
+      a.clip(p, () => {
+        for (let i = 0; i < n * 2; i++) {
+          const [x, y] = [-1.1 + R() * 2.1, -1.1 + Math.floor((R() * 2.2) / s) * s];
+          a.dye(B(x, y, s * (0.6 + R() * 1.6), s * 0.98, 0), i % 2 ? '#ffffff' : '#05030c', R() * k);
+        }
+        for (let y = -1.1; y < 1.1; y += s) {
+          const [x, d] = [-0.6 + R() * 1.2, (R() - 0.5) * s * 0.7];
+          a.cut([-1.2, y, x, y, x + Math.abs(d), y + d, 1.2, y + d], 0.011, 0.26, 0.45);
+          for (let j = 0; j < 4; j++) { const u = -1.1 + R() * 2.2; a.cut([u, y, u, y + s], 0.01, 0.3, 0.45); }
+          if (rows && R() > 0.4) a.rivets(-1.1, y + 0.025, x, y + 0.025, 0.045, 0.006);
+        }
+        for (let i = 0; i < n; i++) { // registros, rejillas y tomas
+          const [x, y, w, h] = [-1 + R() * 2, -1 + R() * 2, 0.04 + R() * 0.09, 0.025 + R() * 0.05];
+          const up = R() > 0.45;
+          a.add(B(x, y, w, h, 0.006), { h: up ? 0.84 : 0.4, c: up ? '#8b889c' : '#2b2936', b: 0.01, m: 0.6, s: 0.4, sh: up ? 0.8 : 0 });
+          if (!up) for (let q = 0.012; q < h; q += 0.014) a.cut([x, y + q, x + w, y + q], 0.005, 0.4, 0.4);
+        }
+      });
+    },
+    // Interior abierto: cubiertas, mamparos y compartimentos, algunos con luz
+    decks(p, { n = 7, m = 6, r = 0, c = 'rgb(255,186,110)', lit = 0.3 } = {}) {
+      const { R } = a;
+      a.pit(p, '#0b0911');
+      a.clip(p, () => a.at(0, 0, r, () => {
+        for (let i = 0; i < m; i++) { const x = -1.1 + (i / m) * 2.2 + R() * 0.1; a.add(B(x, -1.2, 0.035, 2.4, 0), { h: 0.24, c: '#4b4656', b: 0.01, m: 0.6, s: 0.3, sh: 0 }); }
+        for (let i = 0; i <= n; i++) {
+          const y = -1.1 + (i / n) * 2.2;
+          a.add(B(-1.2, y, 2.4, 0.03, 0), { h: 0.36, c: '#6d677c', b: 0.01, m: 0.7, s: 0.35 });
+          for (let x = -1.1; x < 1.1; x += 0.05) {
+            const q = R();
+            if (q < lit) a.lamp(B(x, y + 0.05 + R() * 0.03, 0.022, 0.03, 0.003), c, 0.35 + R() * 0.6);
+            else if (q > 0.8) a.add(B(x, y + 0.06, 0.03 + R() * 0.03, 1.6 / n - 0.08, 0.005), { h: 0.2 + R() * 0.1, c: '#3a3644', b: 0.006, m: 0.5, s: 0.3, sh: 0 });
+          }
+          if (R() < 0.6) a.glow(-0.9 + R() * 1.8, y + 0.1, 0.16, '255,150,70', 0.3);
+        }
+      }));
     },
     glow(x, y, r, c, k = 1) { // luz propia fija (c: 'r,g,b')
       const gr = L.createRadialGradient(x, y, 0, x, y, r);
@@ -376,6 +441,10 @@ function pen(N, S, seed) {
       L.fillRect(x - r, y - r, r * 2, r * 2);
     },
   };
+  for (const k of ['add', 'ball', 'tube', 'cut', 'ink', 'rivet', 'dye', 'tint', 'text', 'bow', 'bowl', 'dent', 'erase', 'lamp', 'glow']) {
+    const fn = a[k];
+    a[k] = (...v) => { ops.push(() => fn(...v)); };
+  }
   return a;
 }
 
@@ -410,7 +479,7 @@ const HL = 1 / Math.hypot(LX, LY, LZ + 1);
 
 // En tramos: el primer paso toma las capas ya pintadas; cada uno de los demás ilumina unas filas
 // y el último devuelve la imagen. Así un celular lento la prepara sin que el menú se trabe
-function* light(N, S, seed, { rim, burn = [] }) {
+function* light(N, S, seed, { rim, edge = 1, burn = [] }) {
   const [H, C, M, L] = pool.slice(0, 4).map((c) => c.getContext('2d'));
   const out = C.getImageData(0, 0, N, N);
   const D = out.data;
@@ -458,7 +527,7 @@ function* light(N, S, seed, { rim, burn = [] }) {
     br = Math.max(0, Math.min(1, br * 1.25));
     const env = met * (0.1 + 0.34 * Math.max(0, 1 - Math.abs(ny * 1.3 + 0.42) * 2.4) + 0.12 * Math.max(0, -ny));
     const form = Math.max(0.35, Math.min(1.25, 0.95 - X * 0.24 - Y * 0.32)); // el lado de la luz, más claro
-    const back = Math.max(0, nx * 0.62 + ny * 0.7 + 0.3) * Math.max(0, Math.min(0.28, 1 - al[i] * 1.22)) * 4.2; // tope: un cable fino no se tiñe entero
+    const back = Math.max(0, nx * 0.62 + ny * 0.7 + 0.3) * Math.max(0, Math.min(0.28, 1 - al[i] * 1.22)) * 4.2 * edge; // tope: un cable fino no se tiñe entero
     const dirt = (0.74 + 0.48 * g1) * (1 - br * 0.86);
     for (let q = 0; q < 3; q++) {
       let c = (D[j + q] / 255) ** 2;
@@ -481,10 +550,26 @@ function* light(N, S, seed, { rim, burn = [] }) {
 }
 
 const masters = baked(new Map());
+let owner = null;
+// look: rim color del contraluz (edge: cuánto) · burn hollín [x, y, radio] · px original más fino
 export function relief(id, seed, paint, look) {
+  const own = Math.round(PX * (look.px ?? 1));
   function* steps(px) {
     const N = Math.ceil(px * SPAN * 2);
-    paint(pen(N, px, seed));
+    const me = (owner = {}); // los lienzos de trabajo son de todas: si otra pieza los toma, se empieza de nuevo
+    const a = pen(N, px, seed);
+    paint(a);
+    let t = performance.now();
+    for (let i = 0; i < a.ops.length; i++) {
+      a.ops[i]();
+      // el navegador deja el trazado para el final: leer un punto lo obliga a hacer lo pedido hasta aquí
+      if (i % 36 < 35) continue;
+      for (let k = 0; k < 4; k++) pool[k].getContext('2d').getImageData(0, 0, 1, 1);
+      if (performance.now() - t < 4) continue;
+      yield null;
+      if (owner !== me) return;
+      t = performance.now();
+    }
     yield* light(N, px, seed, look);
   }
   const make = (px) => {
@@ -494,8 +579,8 @@ export function relief(id, seed, paint, look) {
   };
   const draw = (g) => {
     const px = g.getTransform().a;
-    let cv = px > PX * 1.25 ? make(px) : masters.get(id); // enorme (el manual): a su tamaño
-    if (!cv) masters.set(id, (cv = make(PX)));
+    let cv = px > own * 1.3 ? make(px) : masters.get(id); // enorme (el manual): a su tamaño
+    if (!cv) masters.set(id, (cv = make(own)));
     g.imageSmoothingQuality = 'high';
     g.drawImage(cv, -SPAN, -SPAN, SPAN * 2, SPAN * 2);
   };
@@ -503,10 +588,10 @@ export function relief(id, seed, paint, look) {
   let job = null;
   draw.warm = () => {
     if (masters.has(id)) return false;
-    job ??= steps(PX);
-    const { value } = job.next();
+    job ??= steps(own);
+    const { value, done } = job.next();
     if (value) masters.set(id, value);
-    if (value) job = null;
+    if (value || done) job = null;
     return !value;
   };
   return draw;

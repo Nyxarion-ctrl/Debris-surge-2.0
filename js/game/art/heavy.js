@@ -1,467 +1,439 @@
 // CASCO PESADO · restos de las grandes naves de 2189 que la Costura arrancó de su época
 //
-// Ocho pedazos demasiado grandes para el campo. Se leen como algo ENORME por la escala de sus
-// detalles: coraza por capas, juntas, hileras de ventanas diminutas y, donde se rompieron, las
-// cubiertas interiores a la vista. Violeta siempre (es el color de lo que se embiste); lo que aún
-// funciona a bordo va en su tira viva (HULK_LIFE, art/live.js).
+// Ocho pedazos demasiado grandes para el campo. Se leen como algo ENORME por la escala de lo que
+// llevan: paneles, registros, hileras de ventanas diminutas y, donde se rompieron, las cubiertas
+// interiores a la vista. El violeta de su familia es el de su blindaje y su contraluz; la luz es de
+// art/relief.js y lo que aún funciona a bordo, su tira viva (HULK_LIFE, art/live.js).
 //   0 proa de crucero · 1 bloque de motores · 2 bodega abierta · 3 puente de mando
 //   4 anillo con jardín · 5 torreta de riel · 6 vela de sensores · 7 coraza perforada
 // Coordenadas en radios: la pieza cabe en r = 1. Se parten por art/hulkfrag.js.
-import { TAU, poly, rr, circle, radial, regular, bolt, cracks, line, halo } from './kit.js';
-import { sin, fr, hash, glow, disc, wire, clipTo, vent, hull, chevrons } from './lifekit.js';
+import { TAU, circle, line, halo } from './kit.js';
+import { sin, fr, hash, glow, disc, wire, vent } from './lifekit.js';
+import { relief, P, E, B, holed, ring, tear } from './relief.js';
 
-const VIO = '#a78bfa';
-const PLATE = ['#f3edff', '#9680e6', '#2f1f6e']; // coraza
-const DEEP = ['#bfb1ee', '#564792', '#17103a']; // capa de debajo
-const STEEL = ['#d8d6e6', '#6d6a80', '#17151f']; // mecanismos
-const WARM = '#ffd36b';
-const ICE = '#8fe3ff';
-const P = (pts) => (g) => poly(g, pts);
+const PLATE = '#746d94'; // coraza
+const PALE = '#9a94b8';
+const DEEP = '#47415f'; // capa de debajo
+const DARK = '#2c2939';
+const STEEL = '#8d8c98';
+const GUN = '#5b5a66';
+const WARM = 'rgb(255,214,140)';
+const COLD = 'rgb(140,215,255)';
 
-// Juntas y registros: rejilla irregular de placas que da la escala
-function seams(g, path, rnd, s = 0.2, a = 0.42) {
-  clipTo(g, path, () => {
-    g.strokeStyle = `rgba(10,5,30,${a})`;
-    g.lineWidth = 0.016;
-    g.beginPath();
-    for (let y = -1 + rnd() * s; y < 1; y += s * (0.9 + rnd() * 0.9)) { // juntas largas, con un quiebro
-      const x = -0.7 + rnd() * 1.4;
-      const d = (rnd() - 0.5) * s;
-      g.moveTo(-1, y);
-      g.lineTo(x, y);
-      g.lineTo(x + Math.abs(d), y + d);
-      g.lineTo(1, y + d);
-    }
-    for (let x = -1 + rnd() * s; x < 1; x += s * (1.4 + rnd() * 1.6)) { // y tramos cortos entre ellas
-      const y = -0.9 + rnd() * 1.4;
-      g.moveTo(x, y);
-      g.lineTo(x, y + s * (1 + rnd() * 2));
-    }
-    g.stroke();
-    for (let i = 0; i < 18; i++) { // registros claros y oscuros
-      g.fillStyle = i % 2 ? 'rgba(255,255,255,.13)' : 'rgba(8,4,26,.3)';
-      g.fillRect(-1 + rnd() * 2, -1 + Math.floor((rnd() * 2) / s) * s + 0.03, 0.05 + rnd() * 0.12, s * 0.4);
-    }
-  });
-}
-// Hilera de ventanas: [x, y, columnas, paso]. Unas siguen encendidas
-const ports = (g, [x, y, n, dx, dy = 0], lit, w = 0.045, h = 0.03) => {
-  for (let i = 0; i < n; i++) {
-    const on = lit(i);
-    g.fillStyle = on ? WARM : '#120a2c';
-    g.globalAlpha = on === true || !on ? 1 : on;
-    g.fillRect(x + i * dx, y + i * dy, w, h);
-  }
-  g.globalAlpha = 1;
+const art = (id, seed, paint, burn) => {
+  const f = relief(`hulk${id}`, seed, paint, { rim: [168, 138, 255], burn, px: 1.55, edge: 1.15 });
+  const draw = (g) => {
+    halo(g, '#a78bfa', 0.2, 1.5);
+    f(g);
+  };
+  draw.warm = f.warm;
+  return draw;
 };
-// Interior a la vista: cubiertas con luz entre ellas, tras el borde roto
-function decks(g, path, rnd, { a = 0, n = 5, c = '#ff9d4a' } = {}) {
-  path(g);
-  g.fillStyle = '#0a0518';
-  g.fill();
-  clipTo(g, path, () => {
-    glow(g, c, 0, 0, 1.2, 0.16);
-    g.rotate(a);
-    for (let i = -n; i <= n; i++) {
-      const y = (i / n) * 0.95;
-      g.fillStyle = '#4b3f78';
-      g.fillRect(-1.2, y, 2.4, 0.03);
-      g.fillStyle = '#8d7cc4';
-      g.fillRect(-1.2, y, 2.4, 0.009);
-      for (let k = 0; k < 7; k++) {
-        g.fillStyle = hash(i, k) > 0.72 ? c : '#221846';
-        g.fillRect(-1 + rnd() * 2, y + 0.05, 0.03 + rnd() * 0.09, 0.95 / n - 0.07);
-      }
-    }
-  });
-  path(g);
-  wire(g, 'rgba(4,2,14,.9)', 0.05);
-}
-const aura = (g) => halo(g, VIO, 0.26, 1.5);
-const DARK = { w: 0.04, ink: 0.035 };
 
 // ─── Posiciones que comparten el dibujo y su vida ───
-const ROWS0 = [[-0.52, -0.2, 9, 0.085, -0.012], [-0.44, -0.08, 8, 0.085, -0.012], [-0.5, 0.2, 8, 0.085, 0.012]];
-const BELLS = [[-0.52, 0.5, 0.33], [0.08, 0.56, 0.4], [0.64, 0.46, 0.27]];
+// Hileras de ventanas: [x, y, cuántas, dx, dy]
+const ROWS0 = [[-0.6, -0.17, 15, 0.052, -0.0125], [-0.5, -0.075, 13, 0.052, -0.0095], [-0.56, 0.19, 14, 0.052, 0.0125]];
+const BELLS = [[-0.52, 0.52, 0.31], [0.08, 0.6, 0.37], [0.64, 0.48, 0.27]];
 const CY = 0.88; // centro del anillo
-const RING = (r, a0, a1) => (g) => {
-  g.beginPath();
-  g.arc(-0.02, CY, r, a0, a1);
-};
 const HEXES = [[-0.56, -0.42], [-0.02, -0.62], [0.52, -0.4], [-0.56, 0.2], [-0.02, -0.01], [0.52, 0.22], [-0.02, 0.6]];
-const WOUND = [-0.02, -0.3, 0.1, -0.24, 0.24, -0.42, 0.28, -0.24, 0.44, -0.26, 0.4, -0.08, 0.56, 0.06, 0.38, 0.1, 0.4, 0.28, 0.22, 0.2, 0.1, 0.34, 0.04, 0.2, -0.16, 0.22, -0.06, 0.04, -0.22, -0.08, -0.06, -0.14];
+const WOUND = [-0.12, -0.34, 0.44, -0.36, 0.52, 0.24, -0.02, 0.34];
+
+const ports = (a, [x, y, n, dx, dy], lit, c = WARM) => {
+  for (let i = 0; i < n; i++) {
+    const p = B(x + i * dx, y + i * dy, 0.026, 0.016, 0.003);
+    a.dye(p, '#07060c', 0.9);
+    if (hash(i, n + x) < lit) a.lamp(p, c, 0.45 + 0.5 * hash(i, 3));
+  }
+};
+const shift = (p, x, y) => p.map((v, i) => v + (i % 2 ? y : x));
 
 export const HULKS = [
-  // 0 · Proa de crucero: cuña de dos capas de coraza, arrancada por detrás
-  (g, rnd) => {
-    aura(g);
-    decks(g, P([0.2, -0.62, 0.74, -0.7, 0.86, -0.42, 0.74, -0.2, 0.92, 0.06, 0.76, 0.3, 0.88, 0.52, 0.62, 0.66, 0.2, 0.58]), rnd);
-    const under = P([-0.98, 0.02, -0.5, -0.4, 0.42, -0.66, 0.34, -0.42, 0.56, -0.2, 0.4, 0.04, 0.6, 0.26, 0.42, 0.62, -0.46, 0.4]);
-    hull(g, under, DEEP);
-    seams(g, under, rnd, 0.16);
-    const top = P([-0.9, 0.0, -0.46, -0.32, 0.3, -0.52, 0.24, -0.34, 0.4, -0.16, 0.1, -0.08, -0.3, -0.03]);
-    hull(g, top, PLATE);
-    seams(g, top, rnd, 0.13);
-    const low = P([-0.9, 0.04, -0.3, 0.07, 0.24, 0.12, 0.42, 0.28, 0.24, 0.5, -0.44, 0.33]);
-    hull(g, low, PLATE);
-    seams(g, low, rnd, 0.13);
-    chevrons(g, P([0.02, -0.46, 0.12, -0.49, 0.14, -0.1, 0.04, -0.08]), 0, -0.5, 0.16, 0.5, { s: 0.1, dir: 0.1, c: '#ffc14a' });
-    for (const r of ROWS0) ports(g, r, (i) => hash(i, r[2]) > 0.4);
-    hull(g, P([-0.3, -0.38, -0.02, -0.46, 0.02, -0.68, -0.12, -0.72]), STEEL, DARK); // torre
-    line(g, [-0.1, -0.72, -0.12, -0.92], '#d8d6e6', 0.03);
-    disc(g, ICE, -0.8, 0.02, 0.05);
-    cracks(g, rnd, 0.3, 0, 0.7, 4, 'rgba(8,3,24,.8)', 0.026, under);
-  },
+  // 0 · Proa de crucero: dos cascos superpuestos, arrancada por detrás
+  art(0, 211, (a) => {
+    const { R } = a;
+    const rear = tear(R, 0.62, -0.68, 0.7, 0.62, 0.2);
+    a.decks(P(0, -0.6, 0.78, -0.7, ...tear(R, 0.78, -0.7, 0.86, 0.6, 0.16), 0, 0.56), { n: 11, m: 9, lit: 0.34 });
+    const low = [-1, 0.03, -0.72, -0.2, -0.3, -0.46, 0.2, -0.62, 0.62, -0.68, ...rear, 0.2, 0.56, -0.3, 0.42, -0.74, 0.22];
+    a.add(P(...low), { h: 0.44, c: DEEP, b: 0.035, m: 0.55, s: 0.45, sh: 2 });
+    a.plating(P(...low), 0.12, { n: 26 });
+    const top = [-0.95, 0.01, -0.68, -0.14, -0.26, -0.36, 0.2, -0.5, ...tear(R, 0.2, -0.5, 0.42, -0.06, 0.14), ...tear(R, 0.42, -0.06, 0.24, 0.42, 0.14), -0.28, 0.3, -0.7, 0.14];
+    a.add(P(...top), { h: 0.72, c: PLATE, b: 0.035, m: 0.55, s: 0.5, sh: 2 });
+    a.plating(P(...top), 0.1, { n: 22 });
+    a.clip(P(...top), () => {
+      a.add(P(-0.96, 0.01, -0.5, -0.045, 0.5, -0.07, 0.5, 0.05, -0.5, 0.045), { h: 0.86, c: PALE, b: 0.025, m: 0.55, s: 0.5 }); // quilla
+      for (let x = -0.4; x < 0.4; x += 0.11) a.add(B(x, -0.03, 0.06, 0.05, 0.008), { h: 0.94, c: GUN, b: 0.01 });
+      a.text('HVD 204', -0.12, 0.24, 0.1, '#d9d4ea', 0.6, 0.1);
+      a.dye(P(-0.2, -0.4, -0.12, -0.42, -0.08, -0.1, -0.16, -0.1), '#b48a34', 0.6);
+    });
+    a.add(P(-0.3, -0.36, -0.06, -0.43, 0, -0.62, -0.1, -0.66, -0.2, -0.58), { h: 0.8, c: STEEL, b: 0.02, s: 0.5, sh: 2 }); // torre
+    a.lamp(B(-0.17, -0.55, 0.1, 0.014, 0), COLD, 0.9);
+    a.tube([-0.1, -0.64, -0.12, -0.9], 0.02, { c: STEEL });
+    a.tube([-0.17, -0.8, -0.06, -0.8], 0.012, { c: STEEL });
+    for (const r of ROWS0) ports(a, r, 0.62);
+    for (const y of [-0.075, 0.095]) a.pit(E(-0.78, y, 0.028, 0.018)); // tubos
+    a.add(P(-1, 0.03, -0.86, -0.06, -0.8, 0.02, -0.86, 0.1), { h: 0.8, c: DARK, b: 0.015, m: 0.4, s: 0.8 });
+    for (let i = 0; i < 7; i++) a.tube([0.5 + R() * 0.2, -0.5 + i * 0.16, 0.86 + R() * 0.12, -0.52 + i * 0.17 + R() * 0.06], 0.022, { c: GUN, h: 0.5 }); // vigas arrancadas
+  }, [[0.5, 0, 0.6]]),
 
   // 1 · Bloque de motores: tres toberas de fusión, una reventada
-  (g, rnd) => {
-    aura(g);
-    const block = P([-0.84, -0.28, -0.6, -0.72, -0.2, -0.62, 0.04, -0.94, 0.4, -0.8, 0.52, -0.56, 0.86, -0.46, 0.92, 0.12, -0.88, 0.2]);
-    hull(g, block, DEEP);
-    seams(g, block, rnd, 0.15);
-    for (const [x, w] of [[-0.62, 0.34], [-0.12, 0.42], [0.46, 0.3]]) { // corazas de cada cámara
-      const c = P([x, -0.42, x + w, -0.46, x + w + 0.03, 0.08, x - 0.03, 0.1]);
-      hull(g, c, PLATE);
-      seams(g, c, rnd, 0.12);
-      chevrons(g, c, x - 0.05, -0.34, w + 0.1, 0.08, { s: 0.07 });
+  art(1, 223, (a) => {
+    const { R } = a;
+    const block = [-0.84, -0.3, -0.62, -0.7, -0.2, -0.62, ...tear(R, -0.2, -0.62, 0.52, -0.62, 0.18), 0.86, -0.44, 0.9, 0.14, -0.88, 0.2];
+    a.decks(P(-0.3, -0.7, 0.1, -0.92, 0.42, -0.82, 0.6, -0.4, -0.2, -0.3), { n: 9, m: 8, lit: 0.2 });
+    a.add(P(...block), { h: 0.42, c: DEEP, b: 0.03, m: 0.55, s: 0.4 });
+    a.plating(P(...block), 0.11, { n: 24 });
+    for (const [x, , r] of BELLS) { // cámaras con sus serpentines
+      a.lathe(x, -0.4, 0.06, (t) => r * (0.62 + 0.08 * Math.sin(t * 9)), { c: PLATE, m: 0.55, s: 0.5, h: 0.84, lo: 0.3 });
+      for (let k = -0.36; k < 0.04; k += 0.065) a.cut([x - r * 0.7, k, x + r * 0.7, k], 0.014, 0.4, 0.45);
+      a.lathe(x, -0.46, -0.38, r * 0.74, { c: STEEL, s: 0.55, h: 0.88 });
+      for (let i = -3; i < 4; i++) a.rivet(x + Math.sin(i * 0.42) * r * 0.68, -0.42, 0.012);
+      a.dye(B(x - r * 0.4, -0.2, r * 0.8, 0.05, 0), '#b48a34', 0.55);
     }
+    for (const [x0, x1, y] of [[-0.44, 0, -0.52], [0.16, 0.56, -0.5], [-0.7, -0.3, 0.12], [0.24, 0.5, 0.1]]) a.tube((g) => { g.beginPath(); g.moveTo(x0, y); g.bezierCurveTo(x0 + 0.1, y - 0.12, x1 - 0.1, y - 0.12, x1, y); }, 0.045, { c: '#8a7a62', s: 0.6 });
     for (const [i, [x, y, r]] of BELLS.entries()) {
-      const bell = P([x - r * 0.55, y - r * 1.25, x + r * 0.55, y - r * 1.25, x + r, y, x - r, y]);
-      hull(g, bell, STEEL);
-      clipTo(g, bell, () => {
-        for (let k = 0; k < 4; k++) line(g, [x - r, y - r * (0.25 + k * 0.28), x + r, y - r * (0.25 + k * 0.28)], 'rgba(10,6,24,.6)', 0.028);
+      const body = a.lathe(x, 0.04, y, (t) => r * (0.4 + 0.6 * Math.sin((t * Math.PI) / 2) ** 1.2), { c: GUN, m: 0.75, s: 0.5, h: 0.92, lo: 0.14, sh: 2 });
+      a.clip(body, () => {
+        a.tint(x, 0.04, x, y, [[0, 'rgba(0,0,0,0)'], [0.45, 'rgba(140,96,60,.35)'], [0.7, 'rgba(90,60,130,.45)'], [1, 'rgba(50,50,90,.4)']]);
+        for (let k = 0.12; k < y; k += 0.085) a.cut([x - r, k, x + r, k], 0.01, 0.3, 0.4);
       });
-      g.beginPath();
-      g.ellipse(x, y, r, r * 0.42, 0, 0, TAU);
-      g.fillStyle = radial(g, x, y, r, [[0, i === 2 ? '#0a0518' : '#7a4bff'], [0.5, '#1c0f45'], [1, '#07030f']]);
-      g.fill();
-      wire(g, '#e4dbff', 0.045);
-      if (i === 2) hull(g, P([x + r * 0.3, y - r * 0.5, x + r * 1.3, y - r * 0.2, x + r, y + r * 0.7, x + r * 0.55, y + 0.05]), STEEL, DARK); // faldón desgarrado
+      a.add(E(x, y, r, r * 0.34), { h: 0.78, c: STEEL, b: 0.018, s: 0.6 });
+      a.add(E(x, y, r * 0.92, r * 0.29), { h: 0.12, c: '#17131f', b: 0.03, m: 0.3, s: 0.2, sh: 0 });
+      for (let k = 0; k < 14; k++) a.cut([x, y, x + Math.cos((k / 14) * TAU) * r * 0.9, y + Math.sin((k / 14) * TAU) * r * 0.28], 0.008, 0.2, 0.4);
+      if (i === 2) { // faldón abierto
+        a.pit(P(x + r * 0.2, y - r * 1.3, ...tear(R, x + r * 0.2, y - r * 1.3, x + r * 1.05, y - r * 0.5, 0.08, 4), x + r * 1.1, y + r * 0.4, ...tear(R, x + r * 1.1, y + r * 0.4, x + r * 0.2, y - r * 1.3, 0.09, 4)));
+        a.add(P(x + r * 0.9, y - r * 0.7, x + r * 1.35, y - r * 0.4, x + r * 1.2, y + r * 0.4, x + r * 0.95, y), { h: 0.6, c: GUN, b: 0.02 });
+      }
     }
-    for (let i = 0; i < 4; i++) bolt(g, -0.42 + i * 0.32, -0.52 - (i % 2) * 0.1, 0.045);
-    line(g, [-0.72, -0.3, -0.92, -0.5, -0.86, -0.7], '#ffc14a', 0.035);
-  },
+    for (const x of [-0.8, 0.8]) a.bolt(x, -0.14, 0.03);
+  }, [[0.75, 0.35, 0.5], [0.2, -0.7, 0.4]]),
 
-  // 2 · Bodega: contenedor de carga reventado, con las cajas selladas aún dentro
-  (g, rnd) => {
-    aura(g);
-    const back = P([-0.92, -0.6, 0.8, -0.72, 0.94, 0.5, -0.8, 0.7]);
-    hull(g, back, DEEP);
-    const bay = P([-0.1, -0.52, 0.74, -0.58, 0.84, 0.42, 0.3, 0.46, 0.18, 0.28, 0.02, 0.36, -0.12, 0.12, 0.02, -0.08, -0.16, -0.3]);
-    decks(g, bay, rnd, { a: -0.06, n: 3 });
-    clipTo(g, bay, () => {
-      for (const [x, y, w, c] of [[0.12, 0.02, 0.3, '#ffc14a'], [0.46, 0.04, 0.3, '#8fe3ff'], [0.26, -0.34, 0.32, '#ffc14a'], [0.6, -0.36, 0.2, '#ff8a6b']]) {
-        const box = (k) => rr(k, x, y, w, 0.32, 0.03);
-        hull(g, box, STEEL, DARK);
-        g.fillStyle = c;
-        g.fillRect(x + 0.03, y + 0.12, w - 0.06, 0.06);
-        disc(g, '#ffffff', x + w - 0.06, y + 0.06, 0.018);
+  // 2 · Bodega: módulo de carga reventado, con los contenedores sellados aún dentro
+  art(2, 227, (a) => {
+    const { R } = a;
+    a.add(P(-0.92, -0.62, 0.84, -0.72, ...tear(R, 0.84, -0.72, 0.92, 0.56, 0.1), -0.8, 0.72), { h: 0.3, c: DEEP, b: 0.03, m: 0.5, s: 0.35 });
+    const bay = P(-0.3, -0.55, 0.78, -0.6, 0.86, 0.46, -0.2, 0.52);
+    a.decks(bay, { n: 5, m: 7, lit: 0.12, r: -0.05 });
+    a.clip(bay, () => a.at(0, 0, -0.05, () => {
+      for (const [x, y, w, h, c] of [[0.05, -0.12, 0.34, 0.24, '#6b6457'], [0.42, -0.1, 0.36, 0.22, '#4f5a66'], [0.02, 0.18, 0.4, 0.24, '#5a4a58'], [0.46, 0.18, 0.34, 0.24, '#6b6457'], [0.16, -0.5, 0.36, 0.26, '#4f5a66'], [0.56, -0.46, 0.26, 0.24, '#7a5a3a']]) {
+        a.add(B(x, y, w, h, 0.015), { h: 0.56, c, b: 0.02, m: 0.4, s: 0.4, sh: 2 });
+        for (let u = x + 0.03; u < x + w - 0.02; u += 0.034) a.cut([u, y + 0.02, u, y + h - 0.02], 0.012, 0.35, 0.35);
+        a.add(B(x + w * 0.42, y, 0.05, h, 0), { h: 0.62, c: GUN, b: 0.008 });
+        a.lamp(B(x + w * 0.44, y + 0.03, 0.022, 0.012, 0), hash(x, y) > 0.4 ? 'rgb(120,220,160)' : 'rgb(255,120,90)', 0.9);
+        a.text(String(Math.round(1000 + R() * 8999)), x + 0.03, y + h * 0.6, 0.07, '#d6d2c4', 0.55);
       }
+    }));
+    const front = [-0.96, -0.66, -0.02, -0.72, ...tear(R, -0.02, -0.72, -0.06, 0.1, 0.17), ...tear(R, -0.06, 0.1, 0.3, 0.54, 0.13), 0.92, 0.46, 0.93, 0.62, -0.82, 0.78];
+    const F = P(...front);
+    a.add(F, { h: 0.7, c: PLATE, b: 0.03, m: 0.5, s: 0.45, sh: 3 });
+    a.plating(F, 0.17, { n: 10 });
+    a.clip(F, () => {
+      for (let x = -0.9; x < 0; x += 0.075) { a.add(B(x, -0.46, 0.036, 0.86, 0.01), { h: 0.8, c: PLATE, b: 0.012, m: 0.5, sh: 0.6 }); } // nervaduras
+      a.add(B(-0.82, -0.32, 0.5, 0.4, 0.02), { h: 0.86, c: PALE, b: 0.02, m: 0.45, s: 0.45 });
+      a.cut([-0.57, -0.32, -0.57, 0.08], 0.014);
+      a.text('BAY 12', -0.78, -0.08, 0.15, '#25222f', 0.75);
+      a.text('CARGO / HELION-VEIL', -0.78, 0.02, 0.042, '#25222f', 0.7);
+      a.dye(P(-1, 0.56, 1, 0.47, 1, 0.54, -1, 0.64), '#b48a34', 0.75);
+      for (let i = 0; i < 22; i++) a.dye(P(-0.98 + i * 0.1, 0.66, -0.93 + i * 0.1, 0.44, -0.89 + i * 0.1, 0.44, -0.94 + i * 0.1, 0.66), '#17151e', 0.7);
     });
-    const front = P([-0.94, -0.62, -0.06, -0.68, -0.2, -0.32, 0.0, -0.08, -0.16, 0.12, 0.0, 0.4, 0.2, 0.32, 0.32, 0.52, 0.9, 0.44, 0.92, 0.6, -0.8, 0.78]);
-    hull(g, front, PLATE);
-    clipTo(g, front, () => {
-      for (let x = -0.9; x < 0.1; x += 0.12) { // chapa corrugada
-        g.fillStyle = 'rgba(12,6,36,.34)';
-        g.fillRect(x, -0.62, 0.045, 1.4);
-        g.fillStyle = 'rgba(255,255,255,.18)';
-        g.fillRect(x + 0.045, -0.62, 0.02, 1.4);
-      }
-    });
-    chevrons(g, front, -1, 0.5, 2, 0.13, { c: '#ffc14a' });
-    hull(g, P([-0.86, -0.34, -0.36, -0.37, -0.34, 0.0, -0.84, 0.04]), DEEP, DARK);
-    line(g, [-0.76, -0.24, -0.6, -0.1, -0.44, -0.27], ICE, 0.045); // emblema
-    for (const [x, y] of [[-0.86, -0.54], [-0.86, 0.64], [0.84, 0.5]]) bolt(g, x, y, 0.055);
-    for (const [x, y] of [[-0.7, -0.76], [0.4, -0.8]]) hull(g, (c) => rr(c, x, y, 0.28, 0.16, 0.04), STEEL, DARK);
-  },
+    for (const x of [-0.72, 0.34]) { a.add(B(x, -0.84, 0.3, 0.16, 0.02), { h: 0.6, c: GUN, b: 0.025 }); a.pit(B(x + 0.05, -0.8, 0.2, 0.06, 0.01)); } // enganches
+    for (const [x, y] of [[-0.88, -0.58], [-0.8, 0.7], [0.86, 0.54]]) a.bolt(x, y, 0.034);
+  }, [[0.02, -0.1, 0.5]]),
 
-  // 3 · Puente de mando: cúpula panorámica rajada con el holograma de navegación aún encendido
-  (g, rnd) => {
-    aura(g);
-    decks(g, P([-0.7, 0.3, 0.72, 0.3, 0.84, 0.56, 0.6, 0.62, 0.5, 0.9, 0.24, 0.72, -0.06, 0.94, -0.3, 0.7, -0.62, 0.84]), rnd, { n: 6 });
-    const hood = P([-0.96, 0.36, -0.9, -0.06, -0.56, -0.62, -0.1, -0.88, 0.42, -0.78, 0.82, -0.34, 0.96, 0.14, 0.9, 0.42, 0.4, 0.5, -0.4, 0.54]);
-    hull(g, hood, PLATE);
-    seams(g, hood, rnd, 0.17);
-    const glass = P([-0.74, 0.1, -0.44, -0.46, -0.06, -0.64, 0.34, -0.56, 0.66, -0.2, 0.76, 0.14, 0.3, 0.2, -0.36, 0.22]);
-    glass(g);
-    const gr = g.createLinearGradient(-0.5, -0.6, 0.4, 0.3);
-    gr.addColorStop(0, '#7fdcff');
-    gr.addColorStop(0.35, '#1d4a78');
-    gr.addColorStop(1, '#0a1030');
-    g.fillStyle = gr;
-    g.fill();
-    clipTo(g, glass, () => {
-      g.fillStyle = 'rgba(255,255,255,.28)';
-      poly(g, [-0.5, -0.6, -0.26, -0.7, -0.52, 0.3, -0.76, 0.3]);
-      g.fill();
-      cracks(g, rnd, 0.42, -0.26, 0.8, 6, 'rgba(235,250,255,.95)', 0.024);
-    });
-    for (const [a, b] of [[-0.44, -0.36], [-0.06, 0.0], [0.34, 0.3]]) line(g, [a, a === -0.44 ? -0.46 : a === -0.06 ? -0.64 : -0.56, b, 0.21], '#cfc4f5', 0.055);
-    glass(g);
-    wire(g, '#1b1140', 0.06);
-    wire(g, '#e4dbff', 0.025);
-    chevrons(g, hood, -0.5, 0.32, 1, 0.1, { c: '#ffc14a', s: 0.09 });
-    ports(g, [-0.84, 0.3, 4, 0.08], (i) => i % 2 > 0);
-    ports(g, [0.58, 0.28, 4, 0.08], (i) => i % 3 > 0);
-    line(g, [0.5, -0.7, 0.66, -0.96], '#d8d6e6', 0.035);
-    line(g, [0.58, -0.86, 0.74, -0.84], '#d8d6e6', 0.025);
-  },
+  // 3 · Puente de mando: superestructura escalonada, ventanal rajado
+  art(3, 229, (a) => {
+    const { R } = a;
+    a.decks(P(-0.76, 0.3, 0.86, 0.3, ...tear(R, 0.86, 0.3, 0.3, 0.86, 0.14), ...tear(R, 0.3, 0.86, -0.76, 0.6, 0.16)), { n: 11, m: 8, lit: 0.36 });
+    const base = [-0.98, 0.34, -0.92, 0, -0.66, -0.3, 0.7, -0.34, 0.92, -0.04, 0.97, 0.36, ...tear(R, 0.97, 0.36, -0.98, 0.42, 0.06)];
+    a.add(P(...base), { h: 0.5, c: DEEP, b: 0.03, m: 0.5, s: 0.4, sh: 2 });
+    a.plating(P(...base), 0.12, { n: 22 });
+    const hood = P(-0.82, 0.14, -0.62, -0.42, -0.22, -0.78, 0.34, -0.8, 0.68, -0.44, 0.84, 0.12, 0.3, 0.24, -0.34, 0.24);
+    a.add(hood, { h: 0.7, c: PLATE, b: 0.04, m: 0.5, s: 0.5, sh: 2 });
+    a.plating(hood, 0.13, { n: 12 });
+    const frame = P(-0.72, 0.05, -0.52, -0.36, -0.16, -0.56, 0.28, -0.57, 0.6, -0.36, 0.75, 0.04, 0.28, 0.13, -0.3, 0.13);
+    a.add(frame, { h: 0.82, c: PALE, b: 0.025, m: 0.55, s: 0.5 });
+    const top = [-0.48, -0.31, -0.15, -0.49, 0.27, -0.5, 0.56, -0.31];
+    const bot = [-0.65, 0.02, -0.28, 0.08, 0.27, 0.08, 0.68, 0.01];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { // paños de cristal
+      const L = (u, v) => { const k = u * 2; const [q, t] = [top, bot]; const [x0, y0, x1, y1] = [q[i * 2] + (q[i * 2 + 2] - q[i * 2]) * (k / 2), q[i * 2 + 1] + (q[i * 2 + 3] - q[i * 2 + 1]) * (k / 2), t[i * 2] + (t[i * 2 + 2] - t[i * 2]) * (k / 2), t[i * 2 + 1] + (t[i * 2 + 3] - t[i * 2 + 1]) * (k / 2)]; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v]; };
+      const [u0, u1] = [j * 0.5 + 0.03, j * 0.5 + 0.47];
+      a.add(P(...L(u0, 0.04), ...L(u1, 0.04), ...L(u1, 0.96), ...L(u0, 0.96)), { h: 0.6 + R() * 0.08, c: ['#16283c', '#1b3148', '#132234'][(i + j) % 3], b: 0.012, m: 0.15, s: 1, sh: 0 });
+    }
+    for (let k = 0; k < 9; k++) { // cristal astillado
+      const q = [0.42, -0.2];
+      let t = (k / 9) * TAU;
+      for (let s = 0; s < 4; s++) { t += (R() - 0.5) * 0.8; q.push(q[q.length - 2] + Math.cos(t) * 0.09, q[q.length - 1] + Math.sin(t) * 0.09); }
+      a.clip(frame, () => a.cut(q, 0.007, 0.3, 0));
+      a.ink(q, 'rgba(206,226,244,.7)', 0.007);
+    }
+    a.pit(P(0.38, -0.24, 0.45, -0.26, 0.48, -0.19, 0.42, -0.15));
+    a.add(P(-0.2, -0.72, 0.3, -0.74, 0.36, -0.88, 0.2, -0.95, -0.12, -0.92), { h: 0.8, c: GUN, b: 0.025, sh: 2 }); // director
+    a.lamp(B(-0.06, -0.83, 0.3, 0.016, 0), COLD, 0.9);
+    for (const [x, h] of [[0.5, 0.42], [0.58, 0.3]]) a.tube([x, -0.56, x + 0.08, -0.56 - h], 0.018, { c: STEEL });
+    a.add(P(0.44, -0.86, 0.7, -0.9, 0.7, -0.86, 0.44, -0.82), { h: 0.7, c: STEEL, b: 0.008 });
+    ports(a, [-0.88, 0.28, 8, 0.045, 0.002], 0.6);
+    ports(a, [0.5, 0.29, 9, 0.045, -0.002], 0.6);
+    a.text('CMD-01', -0.24, 0.32, 0.09, '#dcd8ea', 0.65);
+  }, [[0.44, -0.2, 0.32], [0, 0.7, 0.5]]),
 
   // 4 · Segmento del anillo habitable: el jardín sigue vivo bajo un cristal roto
-  (g, rnd) => {
-    aura(g);
-    g.lineCap = 'butt';
-    const arc = (r, w, c) => { RING(r, -2.68, -0.46)(g); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
-    const band = (r0, r1, a0 = -2.68, a1 = -0.46) => (c) => {
+  art(4, 233, (a) => {
+    const { R } = a;
+    const [A0, A1] = [-2.7, -0.44];
+    const band = (r0, r1, u0 = A0, u1 = A1) => (c) => {
       c.beginPath();
-      c.arc(-0.02, CY, r1, a0, a1);
-      c.arc(-0.02, CY, r0, a1, a0, true);
+      c.arc(-0.02, CY, r1, u0, u1);
+      c.arc(-0.02, CY, r0, u1, u0, true);
       c.closePath();
     };
-    decks(g, band(0.5, 1.28, -2.8, -0.36), rnd, { n: 4 });
-    const outer = band(1.06, 1.34);
-    hull(g, outer, PLATE);
-    const dome = band(0.8, 1.06);
-    dome(g);
-    g.fillStyle = '#0d2b2c';
-    g.fill();
-    clipTo(g, dome, () => { // árboles, agua y luz de cultivo
-      arc(0.83, 0.1, '#2f7a3e');
-      for (let i = 0; i < 26; i++) {
-        const a = -2.62 + i * 0.083;
-        const r = 0.87 + rnd() * 0.05;
-        disc(g, ['#3fae58', '#7ed957', '#2b8a55'][i % 3], -0.02 + Math.cos(a) * r, CY + Math.sin(a) * r, 0.045 + rnd() * 0.035);
+    const at = (q, r) => [-0.02 + Math.cos(q) * r, CY + Math.sin(q) * r];
+    for (const q of [A0, A1]) for (let k = 0; k < 6; k++) { // vigas de los extremos
+      const s = q < -1.5 ? -1 : 1;
+      a.tube([...at(q - s * 0.1, 0.56 + k * 0.15), ...at(q + s * (0.05 + R() * 0.09), 0.56 + k * 0.15)], 0.03, { c: GUN, h: 0.45 });
+    }
+    a.decks(band(0.5, 1.33, A0 - 0.02, A1 + 0.02), { n: 9, m: 12, lit: 0.3 });
+    const shell = (r0, r1, h, c) => {
+      const p = band(r0, r1, A0 + 0.04, A1 - 0.05);
+      a.add(p, { h, c, b: 0.035, m: 0.5, s: 0.5, sh: 1.5 });
+      a.plating(p, 0.11, { n: 26, rows: false });
+      return p;
+    };
+    shell(1.09, 1.34, 0.66, PLATE);
+    shell(0.5, 0.79, 0.6, DEEP);
+    const G = band(0.8, 1.08, A0 + 0.05, A1 - 0.06);
+    a.add(G, { h: 0.24, c: '#26301f', b: 0.02, m: 0, s: 0.1, sh: 0 });
+    a.clip(G, () => {
+      a.tube((g) => { g.beginPath(); g.arc(-0.02, CY, 0.89, A0, A1); }, 0.03, { c: '#2f5f7a', m: 0.2, s: 1, h: 0.3 }); // canal
+      for (let i = 0; i < 130; i++) { // copas de los árboles
+        const r = 0.82 + R() * 0.24;
+        if (Math.abs(r - 0.89) < 0.022) continue;
+        a.ball(...at(A0 + R() * (A1 - A0), r), 0.014 + R() * 0.026, { c: ['#4d7a35', '#38602c', '#6a8a3a', '#2f5230'][i % 4], m: 0, s: 0.15, h: 0.5, lo: 0.26 });
       }
-      arc(1.03, 0.03, '#fff2c0');
     });
-    dome(g);
-    wire(g, 'rgba(200,245,255,.8)', 0.03);
-    const inner = band(0.5, 0.8);
-    hull(g, inner, DEEP);
-    for (let i = 0; i < 11; i++) { // costillas
-      const a = -2.6 + i * 0.205;
-      line(g, [-0.02 + Math.cos(a) * 0.52, CY + Math.sin(a) * 0.52, -0.02 + Math.cos(a) * 1.32, CY + Math.sin(a) * 1.32], i % 5 === 2 ? '#e4dbff' : 'rgba(12,6,36,.55)', i % 5 === 2 ? 0.05 : 0.02);
+    for (let i = 0; i <= 22; i++) { // costillas de la bóveda
+      const q = A0 + 0.05 + (i / 22) * (A1 - A0 - 0.11);
+      if (i > 14 && i < 18) continue; // tramo roto
+      a.tube([...at(q, 0.78), ...at(q, 1.1)], i % 4 ? 0.013 : 0.026, { c: PALE, h: 0.8, m: 0.5 });
     }
-    for (let i = 0; i < 24; i++) {
-      const a = -2.58 + i * 0.087;
-      for (const [r, k] of [[0.66, 1], [1.2, 2]]) {
-        g.fillStyle = hash(i, k) > 0.42 ? WARM : '#120a2c';
-        g.save();
-        g.translate(-0.02 + Math.cos(a) * r, CY + Math.sin(a) * r);
-        g.rotate(a);
-        g.fillRect(-0.02, -0.022, 0.04, 0.044);
-        g.restore();
+    for (const [i, r] of [0.79, 1.09].entries()) a.tube((g) => { g.beginPath(); g.arc(-0.02, CY, r, A0 + 0.04, A1 - 0.05); }, 0.026, { c: PALE, h: 0.84 + i * 0.02 });
+    for (let i = 0; i < 46; i++) {
+      const q = A0 + 0.09 + i * 0.046;
+      for (const [r, k] of [[0.66, 1], [1.19, 2], [1.25, 3]]) if (hash(i, k) > 0.35 && q < A1 - 0.08) {
+        const [x, y] = at(q, r);
+        a.dye(E(x, y, 0.011, 0.009), '#07060c', 0.9);
+        a.lamp(E(x, y, 0.011, 0.009), WARM, 0.4 + 0.5 * hash(i, k + 5));
       }
     }
-    for (const a of [-2.68, -0.46]) for (let k = 0; k < 3; k++) { // vigas arrancadas en los extremos
-      const r = 0.6 + k * 0.28;
-      const s = a < -1.5 ? -1 : 1;
-      line(g, [-0.02 + Math.cos(a) * r, CY + Math.sin(a) * r, -0.02 + Math.cos(a + s * 0.1) * (r + 0.03 * k), CY + Math.sin(a + s * (0.1 + 0.05 * k)) * r], '#d8d6e6', 0.045);
-    }
-  },
+  }, [[0.62, 0.05, 0.36], [-0.95, 0.4, 0.3]]),
 
   // 5 · Torreta de riel: cañón doble doblado sobre su barbeta
-  (g, rnd) => {
-    aura(g);
-    const base = P(regular(8, 0.62, TAU / 16).map((v, i) => v + (i % 2 ? 0.3 : 0.22)));
-    hull(g, base, DEEP);
-    seams(g, base, rnd, 0.15);
-    circle(g, 0.22, 0.3, 0.5);
-    wire(g, '#e4dbff', 0.04);
-    for (let i = 0; i < 12; i++) disc(g, '#120a2c', 0.22 + Math.cos((i / 12) * TAU) * 0.5, 0.3 + Math.sin((i / 12) * TAU) * 0.5, 0.03);
-    for (const [y, bend] of [[-0.2, 0.0], [0.08, 0.16]]) { // rieles
-      const rail = P([0.3, y - 0.12, -0.4, y - 0.28 - bend * 0.3, -0.96, y - 0.42 + bend, -0.98, y - 0.24 + bend, -0.4, y - 0.08, 0.3, y + 0.08]);
-      hull(g, rail, STEEL, { w: 0.045, ink: 0.04 });
-      line(g, [0.2, y - 0.03, -0.4, y - 0.18, -0.92, y - 0.33 + bend], '#1c0f45', 0.05);
-      line(g, [0.2, y - 0.03, -0.4, y - 0.18, -0.92, y - 0.33 + bend], '#8a6bff', 0.02);
+  art(5, 239, (a) => {
+    const { R } = a;
+    const base = [...ring(0.22, 0.3, 0.68, 18)].map((v, i) => v + (R() - 0.5) * (i > 20 ? 0.09 : 0.01));
+    a.add(P(...base), { h: 0.3, c: DEEP, b: 0.03, m: 0.5, s: 0.4 });
+    a.plating(P(...base), 0.12, { n: 18 });
+    a.add(holed(ring(0.22, 0.3, 0.54, 36), ring(0.22, 0.3, 0.44, 36)), { h: 0.46, c: STEEL, b: 0.015, s: 0.55 }); // corona dentada
+    for (let i = 0; i < 44; i++) { const q = (i / 44) * TAU; a.cut([0.22 + Math.cos(q) * 0.5, 0.3 + Math.sin(q) * 0.5, 0.22 + Math.cos(q) * 0.54, 0.3 + Math.sin(q) * 0.54], 0.016, 0.6, 0.6); }
+    for (const [y, bend] of [[-0.2, 0], [0.08, 0.16]]) { // rieles
+      const up = [0.3, y - 0.13, -0.4, y - 0.27 - bend * 0.3, -1.02, y - 0.43 + bend];
+      const dn = [-1.03, y - 0.35 + bend, -0.4, y - 0.19 - bend * 0.2, 0.3, y - 0.04];
+      a.add(P(...up, ...dn), { h: 0.72, c: GUN, b: 0.02, s: 0.55, sh: 2 });
+      a.add(P(...shift(up, 0, 0.13), ...shift(dn, 0, 0.13)), { h: 0.66, c: GUN, b: 0.02, s: 0.55, sh: 2 });
+      a.cut([0.2, y - 0.03, -0.4, y - 0.165, -1, y - 0.325 + bend], 0.03, 0.6, 0.8);
+      for (let k = 0; k < 8; k++) { // abrazaderas
+        const x = 0.16 - k * 0.145;
+        const yy = x > -0.4 ? y - 0.03 - ((0.2 - x) / 0.6) * 0.135 : y - 0.165 + ((-0.4 - x) / 0.6) * (bend - 0.16);
+        a.at(x, yy, 0.22, () => { a.add(B(-0.03, -0.125, 0.06, 0.25, 0.01), { h: 0.86, c: k % 3 ? DEEP : PLATE, b: 0.015, m: 0.5, sh: 1.4 }); a.rivet(0, -0.09, 0.012); a.rivet(0, 0.09, 0.012); });
+      }
     }
-    for (const x of [-0.7, -0.42, -0.14]) hull(g, P([x, -0.62 - x * 0.25 + 0.02, x + 0.1, -0.6 - x * 0.25 + 0.02, x + 0.12, 0.1 + x * 0.2, x + 0.02, 0.08 + x * 0.2]), DEEP, DARK); // zunchos
-    const house = P([-0.12, -0.24, 0.24, -0.4, 0.68, -0.22, 0.82, 0.16, 0.66, 0.5, 0.2, 0.62, -0.06, 0.4]);
-    hull(g, house, PLATE);
-    seams(g, house, rnd, 0.14);
-    chevrons(g, P([0.38, -0.33, 0.5, -0.29, 0.52, 0.5, 0.4, 0.54]), 0.36, -0.4, 0.18, 1, { c: '#ffc14a', s: 0.1, dir: 0.08 });
-    disc(g, '#120a2c', 0.14, 0.08, 0.14);
-    disc(g, '#ff5a4a', 0.14, 0.08, 0.08);
-    cracks(g, rnd, 0.6, 0.3, 0.6, 4, 'rgba(8,3,24,.85)', 0.026, house);
-  },
+    const house = P(-0.14, -0.22, 0.12, -0.42, 0.6, -0.36, 0.86, -0.02, 0.8, 0.42, 0.42, 0.66, 0.02, 0.56, -0.16, 0.26);
+    a.add(house, { h: 0.82, c: PLATE, b: 0.05, m: 0.5, s: 0.5, sh: 3 });
+    a.plating(house, 0.12, { n: 14 });
+    a.add(P(0.12, -0.26, 0.52, -0.22, 0.66, 0.02, 0.6, 0.32, 0.3, 0.46, 0.06, 0.34), { h: 0.94, c: PALE, b: 0.035, m: 0.5, s: 0.5 });
+    a.cut([0.12, -0.26, 0.3, 0.1, 0.06, 0.34], 0.012);
+    a.cut([0.66, 0.02, 0.3, 0.1], 0.012);
+    a.add(E(0.14, 0.08, 0.1), { h: 0.98, c: DARK, b: 0.025, s: 0.6 }); // visor
+    a.add(E(0.14, 0.08, 0.062), { h: 0.7, c: '#2a0d0d', b: 0.02, m: 0.1, s: 1, sh: 0 });
+    a.text('T-2', 0.36, 0.3, 0.12, '#25222f', 0.75, 0.05);
+    a.dye(P(0.7, -0.24, 0.76, -0.16, 0.7, 0.5, 0.63, 0.54), '#b48a34', 0.6);
+    a.pit(P(0.68, 0.16, ...tear(R, 0.68, 0.16, 0.84, 0.3, 0.05, 3), ...tear(R, 0.84, 0.3, 0.68, 0.16, 0.08, 3)));
+  }, [[0.76, 0.24, 0.34], [-0.95, -0.4, 0.3]]),
 
-  // 6 · Vela de sensores: siete espejos hexagonales en su bastidor, uno perdido y otro roto
-  (g, rnd) => {
-    aura(g);
-    line(g, [-0.02, -0.01, 0.62, 0.86], '#0a0518', 0.17);
-    line(g, [-0.02, -0.01, 0.62, 0.86], '#8b83a6', 0.1);
-    line(g, [0.02, 0.0, 0.64, 0.82], '#e9e5f7', 0.025);
-    hull(g, P([0.44, 0.66, 0.78, 0.7, 0.84, 0.94, 0.52, 0.96]), DEEP, DARK);
+  // 6 · Vela de sensores: siete espejos hexagonales, uno perdido y otro roto
+  art(6, 241, (a) => {
+    const { R } = a;
+    const pts = (x, y, r) => ring(x, y, r, 6);
+    a.tube([0.02, 0.1, 0.62, 0.86], 0.1, { c: GUN, h: 0.5 });
+    for (const [u, v] of [[-0.6, -0.8], [0.5, -0.76], [-0.6, 0.6], [0.3, 0.9]]) a.tube([0, 0, u * 0.9, v * 0.8], 0.035, { c: GUN, h: 0.36 });
+    a.add(B(0.46, 0.7, 0.36, 0.26, 0.03), { h: 0.62, c: DEEP, b: 0.03, m: 0.5 });
+    for (let i = 0; i < 5; i++) a.cut([0.5, 0.75 + i * 0.04, 0.68, 0.75 + i * 0.04], 0.014);
+    a.rivet(0.76, 0.88, 0.02);
     for (const [i, [x, y]] of HEXES.entries()) {
-      const pts = regular(6, 0.335, 0).map((v, k) => v + (k % 2 ? y : x));
+      a.add(holed(pts(x, y, 0.345), pts(x, y, 0.29)), { h: 0.44, c: GUN, b: 0.012, s: 0.5 });
       if (i === 5) { // solo queda el bastidor
-        poly(g, pts);
-        wire(g, '#0a0518', 0.09);
-        poly(g, pts);
-        wire(g, '#8b83a6', 0.045);
-        line(g, [pts[0], pts[1], pts[6], pts[7]], '#8b83a6', 0.03);
+        for (let k = 0; k < 3; k++) a.tube([x + Math.cos((k / 3) * Math.PI) * 0.3, y + Math.sin((k / 3) * Math.PI) * 0.3, x - Math.cos((k / 3) * Math.PI) * 0.3, y - Math.sin((k / 3) * Math.PI) * 0.3], 0.028, { c: GUN, h: 0.4 });
+        a.add(E(x, y, 0.07), { h: 0.55, c: STEEL, b: 0.02 });
         continue;
       }
-      const mir = i === 3 ? P([...pts.slice(0, 6), x - 0.06, y + 0.06, x - 0.2, y - 0.02, ...pts.slice(8)]) : P(pts);
-      hull(g, mir, ['#ffffff', '#a893ee', '#2f1f6e'], { w: 0.05 });
-      clipTo(g, mir, () => {
-        g.fillStyle = radial(g, x - 0.1, y - 0.12, 0.45, [[0, 'rgba(255,255,255,.65)'], [0.45, 'rgba(255,214,140,.3)'], [1, 'rgba(90,50,200,.4)']]);
-        g.fillRect(-1, -1, 2, 2);
-        for (let k = -3; k < 4; k++) line(g, [x + k * 0.11, y - 0.4, x + k * 0.11, y + 0.4], 'rgba(60,30,80,.35)', 0.012);
-        if (i === 3) cracks(g, rnd, x, y, 0.5, 5, 'rgba(255,255,255,.9)', 0.02);
+      const q = pts(x, y, 0.315);
+      const M = i === 3 ? P(...q.slice(0, 4), ...tear(R, q[2], q[3], x, y + 0.02, 0.09, 4), ...tear(R, x, y + 0.02, q[8], q[9], 0.09, 4), ...q.slice(8)) : P(...q);
+      a.add(M, { h: 0.7, c: '#b3a6c9', b: 0.018, m: 1, s: 1, sh: 1.5 });
+      a.clip(M, () => { // espejo pulido: reflejo del cielo, partido por la inclinación de cada uno
+        const t = (hash(i, 4) - 0.5) * 0.5;
+        a.tint(x - 0.3, y - 0.3 + t, x + 0.3, y + 0.3 + t, [[0, 'rgba(255,240,214,.75)'], [0.36, 'rgba(150,130,200,.35)'], [0.5, 'rgba(30,22,60,.75)'], [0.56, 'rgba(214,190,255,.6)'], [1, 'rgba(70,52,120,.7)']]);
+        a.cut([x - 0.32, y, x + 0.32, y], 0.005, 0.12, 0.2);
+        if (i === 3) for (let k = 0; k < 7; k++) { const u = R() * TAU; a.cut([x - 0.05, y, x + Math.cos(u) * 0.17, y + Math.sin(u) * 0.15, x + Math.cos(u + 0.3) * 0.34, y + Math.sin(u + 0.3) * 0.32], 0.008, 0.4, 0.5); }
       });
+      a.add(E(x, y, 0.036), { h: 0.9, c: STEEL, b: 0.012, s: 0.6 });
     }
-    for (const [x, y] of HEXES) {
-      disc(g, '#1b1140', x, y, 0.065);
-      disc(g, '#ffc14a', x, y, 0.035);
-    }
-  },
-
-  // 7 · Coraza perforada: tres capas curvas y un agujero que las atraviesa
-  (g, rnd) => {
-    aura(g);
-    const shell = (k, dx = 0, dy = 0) => {
-      const O = [-0.94, 0.18, -0.8, -0.36, -0.42, -0.76, 0.12, -0.9, 0.62, -0.68, 0.9, -0.2, 0.92, 0.34, 0.66, 0.6, 0.3, 0.5, 0.08, 0.76, -0.3, 0.6, -0.62, 0.72];
-      return (c) => {
-        const m = O.map((v, i) => v * k + (i % 2 ? dy : dx));
-        poly(c, m);
-        // el agujero
-        const w = WOUND.map((v, i) => (v - (i % 2 ? 0 : 0.14)) * (1.35 - (1 - k) * 0.4) + (i % 2 ? 0 : 0.14));
-        c.moveTo(w[0], w[1]);
-        for (let i = w.length - 2; i > 0; i -= 2) c.lineTo(w[i], w[i + 1]);
-        c.closePath();
-      };
-    };
-    const lay = [[1, 0, 0.05, DEEP], [0.93, -0.02, -0.02, STEEL], [0.84, -0.04, -0.07, PLATE]];
-    for (const [k, dx, dy, m] of lay) hull(g, shell(k, dx, dy), m, { w: 0.05 });
-    const top = shell(0.84, -0.04, -0.07);
-    seams(g, top, rnd, 0.16);
-    clipTo(g, top, () => { // emblema de AstroVeil a medio borrar
-      g.globalAlpha = 0.75;
-      line(g, [-0.62, 0.1, -0.44, -0.44, -0.26, 0.1], ICE, 0.055);
-      line(g, [-0.44, 0.1, -0.44, -0.1], ICE, 0.04);
-      g.globalAlpha = 1;
+    a.at(-0.02, -0.01, 0, () => { // receptor en su trípode
+      for (let k = 0; k < 3; k++) a.tube([0, 0, Math.cos(k * 2.1 + 0.5) * 0.3, Math.sin(k * 2.1 + 0.5) * 0.3], 0.018, { c: GUN, h: 0.95, sh: 2 });
+      a.add(E(0, 0, 0.085), { h: 0.98, c: DARK, b: 0.025, s: 0.6, sh: 3 });
     });
-    // borde fundido del impacto
-    g.lineJoin = 'round';
-    poly(g, WOUND.map((v, i) => (v - (i % 2 ? 0 : 0.14)) * 1.32 + (i % 2 ? 0 : 0.14)));
-    wire(g, '#ff7a2e', 0.05, 0.9);
-    wire(g, '#ffe0a0', 0.02);
-    for (const [x, y] of [[-0.68, -0.28], [-0.3, -0.64], [0.44, -0.62], [0.7, -0.14], [0.66, 0.34], [-0.62, 0.4]]) bolt(g, x, y, 0.05);
-  },
+  }, [[-0.6, 0.3, 0.32], [0.55, 0.25, 0.4]]),
+
+  // 7 · Coraza perforada: blindaje por capas y las cubiertas de detrás
+  art(7, 53, (a) => {
+    const { R } = a;
+    const out = [-0.92, -0.3, -0.62, -0.82, 0.1, -0.98, 0.66, -0.8, 0.96, -0.24, ...tear(R, 0.96, -0.24, 0.7, 0.62, 0.16), ...tear(R, 0.7, 0.62, -0.1, 0.8, 0.18), ...tear(R, -0.1, 0.8, -0.9, 0.42, 0.16)];
+    a.add(P(...out.map((v, i) => v * 1.01 + (i % 2 ? 0.08 : 0.045))), { h: 0.16, c: DARK, b: 0.02, m: 0.5, s: 0.25 });
+    a.decks(P(-0.4, -0.6, 0.8, -0.62, 0.8, 0.6, -0.4, 0.62), { n: 11, m: 11, lit: 0.26 });
+    const W = [];
+    for (let i = 0; i < 4; i++) W.push(...tear(R, WOUND[i * 2], WOUND[i * 2 + 1], WOUND[(i * 2 + 2) % 8], WOUND[(i * 2 + 3) % 8], 0.15, 4));
+    const wide = (k) => W.map((v, i) => { const c = i % 2 ? 0 : 0.18; return c + (v - c) * k; });
+    a.add(holed(out, W), { h: 0.42, c: DEEP, b: 0.02, m: 0.55, s: 0.35, sh: 3 });
+    a.add(holed(out.map((v) => v * 0.98), wide(1.1)), { h: 0.54, c: GUN, b: 0.015, m: 0.6, s: 0.4, sh: 1 });
+    const top = holed(out.map((v) => v * 0.955), wide(1.22));
+    a.add(top, { h: 0.74, c: PLATE, b: 0.035, m: 0.5, s: 0.45, sh: 2 });
+    a.plating(top, 0.17, { n: 24 });
+    a.clip(top, () => {
+      a.text('HX-7', -0.82, 0.12, 0.24, '#ded9ee', 0.55);
+      a.dye(P(-0.9, -0.14, -0.36, -0.18, -0.36, -0.14, -0.9, -0.1), '#b48a34', 0.7);
+      ports(a, [-0.74, -0.52, 12, 0.05, -0.004], 0.7);
+      ports(a, [0.3, -0.66, 7, 0.05, 0.02], 0.6);
+    });
+  }, [[0.18, 0, 0.6]]),
 ];
 
 // ─── LO QUE AÚN FUNCIONA A BORDO ───
-const spark = (g, x, y, f, c = '#ffe9a8') => { // chispazo de un cable suelto
-  if (hash(f, 1) < 0.55) return;
-  glow(g, '#ffb35c', x, y, 0.22, 0.9);
+const spark = (g, x, y, f, c = '#ffe9c4') => { // chispazo de un cable suelto
+  if (hash(f, 1) < 0.6) return;
+  glow(g, '#ffa04a', x, y, 0.16, 0.7);
   g.beginPath();
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 5; k++) {
     const q = hash(f, k + 2) * TAU;
     g.moveTo(x, y);
-    g.lineTo(x + Math.cos(q) * 0.2 * hash(f, k + 7), y + Math.sin(q) * 0.2 * hash(f, k + 7));
+    g.lineTo(x + Math.cos(q) * 0.18 * hash(f, k + 7), y + Math.sin(q) * 0.18 * hash(f, k + 7));
   }
-  wire(g, c, 0.025);
+  wire(g, c, 0.012);
 };
 const F = (u, n = 16) => Math.floor(u * n);
+const ICE = '#8fd8ff';
+const winking = (g, [x, y, n, dx, dy], f) => { // ventanas que fallan
+  for (let i = 0; i < n; i++) if (hash(i, n + 3) > 0.72 && hash(i, f) > 0.45) glow(g, '#ffd08a', x + i * dx + 0.013, y + i * dy + 0.008, 0.045, 0.9);
+};
 export const HULK_LIFE = {
-  hulk0: { box: [-1.06, -0.47, 1.18, 0.58], T: 2.4, draw(g, u) { // la corriente va y viene por cubiertas
-    for (const [k, r] of ROWS0.entries()) ports(g, r, (i) => (hash(i, r[2]) > 0.4 ? Math.max(0.05, sin(u, k + 1, i * 0.13) > -0.5 ? 1 : 0.25) : false));
-    glow(g, ICE, -0.8, 0.02, 0.26, Math.max(0, sin(u, 2)));
+  hulk0: { box: [-1.06, -0.41, 1.16, 0.55], T: 2.4, draw(g, u) { // la corriente va y viene por cubiertas
+    for (const r of ROWS0) winking(g, r, F(u, 10));
+    glow(g, ICE, -0.92, 0.02, 0.13, Math.max(0, sin(u, 2)));
     spark(g, 0.72, -0.24, F(u));
-    vent(g, u, 0.78, 0.36, 0.3, { c: '#8a7fb5', n: 3, len: 0.5, r: 0.16, k: 0.35 });
+    vent(g, u, 0.78, 0.36, 0.3, { c: '#8a7fb5', n: 3, len: 0.5, r: 0.16, k: 0.28 });
   } },
-  hulk1: { box: [-1.06, -0.07, 1.21, 1.21], T: 1.6, draw(g, u) { // dos motores que se niegan a morir
+  hulk1: { box: [-0.88, 0.17, 1.21, 1.03], T: 1.6, draw(g, u) { // dos motores que se niegan a morir
     for (const [i, [x, y, r]] of BELLS.slice(0, 2).entries()) {
-      const k = 0.55 + 0.25 * sin(u, 3, i / 2) + (hash(F(u, 20), i) > 0.8 ? -0.35 : 0);
-      glow(g, '#8a5cff', x, y, r * 1.7, k);
-      glow(g, '#e8dcff', x, y, r * 0.7, k + 0.2);
+      const k = 0.4 + 0.18 * sin(u, 3, i / 2) + (hash(F(u, 20), i) > 0.8 ? -0.28 : 0);
+      glow(g, '#7a4dff', x, y, r * 1.25, k);
+      g.save();
+      g.translate(x, y);
+      g.scale(1, 0.34);
+      glow(g, '#cdb8ff', 0, 0, r * 0.85, k + 0.35);
+      g.restore();
     }
-    vent(g, u, 0.82, 0.5, 0.9, { c: '#9a90b8', n: 4, len: 0.6, r: 0.18, k: 0.4 });
-    spark(g, 0.82, 0.32, F(u));
+    vent(g, u, 0.86, 0.42, 0.9, { c: '#8d86a4', n: 4, len: 0.6, r: 0.18, k: 0.32 });
+    spark(g, 0.84, 0.34, F(u));
   } },
-  hulk2: { box: [-0.92, -0.49, 0.91, 0.26], T: 2, draw(g, u) {
-    for (const [i, [x, y]] of [[0.36, 0.08], [0.7, 0.1], [0.52, -0.28], [0.74, -0.3]].entries()) glow(g, i % 2 ? ICE : WARM, x, y, 0.16, Math.max(0, sin(u, 1 + (i % 2), i / 4)));
-    const k = 0.4 + 0.6 * (hash(F(u, 12), 4) > 0.3);
-    line(g, [-0.76, -0.24, -0.6, -0.1, -0.44, -0.27], ICE, 0.03);
-    glow(g, ICE, -0.6, -0.18, 0.34, 0.5 * k);
-    spark(g, 0.06, -0.08, F(u) + 5);
+  hulk2: { box: [-0.23, -0.53, 1.01, 0.38], T: 2, draw(g, u) { // luces de emergencia dentro de la bodega
+    for (const [i, [x, y]] of [[0.02, -0.3], [0.78, 0.14], [0.5, -0.02]].entries()) glow(g, i === 2 ? ICE : '#ff8a4a', x, y, i === 2 ? 0.1 : 0.24, Math.max(0, sin(u, 1 + (i % 2), i / 3)) * 0.8);
+    spark(g, 0.0, 0.02, F(u) + 5);
   } },
-  hulk3: { box: [-0.26, -1.16, 0.86, 0.95], T: 3, draw(g, u) { // holograma: globo que gira y parpadea
-    const on = hash(F(u, 24), 3) > 0.12 ? 0.95 : 0.25;
-    glow(g, ICE, 0.12, -0.14, 0.42, 0.45 * on);
-    circle(g, 0.12, -0.14, 0.22);
-    wire(g, '#c8f4ff', 0.022, on);
-    for (let i = 0; i < 3; i++) {
+  hulk3: { box: [-0.23, -1.06, 0.68, 0.82], T: 3, draw(g, u) { // tras el cristal, el globo de navegación que gira y falla
+    const on = hash(F(u, 24), 3) > 0.12 ? 0.7 : 0.15;
+    const [x, y] = [0.06, -0.2];
+    glow(g, '#4fb8f0', x, y, 0.34, 0.4 * on);
+    circle(g, x, y, 0.16);
+    wire(g, '#c8f0ff', 0.009, on);
+    for (let i = 0; i < 4; i++) {
       g.beginPath();
-      g.ellipse(0.12, -0.14, Math.max(0.005, 0.22 * Math.abs(sin(u, 1, i / 6))), 0.22, 0, 0, TAU);
-      wire(g, '#8fe3ff', 0.018, on);
+      g.ellipse(x, y, Math.max(0.004, 0.16 * Math.abs(sin(u, 1, i / 8))), 0.16, 0, 0, TAU);
+      wire(g, '#8fdcff', 0.007, on);
     }
-    line(g, [-0.1, -0.14, 0.34, -0.14], '#8fe3ff', 0.016);
-    glow(g, '#ff5a4a', 0.66, -0.96, 0.18, Math.max(0, sin(u, 3)));
-    spark(g, 0.24, 0.72, F(u) + 9);
+    for (const k of [-0.5, 0, 0.5]) line(g, [x - 0.16 * Math.cos(k), y + k * 0.16, x + 0.16 * Math.cos(k), y + k * 0.16], `rgba(143,220,255,${on})`, 0.006);
+    glow(g, '#ff5a4a', 0.58, -0.96, 0.09, Math.max(0, sin(u, 3)));
+    spark(g, 0.24, 0.62, F(u) + 9);
   } },
-  hulk4: { box: [-0.85, -0.32, 1.06, 0.38], T: 3, draw(g, u) { // luz de cultivo que recorre el jardín y aire que se escapa
+  hulk4: { box: [-0.79, -0.28, 1.01, 0.31], T: 3, draw(g, u) { // luz de cultivo que recorre el jardín y aire que se escapa
     for (let i = 0; i < 3; i++) {
       const a = -2.55 + fr(u + i / 3) * 1.95;
-      glow(g, '#fff2b0', -0.02 + Math.cos(a) * 0.96, CY + Math.sin(a) * 0.96, 0.24, 0.55 * Math.sin(fr(u + i / 3) * Math.PI));
+      glow(g, '#ffe9a8', -0.02 + Math.cos(a) * 0.95, CY + Math.sin(a) * 0.95, 0.18, 0.42 * Math.sin(fr(u + i / 3) * Math.PI));
     }
-    for (let i = 0; i < 6; i++) { // hojas
-      const p = fr(u + i / 6);
-      disc(g, i % 2 ? '#7ed957' : '#3fae58', 0.68 + p * 0.36, 0.08 - p * 0.3 + 0.06 * sin(p, 2, i / 3), 0.032, 1 - p);
+    for (let i = 0; i < 8; i++) { // hojas
+      const p = fr(u + i / 8);
+      disc(g, i % 2 ? '#7da04a' : '#4a7a3c', 0.6 + p * 0.42, 0.06 - p * 0.3 + 0.06 * sin(p, 2, i / 3), 0.013, 1 - p);
     }
-    vent(g, u, 0.66, 0.12, -0.5, { c: '#d8f6ff', n: 4, len: 0.5, r: 0.13, k: 0.35 });
+    vent(g, u, 0.58, 0.1, -0.5, { c: '#cfe6ee', n: 4, len: 0.5, r: 0.13, k: 0.3 });
   } },
-  hulk5: { box: [-1.16, -0.77, 0.46, 0.35], T: 1.8, draw(g, u) { // la carga recorre los rieles y se pierde en la punta
-    for (const [i, [y, bend]] of [[-0.2, 0], [0.08, 0.16]].entries()) {
-      const p = fr(u * 2 + i / 2);
-      const x = 0.2 - p * 1.12;
-      const yy = x > -0.4 ? y - 0.03 - ((0.2 - x) / 0.6) * 0.15 : y - 0.18 + ((-0.4 - x) / 0.52) * (bend - 0.15);
-      glow(g, '#9a7bff', x, yy, 0.26, 0.9);
-      glow(g, '#ffffff', x, yy, 0.1, 1);
-      if (p > 0.85) spark(g, -0.94, y - 0.33 + bend, F(u, 30) + i * 7, '#e8dcff');
+  hulk5: { box: [-1.16, -0.61, 0.31, 0.2], T: 1.8, draw(g, u) { // la carga recorre los rieles y se pierde en la punta
+    for (const [i, [y, bend]] of [[-0.2, 0], [0.08, 0.16]].entries()) for (let k = 0; k < 5; k++) {
+      const p = fr(u * 2 + i / 2) - k * 0.03;
+      if (p < 0) continue;
+      const x = 0.2 - p * 1.2;
+      const yy = x > -0.4 ? y - 0.03 - ((0.2 - x) / 0.6) * 0.135 : y - 0.165 + ((-0.4 - x) / 0.6) * (bend - 0.16);
+      glow(g, k ? '#8a6bff' : '#ece4ff', x, yy, 0.11 - k * 0.012, 1 - k / 5);
+      if (!k && p > 0.88) spark(g, -1, y - 0.325 + bend, F(u, 30) + i * 7, '#e8dcff');
     }
-    glow(g, '#ff5a4a', 0.14, 0.08, 0.26, 0.45 + 0.4 * sin(u, 2));
+    glow(g, '#ff4a3a', 0.14, 0.08, 0.12, 0.5 + 0.4 * sin(u, 2));
   } },
-  hulk6: { box: [-0.92, -0.98, 0.86, 0.98], T: 2.6, draw(g, u) { // un reflejo barre los espejos y el receptor sigue llamando
+  hulk6: { box: [-0.85, -0.94, 0.86, 0.98], T: 2.6, draw(g, u) { // un reflejo barre los espejos y el receptor sigue llamando
     for (const [i, [x, y]] of HEXES.entries()) {
       if (i === 5) continue;
-      const k = Math.max(0, sin(u, 1, -(x + y) * 0.22)) ** 5;
-      glow(g, '#fff6dc', x, y, 0.36, 0.75 * k);
+      const k = Math.max(0, sin(u, 1, -(x + y) * 0.22)) ** 6;
+      glow(g, '#fff2dc', x - 0.06, y - 0.08, 0.26, 0.6 * k);
     }
     const p = fr(u * 2);
-    circle(g, -0.02, -0.01, 0.06 + p * 0.3);
-    wire(g, ICE, 0.03 * (1 - p) + 0.006, 1 - p);
-    glow(g, '#ff5a4a', 0.68, 0.8, 0.16, Math.max(0, sin(u, 2)));
+    circle(g, -0.02, -0.01, 0.06 + p * 0.22);
+    wire(g, ICE, 0.012, (1 - p) * 0.8);
+    glow(g, '#ff5a4a', 0.76, 0.88, 0.09, Math.max(0, sin(u, 2)));
   } },
-  hulk7: { box: [-0.43, -0.73, 0.86, 0.53], T: 2, draw(g, u) { // el borde del impacto respira al rojo
-    poly(g, WOUND.map((v, i) => (v - (i % 2 ? 0 : 0.14)) * 1.32 + (i % 2 ? 0 : 0.14)));
-    g.lineJoin = 'round';
-    wire(g, '#ff5a1c', 0.12, 0.3 + 0.2 * sin(u, 1));
-    wire(g, '#ffd08a', 0.03, 0.75 + 0.25 * sin(u, 1));
+  hulk7: { box: [-0.23, -0.47, 0.58, 0.41], T: 2, draw(g, u) { // brasas en el borde del impacto
+    for (let i = 0; i < 12; i++) {
+      const j = i % 4;
+      const t = hash(i, 5);
+      const x = WOUND[j * 2] + (WOUND[(j * 2 + 2) % 8] - WOUND[j * 2]) * t;
+      const y = WOUND[j * 2 + 1] + (WOUND[(j * 2 + 3) % 8] - WOUND[j * 2 + 1]) * t;
+      glow(g, i % 3 ? '#ff6a24' : '#ffc27a', x, y, 0.07 + 0.05 * hash(i, 2), 0.4 + 0.4 * sin(u, 1 + (i % 2), i / 12));
+    }
     for (let i = 0; i < 4; i++) {
       const p = fr(u + i / 4);
-      const j = (i * 6) % WOUND.length;
-      glow(g, '#ffb35c', WOUND[j] * 1.2 + (hash(i) - 0.5) * 0.5 * p, WOUND[j + 1] * 1.2 - 0.4 * p, 0.09 * (1 - p * 0.5), 1 - p);
+      glow(g, '#ffb35c', 0.1 + (hash(i) - 0.5) * 0.7, 0.2 - 0.6 * p, 0.035, 1 - p);
     }
+    spark(g, 0.3, 0.1, F(u) + 3);
   } },
   // Daño: chispas y humo desde donde se cruzan las grietas (girado según el diseño, hulkfrag.js)
-  dmg1: { box: [-0.43, -0.2, 0.65, 0.58], T: 1.4, draw(g, u) {
+  dmg1: { box: [-0.41, -0.13, 0.61, 0.55], T: 1.4, draw(g, u) {
     spark(g, 0.42, 0.02, F(u));
     spark(g, -0.2, 0.36, F(u) + 11);
   } },
-  dmg2: { box: [-0.49, -0.65, 1.03, 0.68], T: 1.6, draw(g, u) {
-    glow(g, '#ff7a1c', 0, 0, 0.42, 0.6 + 0.25 * sin(u, 3));
-    vent(g, u, 0.3, 0, 0.1, { c: '#6b6488', n: 5, len: 0.8, r: 0.22, k: 0.45 });
+  dmg2: { box: [-0.49, -0.61, 1.03, 0.65], T: 1.6, draw(g, u) {
+    glow(g, '#f0641c', 0, 0, 0.34, 0.45 + 0.2 * sin(u, 3));
+    vent(g, u, 0.3, 0, 0.1, { c: '#5e586e', n: 5, len: 0.8, r: 0.22, k: 0.45 });
     for (const [i, [x, y]] of [[0.5, 0.02], [-0.24, 0.44], [-0.28, -0.42]].entries()) spark(g, x, y, F(u) + i * 9);
   } },
   // Brasa de la rotura en los fragmentos
-  ember: { box: [-0.38, -0.43, 0.38, 0.38], T: 1.2, draw(g, u) {
-    glow(g, '#ff8a2e', 0, 0, 0.38, 0.6 + 0.2 * sin(u, 3) + 0.15 * sin(u, 5));
-    for (let i = 0; i < 4; i++) {
-      const p = fr(u + i / 4);
+  ember: { box: [-0.41, -0.43, 0.35, 0.31], T: 1.2, draw(g, u) {
+    glow(g, '#f0641c', 0, 0, 0.32, 0.45 + 0.15 * sin(u, 3) + 0.12 * sin(u, 5));
+    for (let i = 0; i < 6; i++) {
+      const p = fr(u + i / 6);
       const q = hash(i) * TAU;
-      glow(g, '#ffd98a', Math.cos(q) * 0.45 * p, Math.sin(q) * 0.45 * p, 0.09, 1 - p);
+      glow(g, '#ffc98a', Math.cos(q) * 0.45 * p, Math.sin(q) * 0.45 * p, 0.045, 1 - p);
     }
   } },
 };

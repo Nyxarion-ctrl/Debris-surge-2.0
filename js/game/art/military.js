@@ -1,331 +1,358 @@
-// MILITAR · restos de la defensa orbital de 2189: coraza furtiva facetada y energía azul que aún
-// corre por dentro. 8 diseños; lo que sigue encendido va en MIL_LIFE (art/live.js).
-import { TAU, bolt, circle, cracks, radial, scorch } from './kit.js';
-import { sin, fr, hash, glow, disc, wire, vent } from './lifekit.js';
-import {
-  P, oval, box, ink, fill, rim, tube, barrel, knob, pit, worn, raw, hull, clipTo,
-  TI, STEEL, STEALTH, NAVY, M_RIM,
-} from './scrap.js';
+// MILITAR · restos de la defensa orbital de 2189: coraza furtiva de caras planas, tolerancias de
+// micras y una energía azul que aún corre por dentro. 8 piezas; la luz es de art/relief.js y lo que
+// sigue encendido, MIL_LIFE (art/live.js).
+import { TAU, circle } from './kit.js';
+import { sin, fr, hash, glow, disc, wire, clipTo, vent } from './lifekit.js';
+import { relief, P, E, B, ring, tear } from './relief.js';
 
-const BLUE = '#3fa2ff';
-const ICE = '#d4edff';
-const HOT = '#ff8a2c';
+const SKIN = '#4c5566'; // recubrimiento furtivo
+const LIT = '#6a7588';
+const DARK = '#272c36';
+const GUN = '#7b828d';
+const ALLOY = '#a9b0ba';
+const BLUE = 'rgb(70,150,255)';
 
-// Facetas de la coraza: cada cara con su luz (k: −1 sombra · 1 luz)
-const face = (g, k, ...p) => fill(g, P(...p), k > 0 ? '#dfeaff' : '#02050d', Math.abs(k) * 0.55);
-// Conducto de energía: canal hundido con su filo azul
-function duct(g, p, w = 0.06) {
-  for (const [lw, c] of [[w + 0.05, '#04070f'], [w, '#1656b8'], [w * 0.4, '#8fd0ff']]) {
-    g.beginPath();
-    for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
-    g.lineCap = 'butt';
-    ink(g, lw, c);
-  }
-}
+const art = (id, seed, paint, burn) => [id, relief(id, seed, paint, { rim: [84, 146, 255], edge: 1.25, burn })];
+
 const along = (p, t) => { // punto a lo largo de un trazo
   const n = p.length / 2 - 1;
   const i = Math.min(n - 1, Math.floor(t * n));
   const k = t * n - i;
   return [p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * k, p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * k];
 };
-const hexa = (x, y, r) => P(...Array.from({ length: 12 }, (_, i) => (i % 2 ? y + Math.sin(((i - 1) / 12) * TAU) * r : x + Math.cos((i / 12) * TAU) * r)));
+// Conducto de energía hundido en la coraza
+function duct(a, q, w = 0.022) {
+  a.cut(q, w * 2.2, 0.55, 0.85);
+  const p = (g) => {
+    g.beginPath();
+    for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]);
+  };
+  a.raw((H, C, L) => {
+    L.globalCompositeOperation = 'lighter';
+    for (const [c, k, u] of [['60,130,255', 0.25, 3], ['90,165,255', 0.8, 1], ['225,242,255', 0.8, 0.4]]) {
+      p(L);
+      L.strokeStyle = `rgba(${c},${k})`;
+      L.lineWidth = w * u;
+      L.stroke();
+    }
+  });
+}
 
-const EYE = [0, -0.06, 0.4];
-const PIPE = [-0.6, 0.42, -0.2, 0.08, 0.02, 0.12, 0.4, -0.34, 0.66, -0.4]; // conducto del ala
+// Panel del inhibidor: hexágonos en tresbolillo
+const NODES = [];
+for (let r = -8; r < 6; r++) for (let c = -5; c < 6; c++) {
+  const [x, y] = [c * 0.086 + (r % 2 ? 0.043 : 0), r * 0.078 + 0.02];
+  if (Math.abs(x) < 0.38 - Math.max(0, -y - 0.05) * 0.42 && y < 0.5 && y > -0.62) NODES.push([x, y, r + c]);
+}
+const EYE = [0.02, -0.08, 0.3];
+const WINGD = [-0.24, 0.02, -0.86, 0.37]; // conducto del dron
+const PIPE = [-0.62, 0.42, -0.24, 0.06, 0.04, 0.0, 0.4, -0.4, 0.62, -0.52]; // y el del ala
 const HEX = [[0, 0], [0, -0.6], [0.52, -0.3], [0.52, 0.3], [0, 0.6], [-0.52, 0.3], [-0.52, -0.3]];
 
-export const MILITARY = {
-  // Dardo de riel: dos medias agujas abiertas y el núcleo de plasma entre ellas
-  m_slug(g) {
-    g.rotate(0.75);
-    const S = [-1, 1].map((s) => P(s * 0.09, -0.98, s * 0.24, -0.5, s * 0.44, 0.34, s * 0.62, 0.9, s * 0.26, 0.72, s * 0.13, 0.86, s * 0.13, -0.4));
-    rim(g, M_RIM, ...S);
-    fill(g, box(-0.12, -0.72, 0.24, 1.5, 0.08), '#0a2a66');
-    for (const [i, p] of S.entries()) {
-      hull(g, p, i ? NAVY : STEALTH);
-      const s = i ? 1 : -1;
-      face(g, i ? 0.3 : 0.75, s * 0.09, -0.98, s * 0.24, -0.5, s * 0.44, 0.34, s * 0.3, 0.3, s * 0.18, -0.4);
-      for (const y of [-0.1, 0.12, 0.34]) fill(g, box(s * 0.2 - 0.06, y, 0.12, 0.07, 0.01), BLUE);
-    }
-  },
-
-  // Inhibidor: aún emite su ruido
-  m_jammer(g, rnd) {
-    g.rotate(0.12);
-    const B = P(-0.66, -0.06, -0.4, -0.3, 0.44, -0.3, 0.68, -0.06, 0.6, 0.56, 0.34, 0.5, 0.2, 0.84, -0.06, 0.6, -0.3, 0.88, -0.6, 0.64);
-    const F = [[-0.42, -0.24, -0.72, -0.86], [0, -0.28, 0, -0.98], [0.42, -0.24, 0.72, -0.86]].map(([x, y, tx, ty]) => P(x - 0.13, y, tx - 0.03, ty, tx + 0.05, ty + 0.02, x + 0.13, y));
-    rim(g, M_RIM, B, ...F);
-    for (const [i, f] of F.entries()) hull(g, f, i ? NAVY : STEALTH, { w: 0.05 });
-    for (const [x, y] of [[-0.71, -0.85], [0.01, -0.97], [0.73, -0.85]]) knob(g, x, y, 0.075, ['#ffffff', '#5ab4ff', '#0f3f94'], 0.03);
-    hull(g, B, STEALTH);
-    face(g, 0.6, -0.66, -0.06, -0.4, -0.3, 0.44, -0.3, 0.2, -0.08);
-    face(g, -0.5, 0.68, -0.06, 0.44, -0.3, 0.2, -0.08, 0.34, 0.5, 0.6, 0.56);
-    hull(g, box(-0.42, 0.02, 0.62, 0.34, 0.05), ['#27406e', '#0a1630', '#03060f'], { w: 0.05, ink: 0.035 });
-    worn(g, B, rnd, { n: 3, burn: [0, 0.8, 0.5] });
-    for (const [x, y] of [[-0.52, 0.5], [0.46, 0.4], [0.42, 0.02]]) bolt(g, x, y, 0.045, 0.3, '#8fa6cf');
-    raw(g, [0.6, 0.56, 0.34, 0.5, 0.2, 0.84, -0.06, 0.6, -0.3, 0.88, -0.6, 0.64], '#cfe2ff');
-  },
-
-  // Ojo espía: tres pétalos de coraza sobre un objetivo que aún vigila
-  m_pod(g, rnd) {
-    const petal = (a, r1) => (c) => {
-      c.beginPath();
-      c.arc(0, -0.06, 0.92, a, a + 1.75);
-      c.lineTo(Math.cos(a + 1.62) * r1, -0.06 + Math.sin(a + 1.62) * r1);
-      c.arc(0, -0.06, r1, a + 1.62, a + 0.13, true);
-      c.closePath();
-    };
-    const A = [petal(-2.9, 0.5), petal(-0.82, 0.5)];
-    const broken = P(-0.5, 0.36, -0.3, 0.44, 0.1, 0.46, 0.46, 0.4, 0.62, 0.62, 0.38, 0.8, 0.24, 0.72, 0.12, 1, -0.06, 0.74, -0.28, 0.92, -0.36, 0.7);
-    rim(g, M_RIM, ...A, broken, oval(0, -0.06, 0.52, 0.52));
-    knob(g, 0, -0.06, 0.6, NAVY);
-    hull(g, broken, NAVY);
-    hull(g, A[0], STEALTH);
-    hull(g, A[1], NAVY);
-    clipTo(g, A[0], () => face(g, 0.7, -1, -0.5, -0.4, -1, 0, -1, -0.2, -0.5, -0.5, -0.3));
-    for (const a of [-2.3, -1.6, -0.2, 0.42]) fill(g, box(Math.cos(a) * 0.71 - 0.05, -0.06 + Math.sin(a) * 0.71 - 0.05, 0.1, 0.1, 0.02), BLUE);
-    worn(g, broken, rnd, { n: 2, burn: [0.1, 0.8, 0.5] });
-    raw(g, [0.62, 0.62, 0.38, 0.8, 0.24, 0.72, 0.12, 1, -0.06, 0.74, -0.28, 0.92, -0.36, 0.7], '#ffc58f');
-    const [x, y, r] = EYE;
-    knob(g, x, y, r + 0.08, STEEL);
-    circle(g, x, y, r);
-    g.fillStyle = radial(g, x, y, r, [[0, '#0d3a86'], [0.65, '#071a42'], [1, '#02060f']]);
-    g.fill();
-    ink(g, 0.05);
-  },
-
-  // Dron interceptor: manta furtiva con un ala arrancada
-  m_drone(g, rnd) {
-    const F = P(0, -0.98, 0.2, -0.36, 0.58, -0.04, 0.46, 0.08, 0.6, 0.18, 0.36, 0.28, 0.2, 0.7, 0, 0.56, -0.2, 0.7, -0.34, 0.28, -0.86, 0.56, -0.98, 0.3, -0.2, -0.36);
-    const tip = P(0.72, 0.02, 0.98, 0.26, 0.9, 0.56, 0.68, 0.42, 0.78, 0.26);
-    rim(g, M_RIM, F, tip);
-    hull(g, tip, NAVY, { w: 0.05 });
-    hull(g, F, STEALTH);
-    face(g, 0.75, 0, -0.98, -0.2, -0.36, -0.98, 0.3, -0.3, 0.04, -0.08, -0.3);
-    face(g, -0.55, 0, -0.98, 0.2, -0.36, 0.58, -0.04, 0.46, 0.08, 0.2, 0.04, 0.08, -0.3);
-    face(g, -0.35, 0.36, 0.28, 0.2, 0.7, 0, 0.56, 0, 0.1, 0.2, 0.04);
-    duct(g, [-0.24, 0.06, -0.86, 0.38]);
-    fill(g, P(-0.12, -0.42, 0, -0.62, 0.12, -0.42, 0.08, -0.14, -0.08, -0.14), '#04102a');
-    F(g);
-    ink(g, 0.04);
-    for (const x of [-0.16, 0.06]) barrel(g, x, 0.42, 0.1, 0.2, 0.02, TI);
-    clipTo(g, F, () => scorch(g, 0.56, 0.08, 0.42, 0.9));
-    raw(g, [0.58, -0.04, 0.46, 0.08, 0.6, 0.18, 0.36, 0.28], '#ffb877');
-    raw(g, [0.72, 0.02, 0.78, 0.26, 0.68, 0.42], '#ffb877');
-    worn(g, F, rnd, { n: 2 });
-  },
-
-  // Misil de caza: cabeza buscadora viva y cola reventada
-  m_missile(g, rnd) {
-    g.rotate(0.6);
-    const nose = (c) => {
-      c.beginPath();
-      c.moveTo(-0.24, -0.5);
-      c.quadraticCurveTo(-0.2, -0.88, 0, -0.99);
-      c.quadraticCurveTo(0.2, -0.88, 0.24, -0.5);
-      c.closePath();
-    };
-    const B = P(-0.24, -0.52, 0.24, -0.52, 0.26, 0.56, 0.1, 0.46, 0.04, 0.74, -0.1, 0.52, -0.26, 0.7);
-    const fins = [P(-0.24, 0.06, -0.62, 0.3, -0.62, 0.72, -0.24, 0.5), P(0.24, 0.06, 0.62, 0.3, 0.62, 0.72, 0.24, 0.5), P(-0.24, -0.4, -0.46, -0.22, -0.24, -0.12), P(0.24, -0.4, 0.46, -0.22, 0.24, -0.12)];
-    rim(g, M_RIM, nose, B, ...fins);
-    for (const [i, f] of fins.entries()) hull(g, f, i % 2 ? NAVY : STEALTH, { w: 0.05 });
-    barrel(g, -0.24, -0.52, 0.48, 0.98, 0.02, STEALTH);
-    hull(g, P(-0.24, 0.36, 0.24, 0.36, 0.26, 0.56, 0.1, 0.46, 0.04, 0.74, -0.1, 0.52, -0.26, 0.7), NAVY, { w: 0.05 });
-    fill(g, box(-0.24, -0.3, 0.48, 0.09, 0), '#f1f6ff');
-    fill(g, box(-0.24, -0.18, 0.48, 0.05, 0), BLUE);
-    fill(g, box(-0.24, 0.2, 0.48, 0.09, 0), BLUE);
-    nose(g);
-    g.fillStyle = radial(g, -0.08, -0.76, 0.42, [[0, '#d8f1ff'], [0.35, '#2f86e6'], [1, '#071a42']]);
-    g.fill();
-    ink(g);
-    clipTo(g, B, () => scorch(g, 0, 0.66, 0.42, 0.9));
-    raw(g, [0.26, 0.56, 0.1, 0.46, 0.04, 0.74, -0.1, 0.52, -0.26, 0.7], '#ffb877');
-    cracks(g, rnd, 0.1, 0.1, 0.5, 2, '#050912', 0.03, B);
-  },
-
-  // Cañón de haz: anillos de enfriado y la lente a media carga
-  m_laser(g, rnd) {
-    g.rotate(0.75);
-    const back = P(-0.36, 0.3, 0.36, 0.3, 0.44, 0.66, 0.24, 0.6, 0.18, 0.94, -0.04, 0.7, -0.22, 0.98, -0.42, 0.72);
-    const pods = [box(-0.58, -0.02, 0.22, 0.56, 0.06), box(0.36, -0.02, 0.22, 0.56, 0.06)];
-    rim(g, M_RIM, back, ...pods, box(-0.25, -0.7, 0.5, 1.1, 0.04), oval(0, -0.74, 0.36, 0.24));
-    hull(g, back, NAVY);
-    barrel(g, -0.58, -0.02, 0.22, 0.56, 0.06, STEALTH);
-    barrel(g, 0.36, -0.02, 0.22, 0.56, 0.06, STEALTH);
-    barrel(g, -0.22, -0.7, 0.44, 1.1, 0.03, ['#4f7fd0', '#12306e', '#050c20']);
-    for (let i = 0; i < 4; i++) barrel(g, -0.34, -0.44 + i * 0.22, 0.68, 0.12, 0.04, STEALTH);
-    worn(g, back, rnd, { n: 2, burn: [0, 0.9, 0.5] });
-    raw(g, [0.44, 0.66, 0.24, 0.6, 0.18, 0.94, -0.04, 0.7, -0.22, 0.98, -0.42, 0.72], '#ffb877');
-    oval(0, -0.74, 0.36, 0.24)(g);
-    g.fillStyle = '#b9ccf0';
-    g.fill();
-    ink(g);
-    oval(0, -0.74, 0.27, 0.16)(g);
-    g.fillStyle = '#082058';
-    g.fill();
-    ink(g, 0.04);
-  },
-
-  // Trozo de ala de caza: piel hexagonal y un conducto que aún late
-  m_wing(g, rnd) {
-    const W = P(-0.98, 0.56, -0.1, -0.5, 0.52, -0.92, 0.98, -0.84, 0.74, -0.42, 0.82, -0.12, 0.58, -0.04, 0.66, 0.28, 0.34, 0.24, 0.3, 0.6, 0.04, 0.42, -0.2, 0.72);
-    rim(g, M_RIM, W);
-    hull(g, W, STEALTH, { w: 0.09 });
-    clipTo(g, W, () => {
-      for (let r = -4; r < 5; r++) for (let c = -4; c < 5; c++) { // piel de hexágonos
-        const k = hash(r + 9, c + 9);
-        const h = hexa(c * 0.33, r * 0.38 + (c % 2) * 0.19, 0.205);
-        fill(g, h, k > 0.5 ? '#e4eeff' : '#02050d', Math.abs(k - 0.5) * 0.42);
-        h(g);
-        ink(g, 0.022, 'rgba(4,8,18,.5)');
-      }
-      face(g, 0.55, -0.98, 0.56, -0.1, -0.5, 0.52, -0.92, 0.98, -0.84, 0.54, -0.76, -0.02, -0.36);
+export const MILITARY = Object.fromEntries([
+  // Dardo de riel: aguja de tungsteno con sus dos zapatas abriéndose
+  art('m_slug', 307, (a) => {
+    a.at(0, 0, 0.75, () => {
+      for (const s of [-1, 1]) a.at(s * 0.14, 0.3, s * 0.2, () => {
+        const Z = P(0, -0.86, s * 0.11, -0.62, s * 0.19, 0.1, s * 0.2, 0.44, s * 0.03, 0.52, 0, 0.3);
+        a.add(Z, { h: 0.6, c: s < 0 ? LIT : SKIN, b: 0.025, m: 0.6, s: 0.55 });
+        a.clip(Z, () => {
+          for (let y = -0.5; y < 0.5; y += 0.085) a.cut([-0.3, y, 0.3, y + s * 0.02], 0.012, 0.35, 0.45);
+          a.dye(B(-0.3, 0.16, 0.6, 0.05, 0), '#3f7fd0', 0.7);
+        });
+        a.rivet(s * 0.1, 0.32, 0.014);
+      });
+      a.lathe(0, -1.08, 0.94, (t) => (t < 0.28 ? 0.012 + (t / 0.28) * 0.078 : 0.09), { c: ALLOY, m: 0.95, s: 0.85, h: 0.96, lo: 0.3 });
+      a.tint(0, -1.08, 0, -0.5, [[0, 'rgba(80,60,140,.0)'], [0.01, 'rgba(120,80,60,.6)'], [0.5, 'rgba(70,70,140,.45)'], [1, 'rgba(0,0,0,0)']]);
+      for (const y of [-0.42, -0.2, 0.02, 0.24, 0.46]) { a.lathe(0, y, y + 0.05, 0.1, { c: DARK, m: 0.5, s: 0.4, h: 0.96, lo: 0.3 }); a.lamp(B(-0.05, y + 0.02, 0.1, 0.01, 0), BLUE, 0.8); }
+      for (const s of [-1, 1]) a.add(P(s * 0.08, 0.6, s * 0.24, 0.9, s * 0.24, 1.02, s * 0.08, 0.92), { h: 0.6, c: SKIN, b: 0.015, m: 0.6 }); // aletas
     });
-    duct(g, PIPE, 0.07);
-    fill(g, P(0.42, -0.72, 0.7, -0.76, 0.52, -0.56), '#ffffff', 0.9); // emblema
-    fill(g, P(0.34, -0.62, 0.42, -0.72, 0.52, -0.56, 0.4, -0.48), BLUE);
-    W(g);
-    ink(g);
-    worn(g, W, rnd, { n: 3, burn: [0.5, 0.3, 0.45] });
-    raw(g, [0.98, -0.84, 0.74, -0.42, 0.82, -0.12, 0.58, -0.04, 0.66, 0.28, 0.34, 0.24, 0.3, 0.6, 0.04, 0.42, -0.2, 0.72], '#ffc58f');
-  },
+  }, [[-0.6, 0.62, 0.4]]),
 
-  // Coraza reactiva: siete celdas de escudo; una falta y otra está hundida
-  m_armor(g, rnd) {
-    const H = HEX.slice(0, 6).map(([x, y]) => hexa(x, y, 0.36));
-    rim(g, M_RIM, ...H);
-    for (const h of H) {
-      h(g);
-      ink(g, 0.09, '#0a1226');
-    }
-    for (const [i, [x, y]] of HEX.slice(0, 6).entries()) {
-      hull(g, hexa(x, y, 0.32), i === 3 ? NAVY : STEALTH, { w: 0.06 });
-      hexa(x, y, 0.19)(g);
-      g.fillStyle = '#0b2a66';
-      g.fill();
-      ink(g, 0.035);
-      if (i !== 3) fill(g, P(x - 0.24, y - 0.14, x - 0.14, y - 0.25, x + 0.1, y - 0.25, x - 0.1, y - 0.15), '#ffffff', 0.4);
-    }
-    pit(g, 0.52, 0.3, 0.14); // impacto
-    cracks(g, rnd, 0.52, 0.3, 0.7, 5, '#04070f', 0.035, H[3]);
-    clipTo(g, H[3], () => scorch(g, 0.52, 0.3, 0.36, 0.7));
-    tube(g, [-0.26, -0.18, -0.42, -0.24, -0.5, -0.38], 0.07, TI); // anclajes de la que falta
-    tube(g, [-0.28, 0, -0.52, -0.06], 0.07, TI);
-  },
-};
+  // Inhibidor: cuña furtiva con un panel de antenas en fase y un costado arrancado
+  art('m_jammer', 311, (a) => {
+    const { R } = a;
+    a.at(0, 0, 0.12, () => {
+      for (const s of [-1, 1]) { // aletas emisoras en flecha
+        const Z = P(s * 0.4, -0.44, s * 0.98, 0.1, s * 1.02, 0.34, s * 0.4, 0.2);
+        a.add(Z, { h: 0.38, c: s < 0 ? LIT : SKIN, b: 0.02, m: 0.5, s: 0.45 });
+        a.cut([s * 0.5, -0.2, s * 0.96, 0.24], 0.011);
+        a.lamp(P(s * 0.955, 0.1, s * 0.985, 0.13, s * 1.015, 0.3, s * 0.99, 0.29), BLUE, 0.9);
+      }
+      const body = [0, -1.02, 0.36, -0.66, 0.56, 0.1, 0.44, 0.6, ...tear(R, 0.44, 0.6, -0.4, 0.74, 0.19), -0.56, 0.1, -0.36, -0.66];
+      a.add(P(...body), { h: 0.56, c: SKIN, b: 0.05, m: 0.45, s: 0.42, sh: 2 });
+      a.add(P(0, -1.02, -0.36, -0.66, -0.56, 0.1, -0.44, 0.08, -0.27, -0.58, 0, -0.84), { h: 0.68, c: LIT, b: 0.02, m: 0.5, s: 0.5 });
+      a.clip(P(...body), () => {
+        const face = P(0, -0.74, 0.26, -0.5, 0.42, 0.1, 0.34, 0.52, -0.34, 0.52, -0.42, 0.1, -0.26, -0.5);
+        a.add(face, { h: 0.36, c: DARK, b: 0.02, m: 0.3, s: 0.4, sh: 0 });
+        a.clip(face, () => { for (const [x, y, i] of NODES) { // elementos radiantes
+          a.add(P(...ring(x, y, 0.042, 6)), { h: 0.52, c: i % 2 ? '#8a7a56' : '#75694c', b: 0.008, m: 0.7, s: 0.6, sh: 0 });
+          a.pit(E(x, y, 0.011), '#15171c');
+        } });
+        a.text('EW-9', -0.13, 0.64, 0.1, '#c7d2e2', 0.65);
+      });
+      for (const [x, y] of [[-0.44, 0.44], [0.44, 0.44], [0.47, 0.02], [0.31, -0.6]]) a.rivet(x, y, 0.017);
+      for (let i = 0; i < 4; i++) a.tube([-0.12 + i * 0.09, 0.62, -0.16 + i * 0.13, 0.86 + R() * 0.12], 0.028, { c: ['#b9b6ac', '#2f5f86', '#8f3226', '#3b3d40'][i], m: 0, s: 0.5, h: 0.4 });
+    });
+  }, [[0.05, 0.75, 0.42]]),
 
+  // Ojo espía: torreta óptica en su horquilla, con varias aperturas
+  art('m_pod', 313, (a) => {
+    const { R } = a;
+    const [x, y] = [0.02, -0.08];
+    a.add(P(-0.5, 0.34, 0.52, 0.34, 0.6, 0.6, ...tear(R, 0.6, 0.6, -0.56, 0.66, 0.18)), { h: 0.36, c: SKIN, b: 0.03, m: 0.45, s: 0.4 }); // base rota
+    a.rivets(-0.44, 0.42, 0.46, 0.42, 0.075, 0.011);
+    for (let i = 0; i < 5; i++) a.tube([-0.3 + i * 0.14, 0.62, -0.34 + i * 0.17 + (R() - 0.5) * 0.1, 0.84 + R() * 0.16], 0.03, { c: ['#8f3226', '#b9b6ac', '#2f5f86', '#3b3d40', '#c08a2b'][i], m: 0, s: 0.5 });
+    a.ball(x, y, 0.7, { c: SKIN, m: 0.45, s: 0.5, h: 0.95, lo: 0.06 });
+    a.cut(E(x, y, 0.2, 0.7), 0.012, 0.25, 0.4);
+    a.cut(E(x, y, 0.56, 0.7), 0.012, 0.25, 0.4);
+    a.cut([x - 0.7, y + 0.3, x + 0.7, y + 0.3], 0.012, 0.25, 0.4);
+    for (const s of [-1, 1]) { // horquilla
+      a.add(P(x + s * 0.6, y - 0.34, x + s * 0.8, y - 0.24, x + s * 0.86, y + 0.3, x + s * 0.6, y + 0.6, x + s * 0.52, y + 0.44, x + s * 0.68, y + 0.2, x + s * 0.66, y - 0.1), { h: 0.8, c: LIT, b: 0.03, m: 0.5, s: 0.5, sh: 2 });
+      a.bolt(x + s * 0.73, y + 0.02, 0.055, ALLOY);
+    }
+    a.add(E(x, y, 0.42), { h: 0.92, c: GUN, b: 0.04, s: 0.55 });
+    for (let i = 0; i < 16; i++) a.rivet(x + Math.cos((i / 16) * TAU) * 0.375, y + Math.sin((i / 16) * TAU) * 0.375, 0.011);
+    a.add(E(x, y, 0.33), { h: 0.5, c: '#0d1016', b: 0.03, m: 0.2, s: 0.5, sh: 0 });
+    a.add(E(x, y, 0.29), { h: 0.58, c: '#0b1a30', b: 0.05, m: 0.1, s: 1, sh: 0 }); // objetivo mayor
+    for (const [u, v, r] of [[-0.34, -0.42, 0.1], [0.36, -0.42, 0.075], [-0.4, 0.36, 0.06]]) { a.add(E(x + u, y + v, r * 1.25), { h: 0.86, c: GUN, b: 0.02 }); a.add(E(x + u, y + v, r), { h: 0.56, c: '#1c1226', b: 0.02, m: 0.1, s: 1, sh: 0 }); }
+    a.dye(B(x - 0.1, y + 0.5, 0.2, 0.03, 0), '#3f7fd0', 0.8);
+  }, [[0.05, 0.7, 0.45]]),
+
+  // Dron interceptor: ala volante furtiva con una punta arrancada
+  art('m_drone', 317, (a) => {
+    const { R } = a;
+    const wingR = [0.3, -0.36, 0.52, -0.12, ...tear(R, 0.52, -0.12, 0.44, 0.28, 0.13)];
+    const F = [0, -0.92, 0.1, -0.7, ...wingR, 0.24, 0.4, 0.1, 0.62, 0, 0.5, -0.1, 0.62, -0.24, 0.4, -0.4, 0.5, -0.94, 0.5, -1, 0.36, -0.3, -0.36, -0.1, -0.7];
+    for (const y of [-0.02, 0.1, 0.2]) a.tube([0.36, y, 0.66 + R() * 0.12, y + 0.06], 0.028, { c: GUN, h: 0.35 }); // largueros a la vista
+    a.add(P(0.74, 0.06, ...tear(R, 0.74, 0.06, 0.72, 0.42, 0.08, 4), 0.95, 0.5, 1, 0.36), { h: 0.4, c: SKIN, b: 0.018, m: 0.45, s: 0.4 }); // punta suelta
+    const S = P(...F);
+    a.add(S, { h: 0.44, c: SKIN, b: 0.022, m: 0.45, s: 0.42, sh: 2 });
+    a.clip(S, () => {
+      a.add(P(0, -0.92, -0.1, -0.7, -0.3, -0.36, -1, 0.36, -0.86, 0.36, -0.26, -0.2, -0.08, -0.6), { h: 0.52, c: LIT, b: 0.012, m: 0.5, s: 0.45, sh: 0 }); // borde de ataque
+      a.add(P(0, -0.92, 0.1, -0.7, 0.3, -0.36, 0.6, -0.04, 0.5, 0, 0.24, -0.22, 0.07, -0.6), { h: 0.52, c: SKIN, b: 0.012, m: 0.5, s: 0.45, sh: 0 });
+      for (const q of [[-0.3, -0.3, -0.42, 0.5], [-0.6, -0.04, -0.66, 0.5], [0.28, -0.3, 0.3, 0.5], [-0.8, 0.44, -0.36, 0.38, -0.3, 0.46], [-0.9, 0.36, -0.7, 0.4]]) a.cut(q, 0.01, 0.3, 0.5);
+      a.dye(P(-0.72, 0.18, -0.62, 0.1, -0.6, 0.2), '#c9d2de', 0.6);
+    });
+    const body = P(0, -0.86, 0.13, -0.5, 0.2, -0.1, 0.17, 0.42, 0, 0.5, -0.17, 0.42, -0.2, -0.1, -0.13, -0.5);
+    a.add(body, { h: 0.66, c: SKIN, b: 0.07, m: 0.45, s: 0.45 });
+    a.add(P(0, -0.72, 0.07, -0.48, 0.055, -0.26, -0.055, -0.26, -0.07, -0.48), { h: 0.78, c: '#0b1220', b: 0.02, m: 0.1, s: 1 }); // visor
+    for (const s of [-1, 1]) { a.pit(P(s * 0.08, -0.14, s * 0.17, -0.1, s * 0.16, 0.04, s * 0.08, 0)); a.add(B(s * 0.075 - 0.045, 0.4, 0.09, 0.14, 0.01), { h: 0.5, c: '#1a1c22', b: 0.015 }); }
+    a.cut([0, -0.22, 0, 0.42], 0.01, 0.3, 0.5);
+    a.text('07', 0.035, 0.24, 0.1, '#c7d2e2', 0.6);
+    duct(a, WINGD, 0.014);
+  }, [[0.52, 0.08, 0.42]]),
+
+  // Interceptor hipersónico: cuerpo en cuña y la cola reventada
+  art('m_missile', 37, (a) => {
+    const { R } = a;
+    a.at(0, 0, 0.62, () => {
+      for (const s of [-1, 1]) {
+        a.add(P(s * 0.14, 0.18, s * 0.48, 0.66, s * 0.48, 0.86, s * 0.14, 0.72), { h: 0.36, c: s < 0 ? LIT : SKIN, b: 0.025, m: 0.55, s: 0.4 });
+        a.cut([s * 0.2, 0.36, s * 0.46, 0.76], 0.01, 0.3);
+      }
+      const tail = tear(R, 0.21, 0.76, -0.21, 0.76, 0.12, 5);
+      a.add(P(0, -1.12, 0.08, -0.78, 0.18, -0.1, 0.23, 0.5, 0.21, 0.76, ...tail, -0.23, 0.5, -0.18, -0.1, -0.08, -0.78), { h: 0.6, c: SKIN, b: 0.03, m: 0.6, s: 0.5 });
+      a.add(P(0, -1.12, -0.08, -0.78, -0.18, -0.1, -0.21, 0.6, -0.03, 0.6), { h: 0.72, c: LIT, b: 0.05, m: 0.6, s: 0.55 }); // cara iluminada
+      a.add(P(0, -1.12, -0.05, -0.8, 0, -0.7, 0.05, -0.8), { h: 0.8, c: '#10141b', b: 0.02, m: 0.2, s: 1 });
+      a.add(P(-0.055, -0.52, 0.055, -0.52, 0.08, 0.3, -0.08, 0.3), { h: 0.84, c: GUN, b: 0.025, m: 0.7, s: 0.6 });
+      for (const y of [-0.32, -0.02, 0.44]) a.cut([-0.24, y + 0.03, 0, y, 0.24, y + 0.03], 0.013, 0.4, 0.5);
+      for (const y of [-0.42, -0.18, 0.1, 0.24]) for (const s of [-1, 1]) a.rivet(s * 0.045, y, 0.009);
+      a.dye(P(-0.16, 0.2, -0.09, 0.2, -0.09, 0.32, -0.17, 0.32), '#c8ccd2', 0.7);
+      a.pit(P(-0.13, 0.7, 0.13, 0.68, 0.1, 0.84, -0.09, 0.86));
+      for (const s of [-1, 1]) duct(a, [s * 0.115, -0.3, s * 0.145, 0.4], 0.013);
+    });
+  }, [[-0.45, 0.62, 0.42]]),
+
+  // Director de haz: cañón refrigerado y espejo de salida
+  art('m_laser', 331, (a) => {
+    const { R } = a;
+    a.at(0, 0, 0.75, () => {
+      const back = [-0.4, 0.26, 0.4, 0.26, 0.44, 0.62, ...tear(R, 0.44, 0.62, -0.44, 0.7, 0.2)];
+      a.add(P(...back), { h: 0.4, c: SKIN, b: 0.035, m: 0.45, s: 0.4 });
+      a.rivets(-0.36, 0.34, 0.36, 0.34, 0.08, 0.011);
+      for (let i = 0; i < 4; i++) a.tube([-0.18 + i * 0.12, 0.5, -0.22 + i * 0.15, 0.84 + R() * 0.12], 0.034, { c: ['#b9b6ac', '#2f5f86', '#8f3226', '#3b3d40'][i], m: 0, s: 0.5 });
+      for (const s of [-1, 1]) { // condensadores
+        a.lathe(s * 0.45, -0.1, 0.5, 0.115, { c: LIT, m: 0.5, s: 0.55, h: 0.8 });
+        for (const y of [0.02, 0.36]) a.lathe(s * 0.45, y, y + 0.05, 0.128, { c: DARK, m: 0.5, h: 0.84 });
+        a.tube((g) => { g.beginPath(); g.moveTo(s * 0.45, -0.1); g.quadraticCurveTo(s * 0.44, -0.3, s * 0.22, -0.3); }, 0.045, { c: '#8a7a62' });
+      }
+      a.lathe(0, -0.7, 0.32, 0.25, { c: DARK, m: 0.5, s: 0.45, h: 0.8 });
+      for (let i = 0; i < 11; i++) a.lathe(0, -0.56 + i * 0.078, -0.52 + i * 0.078, 0.32, { c: i % 5 === 4 ? '#3c5f94' : GUN, s: 0.6, h: 0.94, sh: 1.4 }); // aletas
+      a.lathe(0, -0.84, -0.6, (t) => 0.4 - t * 0.09, { c: LIT, m: 0.55, s: 0.5, h: 0.95 });
+      a.add(E(0, -0.84, 0.41, 0.2), { h: 0.86, c: ALLOY, b: 0.022, s: 0.7 });
+      a.add(E(0, -0.84, 0.35, 0.165), { h: 0.4, c: '#10131a', b: 0.02, m: 0.2, s: 0.4, sh: 0 });
+      a.add(E(0, -0.83, 0.3, 0.135), { h: 0.52, c: '#22406e', b: 0.05, m: 0.4, s: 1, sh: 0 }); // espejo segmentado
+      for (let k = 0; k < 3; k++) { const q = (k / 3) * Math.PI + 0.3; a.cut([Math.cos(q) * 0.3, -0.83 + Math.sin(q) * 0.135, -Math.cos(q) * 0.3, -0.83 - Math.sin(q) * 0.135], 0.008, 0.3, 0.5); }
+    });
+  }, [[-0.45, 0.6, 0.42]]),
+
+  // Trozo de ala de caza: piel de metamaterial y un conducto que aún late
+  art('m_wing', 337, (a) => {
+    const { R } = a;
+    for (let i = 0; i < 5; i++) { const [x, y] = [0.62 - i * 0.17, -0.36 + i * 0.26]; a.tube([x - 0.1, y - 0.1, x + 0.2 + R() * 0.06, y + 0.08 + R() * 0.06], 0.036, { c: GUN, h: 0.34 }); } // largueros
+    const W = [-1, 0.56, -0.16, -0.46, 0.46, -0.9, 1, -0.86, ...tear(R, 1, -0.86, 0.62, 0.14, 0.17), ...tear(R, 0.62, 0.14, -0.22, 0.72, 0.17)];
+    const S = P(...W);
+    a.add(P(...W.map((v, i) => v * 0.99 + (i % 2 ? 0.05 : 0.03))), { h: 0.3, c: DARK, b: 0.02, m: 0.4 });
+    a.add(S, { h: 0.6, c: SKIN, b: 0.03, m: 0.45, s: 0.5 });
+    a.clip(S, () => {
+      for (let r = -11; r < 12; r++) for (let c = -9; c < 10; c++) { // piel hexagonal, apenas un relieve
+        const [x, y] = [c * 0.125, r * 0.144 + (c % 2 ? 0.072 : 0)];
+        if (hash(r + 20, c + 20) > 0.55) a.dye(P(...ring(x, y, 0.08, 6)), hash(r, c + 40) > 0.5 ? '#dfe8f6' : '#04060c', 0.1);
+        a.cut((g) => P(...ring(x, y, 0.08, 6))(g), 0.005, 0.09, 0.16);
+      }
+      a.add(P(-1, 0.56, -0.16, -0.46, 0.46, -0.9, 1, -0.86, 0.98, -0.78, 0.5, -0.8, -0.08, -0.38, -0.84, 0.56), { h: 0.7, c: LIT, b: 0.018, m: 0.55, s: 0.5 }); // borde de ataque
+      a.cut([0.2, -0.62, 0.42, 0.4], 0.013);
+      a.cut([-0.3, -0.16, 0.0, 0.7], 0.013);
+      a.rivets(0.17, -0.6, 0.38, 0.38, 0.06, 0.009);
+      a.text('VX-7', -0.42, 0.42, 0.18, '#c7d2e2', 0.6, -0.86);
+      a.dye(P(0.6, -0.72, 0.78, -0.75, 0.72, -0.6), '#c9d2de', 0.75);
+      a.dye(P(0.56, -0.64, 0.6, -0.72, 0.72, -0.6, 0.62, -0.54), '#3f7fd0', 0.8);
+      duct(a, PIPE, 0.02);
+    });
+  }, [[0.5, 0.35, 0.5]]),
+
+  // Coraza reactiva: celdas de cerámica con su emisor de escudo; una falta y otra recibió el golpe
+  art('m_armor', 347, (a) => {
+    const { R } = a;
+    a.add(P(...ring(0, 0, 0.9, 12).map((v) => v * (0.92 + R() * 0.1))), { h: 0.2, c: DARK, b: 0.03, m: 0.5, s: 0.3 }); // respaldo
+    for (let i = 0; i < 12; i++) a.rivet(Math.cos((i / 12) * TAU + 0.26) * 0.82, Math.sin((i / 12) * TAU + 0.26) * 0.82, 0.016);
+    for (const [i, [x, y]] of HEX.entries()) {
+      if (i === 6) { // hueco: soportes y conector
+        a.add(P(...ring(x, y, 0.28, 6)), { h: 0.12, c: '#16181e', b: 0.02, sh: 0 });
+        for (let k = 0; k < 3; k++) a.bolt(x + Math.cos(k * 2.09) * 0.16, y + Math.sin(k * 2.09) * 0.16, 0.03);
+        a.tube([x, y, x - 0.1, y - 0.1, x - 0.24, y - 0.04], 0.03, { c: '#8f3226', m: 0 });
+        continue;
+      }
+      const H = P(...ring(x, y, 0.325, 6));
+      a.add(H, { h: 0.62, c: i % 2 ? SKIN : LIT, b: 0.05, m: 0.4, s: 0.45, sh: 1.5 });
+      a.add(P(...ring(x, y, 0.22, 6)), { h: 0.72, c: i % 2 ? LIT : SKIN, b: 0.02, m: 0.45, s: 0.5 });
+      for (let k = 0; k < 6; k++) a.cut([x + Math.cos((k / 6) * TAU) * 0.22, y + Math.sin((k / 6) * TAU) * 0.22, x + Math.cos((k / 6) * TAU) * 0.32, y + Math.sin((k / 6) * TAU) * 0.32], 0.01, 0.3, 0.5);
+      a.add(P(...ring(x, y, 0.085, 6)), { h: 0.5, c: '#0c1a30', b: 0.02, m: 0.2, s: 1, sh: 0 }); // emisor
+      if (i !== 3) for (let k = 0; k < 6; k++) { // rendijas de luz
+        const [q, w] = [(k / 6) * TAU + 0.12, (k / 6) * TAU + 0.92];
+        duct(a, [x + Math.cos(q) * 0.255, y + Math.sin(q) * 0.255, x + Math.cos(w) * 0.255, y + Math.sin(w) * 0.255], 0.009);
+      } else { // impacto
+        a.pit(P(...tear(R, x - 0.1, y - 0.08, x + 0.13, y - 0.06, 0.06, 3), ...tear(R, x + 0.13, y - 0.06, x + 0.05, y + 0.14, 0.06, 3), ...tear(R, x + 0.05, y + 0.14, x - 0.1, y - 0.08, 0.06, 3)));
+        for (let k = 0; k < 9; k++) { const q = R() * TAU; a.clip(H, () => a.cut([x + Math.cos(q) * 0.1, y + Math.sin(q) * 0.1, x + Math.cos(q + 0.2) * 0.2, y + Math.sin(q + 0.2) * 0.2, x + Math.cos(q) * 0.33, y + Math.sin(q) * 0.33], 0.009, 0.5, 0.6)); }
+      }
+    }
+  }, [[0.55, 0.32, 0.34]]),
+]);
+
+const ICE = '#cfe8ff';
+const BL = '#3f8fff';
+const HOT = '#ff7a2c';
 export const MIL_LIFE = {
-  m_slug: { box: [-0.58, -0.88, 0.86, 0.61], T: 0.8, draw(g, u) {
+  m_slug: { box: [-0.47, -0.47, 0.46, 0.5], T: 0.9, draw(g, u) { // restos de carga entre las zapatas
     g.rotate(0.75);
-    glow(g, BLUE, 0, 0.1, 0.5, 0.35 + 0.15 * sin(u, 2));
-    fill(g, box(-0.05, -0.8, 0.1, 1.5, 0.05), '#7fd0ff');
-    fill(g, box(-0.02, -0.78, 0.04, 1.44, 0.02), '#ffffff');
-    for (let i = 0; i < 4; i++) { // pulsos hacia la punta
-      const p = fr(u + i / 4);
-      glow(g, ICE, 0, 0.72 - p * 1.6, 0.19, Math.min(1, p * 5, (1 - p) * 5));
-    }
-    glow(g, '#9fdcff', 0, -0.9, 0.24, 0.6 + 0.3 * sin(u, 3));
-  } },
-  m_jammer: { box: [-0.77, -1.43, 1.01, 0.38], T: 1.8, draw(g, u) {
-    g.rotate(0.12);
-    for (let i = 0; i < 3; i++) { // ondas que suben de las antenas
+    for (let i = 0; i < 3; i++) {
       const p = fr(u + i / 3);
+      glow(g, BL, 0, 0.56 - p * 1.1, 0.16, 0.8 * Math.min(1, p * 5, (1 - p) * 5));
+      glow(g, ICE, 0, 0.56 - p * 1.1, 0.06, Math.min(1, p * 5, (1 - p) * 5));
+    }
+    for (const s of [-1, 1]) if (hash(Math.floor(u * 30), s + 3) > 0.55) {
       g.beginPath();
-      g.arc(0, -0.62, 0.34 + p * 0.5, -Math.PI * 0.82, -Math.PI * 0.18);
-      wire(g, '#8fd0ff', 0.05 * (1 - p * 0.5), 0.9 * (1 - p) * Math.min(1, p * 5));
-    }
-    for (const [i, x] of [-0.71, 0.01, 0.73].entries()) glow(g, ICE, x, i === 1 ? -0.97 : -0.85, 0.17, 0.4 + 0.5 * Math.max(0, sin(u, 3, i / 3)));
-    const f = Math.floor(u * 15); // pantalla de ruido
-    for (let i = 0; i < 9; i++) {
-      const h = 0.05 + hash(i, f + 1) * 0.2;
-      fill(g, box(-0.38 + i * 0.062, 0.32 - h, 0.042, h, 0), i === f % 9 ? '#ff6a5a' : '#5ab4ff');
+      g.moveTo(s * 0.09, 0.1);
+      g.lineTo(s * 0.14, 0.04 + hash(Math.floor(u * 30), 5) * 0.14);
+      g.lineTo(s * 0.2, 0.12);
+      wire(g, ICE, 0.012);
     }
   } },
-  m_pod: { box: [-0.41, -0.43, 0.41, 1.01], T: 3, draw(g, u) {
+  m_jammer: { box: [-1.16, -0.68, 1.1, 0.53], T: 2, draw(g, u) { // el haz recorre el panel, elemento a elemento
+    g.rotate(0.12);
+    for (const [x, y] of NODES) {
+      const k = Math.max(0, sin(u, 2, -(x + 0.4) * 0.9 - y * 0.5)) ** 6;
+      if (k > 0.05) glow(g, '#5aa8ff', x, y, 0.062, k);
+    }
+    for (const s of [-1, 1]) glow(g, ICE, s * 0.99, 0.2, 0.13, 0.25 + 0.6 * Math.max(0, sin(u, 3, s / 4)));
+  } },
+  m_pod: { box: [-0.41, -0.58, 0.31, 0.86], T: 3, draw(g, u) { // enfoca, se detiene y vuelve
     const [x, y, r] = EYE;
-    const ex = x + Math.max(-1, Math.min(1, sin(u) * 1.7)) * 0.14; // mira a un lado, se detiene y vuelve
-    const ey = y + sin(u, 2) * 0.05;
-    clipTo(g, oval(x, y, r - 0.03, r - 0.03), () => {
-      glow(g, BLUE, ex, ey, 0.46, 0.95);
-      circle(g, ex, ey, 0.2);
-      wire(g, '#8fd0ff', 0.045);
-      g.save();
-      g.translate(ex, ey);
-      g.rotate(u * TAU);
-      for (let i = 0; i < 4; i++) {
-        g.rotate(TAU / 4);
-        fill(g, box(0.25, -0.025, 0.09, 0.05, 0.01), '#bfe4ff');
-      }
-      g.restore();
-      disc(g, '#ffffff', ex, ey, 0.085 + 0.02 * sin(u, 3));
+    const q = Math.max(-1, Math.min(1, sin(u) * 1.7));
+    clipTo(g, (c) => circle(c, x, y, r - 0.02), () => {
+      glow(g, '#1f6fe0', x + q * 0.07, y, 0.3, 0.75);
+      for (const [k, w] of [[0.23, 0.01], [0.16, 0.014], [0.1, 0.01]]) { circle(g, x + q * 0.05, y, k + 0.012 * sin(u, 2)); wire(g, '#7fb8f5', w, 0.7); }
+      glow(g, ICE, x + q * 0.09, y, 0.12, 0.95);
+      g.beginPath(); // reflejo del cristal
+      g.arc(x, y, r - 0.06, -2.7, -1.5);
+      wire(g, '#dcecff', 0.022, 0.55);
     });
-    disc(g, '#ffffff', x - 0.17, y - 0.2, 0.05, 0.75);
-    glow(g, HOT, 0.12, 0.84, 0.18, 0.35 + 0.35 * hash(Math.floor(u * 30), 2)); // rotura
+    glow(g, '#ff4a4a', x - 0.34, y - 0.42, 0.09, 0.3 + 0.6 * Math.max(0, sin(u, 3)));
+    if (hash(Math.floor(u * 30), 2) > 0.6) glow(g, HOT, 0.1, 0.72, 0.13, 0.7);
   } },
-  m_drone: { box: [-0.94, -0.58, 0.8, 0.8], T: 2, draw(g, u) {
-    clipTo(g, P(-0.1, -0.42, 0, -0.58, 0.1, -0.42, 0.07, -0.16, -0.07, -0.16), () => {
-      glow(g, BLUE, 0, -0.38, 0.3, 0.8);
-      const y = -0.37 + sin(u) * 0.2; // visor que barre
-      fill(g, box(-0.15, y - 0.025, 0.3, 0.05, 0), '#e8f6ff');
+  m_drone: { box: [-0.92, -0.71, 0.76, 0.61], T: 2, draw(g, u) {
+    clipTo(g, (c) => { c.beginPath(); c.moveTo(0, -0.7); c.lineTo(0.06, -0.48); c.lineTo(0.045, -0.28); c.lineTo(-0.045, -0.28); c.lineTo(-0.06, -0.48); c.closePath(); }, () => {
+      glow(g, BL, 0, -0.48 + sin(u) * 0.16, 0.13, 0.95); // visor que barre
+      glow(g, ICE, 0, -0.48 + sin(u) * 0.16, 0.05, 1);
     });
-    const q = fr(u * 2);
-    const [px, py] = along([-0.24, 0.06, -0.86, 0.38], q);
-    glow(g, ICE, px, py, 0.15, Math.min(1, q * 6, (1 - q) * 6));
+    const p = fr(u * 2);
+    glow(g, ICE, ...along(WINGD, p), 0.08, edgeK(p));
     const n = Math.floor(u * 30);
-    glow(g, HOT, 0.5, 0.12, 0.24, 0.4 + 0.5 * hash(n, 4)); // raíz del ala arrancada
-    g.beginPath(); // chispazos hacia el trozo suelto
-    if (hash(Math.floor(n / 2), 7) > 0.5) {
-      g.moveTo(0.54, 0.1);
-      g.lineTo(0.61, 0.04 + hash(n, 5) * 0.14);
-      g.lineTo(0.67, 0.12 + hash(n, 6) * 0.1);
-      g.lineTo(0.74, 0.2);
+    glow(g, HOT, 0.48, 0.08, 0.16, 0.3 + 0.4 * hash(n, 4)); // raíz del ala arrancada
+    if (hash(n >> 1, 7) > 0.55) {
+      g.beginPath();
+      g.moveTo(0.5, 0.06);
+      g.lineTo(0.58, 0.02 + hash(n, 5) * 0.14);
+      g.lineTo(0.66, 0.1 + hash(n, 6) * 0.1);
+      g.lineTo(0.74, 0.16);
+      wire(g, '#cfe4ff', 0.012);
     }
-    wire(g, '#bfe4ff', 0.035);
-    for (const x of [-0.11, 0.11]) glow(g, BLUE, x, 0.66, 0.13, 0.5 + 0.3 * sin(u, 4, x));
+    for (const x of [-0.075, 0.075]) glow(g, BL, x, 0.54, 0.08, 0.4 + 0.25 * sin(u, 4, x));
   } },
-  m_missile: { box: [-0.71, -0.85, 0.61, 0.91], T: 1.2, draw(g, u) {
-    g.rotate(0.6);
-    vent(g, u, 0, 0.6, Math.PI / 2, { c: '#8d8f9c', n: 4, len: 0.5, r: 0.17, k: 0.4, spread: 0.3 });
+  m_missile: { box: [-0.77, -0.79, 0.61, 0.95], T: 1.2, draw(g, u) {
+    g.rotate(0.62);
+    vent(g, u, 0, 0.76, Math.PI / 2, { c: '#75757f', n: 4, len: 0.4, r: 0.13, k: 0.4, spread: 0.3 });
     const n = Math.floor(u * 30);
-    for (let i = 0; i < 3; i++) glow(g, [HOT, HOT, '#fff0c4'][i], (hash(n, i) - 0.5) * 0.16, 0.6 + i * 0.03, [0.3, 0.24, 0.13][i], 0.6 + 0.4 * hash(n, i + 5));
-    for (let i = 0; i < 5; i++) { // chispas de la cola
-      const p = fr(u * 2 + i / 5);
-      disc(g, '#ffd08a', (hash(i, 9) - 0.5) * 0.8 * p, 0.6 + p * 0.5, 0.032 * (1 - p), 1 - p);
+    glow(g, '#e0561a', 0, 0.78, 0.2, 0.55 + 0.35 * hash(n, 1));
+    glow(g, '#ffc98a', (hash(n, 2) - 0.5) * 0.08, 0.77, 0.08, 0.6 + 0.4 * hash(n, 6));
+    for (let i = 0; i < 6; i++) { // chispas de la cola
+      const p = fr(u * 2 + i / 6);
+      disc(g, '#ffce94', (hash(i, 9) - 0.5) * 0.6 * p, 0.78 + p * 0.3, 0.013, 1 - p);
     }
-    glow(g, '#9fdcff', -0.04, -0.74, 0.24, 0.35 + 0.4 * Math.max(0, sin(u, 2)));
+    glow(g, '#6cb4ff', 0, -0.86, 0.1, 0.35 + 0.45 * Math.max(0, sin(u, 2)));
   } },
-  m_laser: { box: [-0.49, -1.13, 1.06, 0.53], T: 1.4, draw(g, u) {
+  m_laser: { box: [-0.41, -0.94, 0.91, 0.43], T: 1.5, draw(g, u) { // la carga sube por las aletas hasta el espejo
     g.rotate(0.75);
-    for (let i = 0; i < 5; i++) { // la carga sube de anillo en anillo
-      const k = Math.max(0, sin(u, 1, -i * 0.12)) ** 2;
-      fill(g, box(-0.18, 0.33 - i * 0.22, 0.36, 0.055, 0.02), '#a8dcff', 0.25 + 0.75 * k);
-      glow(g, BLUE, 0, 0.36 - i * 0.22, 0.26, k * 0.8);
+    for (let i = 0; i < 11; i++) {
+      const k = Math.max(0, sin(u, 1, (i - 10) * 0.05)) ** 4;
+      if (k < 0.04) continue;
+      g.globalAlpha = k;
+      g.fillStyle = '#9fd0ff';
+      g.fillRect(-0.2, -0.517 + i * 0.078, 0.4, 0.028);
+      g.globalAlpha = 1;
+      glow(g, BL, 0, -0.5 + i * 0.078, 0.24, k * 0.45);
     }
-    const c = Math.max(0, sin(u, 1, -0.55)) ** 2;
-    glow(g, '#6cc0ff', 0, -0.76, 0.34 + c * 0.24, 0.5 + 0.5 * c);
-    fill(g, oval(0, -0.74, 0.2, 0.11), '#c4e8ff', 0.6 + 0.4 * c);
-    fill(g, oval(0, -0.74, 0.11, 0.06), '#ffffff');
+    const c = Math.max(0, sin(u, 1, -0.6)) ** 2;
+    g.save();
+    g.translate(0, -0.83);
+    g.scale(1, 0.46);
+    glow(g, '#4f9dff', 0, 0, 0.3 + c * 0.14, 0.35 + 0.6 * c);
+    glow(g, '#eaf5ff', 0, 0, 0.14, 0.3 + 0.7 * c);
+    g.restore();
   } },
-  m_wing: { box: [-0.73, -0.85, 0.76, 0.55], T: 1.6, draw(g, u) {
-    for (let k = 0; k < 2; k++) {
-      for (let i = 0; i < 5; i++) {
-        const p = fr(u + k / 2) - i * 0.045;
-        if (p <= 0) continue;
-        const [x, y] = along(PIPE, p);
-        glow(g, i ? BLUE : ICE, x, y, 0.17 - i * 0.02, (1 - i / 5) * Math.min(1, (1 - p) * 7));
-      }
+  m_wing: { box: [-0.71, -0.61, 0.74, 0.53], T: 1.6, draw(g, u) {
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) {
+      const p = fr(u + k / 2) - i * 0.03;
+      if (p <= 0) continue;
+      glow(g, i ? BL : ICE, ...along(PIPE, p), 0.1 - i * 0.01, (1 - i / 6) * Math.min(1, (1 - p) * 7));
     }
-    glow(g, '#ffffff', 0.55, -0.68, 0.16, Math.max(0, sin(u)) ** 6);
+    if (hash(Math.floor(u * 30), 3) > 0.7) glow(g, '#9fd0ff', 0.6, -0.5, 0.12, 0.8);
   } },
-  m_armor: { box: [-0.88, -0.92, 0.89, 0.91], T: 2.4, draw(g, u) {
-    for (const [i, [x, y]] of HEX.slice(0, 6).entries()) { // el escudo recorre las celdas
+  m_armor: { box: [-0.79, -0.85, 0.82, 0.86], T: 2.6, draw(g, u) { // el escudo recorre las celdas
+    for (const [i, [x, y]] of HEX.slice(0, 6).entries()) {
       if (i === 3) continue;
       const k = Math.max(0, sin(u, 1, -i / 6)) ** 2;
-      fill(g, hexa(x, y, 0.165), '#4db0ff', 0.35 + 0.65 * k);
-      hexa(x, y, 0.33)(g);
-      wire(g, '#bfe6ff', 0.035, k);
-      glow(g, BLUE, x, y, 0.3, 0.25 + 0.55 * k);
+      glow(g, '#2f86ff', x, y, 0.26, 0.12 + 0.4 * k);
+      glow(g, ICE, x, y, 0.09, 0.25 + 0.7 * k);
+      g.beginPath();
+      for (let q = 0; q < 6; q++) g.lineTo(x + Math.cos((q / 6) * TAU) * 0.255, y + Math.sin((q / 6) * TAU) * 0.255);
+      g.closePath();
+      wire(g, '#a8d2ff', 0.012, k * 0.9);
     }
-    glow(g, HOT, 0.52, 0.3, 0.22, 0.4 + 0.4 * hash(Math.floor(u * 15), 3));
+    if (hash(Math.floor(u * 24), 4) > 0.5) glow(g, HOT, 0.54, 0.32, 0.13, 0.6);
   } },
 };
+function edgeK(p) {
+  return Math.min(1, p * 6, (1 - p) * 6);
+}
