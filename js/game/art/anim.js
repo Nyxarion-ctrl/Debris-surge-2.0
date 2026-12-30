@@ -7,7 +7,7 @@ import { glowDot } from '../sprites.js';
 import { drawLive, prepLive } from './live.js';
 
 const TAU = Math.PI * 2;
-const GLINT = 0.62;
+const GLINT = 0.42;
 // Destello de cuatro puntas del metal pulido
 const stars = baked(new Map());
 function star(c) {

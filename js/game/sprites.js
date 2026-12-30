@@ -155,6 +155,7 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
 const seedOf = (id, v) => [...id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + v * 977;
 const hulkSeed = (v) => seedOf('hulk', v);
 // Las piedras de los meteoros (lo más caro de calcular), una por tarea: hechas antes de jugar
+export const RELIEFS = [NORMAL, SATELLITE].flatMap((A) => Object.values(A).map((f) => f.warm));
 export const STONES = Object.keys(METEOR).flatMap((id) => [0, 1, 2, 3].map((v) => (g) => METEOR[id](g, rng(seedOf(id, v)), 0.1, v)));
 
 // Recorte del sprite a su contenido visible (alfa > ~2 %), centrado para que el giro siga
