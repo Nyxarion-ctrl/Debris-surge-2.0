@@ -26,16 +26,6 @@ export function circle(g, x, y, r) {
   g.arc(x, y, Math.max(0, r), 0, TAU);
 }
 
-export function jag(rnd, n, rough, sx = 1, sy = 1) {
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + rnd() * 0.35;
-    const r = 1 - rough * rnd();
-    pts.push(Math.cos(a) * r * sx, Math.sin(a) * r * sy);
-  }
-  return pts;
-}
-
 export const regular = (n, r, rot = 0) => {
   const pts = [];
   for (let i = 0; i < n; i++) pts.push(Math.cos(rot + (i / n) * TAU) * r, Math.sin(rot + (i / n) * TAU) * r);
@@ -94,15 +84,6 @@ export function rivets(g, pts, r = 0.05, col = 'rgba(226,232,240,.85)') {
     circle(g, pts[i], pts[i + 1], r);
     g.fill();
   }
-}
-
-// Sombra propia: oscurece el lado opuesto a la luz sobre el último trazado.
-export function shade(g, a = 0.45) {
-  const gr = g.createLinearGradient(-0.6, -0.6, 1, 1);
-  gr.addColorStop(0.45, 'rgba(0,0,0,0)');
-  gr.addColorStop(1, `rgba(0,0,0,${a})`);
-  g.fillStyle = gr;
-  g.fill();
 }
 
 // Reflejo de vidrio sobre el último trazado (usar dentro de clip o tras fill).
@@ -248,20 +229,6 @@ export function wires(g, rnd, x, y, ang, n = 3, len = 0.45, w = 0.05) {
   }
 }
 
-// Losetas cerámicas de protección térmica (negras, con juntas claras).
-export function tiles(g, x0, y0, x1, y1, s = 0.3) {
-  g.save();
-  g.clip();
-  for (let y = y0, r = 0; y < y1; y += s, r++) {
-    for (let x = x0 - (r % 2) * s * 0.5; x < x1; x += s) {
-      rr(g, x + 0.015, y + 0.015, s - 0.03, s - 0.03, 0.03);
-      g.fillStyle = metal(g, '#1c1c20', '#4b4b55', '#050507', x, y, x + s, y + s);
-      g.fill();
-    }
-  }
-  g.restore();
-}
-
 // =====================================================================================
 //  Acabado de detalle (2.0): volumen, grosor, biseles, desgaste y tornillería.
 //  Todo se dibuja una vez al crear el sprite (no cuesta nada en el bucle del juego).
@@ -345,20 +312,6 @@ export function scratches(g, rnd, n, path, lw, a = 0.32, ang = -0.5) {
   g.restore();
 }
 
-// Mugre / hollín en manchas suaves sobre lo ya pintado.
-export function grime(g, rnd, n, r = 0.3, a = 0.22, color = '20,14,10') {
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < n; i++) {
-    const x = (rnd() - 0.5) * 1.6;
-    const y = (rnd() - 0.5) * 1.6;
-    const rr2 = r * (0.5 + rnd());
-    g.fillStyle = radial(g, x, y, rr2, [[0, `rgba(${color},${a})`], [1, `rgba(${color},0)`]]);
-    g.fillRect(x - rr2, y - rr2, rr2 * 2, rr2 * 2);
-  }
-  g.restore();
-}
-
 // Tornillo de cabeza hexagonal con su arandela y brillo.
 export function bolt(g, x, y, r, rot = 0, base = '#aab4c3') {
   circle(g, x + r * 0.15, y + r * 0.2, r * 1.25);
@@ -375,22 +328,6 @@ export function bolt(g, x, y, r, rot = 0, base = '#aab4c3') {
   circle(g, x - r * 0.3, y - r * 0.3, r * 0.22);
   g.fillStyle = 'rgba(255,255,255,.7)';
   g.fill();
-}
-
-// Agujero con chaflán: fondo oscuro, labio inferior iluminado y superior en sombra.
-export function hole(g, x, y, r, lw) {
-  circle(g, x, y, r);
-  g.fillStyle = '#03050b';
-  g.fill();
-  g.lineWidth = Math.max(lw, r * 0.22);
-  g.beginPath();
-  g.arc(x, y, r, Math.PI * 0.05, Math.PI * 0.95);
-  g.strokeStyle = 'rgba(255,255,255,.55)';
-  g.stroke();
-  g.beginPath();
-  g.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.95);
-  g.strokeStyle = 'rgba(0,0,0,.6)';
-  g.stroke();
 }
 
 // Canto recién arrancado: línea brillante sobre los lados i0..i1 del polígono.
@@ -412,22 +349,6 @@ export function stencil(g, str, x, y, size, color, rot = 0, a = 0.75) {
   g.rotate(rot);
   g.globalAlpha = a;
   text(g, str, 0, 0, size, color);
-  g.restore();
-}
-
-// Franjas de aviso diagonales dentro de un rectángulo.
-export function stripes(g, x, y, w, h, c1 = '#facc15', c2 = '#111827', s = 0.12) {
-  g.save();
-  g.beginPath();
-  g.rect(x, y, w, h);
-  g.clip();
-  g.fillStyle = c2;
-  g.fillRect(x, y, w, h);
-  g.fillStyle = c1;
-  for (let t = -h; t < w + h; t += s * 2) {
-    poly(g, [x + t, y, x + t + s, y, x + t + s - h, y + h, x + t - h, y + h]);
-    g.fill();
-  }
   g.restore();
 }
 

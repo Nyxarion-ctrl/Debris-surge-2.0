@@ -4,6 +4,7 @@
 // giroscópica hexagonal), oro con volumen, grabados, gemas talladas, daños y núcleo
 // luminoso por capas. Mismos puntos de luz animados que antes (centro, bobinas y emisores).
 import { TAU, poly, rr, circle, radial, metal, cyl, stroke, halo, line, spec, cracks } from './kit.js';
+import { finish } from './finish.js';
 
 const GOLD = (g, x0, y0, x1, y1) => metal(g, '#d97706', '#fef3c7', '#451a03', x0, y0, x1, y1);
 
@@ -106,7 +107,7 @@ function stars(g, rnd, n, rx, ry, lw) {
   }
 }
 
-export const LEGENDARY = {
+const ART = {
   // Corazón de nebulosa: relicario de oro con una nebulosa viva dentro (jaula abierta,
   // una costilla partida), coronas con gemas arriba y abajo
   l_heart(g, rnd, lw) {
@@ -744,3 +745,5 @@ export const LEGENDARY = {
     }
   },
 };
+
+export const LEGENDARY = finish(ART, { rim: '#ffc83d', glow: 0.42, sharp: ['l_magnetar'], aura: { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' } });

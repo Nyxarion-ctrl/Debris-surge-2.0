@@ -3,6 +3,7 @@
 // grietas con energía, incrustaciones metálicas y cantos desgastados; mismas siluetas
 // y mismos puntos de luz animados.
 import { TAU, poly, rr, circle, radial, metal, stroke, halo, line, slab, bevel, ao, spec } from './kit.js';
+import { finish } from './finish.js';
 
 const STONE = '#2a2340';
 
@@ -116,7 +117,7 @@ function rift(g, rnd, x, y, len, lw, within) {
   g.restore();
 }
 
-export const ANCIENT = {
+const ART = {
   // Cristal ancestral facetado con vetas
   a_shard(g, rnd, lw) {
     halo(g, '#a855f7', 0.38, 1.5);
@@ -566,3 +567,5 @@ export const ANCIENT = {
     stroke(g, '#a855f7', lw * 1.6);
   },
 };
+
+export const ANCIENT = finish(ART, { rim: '#b45cff', glow: 0.3 });

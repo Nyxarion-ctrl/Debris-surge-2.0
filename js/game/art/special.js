@@ -7,6 +7,7 @@ import {
   torn, scorch, cracks, wires,
   slab, bevel, ao, bolt, freshEdge, stencil, spec,
 } from './kit.js';
+import { finish } from './finish.js';
 
 const TI = (g, x0 = -1, y0 = -1, x1 = 1, y1 = 1) => metal(g, '#1e293b', '#64748b', '#020617', x0, y0, x1, y1);
 
@@ -39,7 +40,7 @@ function traces(g, rnd, path, lw, n = 8, a = 0.55) {
   g.restore();
 }
 
-export const SPECIAL = {
+const ART = {
   // Chip de procesador cuántico partido, con hilos de oro y núcleo aún encendido
   x_qchip(g, rnd, lw) {
     g.rotate(0.3);
@@ -507,3 +508,5 @@ export const SPECIAL = {
     stroke(g, '#22d3ee', lw * 1.4);
   },
 };
+
+export const SPECIAL = finish(ART, { rim: '#22d3ee', glow: 0.2, sharp: ['x_fusion'] });
