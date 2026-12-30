@@ -9,22 +9,9 @@ const GOLD = '#a86f1f';
 const ALU = '#b4b9bd';
 const WHITE = '#c9cac5';
 const GREY = '#7f868d';
-const LOOM = ['#8f3226', '#b9b6ac', '#c08a2b', '#2f5f86', '#3b3d40'];
 
 const art = (id, seed, paint, burn) => [id, relief(id, seed, paint, { rim: RIM, burn })];
 
-// Mazo de cables finos que asoma de una rotura
-function loom(a, x, y, q, len = 0.3, n = 5) {
-  for (let i = 0; i < n; i++) {
-    const t = q + (i - (n - 1) / 2) * 0.26 + (a.R() - 0.5) * 0.2;
-    const l = len * (0.7 + a.R() * 0.5);
-    a.tube((g) => {
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo(x + Math.cos(q) * l * 0.6, y + Math.sin(q) * l * 0.6, x + Math.cos(t) * l, y + Math.sin(t) * l);
-    }, 0.04, { c: LOOM[i % 5], m: 0, s: 0.5, h: 0.5 });
-  }
-}
 // Rejilla de células solares en un paralelogramo: q(x, y) coloca cada punto
 function cells(a, q, x0, y0, nx, ny, w, h, gone = () => false) {
   const R4 = (x, y, u, v) => P(...q(x, y), ...q(x + u, y), ...q(x + u, y + v), ...q(x, y + v));
@@ -76,6 +63,11 @@ export const SATELLITE = Object.fromEntries([
       });
       a.add(B(-0.98, -0.88, 1.94, 0.11, 0.02), { h: 0.72, c: ALU, b: 0.025, s: 0.6 }); // marco
       for (const x of [-0.88, -0.3, 0.3, 0.86]) a.bolt(x, -0.825, 0.03);
+      a.bite(0.92, -0.42, 0.3, 0.26, 0.4, { bars: 0, c: '#5a4a2a' });
+      a.bite(-0.96, 0.02, 0.17, 0.22, 0, { bars: 0, c: '#5a4a2a' });
+      a.wound(0.34, 0.3, 0.17, 0.12, 0.2, { bars: 0, c: '#2a2018', hot: '255,110,40' });
+      a.crack(0.66, -0.3, 2.7, 9, 0.1);
+      a.crack(-0.8, 0.1, 0.6, 6, 0.09);
     });
   }, [[0.4, 0.6, 0.5]]),
 
@@ -118,7 +110,7 @@ export const SATELLITE = Object.fromEntries([
     for (let i = 0; i <= 40; i++) { const q = 0.62 + (i / 40) * (TAU - 0.95); out.push(Math.cos(q) * 0.96, Math.sin(q) * 0.96); }
     const [xa, ya] = [out[out.length - 2], out[out.length - 1]];
     out.push(...tear(R, xa, ya, 0.64, 0.1, 0.07, 4), ...tear(R, 0.64, 0.1, out[0], out[1], 0.07, 4));
-    a.at(0, 0, 0, () => loom(a, 0.72, 0.22, 0.35, 0.4));
+    a.at(0, 0, 0, () => a.frays(0.72, 0.22, 0.35, 0.4, 5, 0.04));
     const S = P(...out);
     a.add(S, { h: 0.5, c: '#8a9097', b: 0.06, s: 0.5 });
     a.clip(S, () => {
@@ -131,12 +123,16 @@ export const SATELLITE = Object.fromEntries([
     a.add(E(0, 0, WHEEL + 0.03), { h: 0.08, c: '#101114', b: 0.02, m: 0, s: 0.2, sh: 0 });
     a.add(B(-0.72, -0.98, 0.34, 0.2, 0.03), { h: 0.72, c: '#3a3d42', b: 0.03, m: 0.2 });
     a.text('RW-250', -0.7, -0.85, 0.085, '#c6c9cc', 0.7);
+    a.bite(-0.62, 0.74, 0.3, 0.17, 0.75, { bars: 0 });
+    a.wound(0.22, -0.79, 0.15, 0.07, 0.25, { bars: 0 });
+    a.crack(-0.74, -0.24, 1.2, 4, 0.08);
+    a.shot(-0.8, 0.12, 0.034);
   }, [[0.8, 0.2, 0.5]]),
 
   // Brazo robótico: tramos blancos con funda, articulaciones y garra
   art('s_boom', 131, (a) => {
     const J = [[-0.52, 0.66], [-0.6, 0.02], [0.14, -0.24], [0.3, -0.62]];
-    loom(a, -0.52, 0.74, 1.5, 0.3);
+    a.frays(-0.52, 0.74, 1.5, 0.3, 5, 0.04);
     const seg = (i, w) => {
       const [[x0, y0], [x1, y1]] = [J[i], J[i + 1]];
       const q = Math.atan2(y1 - y0, x1 - x0);
@@ -166,12 +162,19 @@ export const SATELLITE = Object.fromEntries([
     }
     a.lathe(-0.52, 0.6, 0.8, 0.2, { c: '#6f767d', s: 0.55 });
     for (const x of [-0.66, -0.58, -0.48, -0.4]) a.rivet(x, 0.7, 0.017);
+    a.bite(0.62, -0.92, 0.15, 0.14, 0, { bars: 0 }); // un dedo menos
+    a.bite(-0.24, 0.0, 0.15, 0.09, -0.34, { bars: 0, c: '#8a5a34' });
+    a.wound(-0.52, 0.36, 0.08, 0.12, 0, { bars: 0, c: '#8a5a34' });
+    a.crack(-0.2, -0.1, -1.9, 3, 0.05);
+    a.bite(-0.78, 0.0, 0.1, 0.09, 0, { bars: 0 });
+    a.shot(0.0, -0.18, 0.026);
   }, [[-0.5, 0.75, 0.35]]),
 
   // Propulsor iónico: rejillas perforadas y un resto de plasma (SAT_LIFE)
   art('s_ion', 149, (a) => {
     const [x, y, rx, ry] = ION;
     a.at(0, 0, 0.35, () => {
+      a.frays(0.34, 0.56, 1.3, 0.34, 5, 0.026);
       for (const s of [-1, 1]) a.tube([x + s * 0.44, 0.4, x + s * 0.62, 0.82], 0.07, { c: ALU });
       const body = a.lathe(x, y, 0.72, (t) => rx * (1 - t * 0.12 - Math.max(0, t - 0.8) * 1.2), { c: GOLD, m: 0.85, s: 0.75, h: 0.9, lo: 0.12 });
       a.crumple(body, 90, 0.17); // manta dorada
@@ -190,6 +193,11 @@ export const SATELLITE = Object.fromEntries([
       a.lathe(x + 0.5, y + 0.03, y + 0.11, 0.05, { c: '#8a5a36', s: 0.6, h: 0.9 });
       a.dye(B(x - 0.3, 0.46, 0.3, 0.13), '#c6c3b7', 0.85);
       a.text('Xe', x - 0.24, 0.56, 0.12, '#23262a', 0.8);
+      a.bite(0.66, -0.52, 0.2, 0.18, 0.4, { bars: 0 });
+      a.wound(-0.24, 0.32, 0.17, 0.15, 0.3, { bars: 1 });
+      a.bite(0.36, 0.7, 0.22, 0.17, 0);
+      a.crack(0.44, -0.42, 2.8, 5, 0.08);
+      a.shot(-0.4, 0.12, 0.03, '#b98a3c');
     });
   }, [[-0.1, 0.75, 0.4]]),
 
@@ -216,6 +224,12 @@ export const SATELLITE = Object.fromEntries([
         for (const y of [-0.9, -0.34, 0.33, 0.9]) a.rivet(x + 0.045, y, 0.018);
       }
       a.text('ORBIT-3U', -0.41, 0.95, 0.085, '#dfe1e2', 0.7);
+      a.bite(-0.5, -0.94, 0.24, 0.17, 0.5, { bars: 0 });
+      a.wound(-0.2, 0.6, 0.2, 0.13, 0.5, { bars: 1 });
+      a.bite(0.14, 0.94, 0.2, 0.15, 0.3);
+      a.wound(-0.3, 0.0, 0.13, 0.1, 0.3, { bars: 0, c: '#6a5a3a' });
+      a.crack(-0.1, -0.7, 2.2, 3, 0.06, 'rgba(200,220,245,.8)');
+      a.shot(0.42, -0.2, 0.03);
     });
   }, [[0.85, 0.35, 0.5]]),
 
@@ -240,6 +254,9 @@ export const SATELLITE = Object.fromEntries([
     for (const y of [-0.68, 0.62]) a.add(Q(-0.96, y, 0.7, y, 0.7, y + 0.06, -0.96, y + 0.06), { h: 0.72, c: ALU, b: 0.02, s: 0.6 });
     a.add(Q(-0.99, -0.68, -0.92, -0.68, -0.92, 0.68, -0.99, 0.68), { h: 0.76, c: ALU, b: 0.02, s: 0.6 });
     for (const y of [-0.45, -0.15, 0.15, 0.45]) a.rivet(...sk(-0.955, y), 0.015);
+    a.bite(-0.36, 0.72, 0.2, 0.16, 0, { c: '#94702f', bars: 0, k: 1.45 });
+    a.wound(-0.42, -0.26, 0.11, 0.09, 0, { bars: 0, c: '#94702f', k: 1.5 });
+    a.shot(0.36, 0.1, 0.03);
   }, [[0.75, -0.1, 0.45]]),
 
   // Reflector desplegable: varillas de carbono y malla de molibdeno dorado, medio abanico
@@ -272,12 +289,14 @@ export const SATELLITE = Object.fromEntries([
     a.add(E(cx, cy, 0.12), { h: 0.92, c: ALU, b: 0.03, s: 0.7 });
     a.pit(E(cx, cy, 0.045));
     a.lathe(cx, cy + 0.2, cy + 0.4, 0.09, { c: GREY });
+    a.bite(-0.66, 0.0, 0.2, 0.17, 0.6, { bars: 0, c: '#5a4420' });
+    a.wound(0.1, -0.28, 0.12, 0.16, 0, { bars: 0, c: '#5a4420' });
   }, [[0.55, -0.1, 0.4]]),
 
   // Seguidor de estrellas: parasol cónico, caja electrónica; su objetivo aún busca (SAT_LIFE)
   art('s_tracker', 179, (a) => {
     const [x, y, rx, ry] = LENS;
-    loom(a, -0.62, 0.72, 1.6, 0.34);
+    a.frays(-0.62, 0.72, 1.6, 0.34, 5, 0.04);
     a.at(0, 0, 0.1, () => {
       a.at(-0.06, 0.36, 0.42, () => {
         const body = a.lathe(0, -1.02, 0.12, (t) => 0.37 - t * 0.17, { c: WHITE, m: 0.15, s: 0.4, h: 0.92, lo: 0.1 });
@@ -298,6 +317,11 @@ export const SATELLITE = Object.fromEntries([
         for (const [k, h] of [[1, 0.5], [0.82, 0.36], [0.64, 0.22]]) a.add(E(0, 0.02 * (1 - k), rx * k, ry * k), { h, c: '#17191d', b: 0.012, m: 0.1, s: 0.3, sh: 0 }); // pantallas antirreflejo
         a.add(E(0, 0.01, rx * 0.46, ry * 0.46), { h: 0.34, c: '#0c1c33', b: 0.02, m: 0.1, s: 1, sh: 0 });
       });
+      a.bite(0.7, -0.6, 0.17, 0.2, 0.4, { bars: 0 }); // parasol roto
+      a.wound(0.16, -0.1, 0.15, 0.11, 0.6, { bars: 1 });
+      a.bite(-0.92, 0.2, 0.17, 0.15, 0, { bars: 0 });
+      a.wound(-0.5, 0.52, 0.12, 0.08, 0.2, { bars: 0 });
+      a.crack(0.06, -0.24, -1.2, 5, 0.08);
     });
   }, [[-0.6, 0.75, 0.35]]),
 
@@ -305,7 +329,7 @@ export const SATELLITE = Object.fromEntries([
   art('s_dish', 191, (a) => {
     const { R } = a;
     a.at(0, 0, -0.35, () => {
-      loom(a, -0.42, 0.82, 2.7, 0.3, 4);
+      a.frays(-0.42, 0.82, 2.7, 0.3, 4, 0.04);
       a.tube([-0.04, 0.36, -0.12, 0.7, -0.42, 0.82], 0.13, { c: GREY });
       a.add(B(-0.2, 0.46, 0.3, 0.2, 0.03), { h: 0.6, c: '#8d9399', b: 0.03 });
       const [cx, cy, rx, ry] = [0, -0.12, 0.96, 0.72];
@@ -325,6 +349,10 @@ export const SATELLITE = Object.fromEntries([
       for (const [x, y] of [[-0.72, -0.4], [0.02, 0.46], [0.6, -0.56]]) a.tube([x, y, ...f], 0.034, { c: '#5d6269', m: 0.4, s: 0.6, h: 0.98, sh: 2 });
       a.add(E(...f, 0.15, 0.13), { h: 0.9, c: ALU, b: 0.04, s: 0.65, sh: 3 }); // subreflector
       a.add(E(f[0], f[1], 0.07, 0.06), { h: 0.98, c: '#a7864a', b: 0.02, s: 0.7, sh: 0 });
+      a.bite(-0.72, -0.56, 0.24, 0.18, -0.6, { bars: 0, c: '#54585e' });
+      a.wound(0.3, 0.2, 0.15, 0.1, 0.2, { bars: 1 });
+      a.crack(-0.52, -0.42, 0.6, 5, 0.09);
+      a.crack(0.4, 0.12, -0.4, 4, 0.08);
     });
   }, [[0.75, 0.1, 0.45]]),
 ]);

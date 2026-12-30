@@ -552,4 +552,17 @@ const ART = {
   },
 };
 
-export const ANCIENT = recastAll(ART, 431, { art: [0.1, 0.45, 0.2], rim: [186, 110, 255], edge: 0.42 }, '#a855f7', 0.24); // art: metal, pulido y relieve del dibujo
+// Lo que el tiempo les partió (relief.js: bite, crack…): piedra desportillada, sin costillas ni hollín de metal
+const CHIP = { bars: 0, c: '#3b3157', lip: 'rgba(150,132,196,.5)', k: 1.35 };
+const LIVE = 'rgba(206,150,255,.75)';
+const HURT = {
+  a_shard(a) { a.bite(0.42, 0.24, 0.17, 0.24, 0, CHIP); a.bite(-0.42, -0.36, 0.13, 0.18, 0, CHIP); a.crack(0.24, 0.1, 3.4, 6, 0.09, LIVE); a.bits([0.74, 0.44, 0.08, '#6b45a0']); },
+  a_relic(a) { a.bite(-0.8, -0.76, 0.36, 0.34, 0, CHIP); a.bite(0.66, 0.36, 0.17, 0.24, 0, CHIP); a.crack(-0.4, -0.62, 1.1, 9, 0.11, LIVE); a.crack(0.5, 0.3, 2.6, 5, 0.09, LIVE); a.bits([-0.86, -0.62, 0.09, STONE]); },
+  a_mask(a) { a.bite(0.62, -0.7, 0.3, 0.24, 0.8, CHIP); a.bite(-0.72, 0.6, 0.2, 0.17, 0.8, CHIP); a.crack(0.46, -0.5, 2.2, 6, 0.1, LIVE); a.crack(-0.54, 0.46, -0.7, 4, 0.09, LIVE); },
+  a_idol(a) { a.bite(-0.42, -0.42, 0.24, 0.17, -0.7, CHIP); a.bite(0.3, 0.5, 0.16, 0.13, 0.5, CHIP); a.crack(-0.26, -0.26, 1.0, 6, 0.09, LIVE); },
+  a_obelisk(a) { a.bite(0.38, -0.34, 0.17, 0.26, 0, CHIP); a.bite(-0.3, 0.8, 0.2, 0.17, 0, CHIP); a.crack(0.24, -0.2, 2.6, 6, 0.09, LIVE); a.bits([0.62, -0.2, 0.08, STONE], [-0.56, 0.86, 0.06, STONE]); },
+  a_disc(a) { a.bite(-0.64, -0.68, 0.24, 0.18, -0.8, CHIP); a.crack(-0.5, -0.5, 0.9, 5, 0.09, LIVE); a.crack(0.7, 0.1, 3.0, 5, 0.09, LIVE); a.bits([-0.84, -0.82, 0.07, STONE]); },
+  a_scepter(a) { a.bite(-0.3, 0.16, 0.11, 0.07, -0.8, CHIP); a.bite(-0.72, 0.8, 0.12, 0.1, 0, CHIP); a.crack(-0.1, 0.04, 2.3, 4, 0.07, LIVE); },
+  a_urn(a) { a.bite(-0.6, 0.0, 0.2, 0.26, 0, CHIP); a.wound(0.02, 0.62, 0.17, 0.1, 0.2, CHIP); a.crack(-0.4, 0.14, 0.6, 6, 0.09, LIVE); a.bits([-0.86, 0.14, 0.09, STONE]); },
+};
+export const ANCIENT = recastAll(ART, 431, { art: [0.1, 0.45, 0.2], hurt: HURT, rim: [186, 110, 255], edge: 0.42 }, '#a855f7', 0.24); // art: metal, pulido y relieve del dibujo

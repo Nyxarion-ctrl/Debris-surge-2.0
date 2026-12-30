@@ -490,4 +490,16 @@ const ART = {
   },
 };
 
-export const SPECIAL = recastAll(ART, 401, { art: [0.45, 0.8, 0.16], rim: [60, 214, 238], edge: 0.42 }, '#22d3ee', 0.16); // art: metal, pulido y relieve del dibujo
+// Lo que se les rompió (relief.js: wound, bite, crack…)
+const GLASS = 'rgba(214,250,255,.6)';
+const HURT = {
+  x_qchip(a) { a.bite(-0.72, 0.62, 0.24, 0.2, 0.4, { bars: 0 }); a.wound(0.46, -0.4, 0.14, 0.1, 0.5, { bars: 0 }); a.crack(-0.5, 0.44, -0.9, 6, 0.09); },
+  x_crystal(a) { a.bite(0.5, -0.24, 0.17, 0.24, 0, { bars: 0, c: '#0b5566', lip: GLASS }); a.bite(-0.36, 0.72, 0.17, 0.18, 0, { bars: 0, c: '#0b5566', lip: GLASS }); a.crack(0.3, -0.1, 2.4, 6, 0.1, GLASS); a.crack(-0.1, -0.4, 1.3, 5, 0.1, GLASS); a.bits([0.8, -0.3, 0.09, '#2aa5b8'], [-0.6, 0.86, 0.07, '#2aa5b8']); },
+  x_optic(a) { a.bite(0.46, -0.58, 0.2, 0.17, 0.7, { bars: 0 }); a.crack(0.3, -0.4, 2.2, 5, 0.09, GLASS); a.shot(-0.5, 0.36, 0.034); },
+  x_fusion(a) { a.bite(-0.56, 0.6, 0.24, 0.17, 0.8, { bars: 0, hot: '90,210,240' }); a.wound(-0.3, -0.66, 0.14, 0.08, 2.7, { bars: 0 }); a.crack(-0.4, 0.4, -1, 4, 0.08); },
+  x_coil(a) { a.bite(0.36, -0.7, 0.16, 0.16, 0, { bars: 0 }); a.wound(-0.02, 0.24, 0.17, 0.11, 0.3, { bars: 0, c: '#5a3a1c' }); a.crack(-0.3, 0.5, -1.2, 5, 0.09); },
+  x_vial(a) { a.bite(-0.32, -0.2, 0.12, 0.14, 0, { bars: 0, c: '#14606a', lip: GLASS }); a.crack(-0.2, -0.1, 0.9, 5, 0.08, GLASS); a.crack(0.1, 0.1, 2.4, 4, 0.08, GLASS); },
+  x_meta(a) { a.bite(-0.8, 0.5, 0.2, 0.2, 0, { bars: 0, k: 1.5 }); a.wound(0.05, -0.12, 0.17, 0.12, 0.6, { bars: 0, k: 1.5 }); a.crack(-0.1, -0.2, 3.4, 5, 0.09, GLASS); },
+  x_node(a) { a.bite(0.5, 0.5, 0.24, 0.2, 0.7, { hot: '90,210,240' }); a.wound(-0.42, -0.3, 0.13, 0.09, 0.4, { bars: 1 }); a.crack(0.3, 0.36, -2.4, 4, 0.08); },
+};
+export const SPECIAL = recastAll(ART, 401, { art: [0.45, 0.8, 0.16], hurt: HURT, rim: [60, 214, 238], edge: 0.42 }, '#22d3ee', 0.16); // art: metal, pulido y relieve del dibujo

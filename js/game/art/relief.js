@@ -456,6 +456,125 @@ function pen(N, S, seed) {
       L.fillRect(x - r, y - r, r * 2, r * 2);
     },
   };
+  // ─── Daño ─── con su propio azar (D): romper una pieza no mueve el resto de su dibujo
+  const D = rng(seed + 4099);
+  const tube = a.tube;
+  const rag = (x, y, rx, ry, q = 0, n = 8, j = 0.34) => { // contorno irregular alrededor de un punto
+    const o = D() * TAU;
+    const c = Array.from({ length: n }, (_, i) => {
+      const [t, k] = [o + ((i + D() * 0.5) / n) * TAU, 1 - j + D() * j * 1.3];
+      const [u, v] = [Math.cos(t) * rx * k, Math.sin(t) * ry * k];
+      return [x + u * Math.cos(q) - v * Math.sin(q), y + u * Math.sin(q) + v * Math.cos(q)];
+    });
+    return c.flatMap((p, i) => tear(D, ...p, ...c[(i + 1) % n], Math.min(rx, ry) * 0.16, 3));
+  };
+  const grow = (p, x, y, k) => P(...p.map((v, i) => (i % 2 ? y + (v - y) * k : x + (v - x) * k)));
+  const atop = (g, p, c, op = 'source-atop') => { // solo sobre la pieza
+    g.save();
+    g.globalCompositeOperation = op;
+    p(g);
+    g.fillStyle = c;
+    g.fill();
+    g.restore();
+  };
+  // Herida: hollín, labio de chapa doblada, la capa de debajo y el hueco. open: arranca el trozo ·
+  // bars: costillas partidas · hot: canto al rojo ('r,g,b') · c: capa de debajo · k: cuánta se ve
+  a.wound = (x, y, rx, ry = rx, q = 0, { open = 0, bars = 2, hot, c = '#3a3b40', k = 1.28, lip = 'rgba(205,210,216,.55)' } = {}) => {
+    const w = rag(x, y, rx, ry, q);
+    const [p, o, e] = [P(...w), grow(w, x, y, k), grow(w, x, y, k * 1.09)];
+    ops.push(() => {
+      atop(C, grow(w, x, y, k * 1.7), 'rgba(9,7,6,.22)');
+      atop(C, grow(w, x, y, k * 1.32), 'rgba(9,7,6,.32)');
+      atop(H, e, 'rgba(255,255,255,.3)');
+      atop(C, e, lip);
+      atop(H, o, lum(0.2));
+      atop(C, o, c);
+      atop(M, o, 'rgb(130,70,0)');
+      atop(L, o, '#000', 'destination-out');
+      if (open) for (const g of all) atop(g, p, '#000', 'destination-out');
+      else {
+        atop(H, p, lum(0.05));
+        atop(C, p, '#0b0a0c');
+        atop(M, p, '#000');
+      }
+    });
+    const thin = Math.min(0.034, Math.min(rx, ry) * 0.2);
+    if (open) for (let i = 0; i < bars; i++) { // costillas partidas que salen del canto hacia el hueco
+      const t = q + (i % 2 ? Math.PI : 0) + (D() - 0.5) * 1.3;
+      const [u, v] = [Math.cos(t) * Math.cos(q) * rx - Math.sin(t) * Math.sin(q) * ry, Math.cos(t) * Math.sin(q) * rx + Math.sin(t) * Math.cos(q) * ry];
+      const l = 0.25 + D() * 0.4;
+      const [X, Y] = [x + u * 1.16, y + v * 1.16];
+      const e2 = [x + u * l + (D() - 0.5) * rx * 0.3, y + v * l + (D() - 0.5) * ry * 0.4];
+      ops.push(() => {
+        const z = C.getTransform().transformPoint({ x: X, y: Y });
+        if (C.getImageData(z.x | 0, z.y | 0, 1, 1).data[3] > 128) tube([X, Y, ...e2], thin, { c: '#767b82', h: 0.42 }); // solo si ahí queda pieza que la sujete
+      });
+    } else if (bars) a.clip(p, () => a.at(x, y, q, () => { // por el hueco se ven sus costillas y un cable
+      for (let i = -bars; i <= bars; i++) a.tube([i * rx * 0.52 + rx * 0.2, -ry * 1.4, i * rx * 0.52 + rx * 0.1, ry * 1.4], thin * 0.8, { c: '#5d626a', h: 0.3 });
+      a.tube([-rx * 1.4, -ry * 0.1, rx * 1.4, ry * 0.25], thin, { c: '#7d828a', h: 0.4 });
+      a.tube((g) => { g.beginPath(); g.moveTo(-rx * 1.4, ry * 0.5); g.bezierCurveTo(-rx * 0.3, -ry * 0.9, rx * 0.2, ry * 1.1, rx * 1.4, -ry * 0.5); }, thin * 0.7, { c: ['#8f3226', '#c08a2b', '#2f5f86'][(D() * 3) | 0], m: 0, h: 0.46 });
+    }));
+    if (hot) ops.push(() => { // canto al rojo, solo donde queda pieza
+      const g = layer(4, N);
+      g.setTransform(C.getTransform());
+      g.globalCompositeOperation = 'lighter';
+      for (const [z, t] of [[0.15, 0.12], [0.08, 0.2], [0.04, 0.35], [0.014, 0.5]]) stroke(g, p, `rgba(${hot},${open ? t : t * 0.4})`, z);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(pool[1], 0, 0);
+      L.save();
+      L.setTransform(1, 0, 0, 1, 0, 0);
+      L.globalCompositeOperation = 'lighter';
+      L.drawImage(pool[4], 0, 0);
+      L.restore();
+    });
+  };
+  a.bite = (x, y, rx, ry, q, o) => a.wound(x, y, rx, ry, q, { open: 1, ...o });
+  // Impacto pequeño: quemadura, chapa hundida, borde levantado y pozo
+  a.shot = (x, y, z, c = '#6a7588') => {
+    a.dye(E(x, y, z * 2.6), '#0b0c10', 0.35);
+    a.dye(E(x, y, z * 1.8), '#0b0c10', 0.45);
+    a.dent(x, y, z * 2.4, 0.3);
+    a.add(P(...rag(x, y, z * 1.35, z * 1.35, 0, 7)), { h: 0.62, c, b: 0.008, m: 0.9, s: 0.5, sh: 0 });
+    a.pit(P(...rag(x, y, z, z, 0, 6)));
+  };
+  // Grieta fina que serpentea: n tramos de largo l. c: brillo del canto
+  a.crack = (x, y, q, n = 5, l = 0.09, c = 'rgba(225,230,238,.4)') => {
+    const p = [x, y];
+    for (let i = 0; i < n; i++) {
+      q += (D() - 0.5) * 1.2;
+      p.push(p[p.length - 2] + Math.cos(q) * l, p[p.length - 1] + Math.sin(q) * l);
+    }
+    a.raw((h, u) => {
+      u.save();
+      u.globalCompositeOperation = 'source-atop';
+      stroke(u, path(p.map((v) => v + 0.009)), c, 0.008);
+      u.restore();
+    });
+    a.cut(p, 0.013, 0.5, 0.85);
+  };
+  // Rozaduras de siglo y medio de choques
+  a.scrape = (n, c = 'rgba(214,220,228,.4)') => {
+    const q = Array.from({ length: n }, () => { const [x, y, t, l] = [D() * 1.8 - 0.9, D() * 1.8 - 0.9, D() * TAU, 0.05 + D() * 0.14]; return [x, y, x + Math.cos(t) * l, y + Math.sin(t) * l]; });
+    a.raw((h, u) => {
+      u.save();
+      u.globalCompositeOperation = 'source-atop';
+      for (const p of q) stroke(u, path(p), c, 0.006);
+      u.restore();
+    });
+  };
+  // Trozos que se soltaron y viajan al lado: [x, y, radio, color]
+  a.bits = (...v) => {
+    for (const [x, y, z, c] of v) a.add(P(...rag(x, y, z, z * (0.5 + D() * 0.3), D() * TAU, 6, 0.4)), { h: 0.4, c, b: 0.014, m: 0.6, s: 0.45 });
+  };
+  // Mazo de cables cortados que asoma
+  a.frays = (x, y, q, len = 0.3, n = 5, w = 0.03) => {
+    for (let i = 0; i < n; i++) {
+      const t = q + (i - (n - 1) / 2) * 0.26 + (D() - 0.5) * 0.3;
+      const l = len * (0.6 + D() * 0.6);
+      a.tube((g) => { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(q) * l * 0.6, y + Math.sin(q) * l * 0.6, x + Math.cos(t) * l, y + Math.sin(t) * l); }, w, { c: ['#8f3226', '#b9b6ac', '#c08a2b', '#2f5f86', '#3b3d40'][i % 5], m: 0, s: 0.5, h: 0.5 });
+    }
+  };
   for (const k of ['add', 'ball', 'tube', 'cut', 'ink', 'rivet', 'dye', 'tint', 'text', 'bow', 'bowl', 'dent', 'erase', 'lamp', 'glow']) {
     const fn = a[k];
     a[k] = (...v) => { ops.push(() => fn(...v)); };
@@ -566,9 +685,9 @@ function* light(N, S, seed, { rim, edge = 1, burn = [] }) {
 
 // Piezas ya dibujadas (art/special.js, ancient.js, legendary.js): su dibujo da el color; de su silueta
 // y sus claros sale la altura, y se iluminan como las demás. Lo muy claro sigue siendo luz propia
-function* recast(N, S, seed, paint, look) {
+function* recast(N, S, seed, paint, look, id) {
   const me = (owner = {});
-  pen(N, S, seed);
+  const a = pen(N, S, seed);
   const [H, C, M, L] = pool.slice(0, 4).map((c) => c.getContext('2d'));
   noHalo(true);
   paint(C, rng(seed), 0.026, 0);
@@ -592,15 +711,15 @@ function* recast(N, S, seed, paint, look) {
   const l = H.createImageData(N, N);
   for (let i = 0; i < n; i++) {
     const j = i * 4;
-    const a = D[j + 3];
+    const o = D[j + 3];
     const v = 255 * Math.min(1, 0.3 + 0.42 * al[i] + relief * lu[i]);
     h.data[j] = h.data[j + 1] = h.data[j + 2] = v;
-    h.data[j + 3] = m.data[j + 3] = a;
+    h.data[j + 3] = m.data[j + 3] = o;
     m.data[j] = met * 255;
     m.data[j + 1] = pol * 255;
     const e = Math.max(0, lu[i] - 0.52) * 1.5;
     for (let q = 0; q < 3; q++) l.data[j + q] = D[j + q];
-    l.data[j + 3] = Math.min(1, e) * a;
+    l.data[j + 3] = Math.min(1, e) * o;
   }
   const flat = (g, im) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -609,6 +728,9 @@ function* recast(N, S, seed, paint, look) {
   flat(H, h);
   flat(M, m);
   flat(L, l);
+  for (const g of [H, C, M, L]) g.setTransform(S, 0, 0, S, N / 2, N / 2);
+  look.hurt?.[id]?.(a); // lo que se le rompió
+  for (const f of a.ops) f();
   yield* light(N, S, seed, look);
 }
 
@@ -620,7 +742,7 @@ export function relief(id, seed, paint, look) {
   function* steps(px) {
     const N = Math.ceil(px * SPAN * 2);
     if (look.art) {
-      yield* recast(N, px, seed, paint, look);
+      yield* recast(N, px, seed, paint, look, id);
       return;
     }
     const me = (owner = {}); // los lienzos de trabajo son de todas: si otra pieza los toma, se empieza de nuevo

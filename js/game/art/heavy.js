@@ -73,6 +73,8 @@ export const HULKS = [
     for (const y of [-0.075, 0.095]) a.pit(E(-0.78, y, 0.028, 0.018)); // tubos
     a.add(P(-1, 0.03, -0.86, -0.06, -0.8, 0.02, -0.86, 0.1), { h: 0.8, c: DARK, b: 0.015, m: 0.4, s: 0.8 });
     for (let i = 0; i < 7; i++) a.tube([0.5 + R() * 0.2, -0.5 + i * 0.16, 0.86 + R() * 0.12, -0.52 + i * 0.17 + R() * 0.06], 0.022, { c: GUN, h: 0.5 }); // vigas arrancadas
+    a.wound(-0.42, 0.22, 0.13, 0.07, 0.25, { hot: '255,140,60' });
+    a.shot(-0.2, -0.24, 0.026, PALE);
   }, [[0.5, 0, 0.6]]),
 
   // 1 · Bloque de motores: tres toberas de fusión, una reventada
@@ -105,6 +107,10 @@ export const HULKS = [
       }
     }
     for (const x of [-0.8, 0.8]) a.bolt(x, -0.14, 0.03);
+    a.wound(-0.6, -0.5, 0.17, 0.12, -0.3, { hot: '255,140,60' });
+    a.bite(-0.82, 0.5, 0.16, 0.18, 0, { bars: 0 });
+    a.crack(-0.68, 0.36, -1.0, 5, 0.07);
+    a.bite(0.92, -0.36, 0.14, 0.18, 0);
   }, [[0.75, 0.35, 0.5], [0.2, -0.7, 0.4]]),
 
   // 2 · Bodega: módulo de carga reventado, con los contenedores sellados aún dentro
@@ -137,6 +143,9 @@ export const HULKS = [
     });
     for (const x of [-0.72, 0.34]) { a.add(B(x, -0.84, 0.3, 0.16, 0.02), { h: 0.6, c: GUN, b: 0.025 }); a.pit(B(x + 0.05, -0.8, 0.2, 0.06, 0.01)); } // enganches
     for (const [x, y] of [[-0.88, -0.58], [-0.8, 0.7], [0.86, 0.54]]) a.bolt(x, y, 0.034);
+    a.bite(-0.94, -0.6, 0.2, 0.22, 0.5);
+    a.wound(-0.6, 0.3, 0.17, 0.1, 0.3, { hot: '255,140,60' });
+    a.crack(-0.44, 0.24, -0.6, 5, 0.08);
   }, [[0.02, -0.1, 0.5]]),
 
   // 3 · Puente de mando: superestructura escalonada, ventanal rajado
@@ -173,6 +182,9 @@ export const HULKS = [
     ports(a, [-0.88, 0.28, 8, 0.045, 0.002], 0.6);
     ports(a, [0.5, 0.29, 9, 0.045, -0.002], 0.6);
     a.text('CMD-01', -0.24, 0.32, 0.09, '#dcd8ea', 0.65);
+    a.bite(-0.9, 0.04, 0.2, 0.2, 0.6, { hot: '255,140,60' });
+    a.wound(0.02, -0.66, 0.14, 0.06, 0, { bars: 1 });
+    a.crack(-0.7, 0.1, 0.5, 4, 0.08);
   }, [[0.44, -0.2, 0.32], [0, 0.7, 0.5]]),
 
   // 4 · Segmento del anillo habitable: el jardín sigue vivo bajo un cristal roto
@@ -223,6 +235,9 @@ export const HULKS = [
         a.lamp(E(x, y, 0.011, 0.009), WARM, 0.4 + 0.5 * hash(i, k + 5));
       }
     }
+    a.bite(-0.62, -0.34, 0.2, 0.13, -0.6, { hot: '255,140,60' });
+    a.wound(0.42, 0.34, 0.11, 0.08, 0.9, { bars: 1 });
+    a.bite(0.98, 0.16, 0.12, 0.14, 0);
   }, [[0.62, 0.05, 0.36], [-0.95, 0.4, 0.3]]),
 
   // 5 · Torreta de riel: cañón doble doblado sobre su barbeta
@@ -256,6 +271,10 @@ export const HULKS = [
     a.text('T-2', 0.36, 0.3, 0.12, '#25222f', 0.75, 0.05);
     a.dye(P(0.7, -0.24, 0.76, -0.16, 0.7, 0.5, 0.63, 0.54), '#b48a34', 0.6);
     a.pit(P(0.68, 0.16, ...tear(R, 0.68, 0.16, 0.84, 0.3, 0.05, 3), ...tear(R, 0.84, 0.3, 0.68, 0.16, 0.08, 3)));
+    a.bite(0.8, 0.74, 0.26, 0.2, -0.7);
+    a.wound(0.44, -0.3, 0.12, 0.07, 0.1, { bars: 1, hot: '255,140,60' });
+    a.bite(-0.12, 0.72, 0.16, 0.16, 0);
+    a.crack(0.5, 0.1, 1.2, 4, 0.07);
   }, [[0.76, 0.24, 0.34], [-0.95, -0.4, 0.3]]),
 
   // 6 · Vela de sensores: siete espejos hexagonales, uno perdido y otro roto
@@ -289,6 +308,10 @@ export const HULKS = [
       for (let k = 0; k < 3; k++) a.tube([0, 0, Math.cos(k * 2.1 + 0.5) * 0.3, Math.sin(k * 2.1 + 0.5) * 0.3], 0.018, { c: GUN, h: 0.95, sh: 2 });
       a.add(E(0, 0, 0.085), { h: 0.98, c: DARK, b: 0.025, s: 0.6, sh: 3 });
     });
+    a.bite(0.72, -0.58, 0.19, 0.2, 0.7, { bars: 0 });
+    a.bite(-0.14, 0.86, 0.17, 0.12, 0.5, { bars: 0 });
+    for (const q of [2.2, 3.4, 4.4]) a.crack(0.54, -0.42, q, 4, 0.08, 'rgba(240,232,255,.8)');
+    for (const q of [[-0.6, -0.5, 0.026], [0.06, -0.74, 0.02]]) a.shot(...q, STEEL);
   }, [[-0.6, 0.3, 0.32], [0.55, 0.25, 0.4]]),
 
   // 7 · Coraza perforada: blindaje por capas y las cubiertas de detrás

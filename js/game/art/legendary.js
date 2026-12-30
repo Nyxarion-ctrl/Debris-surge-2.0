@@ -746,4 +746,13 @@ const ART = {
   },
 };
 
-export const LEGENDARY = recastAll(ART, 461, { art: [0.8, 0.85, 0.2], rim: [255, 206, 90], edge: 0.5 }, { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' }, 0.36); // art: metal, pulido y relieve del dibujo
+// Oro golpeado y partido (relief.js: bite, crack…)
+const TORN = { bars: 0, c: '#6b3f10', lip: 'rgba(255,226,150,.7)' };
+const HURT = {
+  l_heart(a) { a.bite(-0.66, 0.5, 0.17, 0.17, 0, TORN); a.bite(0.4, 0.78, 0.15, 0.12, 0, TORN); a.crack(-0.36, -0.7, 0.3, 4, 0.08); },
+  l_antimatter(a) { a.bite(0.58, -0.64, 0.17, 0.15, 0.8, TORN); a.bite(-0.62, 0.66, 0.15, 0.12, 0.8, TORN); a.crack(-0.7, -0.4, 1.8, 4, 0.08); },
+  l_magnetar(a) { a.bite(0.8, 0.36, 0.15, 0.17, 0, TORN); a.bite(-0.42, -0.72, 0.14, 0.12, 0, TORN); },
+  l_dyson(a) { a.bite(-0.78, -0.46, 0.16, 0.14, 0.8, TORN); a.crack(0.5, -0.7, 0.8, 4, 0.08); a.crack(-0.86, 0.1, 1.4, 4, 0.08); },
+  l_quasar(a) { a.bite(-0.62, -0.84, 0.15, 0.14, 0, TORN); a.bite(0.3, 0.86, 0.14, 0.12, 0, TORN); for (const q of [0.4, 1.6, 2.8]) a.crack(-0.2, -0.5, q, 4, 0.07, 'rgba(240,235,255,.8)'); },
+};
+export const LEGENDARY = recastAll(ART, 461, { art: [0.8, 0.85, 0.2], hurt: HURT, rim: [255, 206, 90], edge: 0.5 }, { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' }, 0.36); // art: metal, pulido y relieve del dibujo

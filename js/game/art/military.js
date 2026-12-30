@@ -13,16 +13,6 @@ const ALLOY = '#a9b0ba';
 const BLUE = 'rgb(70,150,255)';
 
 const art = (id, seed, paint, burn, edge = 1.25) => [id, relief(id, seed, paint, { rim: [84, 146, 255], edge, burn })];
-// Impacto: quemadura, chapa hundida hacia un borde levantado e irregular, y el pozo
-const shot = (a, x, y, r) => {
-  const q = a.R() * TAU;
-  const rag = (k, n, j) => P(...ring(x, y, r * k, n, 1, q).map((v) => v + (a.R() - 0.5) * r * j));
-  a.dye(E(x, y, r * 2.6), '#0b0c10', 0.35);
-  a.dye(E(x, y, r * 1.8), '#0b0c10', 0.45);
-  a.dent(x, y, r * 2.4, 0.3);
-  a.add(rag(1.3, 13, 0.8), { h: 0.62, c: LIT, b: 0.008, m: 0.9, s: 0.5, sh: 0 });
-  a.pit(rag(0.95, 11, 0.8));
-};
 
 const along = (p, t) => { // punto a lo largo de un trazo
   const n = p.length / 2 - 1;
@@ -119,6 +109,12 @@ export const MILITARY = Object.fromEntries([
       });
       for (const [x, y] of [[-0.44, 0.44], [0.44, 0.44], [0.47, 0.02], [0.31, -0.6]]) a.rivet(x, y, 0.017);
       for (let i = 0; i < 4; i++) a.tube([-0.12 + i * 0.09, 0.62, -0.16 + i * 0.13, 0.86 + R() * 0.12], 0.028, { c: ['#b9b6ac', '#2f5f86', '#8f3226', '#3b3d40'][i], m: 0, s: 0.5, h: 0.4 });
+      a.bite(1.0, 0.24, 0.25, 0.22, 0.4, { hot: '255,120,50' }); // aleta derecha partida
+      a.wound(0.14, -0.26, 0.19, 0.14, 0.5, { bars: 1 });
+      a.bite(0.26, -0.84, 0.15, 0.17, 0.4, { bars: 0 });
+      a.crack(-0.02, -0.18, 2.3, 6, 0.09);
+      for (const q of [[-0.7, -0.04, 0.03], [-0.42, -0.2, 0.026], [-0.1, 0.3, 0.03]]) a.shot(...q);
+      a.scrape(16);
     });
   }, [[0.05, 0.75, 0.42]]),
 
@@ -143,6 +139,11 @@ export const MILITARY = Object.fromEntries([
     a.add(E(x, y, 0.29), { h: 0.58, c: '#0b1a30', b: 0.05, m: 0.1, s: 1, sh: 0 }); // objetivo mayor
     for (const [u, v, r] of [[-0.34, -0.42, 0.1], [0.36, -0.42, 0.075], [-0.4, 0.36, 0.06]]) { a.add(E(x + u, y + v, r * 1.25), { h: 0.86, c: GUN, b: 0.02 }); a.add(E(x + u, y + v, r), { h: 0.56, c: '#1c1226', b: 0.02, m: 0.1, s: 1, sh: 0 }); }
     a.dye(B(x - 0.1, y + 0.5, 0.2, 0.03, 0), '#3f7fd0', 0.8);
+    a.bite(0.56, -0.56, 0.25, 0.22, 0.6, { hot: '255,120,50' });
+    a.wound(-0.42, 0.3, 0.17, 0.12, 0.8, { bars: 1 });
+    a.bite(-0.86, -0.1, 0.13, 0.17, 0, { bars: 0 });
+    for (const q of [2.6, 3.8, 5.2, 0.6]) a.crack(0.12, -0.2, q, 3, 0.08, 'rgba(200,226,255,.8)'); // objetivo astillado
+    a.shot(-0.14, -0.62, 0.03);
   }, [[0.05, 0.7, 0.45]]),
 
   // Dron interceptor derribado: un ala arrancada de cuajo, la otra acribillada y el lomo abierto
@@ -164,7 +165,7 @@ export const MILITARY = Object.fromEntries([
       for (const q of [[-0.3, -0.3, -0.42, 0.5], [-0.6, -0.04, -0.66, 0.5], [0.28, -0.3, 0.3, 0.5], [-0.8, 0.44, -0.36, 0.38, -0.3, 0.46], [-0.9, 0.36, -0.7, 0.4]]) a.cut(q, 0.01, 0.3, 0.5);
       a.pit(P(-0.52, -0.02, ...tear(R, -0.52, -0.02, -0.34, 0.02, 0.05, 4), ...tear(R, -0.34, 0.02, -0.37, 0.27, 0.05, 4), ...tear(R, -0.37, 0.27, -0.56, 0.2, 0.05, 4), ...tear(R, -0.56, 0.2, -0.52, -0.02, 0.05, 4)), '#0c0e13'); // panel que falta: costillas
       a.clip(P(-0.53, 0, -0.35, 0.03, -0.38, 0.25, -0.55, 0.18), () => { for (const y of [0.06, 0.13, 0.2]) a.tube([-0.6, y, -0.3, y + 0.03], 0.022, { c: GUN, h: 0.36 }); a.tube([-0.47, -0.05, -0.45, 0.3], 0.016, { c: '#8f3226', m: 0, h: 0.4 }); });
-      for (const q of [[-0.68, 0.1, 0.034], [-0.76, 0.24, 0.026], [-0.64, 0.25, 0.02], [-0.27, 0.22, 0.032], [-0.26, -0.24, 0.026]]) shot(a, ...q);
+      for (const q of [[-0.68, 0.1, 0.034], [-0.76, 0.24, 0.026], [-0.64, 0.25, 0.02], [-0.27, 0.22, 0.032], [-0.26, -0.24, 0.026]]) a.shot(...q);
       for (let i = 0; i < 9; i++) { const [x, y] = [-0.8 + R() * 0.7, R() * 0.45]; a.ink([x, y, x + 0.05 + R() * 0.12, y - 0.06 - R() * 0.1], 'rgba(200,210,222,.35)', 0.006); }
     });
     const body = P(0, -0.86, 0.13, -0.5, 0.2, -0.1, 0.17, 0.42, ...tear(R, 0.17, 0.42, 0.02, 0.4, 0.09, 4), 0, 0.5, -0.17, 0.42, -0.2, -0.1, -0.13, -0.5);
@@ -216,7 +217,7 @@ export const MILITARY = Object.fromEntries([
           a.tube([0.03, -0.2, 0.05, 0.05, 0.04, 0.34], 0.016, { c: '#8f3226', m: 0, h: 0.5 });
           a.tube([0.055, -0.2, 0.075, 0.08, 0.07, 0.34], 0.014, { c: '#2f5f86', m: 0, h: 0.5 });
         });
-        for (const q of [[-0.1, -0.02, 0.03], [-0.13, 0.2, 0.024], [-0.06, 0.52, 0.032]]) shot(a, ...q);
+        for (const q of [[-0.1, -0.02, 0.03], [-0.13, 0.2, 0.024], [-0.06, 0.52, 0.032]]) a.shot(...q);
         for (let i = 0; i < 6; i++) a.dent(-0.15 + R() * 0.2, -0.5 + R() * 1.1, 0.07, 0.16);
         for (let i = 0; i < 9; i++) { const [x, y] = [-0.18 + R() * 0.3, -0.5 + R()]; a.ink([x, y, x + (R() - 0.5) * 0.06, y + 0.08 + R() * 0.14], 'rgba(205,213,224,.4)', 0.006); }
         a.pit(P(-0.13, 0.66, ...tear(R, -0.13, 0.66, 0.14, 0.6, 0.06, 4), 0.12, 0.86, -0.1, 0.9));
@@ -246,6 +247,11 @@ export const MILITARY = Object.fromEntries([
       a.add(E(0, -0.84, 0.35, 0.165), { h: 0.4, c: '#10131a', b: 0.02, m: 0.2, s: 0.4, sh: 0 });
       a.add(E(0, -0.83, 0.3, 0.135), { h: 0.52, c: '#22406e', b: 0.05, m: 0.4, s: 1, sh: 0 }); // espejo segmentado
       for (let k = 0; k < 3; k++) { const q = (k / 3) * Math.PI + 0.3; a.cut([Math.cos(q) * 0.3, -0.83 + Math.sin(q) * 0.135, -Math.cos(q) * 0.3, -0.83 - Math.sin(q) * 0.135], 0.008, 0.3, 0.5); }
+      a.bite(0.36, -0.94, 0.17, 0.15, 0.3, { bars: 0 });
+      a.bite(0.54, 0.0, 0.17, 0.16, 0, { hot: '255,120,50' });
+      a.wound(-0.2, -0.2, 0.12, 0.13, 0, { bars: 1 });
+      a.crack(0.2, -0.86, 3.0, 5, 0.09, 'rgba(210,230,255,.85)');
+      a.shot(-0.44, 0.24, 0.03);
     });
   }, [[-0.45, 0.6, 0.42]]),
 
@@ -272,6 +278,9 @@ export const MILITARY = Object.fromEntries([
       a.dye(P(0.56, -0.64, 0.6, -0.72, 0.72, -0.6, 0.62, -0.54), '#3f7fd0', 0.8);
       duct(a, PIPE, 0.02);
     });
+    a.wound(-0.12, 0.3, 0.17, 0.11, -0.8, { bars: 2 });
+    a.bite(-0.52, 0.02, 0.15, 0.12, -0.8, { bars: 0 });
+    for (const q of [[0.42, -0.2, 0.034], [0.24, -0.42, 0.028], [0.62, -0.36, 0.024]]) a.shot(...q);
   }, [[0.5, 0.35, 0.5]]),
 
   // Coraza reactiva: celdas de cerámica con su emisor de escudo; una falta y otra recibió el golpe
@@ -299,6 +308,11 @@ export const MILITARY = Object.fromEntries([
         for (let k = 0; k < 9; k++) { const q = R() * TAU; a.clip(H, () => a.cut([x + Math.cos(q) * 0.1, y + Math.sin(q) * 0.1, x + Math.cos(q + 0.2) * 0.2, y + Math.sin(q + 0.2) * 0.2, x + Math.cos(q) * 0.33, y + Math.sin(q) * 0.33], 0.009, 0.5, 0.6)); }
       }
     }
+    a.bite(0.1, 0.9, 0.3, 0.18, 0, { bars: 0 });
+    a.bite(0.76, -0.56, 0.2, 0.17, 0.8, { bars: 0 });
+    a.crack(0.1, 0.12, 1.0, 6, 0.09);
+    a.crack(-0.1, -0.7, 2.6, 4, 0.08);
+    a.shot(-0.42, 0.14, 0.032);
   }, [[0.55, 0.32, 0.34]]),
 ]);
 
@@ -322,13 +336,15 @@ export const MIL_LIFE = {
       disc(g, '#ffc48a', 0.06 + p * (0.2 + hash(i) * 0.2), -0.28 + (hash(i, 3) - 0.6) * 0.4 * p, 0.011, 1 - p);
     }
   } },
-  m_jammer: { box: [-1.16, -0.68, 1.1, 0.53], T: 2, draw(g, u) { // el haz recorre el panel, elemento a elemento
+  m_jammer: { box: [-1.16, -0.68, 0.89, 0.53], T: 2, draw(g, u) { // el haz recorre el panel, elemento a elemento
     g.rotate(0.12);
     for (const [x, y] of NODES) {
+      if (Math.hypot(x - 0.14, y + 0.26) < 0.22) continue; // ahí está el agujero
       const k = Math.max(0, sin(u, 2, -(x + 0.4) * 0.9 - y * 0.5)) ** 6;
       if (k > 0.05) glow(g, '#5aa8ff', x, y, 0.062, k);
     }
-    for (const s of [-1, 1]) glow(g, ICE, s * 0.99, 0.2, 0.13, 0.25 + 0.6 * Math.max(0, sin(u, 3, s / 4)));
+    glow(g, ICE, -0.99, 0.2, 0.13, 0.25 + 0.6 * Math.max(0, sin(u, 3, -0.25)));
+    glow(g, HOT, 0.76, 0.14, 0.15, 0.25 + 0.5 * hash(Math.floor(u * 24), 3));
   } },
   m_pod: { box: [-0.41, -0.58, 0.31, 0.86], T: 3, draw(g, u) { // enfoca, se detiene y vuelve
     const [x, y, r] = EYE;
