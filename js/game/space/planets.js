@@ -240,7 +240,7 @@ function sweepRing(ctx, r, ring, a0, r0, r1, col, k, alpha) {
 }
 
 // =====================================================================================
-//  Tipos de planeta: atmósfera, luz, anillo, lunas y animaciones (los mapas: planetmaps.js)
+//  Tipos de planeta: atmósfera, luz, anillo y animaciones (los mapas: planetmaps.js)
 // =====================================================================================
 const TYPES = {
   // Planeta hogar: océanos, continentes con desiertos y montañas, casquetes, nubes con un
@@ -317,21 +317,14 @@ const TYPES = {
     },
   },
 
-  // Glacia: luna helada tipo Europa con anillo propio. Corteza de placas de hielo azul con
-  // relieve sombreado, zonas turquesa y cuencas de hielo viejo más oscuras, crestas dobles
-  // (surco azul profundo con borde blanco), grietas curvas en arcos encadenados, terreno
-  // caótico de bloques, casquetes polares de escarcha, depósitos cian de criovulcanismo
-  // (brillan en la cara nocturna) y una bruma muy fina. Animación: destellos de cristales al sol, géiseres de hielo que brotan
-  // del borde y un anillo de hielo que gira (barrido de luz, grumos brillantes y una lunita
-  // pastora que pasa por delante y por detrás).
+  // Glacia: mundo helado tipo Europa con anillo de escarcha. Animación: destellos de cristales
+  // al sol, géiseres que brotan del borde y un reflejo que recorre el anillo.
   ice: {
     atm: '#9fdcff', shadow: 0.9, nightRim: 0.35, spec: 0.45, tilt: 0.45,
     lights: { color: '#7dd3fc', pulse: 0.5 },
     // anillo de escarcha fino y tenue (tipo anillo E de Saturno): lo alimentan los géiseres.
     // Fino a propósito: el anillo grande y macizo es la seña de Nyx
     ring: { inner: 1.5, outer: 2.15, tilt: 0.3, angle: 0.34, pal: 'ringFrost', shadow: 0.55, frost: true, alpha: 0.6 },
-    moons: [{ orbit: 2.55, tilt: 0.3, angle: 0.34, period: 26, size: 0.09, col: ['#f1f5f9', '#64748b'], ph: 1.2 }],
-    ext: 2.65,
     fx(ctx, x, y, r, rt, seed, alpha) {
       ctx.globalCompositeOperation = 'lighter';
       // géiseres: penachos de cristales que salen del borde, suben y se dispersan
@@ -470,10 +463,8 @@ const TYPES = {
     // y llanuras de polvo claro, un gran sistema de cañones, volcanes en escudo con su
     // caldera, campos de cráteres con eyecta, dunas, un casquete polar con surcos en
     // espiral y bruma de polvo. Animación: tormentas de polvo que avanzan por el lado
-    // iluminado, rayos secos dentro de ellas y Fobia, una lunita que lo orbita.
+    // iluminado, rayos secos dentro de ellas.
     atm: '#f5a66a', dusk: 60, shadow: 0.9, nightRim: 0.3, spec: 0.06, tilt: 0.3,
-    moons: [{ orbit: 1.75, tilt: 0.28, angle: -0.3, period: 30, size: 0.13, col: ['#d6c3b0', '#5b4636'], ph: 0.8 }],
-    ext: 1.9,
     fx(ctx, x, y, r, rt, seed, alpha) {
       ctx.save();
       clipDisc(ctx, x, y, r);
@@ -530,14 +521,9 @@ const TYPES = {
   },
 
   // Zéfira (solo en partida): gigante de tormentas en tonos coral y crema. Bandas
-  // anchas, un huracán enorme que gira con el planeta, relámpagos dentro de las nubes y
-  // dos lunas pastoreras que lo orbitan (pasan por delante y se esconden detrás).
+  // anchas, un huracán enorme que gira con el planeta, relámpagos dentro de las nubes.
   tempest: {
-    atm: '#fdba74', dusk: 50, shadow: 0.84, nightRim: 0.45, spec: 0.1, tilt: -0.28, ext: 2.1,
-    moons: [
-      { orbit: 1.62, tilt: 0.3, angle: -0.28, period: 34, size: 0.12, col: ['#f5f5f4', '#78716c'], ph: 0.4 },
-      { orbit: 1.95, tilt: 0.24, angle: -0.22, period: 52, size: 0.08, col: ['#fde68a', '#92400e'], ph: 2.6 },
-    ],
+    atm: '#fdba74', dusk: 50, shadow: 0.84, nightRim: 0.45, spec: 0.1, tilt: -0.28,
     fx(ctx, x, y, r, rt, seed, alpha) {
       // los relámpagos (0,1 r) nacen a ≤ 0,85 r del centro: nunca salen del disco, no hace
       // falta recortarlos
@@ -545,56 +531,6 @@ const TYPES = {
     },
   },
 };
-
-// Lunitas que orbitan un planeta: delante del disco se ven enteras; detrás, solo fuera de él.
-// La esfera (mismo degradado de luz que antes) va horneada: 1 drawImage por luna; el recorte
-// contra el planeta solo se hace cuando la luna está pasando por su borde
-const moonCache = baked(new Map());
-function moonSprite(col) {
-  const key = col[0] + col[1];
-  let c = moonCache.get(key);
-  if (c) return c;
-  c = canvas(64);
-  const g = c.getContext('2d');
-  const mr = 31;
-  const gr = g.createRadialGradient(32 - mr * 0.45, 32 - mr * 0.45, mr * 0.1, 32, 32, mr);
-  gr.addColorStop(0, col[0]);
-  gr.addColorStop(0.65, col[1]);
-  gr.addColorStop(1, '#0c0a09');
-  g.fillStyle = gr;
-  g.beginPath();
-  g.arc(32, 32, mr, 0, TAU);
-  g.fill();
-  moonCache.set(key, c);
-  return c;
-}
-function drawMoons(ctx, moons, x, y, r, rt, alpha) {
-  ctx.globalCompositeOperation = 'source-over';
-  for (const m of moons) {
-    const a = (rt / m.period) * TAU + m.ph;
-    const ex = Math.cos(a) * r * m.orbit;
-    const ey = Math.sin(a) * r * m.orbit * m.tilt;
-    const ca = Math.cos(m.angle);
-    const sa = Math.sin(m.angle);
-    const mx = x + ex * ca - ey * sa;
-    const my = y + ex * sa + ey * ca;
-    const mr = r * m.size * (1 + Math.sin(a) * 0.08);
-    const behind = Math.sin(a) < 0;
-    const dd = Math.hypot(mx - x, my - y);
-    if (behind && dd < r - mr) continue; // tapada del todo
-    const s = mr * (64 / 62); // la esfera ocupa 62 de los 64 px del dibujo
-    ctx.globalAlpha = alpha * (behind ? 0.85 : 1);
-    if (behind && dd < r + mr) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x - r * 4, y - r * 4, r * 8, r * 8);
-      ctx.arc(x, y, r * 0.995, 0, TAU, true);
-      ctx.clip();
-      ctx.drawImage(moonSprite(m.col), mx - s, my - s, s * 2, s * 2);
-      ctx.restore();
-    } else ctx.drawImage(moonSprite(m.col), mx - s, my - s, s * 2, s * 2);
-  }
-}
 
 // =====================================================================================
 //  Catálogo de planetas. Las ESCENAS (menú y partida) deciden dónde y a qué tamaño
@@ -1044,7 +980,7 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
   const m = ctx.getTransform();
   const px = Math.hypot(m.a, m.b) || 1;
   const rp = r * px;
-  const ext = rp * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
+  const ext = rp * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0);
   const size = Math.ceil(ext * 2) + 4;
   let C = body.comp;
   if (!C || C.width < size || C.width > size * 1.6) {
@@ -1147,10 +1083,10 @@ const lightK = (body, rt) => {
   return p ? 0.72 + 0.28 * p * Math.sin(rt * 0.9 + body.seed) : 1;
 };
 // Lo que se mueve en cada planeta: su animación propia (erupciones, rayos, auroras,
-// destellos…), las lunas en su órbita, la mitad delantera del anillo y sus motas
+// destellos…), la mitad delantera del anillo y sus motas
 function liveFx(ctx, body, x, y, r, alpha, rt, front, dead = false) {
   // dead: fondo quieto del todo (animaciones de fondo apagadas o calidad Ligera sin hilo):
-  // lunas y motas en su vista fija y sin rayos ni erupciones, como antes
+  // motas en su vista fija y sin rayos ni erupciones, como antes
   if (dead) rt = DEFS[body.id]?.view ?? 20;
   if (body.cfg.fx && !dead) {
     ctx.save();
@@ -1159,7 +1095,6 @@ function liveFx(ctx, body, x, y, r, alpha, rt, front, dead = false) {
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = 'source-over';
   }
-  if (body.cfg.moons) drawMoons(ctx, body.cfg.moons, x, y, r, rt, alpha); // solo toca alpha y mezcla
   ctx.globalAlpha = alpha;
   ctx.globalCompositeOperation = 'source-over';
   front();
@@ -1288,7 +1223,7 @@ export function tickPlanets(G) {
 // =====================================================================================
 //  HILO DE PLANETAS (planetWorker.js)
 //  Componer cada planeta (giro de la esfera texel a texel, nubes, sombra, luces, halo,
-//  anillos, lunas y sus animaciones) es lo que más ocupaba al hilo principal en celulares.
+//  anillos y sus animaciones) es lo que más ocupaba al hilo principal en celulares.
 //  Ahora se hace en otro núcleo del procesador con OffscreenCanvas y llega como una imagen
 //  lista (ImageBitmap): el hilo principal solo la pega. Mismo código de dibujo, mismo
 //  aspecto, mismo ritmo de ~20 Hz por planeta; si el navegador no lo admite, todo sigue
@@ -1416,7 +1351,7 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   const m = ctx.getTransform();
   const px = Math.hypot(m.a, m.b) || 1;
   const rp = r * px;
-  const ext = rp * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0, body.cfg.ext ?? 0);
+  const ext = rp * Math.max(GLOW_PAD, body.cfg.ring?.outer ?? 0);
   const size = Math.ceil(ext * 2) + 4;
   const key = `${size}:${Math.round(rp * 4)}:${frozen ? 1 : 0}`;
   body.phase ??= [...body.id].reduce((h, c) => h + c.charCodeAt(0), 0) % 3;
@@ -1436,7 +1371,7 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   if (frozen) {
     // quieto: el hilo compone UNA vez las capas fijas (base, luces que laten, anillo
     // delantero) y aquí se anima lo demás en cada fotograma (liveFx): rayos, erupciones,
-    // auroras, lunas y motas del anillo siguen vivos sin repintar el planeta entero
+    // auroras y motas del anillo siguen vivos sin repintar el planeta entero
     const st = (s.still ??= { gen: -1, base: null, lights: null, front: null, size: 0, rp: 1 });
     if (st.gen !== s.gen) {
       st.gen = s.gen;
