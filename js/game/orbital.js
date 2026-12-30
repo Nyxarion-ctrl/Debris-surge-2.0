@@ -127,6 +127,7 @@ function step(d, dt) {
     }
     if (!free && !d.held && r < GEO.ringOut * 1.08) {
       const vr = d.vx * ux + d.vy * uy;
+      if (vr < 0.03) d.mine = false; // ya no sale: vuelve a ser de nadie
       const vt = -d.vx * uy + d.vy * ux;
       const k = 1 - Math.exp(-O.grip * dt);
       const nvr = vr + (-O.decay / Math.sqrt(d.mass) - vr) * k;
@@ -141,9 +142,20 @@ function step(d, dt) {
   d.y += d.vy * dt;
 }
 
+// QUIÉN LO PROVOCÓ. d.mine: la pieza va lanzada por el jugador (pulso, embestida, carga, habilidad
+// o una pieza suya que la golpeó). Solo eso puntúa: un choque entre basura que nadie buscó
+// rompe y empuja igual, pero no da nada. Se pierde cuando el anillo vuelve a encauzarla (step).
+// Un núcleo se queda con quien lo alteró (d.lit): su estallido llega después.
+function own(d, yes) {
+  d.mine = yes;
+  if (yes && d.type.fuse) d.lit = true;
+}
+const live = (d) => d.pushT > 0 && d.mine;
+
 // Marca un fragmento como lanzado: vuelo libre, cadena de carambola y fin de trayectoria balística.
 export function launch(d, chain, by = 'carom') {
   d.hitBy = by;
+  own(d, chain > 0 || by === 'pulse');
   d.hitNew = true;
   d.pushT = O.pushFree;
   d.chain = chain;
@@ -154,7 +166,8 @@ export function launch(d, chain, by = 'carom') {
 
 function impact(G, d) {
   d.dead = true;
-  const harmful = d.type.heavy || d.type.hazard || d.spit === 1;
+  // los trozos de un meteoro (Divisor) se deshacen contra el planeta sin hacerle daño
+  const harmful = !d.fragment && (d.type.heavy || d.type.hazard || d.spit === 1);
   emit(harmful ? 'impact' : 'burn', { x: d.x, y: d.y, r: d.r, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color, special: d.special, d });
   if (harmful) damage(G, d.x, d.y, true);
   // el casco se parte contra el planeta (sus trozos rebotan) y el núcleo estalla
@@ -173,7 +186,7 @@ function explode(G, d, ground = false) {
   d.exploded = true;
   d.dead = true;
   const U = B.unstable;
-  const id = newChain(G);
+  const id = d.lit ? newChain(G) : 0;
   for (const o of G.debris) {
     if (o === d || o.dead || o.state !== 'orbit') continue;
     if (radialImpulse(o, d.x, d.y, U.r, U.force) > 0) launch(o, id, 'blast');
@@ -231,13 +244,17 @@ function pair(G, a, b) {
   if (j <= 0) return;
   if (launched && j > 0.04) {
     // carambola: la pieza lanzada lanza a la otra con su misma cadena
-    const [src, dst] = a.pushT > 0 ? [a, b] : [b, a];
-    launch(dst, src.chain);
+    // (si van lanzadas las dos, manda la del jugador)
+    const [src, dst] = live(a) || (a.pushT > 0 && !live(b)) ? [a, b] : [b, a];
+    if (src.mine || !dst.mine) launch(dst, src.mine ? src.chain : 0);
     dst.pushT = O.pushFree * 0.8;
     emit('clank', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   } else if (hazard && j > 0.06) {
     // un peligro en vuelo que golpea una pieza suelta la desvía (sin cadena: no es del jugador)
-    for (const d of [a, b]) if (!d.ballistic && !d.type.hazard && !d.type.heavy) d.pushT = Math.max(d.pushT, O.pushFree * 0.5);
+    for (const d of [a, b]) if (!d.ballistic && !d.type.hazard && !d.type.heavy) {
+      d.pushT = Math.max(d.pushT, O.pushFree * 0.5);
+      d.mine = false;
+    }
     emit('clank', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   }
   if (launched && j > 0.3) {
@@ -249,7 +266,7 @@ function pair(G, a, b) {
     if (a.type.id === 'hulk') hitHulk(G, a, mx, my);
     if (b.type.id === 'hulk') hitHulk(G, b, mx, my);
   }
-  react(G, a, b, j, explode);
+  react(G, a, b, j, explode, live(a) || live(b));
 }
 
 function updateSaturation(G, mass, dt) {

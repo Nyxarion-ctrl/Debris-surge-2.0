@@ -45,6 +45,7 @@ function ram(dr, d) {
   const G = K.G;
   if (d.type.hazard) onDestroy(G, d, true);
   else {
+    d.mine = true;
     if (d.type.id === 'hulk') hitHulk(G, d, d.x, d.y, dr.ang, 0, 0, 0.6);
     if (alive(d)) push(d, dr.vx, dr.vy, 0.6, newChain(G));
   }

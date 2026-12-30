@@ -47,7 +47,7 @@ export function breakPiece(G, d, scored) {
   emit('shatter', { x: d.x, y: d.y, vx: d.vx * 0.3, vy: d.vy * 0.3, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color, d });
 }
 
-export function react(G, a, b, j, explode) {
+export function react(G, a, b, j, explode, scored) {
   if (j < J_REACT || a.dead || b.dead) return;
   const fa = fam(a);
   const fb = fam(b);
@@ -59,7 +59,6 @@ export function react(G, a, b, j, explode) {
     if (fam(h) === 'meteor' && j > 0.2) blast('clank', (a.x + b.x) / 2, (a.y + b.y) / 2);
     return;
   }
-  const scored = a.pushT > 0 || b.pushT > 0;
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
   // ordena el par para tratar cada combinación una sola vez
@@ -103,11 +102,12 @@ export function react(G, a, b, j, explode) {
     case 'toxic+toxic': {
       // reacción química: fogonazo corrosivo que empuja lo que hay cerca
       const R = 0.12;
-      const id = scored ? p.chain || q.chain || newChain(G) : 0;
+      const id = scored ? (p.mine && p.chain) || (q.mine && q.chain) || newChain(G) : 0;
       for (const o of G.debris) {
         if (o === p || o === q || o.dead || o.state !== 'orbit') continue;
         if (radialImpulse(o, mx, my, R, 0.25) > 0) {
           o.pushT = Math.max(o.pushT, 0.6);
+          o.mine = !!id;
           if (id) o.chain = id;
         }
       }

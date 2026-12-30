@@ -97,6 +97,21 @@ const SHAPE = {
   rib: [-1.5, -0.2, 1.5, -0.3, 1.4, 0.16, 0.2, 0.28, -1.4, 0.24],
   nut: [1, 0, 0.5, 0.87, -0.5, 0.87, -1, 0, -0.5, -0.87, 0.5, -0.87],
   rod: [-1.7, -0.22, 1.7, -0.22, 1.7, 0.22, -1.7, 0.22],
+  // Envases de los tóxicos: cada uno deja trozos SUYOS
+  shell: [-1.15, -0.45, -0.5, -0.72, 0.25, -0.6, 0.6, -0.78, 1.15, -0.4, 0.95, 0.1, 1.1, 0.42, 0.3, 0.55, -0.1, 0.4, -0.75, 0.62, -0.95, 0.15], // pared curva desgarrada
+  band: [-0.95, -0.55, 0.85, -0.62, 1.05, -0.1, 0.8, 0.5, -0.85, 0.58, -0.7, 0], // pared con franjas de peligro
+  cap: [-0.95, 0.42, -0.9, -0.15, -0.6, -0.62, 0, -0.82, 0.6, -0.62, 0.9, -0.15, 0.95, 0.42, 0.4, 0.28, 0, 0.5, -0.45, 0.3], // culote o tapa abombada
+  valve: [-0.3, 1, -0.34, 0.2, -0.95, 0.12, -0.95, -0.2, -0.3, -0.26, -0.3, -0.62, -0.62, -0.66, -0.62, -0.95, 0.62, -0.95, 0.62, -0.66, 0.3, -0.62, 0.3, -0.26, 0.58, -0.1, 0.34, 0.2, 0.3, 1],
+  film: [-1.1, -0.2, -0.7, -0.75, -0.1, -0.5, 0.45, -0.85, 1.1, -0.35, 0.75, 0.1, 1, 0.6, 0.25, 0.5, -0.2, 0.9, -0.55, 0.45, -1, 0.5], // plástico rasgado
+  glass: [-0.8, 0.5, 0.1, -1, 0.75, 0.35, 0.1, 0.62],
+  armor: [-1, 0.1, -0.5, -0.8, 0.5, -0.8, 1, 0.1, 0.45, 0.25, 0.1, 0.6, -0.35, 0.3], // media placa hexagonal
+  fin: [-1.35, -0.34, 1.35, -0.16, 1.2, 0.02, 1.35, 0.16, -1.35, 0.34, -1.1, 0],
+  clod: [0.95, 0.1, 0.7, 0.6, 0.1, 0.55, -0.35, 0.85, -0.95, 0.35, -0.8, -0.3, -0.35, -0.75, 0.3, -0.6, 0.75, -0.55],
+};
+const stripes = (g, y0, y1) => { // franjas negras de peligro
+  g.beginPath();
+  for (let x = -0.7; x < 0.7; x += 0.42) { g.moveTo(x, y1); g.lineTo(x + 0.3, y0); g.lineTo(x + 0.5, y0); g.lineTo(x + 0.2, y1); g.closePath(); }
+  fill(g, '#14120c', 0.9);
 };
 const DECO = {
   panel(g, c) { // celdas solares
@@ -124,6 +139,67 @@ const DECO = {
     fill(g, mix(c, '#000000', 0.5), 0.8);
     circle(g, 0.11, -0.45, -0.05);
     fill(g, mix(c, '#000000', 0.5), 0.8);
+  },
+  shell(g, c) { // brillo del cilindro, junta y desconchones
+    g.beginPath();
+    g.moveTo(-1, -0.28); g.quadraticCurveTo(0, -0.52, 1, -0.26);
+    ink(g, mix(c, '#ffffff', 0.6), 0.13, 0.85);
+    g.beginPath();
+    g.moveTo(-0.85, 0.22); g.quadraticCurveTo(0, 0.02, 0.92, 0.2);
+    ink(g, '#0b0f08', 0.07, 0.6);
+    trace(g, [-0.35, -0.12, -0.1, -0.2, 0.02, -0.04, -0.2, 0.06]);
+    fill(g, '#c3c8cc', 0.8);
+  },
+  band(g) { stripes(g, -0.5, 0.5); },
+  cap(g, c) {
+    g.beginPath();
+    g.moveTo(-0.72, -0.12); g.quadraticCurveTo(-0.45, -0.6, 0.12, -0.64);
+    ink(g, mix(c, '#ffffff', 0.7), 0.13, 0.85);
+    g.beginPath();
+    g.moveTo(-0.9, 0.12); g.quadraticCurveTo(0, -0.06, 0.9, 0.12);
+    ink(g, '#0b0f08', 0.08, 0.6);
+  },
+  valve(g) { // caña con rosca y volante
+    g.beginPath();
+    for (const y of [0.42, 0.62, 0.82]) { g.moveTo(-0.3, y); g.lineTo(0.3, y - 0.07); }
+    ink(g, '#0b1020', 0.07, 0.75);
+    g.beginPath();
+    g.moveTo(-0.5, -0.82); g.lineTo(0.5, -0.82);
+    ink(g, '#dc2626', 0.17, 0.95);
+  },
+  film(g, c) { // pliegues del plástico
+    g.beginPath();
+    g.moveTo(-0.75, -0.3); g.quadraticCurveTo(-0.2, -0.05, 0.6, -0.45);
+    g.moveTo(-0.5, 0.25); g.quadraticCurveTo(0, 0, 0.65, 0.3);
+    ink(g, mix(c, '#ffffff', 0.7), 0.08, 0.8);
+  },
+  glass(g) {
+    trace(g, [-0.35, 0.3, 0.05, -0.65, 0.2, -0.1]);
+    fill(g, '#ffffff', 0.75);
+  },
+  armor(g, c) { // filo de peligro y pernos hundidos
+    trace(g, [-0.5, -0.78, 0.5, -0.78, 0.62, -0.5, -0.62, -0.5]);
+    fill(g, '#eab308', 0.95);
+    g.beginPath();
+    for (const x of [-0.42, -0.08, 0.26]) { g.moveTo(x, -0.5); g.lineTo(x + 0.16, -0.78); }
+    ink(g, '#14120c', 0.11, 0.95);
+    g.beginPath();
+    g.moveTo(-0.7, -0.2); g.lineTo(0.75, -0.2);
+    ink(g, mix(c, '#ffffff', 0.5), 0.07, 0.7);
+  },
+  fin(g, c) { // aleta: canto pulido y la raíz aún caliente
+    g.beginPath();
+    g.moveTo(-1.2, -0.2); g.lineTo(1.25, -0.08);
+    ink(g, mix(c, '#ffffff', 0.7), 0.1, 0.9);
+    trace(g, [-1.35, -0.34, -0.85, -0.3, -0.9, 0.3, -1.35, 0.34, -1.1, 0]);
+    fill(g, '#fb923c', 0.9);
+  },
+  clod(g) { // brillo húmedo y burbuja
+    g.beginPath();
+    g.moveTo(-0.55, -0.22); g.quadraticCurveTo(-0.3, -0.55, 0.12, -0.42);
+    ink(g, '#eaf59a', 0.14, 0.85);
+    circle(g, 0.12, 0.2, 0.25);
+    fill(g, '#c9dd3c', 0.95);
   },
   rod(g, c) {
     g.beginPath();
@@ -378,6 +454,36 @@ const L = {
       });
     };
   },
+  // chorros: lenguas de líquido que salen del reventón, engordan en la punta y se cortan
+  jet: ({ c, hi = '#ffffff', n = 7, v = 0.8, w = 0.07, d = 0.6, cone }) => {
+    const P = fan(n, cone);
+    const cols = [[mix(c, '#000000', 0.78), 1.5], [c, 1], [hi, 0.32]];
+    return (g, u) => {
+      const k0 = u / d;
+      if (k0 >= 1) return;
+      over(g);
+      cols.forEach(([col, m], j) => {
+        g.beginPath();
+        for (const p of P) {
+          const k = k0 / p.l;
+          if (k >= 1) continue;
+          const r1 = v * p.v * ease(k, 2.8);
+          const r0 = r1 * Math.max(0, k * 1.35 - 0.3); // la raíz se despega y alcanza a la punta
+          const z = w * p.s * (1 - k * k * 0.7) * m;
+          const bend = (p.q % 1 - 0.5) * 0.35 * r1;
+          const C = Math.cos(p.a);
+          const S = Math.sin(p.a);
+          const mx = (r0 + r1) / 2;
+          const o = j === 2 ? -z * 0.9 : 0;
+          g.moveTo(C * r0, S * r0);
+          g.quadraticCurveTo(C * mx - S * (bend + z * 0.45 + o), S * mx + C * (bend + z * 0.45 + o), C * r1 - S * (z + o), S * r1 + C * (z + o));
+          g.arc(C * r1 - S * o, S * r1 + C * o, z, p.a + Math.PI / 2, p.a - Math.PI / 2, true);
+          g.quadraticCurveTo(C * mx - S * (bend - z * 0.45 + o), S * mx + C * (bend - z * 0.45 + o), C * r0, S * r0);
+        }
+        fill(g, col, Math.min(1, (1 - k0) * 3.2));
+      });
+    };
+  },
   mote: ({ c, n = 16, s = 0.016, v = 0.9, d = 1, turn = 0, sq = 0, dark = 0 }) => {
     const P = fan(n);
     return (g, u) => {
@@ -544,13 +650,13 @@ const BLAST = {
   energy: { R: 0.12, t: 0.85, of: [['implode', { c: '#a5f3fc', d: 0.18 }], ['halo', { c: '#0891b2', a: 0.7 }], ['wave', { c: '#22d3ee', at: 0.1, d: 0.42 }], ['arc', { c: '#22d3ee', n: 8, r: 0.92, d: 0.75 }], ['rock', { c: ['#155e75', '#67e8f9', '#334155'], sh: ['gem', 'block'], n: 9, s: 0.085, glow: 0.3 }], ['mote', { c: '#cffafe', n: 16 }], ['flash', { c: '#cffafe', r: 0.85, star: 4 }]] },
 
   // ── Tóxicos: envase y producto ──
-  t_biobag: { R: 0.095, t: 1.45, of: [['smoke', { c: ['#d6de9a', '#8a9a3c', '#3a4216'], n: 8, r: 0.31, v: 0.48, a: 0.6 }], ['rock', { c: ['#facc15', '#a16207'], sh: 'shard', n: 6, s: 0.1, v: 0.6 }], ['drop', { c: '#9caf3f', n: 9, thick: 1, s: 0.045 }], ['cell', { c: '#c4cf66', n: 14 }]] },
-  t_canister: { R: 0.12, t: 0.95, of: [['wave', { c: '#e2e8f0', d: 0.28, w: 0.2 }], ['smoke', { c: ['#ffffff', '#dfe5da', '#8d9a86'], n: 10, r: 0.27, v: 0.62, a: 0.7 }], ['ray', { c: '#f1f5f9', n: 6, w: 0.11, d: 0.3 }], ['rock', { c: ['#a8b08a', '#64748b', '#cbd5e1'], sh: ['plate', 'rib', 'nut'], n: 9, s: 0.11, v: 0.88 }], ['flash', { c: '#ffffff', r: 0.8 }]] },
-  t_drum: { R: 0.105, t: 1.15, of: [['smoke', { c: ['#c6d58a', '#6f7f2a', '#2b3310'], n: 6, r: 0.28, v: 0.42, a: 0.6 }], ['fire', { c: ['#f7fee7', '#84cc16', '#365314'], n: 6, r: 0.22, v: 0.35, d: 0.4 }], ['wave', { c: '#a3e635', d: 0.34, w: 0.14 }], ['rock', { c: ['#3f3f46', '#facc15', '#52525b'], sh: ['plate', 'rib'], n: 7, s: 0.12, v: 0.7 }], ['drop', { c: '#a3e635', n: 20, s: 0.05, v: 0.92 }], ['flash', { c: '#ecfccb', r: 0.7 }]] },
-  t_nano: { R: 0.1, t: 1.5, of: [['smoke', { c: '#78716c', n: 6, r: 0.29, v: 0.42, a: 0.5 }], ['rock', { c: ['#44403c', '#78716c'], sh: ['plate', 'nut'], n: 5, s: 0.1, v: 0.55 }], ['mote', { c: '#e7e5e4', n: 46, sq: 1, turn: 2.2, s: 0.018, dark: 1 }], ['mote', { c: '#bef264', n: 30, sq: 1, turn: -1.8, s: 0.014 }], ['flash', { c: '#ecfccb', r: 0.5 }]] },
-  t_coolant: { R: 0.115, t: 1.35, of: [['smoke', { c: ['#ffffff', '#cfeaf8', '#6faed0'], n: 10, r: 0.33, v: 0.55, a: 0.6 }], ['frost', { r: 0.88, n: 10 }], ['wave', { c: '#7dd3fc', d: 0.32, w: 0.12 }], ['rock', { c: ['#e0f2fe', '#7dd3fc', '#94a3b8'], sh: ['shard', 'gem', 'plate'], n: 13, s: 0.085, glow: 0.3 }], ['flash', { c: '#e0f2fe', r: 0.8, star: 3 }]] },
-  t_sludge: { R: 0.095, t: 1.4, of: [['smoke', { c: '#56662a', n: 5, r: 0.27, v: 0.34, a: 0.55 }], ['rock', { c: ['#3f3f46', '#57534e'], sh: 'plate', n: 5, s: 0.11, v: 0.6 }], ['drop', { c: '#5d7a1c', n: 13, thick: 1, s: 0.085, v: 0.78, d: 1 }], ['drop', { c: '#a3c43a', n: 10, s: 0.04, v: 0.9 }]] },
-  t_rtg: { R: 0.105, t: 1.15, of: [['halo', { c: '#d97706', a: 0.6 }], ['smoke', { c: '#6b4a24', n: 5, r: 0.27, v: 0.36, a: 0.55 }], ['blade', { c: '#f59e0b' }], ['wave', { c: '#fbbf24', d: 0.4, w: 0.14 }], ['wave', { c: '#f59e0b', v: 0.7, at: 0.22, d: 0.5, w: 0.1 }], ['rock', { c: ['#57534e', '#a8a29e', '#92400e'], sh: ['plate', 'rib', 'nut'], n: 8, s: 0.11, hot: '#fbbf24' }], ['mote', { c: '#fef08a', n: 18 }], ['flash', { c: '#fef3c7', r: 0.7 }]] },
+  t_biobag: { R: 0.095, t: 1.45, of: [['smoke', { c: ['#e6ef9a', '#a3b530', '#3f4a10'], n: 8, r: 0.31, v: 0.48, a: 0.6 }], ['jet', { c: '#b9cf2f', n: 5, v: 0.6, w: 0.05 }], ['rock', { c: ['#e4dcc0', '#c9c19e', '#d6a91c'], sh: 'film', n: 7, s: 0.13, v: 0.66 }], ['drop', { c: '#b9cf2f', n: 9, thick: 1, s: 0.045 }], ['cell', { c: '#dbe85a', n: 14 }]] },
+  t_canister: { R: 0.12, t: 0.95, of: [['wave', { c: '#e2e8f0', d: 0.28, w: 0.2 }], ['smoke', { c: ['#ffffff', '#dfe5da', '#8d9a86'], n: 10, r: 0.27, v: 0.62, a: 0.7 }], ['ray', { c: '#f1f5f9', n: 6, w: 0.11, d: 0.3 }], ['rock', { c: ['#7c8a4c', '#d6a91c', '#8d9a5f', '#9ca3af', '#55622f'], sh: ['shell', 'band', 'cap', 'valve', 'shell'], n: 10, s: 0.125, v: 0.88 }], ['mote', { c: '#f1f5f9', n: 14, s: 0.014 }], ['flash', { c: '#ffffff', r: 0.8 }]] },
+  t_drum: { R: 0.105, t: 1.15, of: [['smoke', { c: ['#e2f58a', '#8aa81c', '#2f3d08'], n: 6, r: 0.28, v: 0.42, a: 0.6 }], ['fire', { c: ['#ffffe0', '#c8f520', '#4d7a00'], n: 6, r: 0.22, v: 0.35, d: 0.4 }], ['wave', { c: '#d9ff3a', d: 0.34, w: 0.14 }], ['jet', { c: '#c8f520', hi: '#fbffd8', n: 9, v: 0.86, w: 0.062 }], ['rock', { c: ['#c9a93c', '#a08530', '#8c7629'], sh: ['shell', 'cap', 'shell'], n: 7, s: 0.125, v: 0.72 }], ['drop', { c: '#d2fa2a', n: 18, s: 0.05, v: 0.92 }], ['flash', { c: '#f7ffc4', r: 0.7 }]] },
+  t_nano: { R: 0.1, t: 1.5, of: [['smoke', { c: '#78716c', n: 6, r: 0.29, v: 0.42, a: 0.5 }], ['rock', { c: ['#5b6168', '#3f454b'], sh: 'armor', n: 5, s: 0.12, v: 0.58 }], ['rock', { c: ['#d9f99d', '#a3c94a'], sh: 'glass', n: 7, s: 0.06, v: 0.78 }], ['mote', { c: '#e7e5e4', n: 46, sq: 1, turn: 2.2, s: 0.018, dark: 1 }], ['mote', { c: '#bef264', n: 30, sq: 1, turn: -1.8, s: 0.014 }], ['flash', { c: '#ecfccb', r: 0.5 }]] },
+  t_coolant: { R: 0.115, t: 1.35, of: [['smoke', { c: ['#ffffff', '#cfeaf8', '#6faed0'], n: 10, r: 0.33, v: 0.55, a: 0.6 }], ['frost', { r: 0.88, n: 10 }], ['wave', { c: '#7dd3fc', d: 0.32, w: 0.12 }], ['rock', { c: ['#5f958b', '#c2621f', '#4f7f76'], sh: ['shell', 'cap', 'shell'], n: 6, s: 0.115, v: 0.66 }], ['rock', { c: ['#e0f2fe', '#7dd3fc'], sh: ['shard', 'gem'], n: 10, s: 0.075, glow: 0.3 }], ['flash', { c: '#e0f2fe', r: 0.8, star: 3 }]] },
+  t_sludge: { R: 0.095, t: 1.4, of: [['smoke', { c: ['#b9c94a', '#6a7418', '#2a2a08'], n: 5, r: 0.27, v: 0.34, a: 0.6 }], ['jet', { c: '#98a81e', hi: '#f0ff9a', n: 7, v: 0.7, w: 0.095, d: 0.75 }], ['rock', { c: ['#7a7a24', '#5a5418', '#8a8c94'], sh: ['clod', 'clod', 'plate'], n: 7, s: 0.115, v: 0.62 }], ['drop', { c: '#8f9c1e', n: 12, thick: 1, s: 0.08, v: 0.78, d: 1 }], ['drop', { c: '#dcff3c', n: 12, s: 0.036, v: 0.9 }]] },
+  t_rtg: { R: 0.105, t: 1.15, of: [['halo', { c: '#d97706', a: 0.6 }], ['smoke', { c: '#6b4a24', n: 5, r: 0.27, v: 0.36, a: 0.55 }], ['blade', { c: '#f59e0b' }], ['wave', { c: '#fbbf24', d: 0.4, w: 0.14 }], ['wave', { c: '#f59e0b', v: 0.7, at: 0.22, d: 0.5, w: 0.1 }], ['rock', { c: ['#8d949b', '#6b7178', '#a8aeb4', '#4b4f54'], sh: ['fin', 'fin', 'fin', 'shell'], n: 9, s: 0.11, hot: '#fbbf24' }], ['mote', { c: '#fef08a', n: 18 }], ['flash', { c: '#fef3c7', r: 0.7 }]] },
   t_rod: { R: 0.105, t: 1.1, of: [['halo', { c: '#0ea5e9', a: 0.8, d: 0.9 }], ['blade', { c: '#38bdf8', r: 0.8 }], ['wave', { c: '#38bdf8', d: 0.42, w: 0.18 }], ['rock', { c: ['#94a3b8', '#38bdf8', '#64748b'], sh: 'rod', n: 7, s: 0.11, glow: 0.35 }], ['mote', { c: '#bae6fd', n: 22 }], ['flash', { c: '#e0f2fe', r: 0.8, star: 2 }]] },
 
   // ── Casco pesado y núcleo inestable ── (cone: abanico hacia +x, el lado del golpe)
@@ -576,8 +682,8 @@ Object.assign(BLAST, {
   i_lava: chip('#fb923c', ['#7c2d12', '#292524'], 'rock', [['drop', { c: '#fb7a1e', n: 6, s: 0.08, cone: 1.4 }]]),
   i_lobe: chip('#d6d3d1', ['#a8a29e', '#57534e'], 'block', [['smoke', { c: DUST, n: 4, r: 0.32, v: 0.4, a: 0.6, cone: 1.4 }]]),
   i_spike: chip('#fdba74', ['#cbd5e1', '#94a3b8'], 'shard'),
-  i_acid: { R: 0.045, t: 0.6, f: 14, of: [['smoke', { c: '#84a332', n: 4, r: 0.3, v: 0.35, a: 0.55 }], ['drop', { c: '#bef264', n: 9, s: 0.09, cone: 1.7 }], ['flash', { c: '#ecfccb', r: 0.6, d: 0.3 }]] },
-  i_sludge: { R: 0.045, t: 0.7, f: 14, of: [['drop', { c: '#5d7a1c', n: 8, s: 0.13, thick: 1, cone: 1.8, d: 1 }], ['drop', { c: '#a3c43a', n: 5, s: 0.06, cone: 1.7 }]] },
+  i_acid: { R: 0.045, t: 0.6, f: 14, of: [['smoke', { c: '#a8c92a', n: 4, r: 0.3, v: 0.35, a: 0.55 }], ['jet', { c: '#c8f520', n: 5, v: 0.75, w: 0.1, cone: 1.5 }], ['drop', { c: '#e4ff4d', n: 8, s: 0.08, cone: 1.7 }], ['flash', { c: '#f7ffc4', r: 0.6, d: 0.3 }]] },
+  i_sludge: { R: 0.045, t: 0.7, f: 14, of: [['jet', { c: '#98a81e', hi: '#f0ff9a', n: 5, v: 0.65, w: 0.13, cone: 1.6 }], ['drop', { c: '#8f9c1e', n: 7, s: 0.12, thick: 1, cone: 1.8, d: 1 }], ['drop', { c: '#dcff3c', n: 6, s: 0.055, cone: 1.7 }]] },
   fizz: { R: 0.05, t: 0.95, f: 14, of: [['smoke', { c: ['#c6d58a', '#4d5a24', '#1f250c'], n: 6, r: 0.33, v: 0.45, a: 0.65 }], ['mote', { c: '#d9f99d', n: 12, s: 0.035 }]] },
   melt: { R: 0.05, t: 0.95, f: 14, of: [['smoke', { c: ['#7a6157', '#3f2a20', '#120b08'], n: 5, r: 0.33, v: 0.42, a: 0.65 }], ['drop', { c: '#fb7a1e', n: 9, s: 0.08 }], ['flash', { c: '#fdba74', r: 0.8, d: 0.3 }]] },
   dust: { R: 0.045, t: 0.65, f: 12, of: [['smoke', { c: DUST, n: 6, r: 0.33, v: 0.45, a: 0.6 }], ['mote', { c: '#e7e5e4', n: 9, s: 0.03 }]] },
@@ -614,13 +720,14 @@ const REACH = {
   smoke: (o, k) => (k > 0.9 ? 0 : (o.v ?? 0.45) * ease(k, 2.4) + (o.r ?? 0.3) * (0.4 + 0.6 * ease(k, 2.4))),
   rock: (o, k) => (o.v ?? 0.8) * ease(k, o.k ?? 2.6) + (o.s ?? 0.11) * 1.4,
   drop: (o, k) => (o.v ?? 0.82) * ease(k, 2.6) + (o.s ?? 0.055) * 1.35 * (1 + (1 - k) * 1.7),
+  jet: (o, k) => (o.v ?? 0.8) * ease(k, 2.8) + (o.w ?? 0.07) * 2.2,
   mote: (o, k) => (o.v ?? 0.9) * ease(k, 2.2) + 0.03,
   cell: (o, k) => (o.v ?? 0.78) * ease(k, 2.2) + (o.s ?? 0.075) * 1.3,
   frost: (o) => (o.r ?? 0.8) + 0.03,
   rune: (o, k) => (o.r ?? 0.72) * ease(k, 2.4) * 1.17 + 0.03,
   blade: (o, k) => (o.r ?? 0.7) * ease(k, 3) + 0.03,
 };
-const LIFE = { flash: 0.16, wave: 0.45, implode: 0.2, ray: 0.45, fire: 0.55, spark: 0.6, arc: 0.5, drop: 0.85, frost: 0.9, blade: 0.7 };
+const LIFE = { flash: 0.16, wave: 0.45, implode: 0.2, ray: 0.45, fire: 0.55, spark: 0.6, arc: 0.5, jet: 0.6, drop: 0.85, frost: 0.9, blade: 0.7 };
 function extent(of, u) {
   let e = 0.1;
   for (const [n, o] of of) {

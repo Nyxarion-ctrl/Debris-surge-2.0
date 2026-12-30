@@ -222,7 +222,7 @@ export const BALANCE = Object.freeze({
     // wave: velocidad de las ondas del RTG · waveR: radio máximo (pantalla pequeña: menos)
     // ondas del RTG (bomba con púas): llegan hasta 0,1 (antes 0,15: casi todo el ancho del
     // anillo en una pantalla chica) y algo más lentas para verlas venir
-    hazard: { acid: 0.85, wave: 0.14, waveR: 0.1, hit: 0.85, size: 1.25, gv: { acid: 1.16, sludge: 0.84 }, fan: 1.45, reach: 1.3 }, // fan/reach: gotas más repartidas y con más alcance
+    hazard: { acid: 0.85, wave: 0.14, waveR: 0.1, hit: 0.85, size: 1.25, gv: { acid: 1.45, sludge: 1.08 }, fan: 1.45, reach: 1.3 }, // fan/reach: gotas más repartidas y con más alcance
   },
   desk: { reach: { meteor: 2.8, other: 2.4 } },
 

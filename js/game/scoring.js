@@ -84,7 +84,8 @@ export function onAbsorb(G, d, fromAbility = false) {
 
 // Devuelve true si la expulsión puntuó (la pieza se destruye en el borde de la órbita).
 export function onExpel(G, d) {
-  if (G.phase !== 'playing' || d.noScore) return false;
+  // (d.mine: la sacó el jugador; empujada por un choque cualquiera sigue de largo sin puntos)
+  if (G.phase !== 'playing' || d.noScore || !d.mine) return false;
   bump(G, C.expelGain);
   // lo que lanza la propia habilidad no la recarga (misma regla que al recoger): si no, las
   // que actúan solas varios segundos se encadenaban una detrás de otra
@@ -114,6 +115,7 @@ export function onExpel(G, d) {
 // materia que soltar, así que ni suelta lo suyo un peligro ni estalla un núcleo
 export function onDestroy(G, d, gone = false) {
   d.dead = true;
+  d.mine = d.lit = true;
   if (gone) d.gone = d.spent = true;
   if (G.phase !== 'playing') return;
   bump(G, 1);

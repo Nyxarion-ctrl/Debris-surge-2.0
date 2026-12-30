@@ -526,7 +526,7 @@ export function drawHazardMarks(g, view, rt, lw) {
   for (const d of G.debris) {
     if (!d.type.heavy || d.dead) continue;
     // casco que viene DIRECTO al planeta: su recta hasta el impacto, en su color
-    if (d.ballistic && (d.state === 'orbit' || d.state === 'incoming')) meteorPath(g, d, { c: FALL_COL[d.type.id] ?? FALL_COL.hulk, hi: '#f5f3ff' }, rt, 0.6, view);
+    if (d.ballistic && !d.fragment && (d.state === 'orbit' || d.state === 'incoming')) meteorPath(g, d, { c: FALL_COL[d.type.id] ?? FALL_COL.hulk, hi: '#f5f3ff' }, rt, 0.6, view);
     else if (d.state === 'orbit') fallPath(g, d, rt, lw, view);
   }
   // 2) los no prioritarios primero (debajo): aro partido del color del peligro
@@ -549,7 +549,7 @@ export function drawHazardMarks(g, view, rt, lw) {
     const beat = 0.5 + 0.5 * Math.sin(rt * (2.2 + near * 7) + d.seed * 6);
     view.world();
     // Meteoro: trayectoria hasta el impacto en el planeta
-    if (kind === 'meteor' && d.ballistic) meteorPath(g, d, T, rt, near, view);
+    if (kind === 'meteor' && d.ballistic && !d.fragment) meteorPath(g, d, T, rt, near, view);
     // Retícula compacta con la visión de la nave: se cierra y se detiene al fijar
     const R = sizeOf(d, G) * (1.22 - 0.2 * lock) * (1 + 0.05 * beat);
     // Inestable: se puede empujar sin daño; lo peligroso es su estallido. Por eso no lleva la

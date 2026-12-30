@@ -10,9 +10,11 @@ import { glowDot } from './sprites.js';
 const TAU = Math.PI * 2;
 const R = 1.6; // radio del lienzo en unidades (deja sitio a púas y gotas alargadas)
 const TEX = baked(new Map());
-let res = 64; // px por unidad (celular 64 · PC 96)
-export const setProjRes = (touch) => {
-  const r = touch ? 64 : 96;
+// px por unidad: cerca de lo que miden en pantalla (radio 6–16 px). Más grande no se ve mejor: al
+// encogerla tanto, la imagen salía dentada
+let res = 40;
+export const setProjRes = (dpr) => {
+  const r = Math.round(8 + 16 * Math.min(2.5, dpr || 1));
   if (r !== res) {
     res = r;
     TEX.clear();
@@ -266,78 +268,131 @@ function spike(g) {
   g.strokeStyle = '#fb923c';
   g.stroke();
 }
+// Gota de ácido orientada hacia +x (la cola queda detrás). Amarillo lima fluorescente con el
+// centro casi blanco y un contorno negro: se lee sobre el espacio, el planeta y los otros verdes
 function drop(g, rand) {
-  // gota de ácido orientada hacia +x (la cola queda detrás, hacia -x)
-  g.beginPath();
-  g.arc(0.25, 0, 0.78, -Math.PI / 2, Math.PI / 2);
-  g.quadraticCurveTo(-0.5, 0.7, -1.4, 0);
-  g.quadraticCurveTo(-0.5, -0.7, 0.25, -0.78);
-  g.closePath();
-  const gr = g.createRadialGradient(0.45, -0.3, 0.05, 0.15, 0, 1.1);
-  gr.addColorStop(0, '#f7fee7');
-  gr.addColorStop(0.3, '#bef264');
-  gr.addColorStop(0.75, '#65a30d');
-  gr.addColorStop(1, '#365314');
-  g.fillStyle = gr;
-  g.fill();
-  g.lineWidth = 0.07;
-  g.strokeStyle = 'rgba(26,46,5,.6)';
-  g.stroke();
-  // burbujas dentro y brillo
-  for (let i = 0; i < 3; i++) {
+  const out = () => {
     g.beginPath();
-    g.arc(-0.35 + rand() * 0.75, (rand() - 0.5) * 0.6, 0.06 + rand() * 0.08, 0, TAU);
-    g.strokeStyle = 'rgba(236,252,203,.6)';
-    g.lineWidth = 0.035;
-    g.stroke();
-  }
-  g.beginPath();
-  g.ellipse(0.5, -0.36, 0.26, 0.12, -0.5, 0, TAU);
-  g.fillStyle = 'rgba(255,255,255,.8)';
-  g.fill();
-}
-function sludge(g, rand) {
-  const pts = blob(rand, 12, 0.1);
-  poly(g, pts);
-  const gr = g.createRadialGradient(-0.35, -0.4, 0.05, 0, 0, 1.2);
-  gr.addColorStop(0, '#84a332');
-  gr.addColorStop(0.5, '#3f5a12');
-  gr.addColorStop(1, '#16240a');
+    g.arc(0.3, 0, 0.8, -Math.PI / 2, Math.PI / 2);
+    g.bezierCurveTo(-0.2, 0.8, -0.55, 0.16, -1.5, 0.05);
+    g.bezierCurveTo(-0.55, -0.1, -0.2, -0.8, 0.3, -0.8);
+    g.closePath();
+  };
+  out();
+  g.lineWidth = 0.24;
+  g.strokeStyle = '#10190a';
+  g.stroke();
+  const gr = g.createRadialGradient(0.42, -0.12, 0.05, 0.2, 0, 1.2);
+  gr.addColorStop(0, '#ffffff');
+  gr.addColorStop(0.22, '#f6ffb0');
+  gr.addColorStop(0.5, '#d9ff2e');
+  gr.addColorStop(0.8, '#8fd400');
+  gr.addColorStop(1, '#3f7a00');
   g.fillStyle = gr;
   g.fill();
   g.save();
-  poly(g, pts);
+  out();
   g.clip();
-  // grumos y burbujas que revientan
+  // media luna en sombra abajo: da volumen de líquido
+  g.beginPath();
+  g.arc(0.3, 0, 0.84, 0.1, Math.PI * 0.95);
+  g.arc(0.3, -0.28, 0.86, Math.PI * 0.86, 0.2, true);
+  g.closePath();
+  g.fillStyle = 'rgba(45,92,0,.6)';
+  g.fill();
+  // burbujas con su punto de luz
   for (let i = 0; i < 4; i++) {
-    const a = rand() * TAU;
-    const d = rand() * 0.6;
-    const r = 0.12 + rand() * 0.16;
-    const x = Math.cos(a) * d;
-    const y = Math.sin(a) * d;
+    const x = -0.3 + rand() * 0.95;
+    const y = -0.15 + rand() * 0.6;
+    const r = 0.07 + rand() * 0.1;
     g.beginPath();
     g.arc(x, y, r, 0, TAU);
-    g.fillStyle = 'rgba(20,35,8,.45)';
+    g.fillStyle = 'rgba(245,255,170,.55)';
     g.fill();
-    g.beginPath();
-    g.arc(x, y, r, 3.6, 5.3);
-    g.strokeStyle = 'rgba(200,230,120,.45)';
-    g.lineWidth = 0.05;
+    g.strokeStyle = 'rgba(40,80,0,.65)';
+    g.lineWidth = 0.04;
     g.stroke();
   }
   g.restore();
-  // brillo húmedo
+  // filo claro y reflejo húmedo
   g.beginPath();
-  g.ellipse(-0.35, -0.42, 0.34, 0.15, -0.6, 0, TAU);
-  g.fillStyle = 'rgba(215,240,150,.6)';
-  g.fill();
-  g.beginPath();
-  g.arc(0.3, -0.55, 0.06, 0, TAU);
-  g.fill();
-  poly(g, pts);
-  g.lineWidth = 0.07;
-  g.strokeStyle = 'rgba(10,20,4,.7)';
+  g.arc(0.3, 0, 0.7, -2.5, -0.7);
+  g.lineCap = 'round';
+  g.lineWidth = 0.09;
+  g.strokeStyle = 'rgba(255,255,240,.9)';
   g.stroke();
+  g.beginPath();
+  g.ellipse(0.62, -0.28, 0.17, 0.1, 0.7, 0, TAU);
+  g.fillStyle = '#ffffff';
+  g.fill();
+}
+// Goterón de lodo: masa pardo oliva con chorretones, vetas de producto fluorescente y burbujas
+// hinchadas; contorno negro y canto encendido para que no se pierda en el fondo
+function sludge(g, rand) {
+  const pts = blob(rand, 9, 0.17);
+  const soft = () => {
+    const n = pts.length;
+    g.beginPath();
+    g.moveTo((pts[n - 2] + pts[0]) / 2, (pts[n - 1] + pts[1]) / 2);
+    for (let i = 0; i < n; i += 2) g.quadraticCurveTo(pts[i], pts[i + 1], (pts[i] + pts[(i + 2) % n]) / 2, (pts[i + 1] + pts[(i + 3) % n]) / 2);
+    g.closePath();
+  };
+  soft();
+  g.lineWidth = 0.26;
+  g.strokeStyle = '#0d1206';
+  g.stroke();
+  const gr = g.createRadialGradient(-0.35, -0.4, 0.05, 0, 0, 1.1);
+  gr.addColorStop(0, '#d3dc5a');
+  gr.addColorStop(0.35, '#8f9c1e');
+  gr.addColorStop(0.75, '#55530f');
+  gr.addColorStop(1, '#2b2407');
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  soft();
+  g.clip();
+  // vetas de producto que brillan entre el lodo
+  g.lineCap = 'round';
+  for (const [lw, col] of [[0.26, 'rgba(190,240,20,.35)'], [0.11, '#dcff3c']]) {
+    g.lineWidth = lw;
+    g.strokeStyle = col;
+    g.beginPath();
+    g.moveTo(-0.9, 0.25);
+    g.bezierCurveTo(-0.35, -0.15, 0, 0.6, 0.85, 0.1);
+    g.moveTo(-0.1, 0.25);
+    g.quadraticCurveTo(0.15, 0.55, 0.05, 0.95);
+    g.stroke();
+  }
+  // burbujas hinchadas: cúpula clara, sombra al pie y punto de luz
+  for (let i = 0; i < 4; i++) {
+    const a = rand() * TAU;
+    const d = 0.2 + rand() * 0.45;
+    const r = 0.13 + rand() * 0.13;
+    const x = Math.cos(a) * d;
+    const y = Math.sin(a) * d;
+    g.beginPath();
+    g.arc(x + 0.03, y + 0.04, r * 1.12, 0, TAU);
+    g.fillStyle = 'rgba(25,20,2,.6)';
+    g.fill();
+    g.beginPath();
+    g.arc(x, y, r, 0, TAU);
+    g.fillStyle = '#aebb2c';
+    g.fill();
+    g.beginPath();
+    g.arc(x - r * 0.3, y - r * 0.35, r * 0.34, 0, TAU);
+    g.fillStyle = '#fbffd0';
+    g.fill();
+  }
+  g.restore();
+  // canto encendido y brillo húmedo
+  soft();
+  g.lineWidth = 0.075;
+  g.strokeStyle = '#d2ee3a';
+  g.stroke();
+  g.beginPath();
+  g.ellipse(-0.36, -0.46, 0.3, 0.12, -0.6, 0, TAU);
+  g.fillStyle = 'rgba(255,255,225,.9)';
+  g.fill();
 }
 
 const PAINT = {
@@ -413,11 +468,37 @@ export function projFireTrail() {
   return c;
 }
 
+// Estela de las gotas tóxicas: hilo de baba que se corta en gotitas (horneada una vez por color)
+function dripTrail(g, col) {
+  g.fillStyle = col;
+  g.beginPath();
+  g.moveTo(40, 32);
+  g.quadraticCurveTo(110, 27, 160, 20);
+  g.lineTo(160, 44);
+  g.quadraticCurveTo(110, 37, 40, 32);
+  g.globalAlpha = 0.55;
+  g.fill();
+  for (const [x, y, r] of [[8, 34, 2.4], [24, 29, 3.4], [44, 36, 4.2], [66, 27, 4.6], [88, 38, 4.4], [106, 26, 3.6]]) {
+    g.globalAlpha = 0.35 + x / 170;
+    g.beginPath();
+    g.ellipse(x, y, r * 1.5, r, 0, 0, TAU);
+    g.fill();
+    g.globalAlpha = 0.9;
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(x + r * 0.4, y - r * 0.3, r * 0.32, 0, TAU);
+    g.fill();
+    g.fillStyle = col;
+  }
+  g.globalAlpha = 1;
+}
+
 // Estela y halo en una sola imagen (x: −1 cola → 0 cuerpo → 0,3 halo por delante). Al estirarse con
 // la velocidad, el halo se alarga con ella
 const STREAKS = baked(new Map());
-export function projStreak(col, fire) {
-  const key = col + (fire ? 'f' : '');
+// feel: qué deja detrás ('fire' brasas · 'drip' baba y gotitas · nada: estela limpia)
+export function projStreak(col, feel) {
+  const key = col + (feel ?? '');
   let c = STREAKS.get(key);
   if (c) return c;
   c = Object.assign(document.createElement('canvas'), { width: 208, height: 64 });
@@ -427,7 +508,8 @@ export function projStreak(col, fire) {
   g.globalAlpha = 0.9;
   g.drawImage(d, 112, 0, 96, 64); // halo ceñido al cuerpo (centro en x = 160)
   g.globalAlpha = 1;
-  if (fire) g.drawImage(projFireTrail(), 0, 8, 184, 48);
+  if (feel === 'fire') g.drawImage(projFireTrail(), 0, 8, 184, 48);
+  else if (feel === 'drip') dripTrail(g, col);
   else g.drawImage(projTrail(col), 0, 14, 165, 36);
   STREAKS.set(key, c);
   return c;
@@ -448,12 +530,13 @@ export const BODY_R = R;
 
 // Prepara todos los diseños fuera de la partida (sin tirón la primera vez que aparecen):
 // uno por tanda en momentos libres del navegador
-export function warmProj(touch) {
-  setProjRes(touch);
+export function warmProj(dpr) {
+  setProjRes(dpr);
   const jobs = [];
   for (const k of Object.keys(PAINT)) for (let v = 0; v < (k === 'spike' ? 1 : 3); v++) jobs.push(() => projBody(k, v));
-  for (const c of ['#fdba74', '#d9f99d', '#fb923c', '#a8a29e', '#a3e635', '#65a30d']) jobs.push(() => projStreak(c));
-  jobs.push(() => projStreak('#fb923c', true));
+  for (const c of ['#fdba74', '#d9f99d', '#fb923c', '#a8a29e']) jobs.push(() => projStreak(c));
+  for (const c of ['#d9ff3a', '#a8c920']) jobs.push(() => projStreak(c, 'drip'));
+  jobs.push(() => projStreak('#fb923c', 'fire'));
   const idle = self.requestIdleCallback ?? ((f) => setTimeout(f, 50));
   const next = () => {
     const j = jobs.shift();

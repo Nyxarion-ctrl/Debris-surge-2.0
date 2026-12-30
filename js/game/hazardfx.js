@@ -28,7 +28,7 @@ import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { projBody, projStreak, placeImg, setProjRes, warmProj, BODY_R } from './projfx.js';
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
-import { onDestroy, damage, newChain } from './scoring.js';
+import { damage, newChain } from './scoring.js';
 import { spawn, TYPES, kindOf, rockOf } from './entities.js';
 import { seams, seamTurn } from './art/meteor.js';
 import { breakPiece } from './chemistry.js';
@@ -85,7 +85,7 @@ export function initHazardFx(game) {
   on('impact', (e) => e.d && destroyed(e.d, true));
   // el pulso también desvía lo que sueltan los peligros (ver deflect)
   on('pulse', deflect);
-  warmProj(!!G.touch);
+  warmProj(G.dpr);
 }
 
 // ─── EL PULSO DESVÍA LO QUE SUELTAN LOS PELIGROS ─────────────────────────────────────
@@ -193,6 +193,8 @@ function barDrain(on) {
 // Devuelve true si el trozo se queda ahí (se consume).
 function strikeHazard(o, x, y, player, chain, power = 1) {
   const k = kindOf(o.type);
+  o.mine = player;
+  if (player) o.lit = true;
   if (k === 'toxic') {
     if (player && chain) o.chain = chain;
     breakPiece(G, o, player && G.phase === 'playing');
@@ -393,6 +395,7 @@ function updateHazardFx0(dt) {
     // la púa se clava en la primera pieza que toca: la empuja (y si la desvió el pulso, la
     // lanza en una cadena del jugador); en un peligro, lo perfora / altera / agrieta
     if (p.t0 === undefined) p.t0 = p.life;
+    if (intoPlanet(p, 'spike')) continue;
     if (p.t0 - p.life > 0.06) {
       for (const o of G.debris) {
         if (o.dead || o.state !== 'orbit') continue;
@@ -405,6 +408,7 @@ function updateHazardFx0(dt) {
           o.vx += (p.vx / L) * k;
           o.vy += (p.vy / L) * k;
           if (p.defl) launch(o, p.defl, 'meteor');
+          else o.mine = false;
           emit('clank', { x: p.x, y: p.y });
         }
         impactFx(p.x, p.y, p.vx, p.vy, 'spike', false);
@@ -470,7 +474,7 @@ const PENDING = []; // activaciones en curso: { t, dur, s (copia de la roca), at
 const ACT = 0.3;
 
 function snap(d) {
-  return { x: d.x, y: d.y, r: d.r, vx: d.vx, vy: d.vy, rot: d.rot, cls: d.cls, special: d.special, by: d.hitBy, chain: d.chain, type: d.type, variant: d.variant, live: d };
+  return { x: d.x, y: d.y, r: d.r, vx: d.vx, vy: d.vy, rot: d.rot, cls: d.cls, special: d.special, by: d.hitBy, chain: d.mine ? d.chain || newChain(G) : 0, type: d.type, variant: d.variant, live: d };
 }
 
 // Volátil armado por un golpe: estalla donde esté cuando se acaba su cuenta
@@ -479,7 +483,7 @@ function detonate(d) {
   d.detonated = true;
   d.spent = true;
   volatileFx(snap(d));
-  if (d.state === 'orbit' && !d.dead) onDestroy(G, d);
+  if (d.state === 'orbit' && !d.dead) breakPiece(G, d, d.mine);
 }
 
 // Destrucción: arranca la activación (atPlanet: chocó contra el planeta)
@@ -540,7 +544,7 @@ function fire(s) {
 // Lanza lo cercano (carambolas) y daña a la nave si está encima.
 function volatileFx(s) {
   const R = 0.14 + s.r * 2;
-  const id = s.chain || newChain(G);
+  const id = s.chain; // 0: se rompió solo, lo que empuje no puntúa
   for (const o of G.debris) {
     if (o === s.live || o.dead || o.state !== 'orbit') continue;
     if (radialImpulse(o, s.x, s.y, R, 0.45) > 0) launch(o, id, 'blast');
@@ -594,7 +598,7 @@ function energyFx(s) {
   } else {
     // lo rompió otra cosa: descarga sobre las 2 piezas más cercanas, que salen lanzadas
     const near = G.debris.filter((o) => o !== s.live && !o.dead && o.state === 'orbit' && o.type.id !== 'hulk').sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
-    const id = newChain(G);
+    const id = s.chain;
     let hit = 0;
     for (const o of near) {
       if (Math.hypot(o.x - s.x, o.y - s.y) > 0.45) continue;
@@ -721,6 +725,24 @@ function fizzle(x, y, k) {
   blast(k === 'acid' || k === 'sludge' ? 'fizz' : 'dust', x, y, { k: 0.6 });
 }
 
+// Trozo, púa o gota contra el planeta: entra apenas en la superficie y se deshace ahí, con un
+// destello de su color hacia fuera. No le hace daño (solo lo hace una pieza entera)
+const TOUCH = { pebble: '#fdba74', crystal: '#d9f99d', lava: '#fb923c', lobe: '#d6d3d1', spike: '#fdba74', acid: '#e4ff4d', sludge: '#c3e02e' };
+function intoPlanet(p, k) {
+  const q = G.planetR * 0.97;
+  if (p.x * p.x + p.y * p.y > q * q) return false;
+  const L = Math.hypot(p.x, p.y) || 1;
+  const nx = p.x / L;
+  const ny = p.y / L;
+  const x = nx * q;
+  const y = ny * q;
+  impactFx(x, y, -nx, -ny, k, true);
+  burst(x, y, TOUCH[k], G.touch ? 3 : 6, 0.12, 0.004, 0.4, nx * 0.07, ny * 0.07);
+  p.life = 0;
+  p.fx = true;
+  return true;
+}
+
 // Onda de choque que alcanza a la nave: la empuja hacia fuera un poco (no la daña). Más
 // fuerte cuanto más cerca; así una nave quieta junto a la explosión sale desplazada
 function shoveShip(x, y, R, k) {
@@ -738,7 +760,7 @@ function shoveShip(x, y, R, k) {
 
 function meteorEffect(d) {
   const id = d.type.id;
-  const chain = d.chain || newChain(G);
+  const chain = d.mine ? d.chain || newChain(G) : 0; // de la onda; los trozos sueltos no son de nadie hasta que los desvía el pulso
   const x = d.x;
   const y = d.y;
   // hacia dentro del anillo (o hacia fuera si lo lanzó una habilidad: conserva su impulso)
@@ -759,7 +781,7 @@ function meteorEffect(d) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread * fan : 0) + rand(-0.05, 0.05);
       // celular: velocidades escalonadas (uno sí, uno no) para que se separen también en fondo
       const sp = v * (fan > 1 ? (i % 2 ? 1.1 : 0.88) * rand(0.95, 1.05) : rand(0.85, 1.15));
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * G.ES * (harm ? S.size : 1), t: 0, chain, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * G.ES * (harm ? S.size : 1), t: 0, chain: 0, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
     }
   };
   switch (id) {
@@ -858,6 +880,7 @@ function updateMeteorFx(dt) {
     p.vy *= f;
     p.rot += p.vr * dt;
     if (p.safe > 0) p.safe -= dt;
+    if (intoPlanet(p, p.k)) continue;
     // fuego contra hielo: la lava que entra en la niebla criogénica se apaga (vapor) y queda
     // como una roca fría que ya no quema ni daña
     if (p.k === 'lava' && !p.cold && inCryo(p.x, p.y)) {
@@ -916,7 +939,8 @@ function updateMeteorFx(dt) {
       // la lava funde la chatarra ligera; lo demás sale empujado
       if (p.k === 'lava' && !p.cold && (o.type.cat === 'normal' || o.type.cat === 'satellite')) {
         blast('melt', o.x, o.y, { r: o.r });
-        onDestroy(G, o);
+        if (p.player) o.chain = p.chain;
+        breakPiece(G, o, !!p.player);
       } else if (o.type.id === 'hulk') {
         p.life = 0; // rebota en el casco
         impactFx(p.x, p.y, p.vx, p.vy, p.k, false);
@@ -976,10 +1000,11 @@ function updateMeteorFx(dt) {
 const TRAIL_COL = { pebble: '#fdba74', crystal: '#d9f99d', lava: '#fb923c', lobe: '#a8a29e' };
 // estela y halo del proyectil, en una imagen: más larga cuanto más rápido va (cian: lo desvió el
 // pulso, ya no daña)
+const FEEL = { lava: 'fire', acid: 'drip', sludge: 'drip' }; // qué va dejando detrás
 function streak(ctx, p, k, col, r, a, halo) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = a;
-  placeImg(ctx, WM, projStreak(col, k === 'lava'), p.x, p.y, Math.atan2(p.vy, p.vx), r * 1.6 + Math.hypot(p.vx, p.vy) * (k === 'lava' ? 0.55 : 0.32), r * halo * 2, -1, -0.5, 1.3, 1);
+  placeImg(ctx, WM, projStreak(col, FEEL[k]), p.x, p.y, Math.atan2(p.vy, p.vx), r * 1.6 + Math.hypot(p.vx, p.vy) * (k === 'lava' ? 0.55 : 0.32), r * halo * 2, -1, -0.5, 1.3, 1);
 }
 function drawMeteorFx2(ctx, rt) {
   if (!PELLETS.length && !SOOT.length && !G.debris.some((o) => o.iceT > 0 || o.mudT > 0)) return;
@@ -1027,8 +1052,8 @@ function drawMeteorFx2(ctx, rt) {
   // Todas las piezas embarradas en UN solo relleno: al secarse, las manchas encogen en vez
   // de transparentarse (así no hace falta un alfa distinto por pieza)
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#3f5212';
-  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = '#8aa81c';
+  ctx.globalAlpha = 0.85;
   let mud = false;
   for (const o of G.debris) {
     if (!(o.mudT > 0) || o.dead) continue;
@@ -1060,16 +1085,16 @@ const TOX_ACT = 0.38;
 // a la vista y contacto algo más permisivo
 // PC: las ondas del RTG (bomba con púas) llegan hasta 0,14 (antes 0,2: más que el ancho del
 // anillo, imposible de esquivar)
-const TH_DESK = { acid: 1, wave: 0.2, waveR: 0.14, hit: 1, size: 1, gv: { acid: 1.2, sludge: 0.84 } };
+const TH_DESK = { acid: 1, wave: 0.2, waveR: 0.14, hit: 1, size: 1, gv: { acid: 1.5, sludge: 1.08 } };
 const TH = () => (G.touch ? B.touch.hazard : TH_DESK);
 const CAP = { zones: 10, globs: 60, pellets: 40, soot: 4 };
 const TOX_SP = {
   t_biobag: { col: '#a3b13a', swell: 0.18 },
   t_canister: { col: '#e2e8f0', shake: 2 },
-  t_drum: { col: '#a3e635', swell: 0.12 },
+  t_drum: { col: '#d9ff3a', swell: 0.12 },
   t_nano: { col: '#bef264' },
   t_coolant: { col: '#bae6fd' },
-  t_sludge: { col: '#84cc16', swell: 0.14 },
+  t_sludge: { col: '#c3d62e', swell: 0.14 },
   t_rtg: { col: '#f59e0b' },
   t_rod: { col: '#38bdf8' },
 };
@@ -1104,7 +1129,7 @@ function toxicRelease(s) {
     case 't_canister': {
       // reventón a presión: onda que empuja las piezas y despide a la nave
       const R = 0.17;
-      const id = newChain(G);
+      const id = s.chain;
       for (const o of G.debris) {
         if (o === s.live || o.dead || o.state !== 'orbit') continue;
         if (radialImpulse(o, s.x, s.y, R, 0.3) > 0) launch(o, id, 'blast');
@@ -1245,6 +1270,7 @@ function updateToxic(dt) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.safe > 0) p.safe -= dt;
+    if (intoPlanet(p, p.k)) continue;
     // el ácido que entra en la niebla criogénica se congela: cristal inofensivo que se frena
     if (p.k === 'acid' && !p.cold && inCryo(p.x, p.y)) {
       p.cold = true;
@@ -1403,7 +1429,7 @@ function drawToxicHazards(ctx, rt, lw) {
     const gr = p.r * globVis(p); // tamaño visible de la gota según tipo y pantalla
     const sp = Math.hypot(p.vx, p.vy);
     // estela y halo (congelada: blanco hielo)
-    streak(ctx, p, p.k, p.cold ? '#e0f2fe' : p.safe > 0 ? DEFL_COL : acid ? '#a3e635' : '#65a30d', gr, fade * (acid ? 0.75 : 0.5), 1.8);
+    streak(ctx, p, p.k, p.cold ? '#e0f2fe' : p.safe > 0 ? DEFL_COL : acid ? '#d9ff3a' : '#a8c920', gr, fade * (acid ? 0.95 : 0.8), acid ? 2 : 1.7);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
     if (acid) {
@@ -1485,7 +1511,7 @@ let WM = null; // transformación del mundo (una vez por fotograma)
 
 export function drawHazardFx(ctx, rt, lw) {
   if (!G) return;
-  setProjRes(G.touch);
+  setProjRes(G.dpr);
   WM = ctx.getTransform(); // matriz del mundo: una vez por fotograma
   ctx.globalCompositeOperation = 'lighter';
   for (const d of G.debris) {

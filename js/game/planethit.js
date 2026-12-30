@@ -64,13 +64,13 @@ const LOOK = {
   // bombona: tres soplidos de gas a presión
   t_canister: { ...TOX, hot: '#e2e8f0', core: '#ffffff', deep: '#94a3b8', smoke: '#e3e8dc', fog: 1, lay: 'cone', puffs: 15, jets: 12, chips: 7, chip: '#a8b08a', shape: 'plate', up: 1.35, dur: 1.4, scar: '#e2e8f0', mark: 'spray' },
   // bidón: salpicadura de ácido y charco que burbujea
-  t_drum: { ...TOX, smoke: '#75863a', fog: 0.65, drops: 20, drop: '#bef264', chips: 5, chip: '#3f3f46', shape: 'plate', dots: 9, scar: '#a3e635', mark: 'pool' },
+  t_drum: { ...TOX, smoke: '#75863a', fog: 0.65, drops: 20, drop: '#d2fa2a', chips: 5, chip: '#3f3f46', shape: 'plate', dots: 9, scar: '#a3e635', mark: 'pool' },
   // nanitos: enjambre que se abre, gira y se deshace; graba un circuito en el suelo
   t_nano: { ...TOX, hot: '#bef264', smoke: '#8b8780', fog: 0.5, lay: 'low', swarm: 44, drop: '#e7e5e4', dur: 2, scar: '#bef264', mark: 'grid' },
   // refrigerante: niebla helada que se derrama por el suelo y agujas de hielo
   t_coolant: { ...ICE, deep: '#7dd3fc', smoke: '#dcecf8', fire: 0.2, fog: 1.1, lay: 'low', puffs: 13, jets: 8, shape: 'spike', chips: 12, dot: '#ffffff', dots: 14, dur: 2.1, wait: 0.36 },
   // lodo: pegotes pesados que caen cerca, sin fuego
-  t_sludge: { ...TOX, hot: '#84a332', smoke: '#4d5f1f', fog: 0.3, lay: 'low', drops: 15, drop: '#7d9a2e', dropS: 1.9, up: 0.72, scar: '#84a332', mark: 'goo' },
+  t_sludge: { ...TOX, hot: '#c3d62e', smoke: '#6a7418', fog: 0.3, lay: 'low', drops: 15, drop: '#98a81e', dropS: 1.9, up: 0.72, scar: '#84a332', mark: 'goo' },
   // RTG: brasa radiactiva con pulsos
   t_rtg: { ...TOX, hot: '#f59e0b', core: '#fef3c7', deep: '#9a3412', smoke: '#6b4a24', fire: 0.6, fog: 0.6, jets: 9, chips: 7, chip: '#57534e', shape: 'plate', dots: 10, rad: 3, scar: '#f59e0b', mark: 'rad' },
   // barra de combustible: columna azul (Cherenkov) y varillas partidas

@@ -26,6 +26,7 @@ export const CRIT = { t: 1.6, fast: 0.7 };
 export function ramHeavy(G, d, nx, ny, speed, hx, hy) {
   if (speed < RAM.hard || G.t - (d.ramAt ?? -9) < RAM.cool) return false;
   d.ramAt = G.t;
+  d.mine = d.lit = true; // golpe de la nave
   if (d.type.id === 'hulk') {
     recoil(G, nx, ny, speed);
     hitHulk(G, d, hx, hy, Math.atan2(ny, nx), nx, ny, speed);
@@ -54,7 +55,7 @@ export function hitHulk(G, d, x = d.x, y = d.y, a = 0, nx = 0, ny = 0, speed = 0
   d.dmg = (d.dmg ?? 0) + 1;
   if (d.dmg >= (d.type.hits ?? 3)) {
     shatterHulk(G, d, 'break', nx, ny, speed);
-    bonus(G, d.type.pts);
+    if (d.mine) bonus(G, d.type.pts); // roto por un choque ajeno: sin puntos
   } else emit('hulkCrack', { x, y, a, stage: d.dmg, k: Math.min(1, speed || 0.6) });
   return true;
 }
