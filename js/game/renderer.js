@@ -364,18 +364,10 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
       if (d.dead || !d.ballistic || !d.type.tail) continue;
       place(d.x, d.y, Math.atan2(-d.vy, -d.vx), d.r * DV);
       const f = 0.85 + 0.15 * Math.sin(rt * 23 + d.seed * 9);
-      ctx.globalAlpha = 0.5 * f;
       const tl = d.cls === 'small' ? 1.5 : d.cls === 'large' ? 0.8 : 1;
       const tw = d.cls === 'small' ? 0.7 : d.cls === 'large' ? 1.25 : 1;
-      if (G.touch) {
-        // celular: las dos capas de la cola (color y corazón claro) van en una sola imagen
-        ctx.globalAlpha = 0.9 * f;
-        ctx.drawImage(tailSprite(d.type.tail, d.cls, tl, tw), -1, -1.5, 9 * f * tl, 3);
-        continue;
-      }
-      ctx.drawImage(glowDot(d.type.tail), -0.6, -1.1 * tw, 7.5 * f * tl, 2.2 * tw);
-      ctx.globalAlpha = 0.45;
-      ctx.drawImage(glowDot('#fff7ed'), -0.4, -0.5, 3.6 * f, 1);
+      ctx.globalAlpha = 0.9 * f; // las dos capas de la cola van en una sola imagen
+      ctx.drawImage(tailSprite(d.type.tail, d.cls, tl, tw), -1, -1.5, 9 * f * tl, 3);
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;

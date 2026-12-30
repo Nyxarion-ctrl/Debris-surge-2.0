@@ -97,6 +97,9 @@ const SHAPE = {
   rib: [-1.5, -0.2, 1.5, -0.3, 1.4, 0.16, 0.2, 0.28, -1.4, 0.24],
   nut: [1, 0, 0.5, 0.87, -0.5, 0.87, -1, 0, -0.5, -0.87, 0.5, -0.87],
   rod: [-1.7, -0.22, 1.7, -0.22, 1.7, 0.22, -1.7, 0.22],
+  nodule: Array.from({ length: 20 }, (_, i) => (i % 2 ? Math.sin : Math.cos)(((i >> 1) / 10) * TAU)),
+  deck: [-1.1, -0.6, -0.3, -0.72, 0.5, -0.62, 0.9, -0.8, 1.15, -0.1, 0.85, 0.2, 1.05, 0.62, 0.1, 0.5, -0.4, 0.7, -0.95, 0.55, -0.8, 0],
+  cube: [-0.86, -0.86, 0.86, -0.86, 0.86, 0.86, -0.86, 0.86],
   // Envases de los tóxicos: cada uno deja trozos SUYOS
   shell: [-1.15, -0.45, -0.5, -0.72, 0.25, -0.6, 0.6, -0.78, 1.15, -0.4, 0.95, 0.1, 1.1, 0.42, 0.3, 0.55, -0.1, 0.4, -0.75, 0.62, -0.95, 0.15], // pared curva desgarrada
   band: [-0.95, -0.55, 0.85, -0.62, 1.05, -0.1, 0.8, 0.5, -0.85, 0.58, -0.7, 0], // pared con franjas de peligro
@@ -114,6 +117,29 @@ const stripes = (g, y0, y1) => { // franjas negras de peligro
   fill(g, '#14120c', 0.9);
 };
 const DECO = {
+  nodule(g, c) { // esfera mineral: luz y contraluz
+    circle(g, 0.62, -0.18, -0.2);
+    fill(g, mix(c, '#ffffff', 0.35), 0.8);
+    circle(g, 0.2, -0.38, -0.42);
+    fill(g, '#ffffff', 0.85);
+  },
+  deck(g, c) { // coraza con junta y ventanas encendidas
+    g.beginPath();
+    g.moveTo(-0.9, 0.06); g.lineTo(0.95, 0);
+    ink(g, mix(c, '#000000', 0.7), 0.09, 0.85);
+    g.beginPath();
+    for (const x of [-0.62, -0.3, 0.02, 0.34]) g.rect(x, -0.38, 0.17, 0.17);
+    fill(g, '#ffd98a', 1);
+    trace(g, [-1, -0.56, -0.3, -0.68, 0.45, -0.6, 0.4, -0.5, -0.3, -0.56, -0.95, -0.44]);
+    fill(g, '#ffffff', 0.5);
+  },
+  cube(g, c) { // terrazas
+    for (const [k, w] of [[0.62, 0.45], [0.38, -0.35], [0.18, 0.7]]) {
+      g.beginPath();
+      g.rect(-k, -k, k * 2, k * 2);
+      fill(g, w > 0 ? mix(c, '#ffffff', w) : mix(c, '#000000', -w), 0.95);
+    }
+  },
   panel(g, c) { // celdas solares
     g.beginPath();
     for (const x of [-0.45, 0, 0.45]) { g.moveTo(x, -0.62); g.lineTo(x, 0.62); }
@@ -617,10 +643,7 @@ const L = {
 
 // ─── RECETAS ─── R: radio en el mundo (para una pieza de radio 0,015) · t: segundos · f: dibujos
 const DUST = ['#d6cfc4', '#8a8178', '#3b352f'];
-const SOOT = ['#5b544e', '#2b2623', '#0f0c0b'];
 const STEEL = ['#cbd5e1', '#94a3b8', '#64748b'];
-const STONE = ['#8a8178', '#6b625c', '#4a433d'];
-const rocky = (c, more = {}) => ({ R: 0.085, t: 1, of: [...(more.pre ?? []), ['smoke', { c: DUST, n: 6, r: 0.27, v: 0.42, a: 0.6 }], ...(more.mid ?? []), ['rock', { c, n: 9, s: 0.12, v: 0.8, hot: '#fb923c', ...more.rock }], ...(more.top ?? [])], ...more.set });
 
 const BLAST = {
   // ── Chatarra y tesoros ──
@@ -630,22 +653,22 @@ const BLAST = {
   special: { R: 0.085, t: 0.85, of: [['implode', { c: '#a5f3fc' }], ['halo', { c: '#0891b2', a: 0.6 }], ['wave', { c: '#22d3ee', at: 0.12, d: 0.45 }], ['ray', { c: '#22d3ee', n: 7, w: 0.04, d: 0.5 }], ['rock', { c: ['#22d3ee', '#a5f3fc', '#0e7490'], sh: ['gem', 'shard'], n: 11, s: 0.095, glow: 0.45 }], ['mote', { c: '#ecfeff', n: 16 }], ['flash', { c: '#a5f3fc', r: 0.6, at: 0.1, star: 3 }]] },
   ancient: { R: 0.09, t: 1.35, of: [['smoke', { c: ['#c4b5fd', '#6b21a8', '#1e0b36'], n: 6, r: 0.3, v: 0.36, a: 0.5 }], ['halo', { c: '#a855f7', a: 0.55 }], ['rune', { c: '#c084fc' }], ['rock', { c: ['#7c5cab', '#c8b88a', '#4c2a85'], sh: ['block', 'shard'], n: 8, s: 0.1, v: 0.6, hot: '#e9d5ff', k: 1.8 }], ['mote', { c: '#e9d5ff', n: 20, turn: 1.6, s: 0.018 }], ['flash', { c: '#c084fc', r: 0.55 }]] },
   legendary: { R: 0.12, t: 1.2, of: [['halo', { c: '#f59e0b', a: 0.7 }], ['ray', { c: '#fbbf24', n: 14, w: 0.05, d: 0.6 }], ['wave', { c: '#fbbf24', d: 0.4 }], ['wave', { c: '#fde68a', v: 0.62, at: 0.14, d: 0.5, w: 0.08 }], ['rock', { c: ['#fbbf24', '#fde68a', '#b45309'], sh: ['gem', 'plate', 'shard'], n: 10, s: 0.08, glow: 0.4 }], ['mote', { c: '#fef3c7', n: 26, turn: 0.5 }], ['flash', { c: '#fef3c7', r: 0.95, d: 0.22, star: 4 }]] },
-  hulk_frag: { R: 0.07, t: 0.8, of: [['flash', { c: '#fdba74', r: 0.5 }], ['smoke', { c: '#4c3b78', n: 4, r: 0.24, v: 0.3, a: 0.5 }], ['wave', { c: '#a78bfa', w: 0.1, d: 0.35, a: 0.7 }], ['rock', { c: ['#7c6bb0', '#4c1d95', '#64748b'], sh: ['plate', 'rib'], n: 8, s: 0.12, hot: '#fb923c' }], ['spark', { c: '#fb923c', n: 9, d: 0.5 }]] },
+  hulk_frag: { R: 0.07, t: 0.8, of: [['flash', { c: '#fdba74', r: 0.5 }], ['smoke', { c: '#4c3b78', n: 4, r: 0.24, v: 0.3, a: 0.5 }], ['wave', { c: '#a78bfa', w: 0.1, d: 0.35, a: 0.7 }], ['rock', { c: ['#9680e6', '#564792', '#c9c4dc'], sh: ['deck', 'rib', 'plate'], n: 8, s: 0.12, hot: '#fb923c' }], ['spark', { c: '#fb923c', n: 9, d: 0.5 }]] },
 
   // ── Meteoros: cada roca a su manera ──
-  h_pebble: rocky(['#a8a29e', ...STONE], { top: [['mote', { c: '#f5f0e6', n: 18, dark: 1, s: 0.022 }], ['spark', { c: '#fb923c', n: 8, d: 0.45 }], ['flash', { c: '#fed7aa', r: 0.5 }]] }),
-  h_iron: { R: 0.088, t: 0.9, of: [['smoke', { c: '#6b7280', n: 4, r: 0.24, v: 0.32, a: 0.5 }], ['wave', { c: '#e5e7eb', w: 0.12, d: 0.3 }], ['rock', { c: ['#8b8f99', '#57534e', '#9a3412', '#cbd5e1'], sh: ['block', 'shard', 'plate'], n: 9, s: 0.115, hot: '#fde68a' }], ['spark', { c: '#fde68a', n: 26, len: 0.28, w: 0.016 }], ['flash', { c: '#ffffff', r: 0.8, star: 3 }]] },
-  h_pallasite: { R: 0.088, t: 1, of: [['halo', { c: '#a3a843', a: 0.5 }], ['smoke', { c: '#6b6a4a', n: 4, r: 0.24, v: 0.34, a: 0.5 }], ['wave', { c: '#d9e29a', d: 0.38, w: 0.12 }], ['rock', { c: ['#4a4642', '#78716c'], sh: 'block', n: 5, s: 0.12, v: 0.62 }], ['rock', { c: ['#d6d378', '#a3b843', '#ecfccb'], sh: 'gem', n: 11, s: 0.085, glow: 0.4 }], ['mote', { c: '#fef9c3', n: 14 }], ['flash', { c: '#fef9c3', r: 0.6, star: 2 }]] },
-  h_carbon: { R: 0.1, t: 1.4, of: [['fire', { n: 4, r: 0.16, v: 0.2, d: 0.3 }], ['rock', { c: ['#292524', '#1c1917', '#44403c'], n: 8, s: 0.11, v: 0.72, hot: '#c2410c' }], ['smoke', { c: SOOT, n: 9, r: 0.34, v: 0.55, a: 0.85 }], ['mote', { c: '#d6d3d1', n: 16, dark: 1, turn: 0.6, s: 0.014 }]] },
-  h_comet: { R: 0.1, t: 1.2, of: [['smoke', { c: ['#ffffff', '#bfe3f7', '#5b9ac4'], n: 8, r: 0.32, v: 0.5, a: 0.55 }], ['frost', { r: 0.75, n: 8, d: 0.7 }], ['wave', { c: '#bae6fd', d: 0.36, w: 0.14 }], ['rock', { c: ['#e0f2fe', '#93c5fd', '#ffffff'], sh: ['shard', 'gem'], n: 13, s: 0.09, glow: 0.3 }], ['mote', { c: '#f0f9ff', n: 18 }], ['flash', { c: '#e0f2fe', r: 0.75, star: 3 }]] },
-  h_magma: { R: 0.1, t: 1.25, of: [['smoke', { c: ['#7a6157', '#3b2a22', '#120b08'], n: 6, r: 0.3, v: 0.45, a: 0.75 }], ['halo', { c: '#ea580c', a: 0.7, d: 0.8 }], ['fire', { c: ['#fff3c4', '#f97316', '#8a1d06'], n: 9, r: 0.26, v: 0.48, d: 0.6 }], ['wave', { c: '#ea580c', d: 0.36, w: 0.14 }], ['rock', { c: ['#292524', '#3b2f2a'], n: 6, s: 0.12, v: 0.66, hot: '#f97316' }], ['drop', { c: '#fb7a1e', n: 13, s: 0.06, d: 1 }], ['mote', { c: '#fde68a', n: 18 }], ['flash', { c: '#fff3c4', r: 0.8 }]] },
-  h_binary: { R: 0.095, t: 1.1, of: [['smoke', { c: DUST, n: 7, r: 0.3, v: 0.46, a: 0.65 }], ['rock', { c: ['#a8a29e', '#78716c', '#57534e'], n: 10, s: 0.1, hot: '#fb923c' }], ['rock', { c: ['#8a8178', '#6b625c'], n: 2, s: 0.26, v: 0.55, hot: '#fdba74' }], ['spark', { c: '#fb923c', n: 10 }], ['flash', { c: '#fed7aa', r: 0.6 }]] },
-  h_bolide: { R: 0.13, t: 1.35, of: [['smoke', { c: ['#a8968a', '#4b423c', '#14100e'], n: 9, r: 0.31, v: 0.52, a: 0.75 }], ['fire', { n: 12, r: 0.29, v: 0.55, d: 0.55 }], ['wave', { c: '#fb923c', d: 0.32 }], ['wave', { c: '#fff7ed', v: 0.66, d: 0.24, w: 0.08 }], ['rock', { c: ['#57534e', '#292524', '#7c2d12'], n: 10, s: 0.1, hot: '#fb923c' }], ['spark', { c: '#fdba74', n: 22, len: 0.26 }], ['flash', { c: '#fff7ed', r: 1, d: 0.2, star: 3 }]] },
+  h_pebble: { R: 0.09, t: 1, of: [['smoke', { c: DUST, n: 6, r: 0.27, v: 0.42, a: 0.55 }], ['rock', { c: ['#d6c8b2', '#80909e', '#b0683f', '#e8dccc'], sh: 'nodule', n: 13, s: 0.085, v: 0.86 }], ['rock', { c: '#ffb03c', sh: 'nodule', n: 4, s: 0.07, v: 0.7, glow: 0.5 }], ['spark', { c: '#fb923c', n: 10, d: 0.45 }], ['flash', { c: '#fed7aa', r: 0.55 }]] },
+  h_iron: { R: 0.095, t: 0.95, of: [['implode', { c: '#9cc4ff', d: 0.14, n: 12 }], ['wave', { c: '#9cc4ff', d: 0.34, w: 0.14 }], ['wave', { c: '#e8f0ff', v: 0.66, at: 0.12, d: 0.4, w: 0.06, cut: 14 }], ['rock', { c: ['#6b7690', '#96763e', '#7e465c', '#3a568e', '#aab4c8'], sh: 'cube', n: 11, s: 0.115, v: 0.84 }], ['spark', { c: '#cfe0ff', n: 18, d: 0.5 }], ['flash', { c: '#e8f0ff', r: 0.65, star: 3 }]] },
+  h_pallasite: { R: 0.095, t: 1.05, of: [['halo', { c: '#ffb52e', a: 0.5 }], ['ray', { c: '#ffd468', n: 7, w: 0.045, d: 0.45 }], ['wave', { c: '#ffd468', d: 0.38, w: 0.12 }], ['rock', { c: ['#a8a6aa', '#54525a'], sh: 'block', n: 5, s: 0.1, v: 0.6 }], ['rock', { c: ['#f0a01c', '#ffd468', '#8a9a1c'], sh: 'gem', n: 12, s: 0.085, v: 0.92, glow: 0.4 }], ['flash', { c: '#fff2c4', r: 0.65, star: 3 }]] },
+  h_carbon: { R: 0.105, t: 1.45, of: [['fire', { c: ['#ffe0b0', '#f2621c', '#5c1608'], n: 5, r: 0.18, v: 0.24, d: 0.34 }], ['rock', { c: ['#6a6478', '#474253', '#8a8398'], sh: ['shard', 'rock', 'block'], n: 10, s: 0.11, v: 0.76, hot: '#ff6a2a' }], ['smoke', { c: ['#8a8398', '#474253', '#16131c'], n: 10, r: 0.34, v: 0.58, a: 0.85 }], ['mote', { c: '#ff8a3c', n: 22, turn: 0.8, s: 0.018 }]] },
+  h_comet: { R: 0.105, t: 1.25, of: [['smoke', { c: ['#ffffff', '#bfe3f7', '#5b9ac4'], n: 9, r: 0.32, v: 0.54, a: 0.55 }], ['frost', { r: 0.82, n: 9, d: 0.75 }], ['wave', { c: '#8fdcff', d: 0.36, w: 0.14 }], ['rock', { c: ['#e8f6ff', '#a8d4f0', '#5cc8ff'], sh: ['gem', 'shard', 'block'], n: 13, s: 0.095, v: 0.86, glow: 0.25 }], ['flash', { c: '#e4f6ff', r: 0.75, star: 3 }]] },
+  h_magma: { R: 0.105, t: 1.25, of: [['smoke', { c: ['#7a6157', '#3b2a22', '#120b08'], n: 6, r: 0.3, v: 0.45, a: 0.7 }], ['halo', { c: '#ff6a1c', a: 0.7, d: 0.8 }], ['fire', { c: ['#fff3c4', '#ff8a1c', '#8a1d06'], n: 9, r: 0.26, v: 0.42, d: 0.5 }], ['jet', { c: '#ff8a1c', hi: '#fff3c4', n: 7, v: 0.78, w: 0.065 }], ['rock', { c: ['#4e423e', '#2a2022'], sh: ['block', 'glass', 'rock'], n: 9, s: 0.12, v: 0.76, hot: '#ff9a2c' }], ['drop', { c: '#ff9a2c', n: 16, s: 0.05, v: 0.94 }], ['flash', { c: '#fff3c4', r: 0.7 }]] },
+  h_binary: { R: 0.1, t: 1.1, of: [['ray', { c: '#ffb35c', n: 2, w: 0.14, d: 0.32 }], ['smoke', { c: DUST, n: 7, r: 0.3, v: 0.46, a: 0.6 }], ['rock', { c: ['#bea484', '#7e92b0', '#604e42', '#363e54'], n: 10, s: 0.1, hot: '#ff9a3c' }], ['rock', { c: ['#a88f72', '#5c6c8c'], n: 2, s: 0.26, v: 0.42, hot: '#ffd08a' }], ['arc', { c: '#ffb35c', n: 4, r: 0.6, d: 0.35 }], ['flash', { c: '#fff0d0', r: 0.7, star: 1 }]] },
+  h_bolide: { R: 0.135, t: 1.4, of: [['implode', { c: '#ffd08a', r: 0.5, d: 0.08, n: 12 }], ['smoke', { c: ['#a8968a', '#4b423c', '#14100e'], n: 9, r: 0.31, v: 0.52, a: 0.7 }], ['fire', { c: ['#fff7d6', '#ff8a2c', '#8a1d06'], n: 13, r: 0.29, v: 0.55, d: 0.55 }], ['ray', { c: '#ffb35c', n: 9, w: 0.05, d: 0.35 }], ['wave', { c: '#fb923c', d: 0.32 }], ['wave', { c: '#fff7ed', v: 0.66, d: 0.24, w: 0.08 }], ['rock', { c: ['#604e4a', '#2c242a', '#7a5a4e'], sh: ['rock', 'block', 'glass'], n: 13, s: 0.1, v: 0.86, hot: '#ff9a3c' }], ['drop', { c: '#ff9a2c', n: 12, s: 0.04, v: 0.95 }], ['flash', { c: '#fff7ed', r: 1, d: 0.2, star: 4 }]] },
 
   // ── Meteoros especiales: su habilidad se ve en la rotura ──
   volatile: { R: 0.17, t: 1.15, own: 1, of: [['smoke', { c: ['#b45353', '#5b1a1a', '#1c0707'], n: 9, r: 0.3, v: 0.55, a: 0.7 }], ['fire', { c: ['#fff1e0', '#ef4444', '#7f1d1d'], n: 13, r: 0.28, v: 0.58, d: 0.55 }], ['ray', { c: '#f97316', n: 10, w: 0.045, d: 0.35 }], ['wave', { c: '#ef4444', d: 0.34 }], ['wave', { c: '#fdba74', v: 0.6, at: 0.08, d: 0.4, w: 0.08 }], ['rock', { c: ['#3b2623', '#57534e'], n: 9, s: 0.08, hot: '#ef4444' }], ['spark', { c: '#fdba74', n: 20 }], ['flash', { c: '#fee2e2', r: 1, d: 0.2, star: 4 }]] },
-  shrapnel: { R: 0.1, t: 0.7, of: [['smoke', { c: '#6b7280', n: 5, r: 0.25, v: 0.36, a: 0.55 }], ['wave', { c: '#e2e8f0', d: 0.28, w: 0.1 }], ['rock', { c: ['#e2e8f0', '#94a3b8', '#57534e'], sh: ['shard', 'shard', 'block'], n: 14, s: 0.1, v: 0.9, hot: '#fb923c' }], ['spark', { c: '#fdba74', n: 18, len: 0.3 }], ['flash', { c: '#ffffff', r: 0.8, d: 0.14, star: 3 }]] },
-  splitter: rocky(['#b06a4a', '#7a4632', '#57382b'], { pre: [['halo', { c: '#ea580c', a: 0.5, d: 0.6 }]], mid: [['ray', { c: '#fb923c', n: 3, w: 0.13, d: 0.3 }]], top: [['spark', { c: '#fdba74', n: 14 }], ['flash', { c: '#ffedd5', r: 0.75 }]] }),
+  shrapnel: { R: 0.1, t: 0.7, of: [['smoke', { c: '#6b7280', n: 5, r: 0.25, v: 0.36, a: 0.55 }], ['wave', { c: '#e2e8f0', d: 0.28, w: 0.1 }], ['rock', { c: ['#e2e8f0', '#94a3b8', '#57534e'], sh: ['shard', 'glass', 'block'], n: 16, s: 0.1, v: 0.9, hot: '#fb923c' }], ['spark', { c: '#fdba74', n: 18, len: 0.3 }], ['flash', { c: '#ffffff', r: 0.8, d: 0.14, star: 3 }]] },
+  splitter: { R: 0.09, t: 1, of: [['halo', { c: '#ea580c', a: 0.5, d: 0.6 }], ['smoke', { c: ['#d8b8a0', '#8a6250', '#3a241c'], n: 6, r: 0.27, v: 0.42, a: 0.55 }], ['ray', { c: '#fb923c', n: 3, w: 0.13, d: 0.3 }], ['rock', { c: ['#e2aa8c', '#b08078', '#f0cca8'], n: 9, s: 0.12, v: 0.8, hot: '#ffb03c' }], ['spark', { c: '#fdba74', n: 14 }], ['flash', { c: '#ffedd5', r: 0.75 }]] },
   pulverize: { R: 0.1, t: 1.3, of: [['smoke', { c: DUST, n: 11, r: 0.33, v: 0.55, a: 0.75 }], ['mote', { c: '#fde68a', n: 26, s: 0.018 }], ['flash', { c: '#fed7aa', r: 0.7 }]] },
   energy: { R: 0.12, t: 0.85, of: [['implode', { c: '#a5f3fc', d: 0.18 }], ['halo', { c: '#0891b2', a: 0.7 }], ['wave', { c: '#22d3ee', at: 0.1, d: 0.42 }], ['arc', { c: '#22d3ee', n: 8, r: 0.92, d: 0.75 }], ['rock', { c: ['#155e75', '#67e8f9', '#334155'], sh: ['gem', 'block'], n: 9, s: 0.085, glow: 0.3 }], ['mote', { c: '#cffafe', n: 16 }], ['flash', { c: '#cffafe', r: 0.85, star: 4 }]] },
 
@@ -661,8 +684,8 @@ const BLAST = {
 
   // ── Casco pesado y núcleo inestable ── (cone: abanico hacia +x, el lado del golpe)
   hulkCrack: { R: 0.075, t: 0.6, of: [['rock', { c: ['#a78bfa', '#4c1d95', '#475569'], sh: ['plate', 'shard'], n: 6, s: 0.12, v: 0.8, cone: 1.2, hot: '#fde68a' }], ['spark', { c: '#fde68a', n: 20, cone: 1.25, len: 0.3 }], ['wave', { c: '#c4b5fd', v: 0.5, d: 0.4, w: 0.1 }], ['flash', { c: '#fff7ed', r: 0.55, star: 2 }]] },
-  hulkCrack2: { R: 0.09, t: 0.85, of: [['smoke', { c: '#475569', n: 5, r: 0.25, v: 0.5, a: 0.6, cone: 1 }], ['fire', { n: 4, r: 0.17, v: 0.2, d: 0.45 }], ['rock', { c: ['#a78bfa', '#4c1d95', '#475569'], sh: ['plate', 'rib', 'shard'], n: 9, s: 0.12, v: 0.85, cone: 1.4, hot: '#fb923c' }], ['spark', { c: '#fdba74', n: 26, cone: 1.4, len: 0.3 }], ['wave', { c: '#a78bfa', v: 0.6, d: 0.35, w: 0.12 }], ['flash', { c: '#fff7ed', r: 0.7, star: 3 }]] },
-  hulkBreak: { R: 0.15, t: 1.5, of: [['smoke', { c: ['#8b7bb8', '#3b2a6b', '#120b26'], n: 9, r: 0.3, v: 0.5, a: 0.75 }], ['fire', { c: ['#fff7ed', '#fb923c', '#7c2d12'], n: 9, r: 0.22, v: 0.42, d: 0.42 }], ['wave', { c: '#a78bfa', d: 0.3 }], ['wave', { c: '#fde68a', v: 0.55, d: 0.22, w: 0.08 }], ['rock', { c: ['#7c3aed', '#4c1d95', '#a78bfa', '#475569', '#334155'], sh: ['plate', 'rib', 'plate', 'nut', 'block'], n: 17, s: 0.095, v: 0.9, hot: '#fb923c' }], ['arc', { c: '#c4b5fd', n: 4, r: 0.5, d: 0.3 }], ['spark', { c: '#fdba74', n: 30, len: 0.24 }], ['flash', { c: '#f5f3ff', r: 1, d: 0.16, star: 4 }]] },
+  hulkCrack2: { R: 0.09, t: 0.85, of: [['smoke', { c: '#5b5478', n: 5, r: 0.25, v: 0.5, a: 0.6, cone: 1 }], ['fire', { n: 4, r: 0.17, v: 0.2, d: 0.45 }], ['rock', { c: ['#a893ee', '#564792', '#c9c4dc'], sh: ['deck', 'rib', 'shard'], n: 9, s: 0.12, v: 0.85, cone: 1.4, hot: '#fb923c' }], ['spark', { c: '#fdba74', n: 26, cone: 1.4, len: 0.3 }], ['wave', { c: '#a78bfa', v: 0.6, d: 0.35, w: 0.12 }], ['flash', { c: '#fff7ed', r: 0.7, star: 3 }]] },
+  hulkBreak: { R: 0.155, t: 1.6, of: [['implode', { c: '#e4dbff', r: 0.45, d: 0.07, n: 12 }], ['smoke', { c: ['#8b7bb8', '#3b2a6b', '#120b26'], n: 9, r: 0.3, v: 0.5, a: 0.7 }], ['fire', { c: ['#fff7ed', '#fb923c', '#7c2d12'], n: 10, r: 0.22, v: 0.44, d: 0.42 }], ['ray', { c: '#c4b5fd', n: 8, w: 0.045, d: 0.32 }], ['wave', { c: '#a78bfa', d: 0.3 }], ['wave', { c: '#ffd9a0', v: 0.55, d: 0.24, w: 0.08 }], ['rock', { c: ['#9680e6', '#564792', '#a893ee', '#6d6a80', '#ffc14a'], sh: ['deck', 'rib', 'deck', 'plate', 'band'], n: 18, s: 0.1, v: 0.92, hot: '#fb923c' }], ['rock', { c: ['#c8f4ff', '#8fe3ff'], sh: 'glass', n: 10, s: 0.04, v: 0.98, glow: 0.3 }], ['arc', { c: '#c4b5fd', n: 5, r: 0.6, d: 0.32 }], ['spark', { c: '#fdba74', n: 30, len: 0.24 }], ['flash', { c: '#f5f3ff', r: 1, d: 0.16, star: 4 }]] },
   coreJolt: { R: 0.075, t: 0.55, of: [['halo', { c: '#e01f34', a: 0.6 }], ['wave', { c: '#ff2f45', d: 0.6, w: 0.14 }], ['arc', { c: '#ff5a5a', n: 7, r: 0.92, d: 0.9 }], ['spark', { c: '#ffd0c4', n: 12 }], ['flash', { c: '#fff0ea', r: 0.6, d: 0.25, star: 2 }]] },
   // la onda llega a su radio (el del estallido real) en ~0,3 s
   coreBlast: { R: 1, t: 1.6, f: 22, own: 1, of: [['implode', { c: '#ffb3a8', r: 0.5, d: 0.07, n: 14 }], ['smoke', { c: ['#a8706c', '#4c0a10', '#14020a'], n: 12, r: 0.3, v: 0.58, a: 0.75 }], ['fire', { c: ['#fff4ee', '#ff2f45', '#8a0f1a'], n: 15, r: 0.28, v: 0.58, d: 0.5 }], ['fire', { c: ['#fff7ed', '#fb923c', '#9a3412'], n: 8, r: 0.2, v: 0.36, d: 0.4 }], ['ray', { c: '#ff5a5a', n: 16, w: 0.04, d: 0.3 }], ['wave', { c: '#ff2f45', v: 0.96, d: 0.24, w: 0.26 }], ['wave', { c: '#ffd0c4', v: 0.7, at: 0.05, d: 0.32, w: 0.1 }], ['rock', { c: ['#4a2a33', '#ffb020', '#c9d3c9', '#39434a', '#ff5a5a'], sh: ['armor', 'band', 'plate', 'rib', 'gem'], n: 15, s: 0.075, v: 0.92, hot: '#ff5a5a' }], ['arc', { c: '#ff9a8a', n: 9, r: 0.94, d: 0.42, w: 0.018 }], ['spark', { c: '#ffd0c4', n: 34, len: 0.24, w: 0.014 }], ['mote', { c: '#ff9a8a', n: 26 }], ['flash', { c: '#fff0ea', r: 1, d: 0.14, star: 5 }]] },

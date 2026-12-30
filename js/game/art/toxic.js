@@ -356,7 +356,7 @@ export const TOX_LIFE = {
     vent(g, u, 0.7, 0.45, 0.55, { c: '#a8c832', len: 0.75, r: 0.2, k: 0.4, n: 4 });
   } },
 
-  t_canister: { box: [-1.03, -0.55, 1.95, 0.95], T: 1.6, draw(g, u) {
+  t_canister: { box: [-1.03, -0.49, 1.72, 0.76], T: 1.6, draw(g, u) {
     g.rotate(0.35);
     clipTo(g, tube, () => {
       for (let i = 0; i < 8; i++) { // el gas gira dentro del tubo

@@ -283,7 +283,7 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
   const g = c.getContext('2d', known ? undefined : { willReadFrequently: true });
   g.translate(size / 2, size / 2);
   g.scale(bucket, bucket);
-  const seed = [...type.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + variant * 977;
+  const seed = seedOf(type.id, variant);
   const lw = 1.6 / bucket;
   // Cascos y núcleos: 6 diseños por familia (la variante elige el diseño)
   const fam = type.id === 'hulk' ? HULKS : type.id === 'unstable' ? CORES : null;
@@ -307,9 +307,10 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
   return c;
 }
 
-function hulkSeed(v) {
-  return [...'hulk'].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + v * 977;
-}
+const seedOf = (id, v) => [...id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + v * 977;
+const hulkSeed = (v) => seedOf('hulk', v);
+// Las piedras de los meteoros (lo más caro de calcular), una por tarea: hechas antes de jugar
+export const STONES = Object.keys(METEOR).flatMap((id) => [0, 1, 2, 3].map((v) => (g) => METEOR[id](g, rng(seedOf(id, v)), 0.1, v)));
 
 // Recorte del sprite a su contenido visible (alfa > ~2 %), centrado para que el giro siga
 // siendo alrededor del centro. El margen del halo (PAD) dejaba hasta 4-5× de píxeles

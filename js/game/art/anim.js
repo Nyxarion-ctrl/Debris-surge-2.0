@@ -134,7 +134,7 @@ export function prepAnim(anim) {
 // px: tamaño real en pantalla (px por radio). En celular, una luz que no llega a 2 px no se manda.
 export function drawAnim(ctx, anim, t, seed, alpha = 1, px = 99) {
   if (!anim) return;
-  if (anim.live) return drawLive(ctx, anim.live, t, seed, alpha);
+  if (anim.live) return drawLive(ctx, anim.live, t, seed, alpha, anim.at, anim.turn);
   if (!TOUCH || parts(anim) < 1.4) return rawAnim(ctx, anim, t, seed, alpha, px);
   const S = strip(anim);
   const f = Math.floor((((t + seed * 7.3) % PER) / PER) * SN + SN) % SN;

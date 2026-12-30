@@ -233,36 +233,15 @@ function drawCracks(g, v, stage, lw) {
   g.restore();
 }
 
-// Animación del casco dañado: chispas en las grietas (y humo en la etapa 2)
+// Casco dañado: chispas en las grietas (y humo en la etapa 2). Una tira para todos, girada hacia
+// la primera rotura de cada diseño
 const DMG_ANIM = new Map();
 export function damageAnim(v, stage) {
   const key = v * 4 + stage;
   let a = DMG_ANIM.get(key);
-  if (a) return a;
-  const G = fragGeom(v);
-  const pt = (k, f) => {
-    const c = G.cuts[k];
-    const i = Math.min(c.length / 2 - 1, Math.round((c.length / 2) * f)) * 2;
-    return [c[i], c[i + 1]];
-  };
-  const [x0, y0] = pt(0, 0.35);
-  const [x1, y1] = pt(1, 0.3);
-  a = { lights: [[x0, y0, '#fde68a', 1.7, 0, 0.12], [x1, y1, '#fb923c', 1.3, 0.45, 0.1]] };
-  if (stage >= 2) {
-    const [x2, y2] = pt(2, 0.55);
-    a.lights.push([x2, y2, '#fef3c7', 2.3, 0.2, 0.13]);
-    a.flick = [G.o[0], G.o[1], '#fb923c', 0.2];
-    a.puff = [[x0, y0, G.ang[0], '#64748b', 0.6, 0.16]];
-  }
-  DMG_ANIM.set(key, a);
+  if (!a) DMG_ANIM.set(key, (a = { live: `dmg${stage}`, turn: fragGeom(v).ang[0], at: fragGeom(v).o }));
   return a;
 }
 
-// Animación de cada fragmento: brasa que late en la rotura y una chispa que salta
-export function fragAnim(v, k) {
-  const [hx, hy] = fragHot(v, k);
-  return {
-    flick: [hx, hy, '#fb923c', 0.34],
-    lights: [[hx * 0.6, hy * 0.6, '#fde68a', 1.1 + k * 0.3, k * 0.33, 0.14]],
-  };
-}
+// Cada fragmento: la brasa de su rotura
+export const fragAnim = (v, k) => ({ live: 'ember', at: fragHot(v, k) });

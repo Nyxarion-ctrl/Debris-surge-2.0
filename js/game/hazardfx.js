@@ -1521,7 +1521,7 @@ export function drawHazardFx(ctx, rt, lw) {
       ctx.globalAlpha = Math.min(1, d.flash * 7) * 0.8;
       ctx.drawImage(glowDot('#fff7ed'), d.x - d.r * 1.4, d.y - d.r * 1.4, d.r * 2.8, d.r * 2.8);
     }
-    if (d.cls) drawMeteorFx(ctx, d, rt, lw, 1);
+    if (d.cls) drawMeteorFx(ctx, d, rt, 1);
   }
   if (PENDING.length) drawPending(ctx, rt);
   if (ZONES.length || GLOBS.length || G.sat?.frz > 0) drawToxicHazards(ctx, rt, lw);
@@ -1706,24 +1706,9 @@ function paintSpikes(ctx, d, x, y, r, rot, wake) {
   }
   ctx.stroke();
 }
-function drawMeteorFx(ctx, d, rt, lw, a) {
+function drawMeteorFx(ctx, d, rt, a) {
   const r = d.r;
   const sd = d.seed * 10;
-  // identidad por tamaño
-  if (d.cls === 'small' && d.ballistic) {
-    // punta al rojo blanco en el frente de avance
-    const L = Math.hypot(d.vx, d.vy) || 1;
-    ctx.globalAlpha = a * (0.7 + 0.3 * Math.sin(rt * 30 + sd));
-    ctx.drawImage(glowDot('#fff7ed'), d.x + (d.vx / L) * r * 0.5 - r * 0.8, d.y + (d.vy / L) * r * 0.5 - r * 0.8, r * 1.6, r * 1.6);
-  } else if (d.cls === 'large') {
-    // borde fundido que respira (trazo fino: barato aunque haya muchos)
-    ctx.globalAlpha = a * (0.35 + 0.2 * Math.sin(rt * 2.2 + sd));
-    ctx.strokeStyle = '#f97316';
-    ctx.lineWidth = lw * 1.4;
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, r * 0.92, d.rot, d.rot + 2.4);
-    ctx.stroke();
-  }
   // trozo recién partido de un meteoro divisor: borde al rojo que se enfría en ~2,5 s
   if (d.fragT) {
     const h = 1 - (G.t - d.fragT) / 2.5;
@@ -1910,5 +1895,5 @@ export function drawSpecial(ctx, d, rt, px) {
   ctx.drawImage(img, -h, -h, h * 2, h * 2);
   ctx.restore();
   ctx.globalCompositeOperation = 'lighter';
-  drawMeteorFx(ctx, d, rt, 1, 1);
+  drawMeteorFx(ctx, d, rt, 1);
 }

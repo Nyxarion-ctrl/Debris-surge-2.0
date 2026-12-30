@@ -5,7 +5,7 @@
 import { on } from '../core/events.js';
 import { prep } from '../core/prep.js';
 import { DV, G } from '../core/state.js';
-import { debrisSprite } from './sprites.js';
+import { debrisSprite, STONES } from './sprites.js';
 import { prepAnim } from './art/anim.js';
 import { BLAST_IDS, recipe } from './art/blasts.js';
 import { warmZone, ZONE_JOBS } from './art/zones.js';
@@ -36,5 +36,10 @@ export function readyMenu() {
     g.restore();
   });
   for (const id of ['clank', 'hit', 'hitPlanet', 'clash']) prepBlast(id);
+  STONES.forEach((paint, i) => prep(`st${i}`, () => {
+    g.save();
+    paint(g);
+    g.restore();
+  }));
   ZONE_JOBS.forEach((j, i) => prep(`z${i}`, () => warmZone(j)));
 }

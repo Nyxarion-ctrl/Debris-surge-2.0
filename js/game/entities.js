@@ -5,7 +5,7 @@ import { emit } from '../core/events.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, shareAt, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, SPECIAL_ROCKS, hazardMass } from '../config/hazards.js';
-import { HULK_ANIM, HULKS } from './art/heavy.js';
+import { HULKS } from './art/heavy.js';
 import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
 import { initHazard } from './hazardfx.js';
 import { entrySpeed, setSpeed, familyOf } from '../config/speeds.js';
@@ -49,7 +49,7 @@ export const TYPES = {
   // Tamaño: el casco se lee claramente más grande que el debris (≈1,5× en PC, ≈1,3× en celular,
   // donde el debris ya crece para tocarse bien) sin tapar el anillo
   // hits: golpes que resiste antes de partirse (embestidas, pulsos cargados, borde del anillo)
-  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, hits: 3, color: '#a78bfa', minWave: 2, designs: 8, animV: HULK_ANIM },
+  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, hits: 3, color: '#a78bfa', minWave: 2, designs: 8, animV: HULKS.map((_, i) => ({ live: `hulk${i}` })) },
   // Fragmento de casco (no aparece solo: sale al partir un casco a embestidas). Recolectable;
   // variante = diseño del casco × 3 + pieza (art/hulkfrag.js)
   hulk_frag: { id: 'hulk_frag', r: 0.029 * FRAG_K, esMax: 1.15, mass: 0.7, pts: 20, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,

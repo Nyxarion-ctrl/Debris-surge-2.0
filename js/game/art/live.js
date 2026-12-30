@@ -9,9 +9,11 @@ import { baked, onRebake } from '../../core/baked.js';
 import { prep } from '../../core/prep.js';
 import { TOX_LIFE } from './toxic.js';
 import { CORE_LIFE } from './cores.js';
+import { METEOR_LIFE } from './meteor.js';
+import { HULK_LIFE } from './heavy.js';
 
 const TAU = Math.PI * 2;
-export const LIFE = { ...TOX_LIFE, ...CORE_LIFE };
+export const LIFE = { ...TOX_LIFE, ...CORE_LIFE, ...METEOR_LIFE, ...HULK_LIFE };
 const PPU = 34; // px por radio de pieza
 const COLS = 6;
 const N = 30; // dibujos por ciclo
@@ -55,13 +57,18 @@ export function prepLive(id) {
   }, true);
 }
 // en coordenadas de la pieza (1 = su radio)
-export function drawLive(ctx, id, t, seed, alpha) {
+// at: [x, y] dónde va su centro · turn: giro propio (la misma vida en sitios distintos)
+export function drawLive(ctx, id, t, seed, alpha, at, turn = 0) {
   const L = LIFE[id];
   const S = strip(id);
   const f = Math.floor((((t / L.T + seed * 7.3) % 1) + 1) * N) % N;
   if (!S.done[f]) bake(S, id, f);
   ctx.globalAlpha = alpha;
+  if (at) ctx.translate(at[0], at[1]);
+  if (turn) ctx.rotate(turn);
   ctx.drawImage(S.cv, (f % COLS) * S.w, ((f / COLS) | 0) * S.h, S.w, S.h, L.box[0], L.box[1], S.w / PPU, S.h / PPU);
+  if (turn) ctx.rotate(-turn);
+  if (at) ctx.translate(-at[0], -at[1]);
 }
 
 // Para el manual y las demostraciones: lo vivo de una pieza de radio r, si lo tiene
