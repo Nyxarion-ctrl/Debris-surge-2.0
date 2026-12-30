@@ -1,12 +1,12 @@
 // Escena del MENÚ: composición propia, independiente de la partida.
 //  · Planetas colocados para lucirse (no tapados por la interfaz), con flotación suave
 //    y parallax según el puntero.
-//  · El Sol en el borde izquierdo, bajo la insignia del piloto, de donde viene la luz de todos.
+//  · El Sol a la izquierda, entero, bajo la insignia del piloto, de donde viene la luz de todos.
 //  · Selene, la luna, del lado del Sol: queda fija junto a la Tierra.
 //  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
 //    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
 import { wantPlanet, drawPlanetBody } from './planets.js';
-import { drawSunRays } from './sun.js';
+import { drawSunRays, menuScale } from './sun.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
 import { TYPES } from '../entities.js';
 import { pointer } from './pointer.js';
@@ -24,12 +24,12 @@ const TAU = Math.PI * 2;
 const LAYOUT = {
   land: {
     glacia: { x: 0.2, y: 0.83, r: 0.06, depth: 0.7, bob: 0.005 },
-    vex: { x: 0.535, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
+    vex: { x: 0.525, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
     nyx: { x: 0.425, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
     ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },
-    selene: { x: 0.066, y: 0.302, r: 0.028, depth: 0.32, bob: 0.003 },
+    selene: { x: 0.098, y: 0.325, r: 0.028, depth: 0.32, bob: 0.003 },
     zefira: { x: 0.968, y: 0.56, r: 0.036, depth: 0.6, bob: 0.006 },
-    home: { x: 0.168, y: 0.2, r: 0.115, depth: 0.3, bob: 0.004 },
+    home: { x: 0.18, y: 0.2, r: 0.115, depth: 0.3, bob: 0.004 },
   },
   // En vertical la consola ocupa desde ~40 % de la altura: todo va en la franja superior
   port: {
@@ -39,7 +39,7 @@ const LAYOUT = {
     ignis: { x: 0.075, y: 0.282, r: 0.056, depth: 0.5, bob: 0.005 },
     selene: { x: 0.202, y: 0.121, r: 0.024, depth: 0.27, bob: 0.003 },
     zefira: { x: 0.9, y: 0.112, r: 0.026, depth: 0.6, bob: 0.004 },
-    home: { x: 0.13, y: 0.19, r: 0.1, depth: 0.25, bob: 0.004 },
+    home: { x: 0.13, y: 0.2, r: 0.1, depth: 0.25, bob: 0.004 },
   },
 };
 const ORDER = ['zefira', 'glacia', 'vex', 'nyx', 'ignis', 'selene', 'home']; // de lejos a cerca
@@ -117,7 +117,7 @@ let itemsKey = '';
 export function buildMenuScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const m = Math.min(G.W, G.H);
-  for (const [id, p] of Object.entries(LAYOUT[orient])) wantPlanet(id, p.r * m * 2 * G.dpr * 1.05);
+  for (const [id, p] of Object.entries(LAYOUT[orient])) wantPlanet(id, p.r * m * 2 * G.dpr * 1.05 * menuScale(G));
 
   const n = G.quality === 'low' ? 9 : 16;
   // Mismo tamaño y detalle (solo cambió la resolución interna): el debris sigue donde está
@@ -216,12 +216,13 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
   ctx.globalAlpha = 1;
 
   // Planetas
+  const fit = menuScale(G);
   const pos = {};
   ORDER.forEach((id, i) => {
     const p = lay[id];
     const x = (p.x * G.W + px * p.depth) * d;
     const y = (p.y * G.H + py * p.depth + Math.sin(rt * 0.3 + i * 1.7) * p.bob * G.H) * d;
-    const r = p.r * m * d;
+    const r = p.r * m * d * fit;
     pos[id] = { x, y, r };
     drawPlanetBody(ctx, id, x, y, r, alpha, rt, fz);
   });

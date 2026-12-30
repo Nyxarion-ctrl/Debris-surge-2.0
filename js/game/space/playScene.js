@@ -3,7 +3,7 @@
 //  · La Luna junto a la Tierra y Nyx a lo lejos: se reconocen del menú.
 //  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo, en los huecos que deja
 //    el HUD: solo se ven desde aquí.
-//  · El Sol asomando por la izquierda, bajo el marcador (sun.js).
+//  · El Sol a la izquierda, bajo el marcador (sun.js).
 //  · Un cinturón de asteroides que cruza el fondo en diagonal: rocas vivas que giran y avanzan.
 //  · La Estación Umbral (station.js): aguja, anillo habitable que gira y una lanzadera.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
