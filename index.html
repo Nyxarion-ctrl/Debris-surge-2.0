@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#050816">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='b' cx='.5' cy='.42' r='.6'%3E%3Cstop offset='0' stop-color='%231a1f4d'/%3E%3Cstop offset='1' stop-color='%23050816'/%3E%3C/radialGradient%3E%3CradialGradient id='p' cx='.36' cy='.32' r='.75'%3E%3Cstop offset='0' stop-color='%237ee0ff'/%3E%3Cstop offset='.45' stop-color='%232a7fd4'/%3E%3Cstop offset='1' stop-color='%230b1f5c'/%3E%3C/radialGradient%3E%3ClinearGradient id='r' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='1' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23b)'/%3E%3Cpath d='M8 38a24 9-18 0 1 46-15' fill='none' stroke='url(%23r)' stroke-width='3.5' stroke-linecap='round' opacity='.55'/%3E%3Ccircle cx='32' cy='32' r='16.5' fill='url(%23p)'/%3E%3Cpath d='M24 26q4-3 7 0t2 6q-3 2-6-1t-3-5zM35 37q4-1 6 2-2 3-6 2z' fill='%233fae6a' opacity='.85'/%3E%3Cpath d='M54 23a24 9-18 0 1-46 15' fill='none' stroke='url(%23r)' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='51' cy='15' r='3' fill='%23e9f7ff'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='b' cx='.5' cy='.4' r='.7'%3E%3Cstop offset='0' stop-color='%231d2358'/%3E%3Cstop offset='1' stop-color='%23050816'/%3E%3C/radialGradient%3E%3CradialGradient id='p' cx='.34' cy='.2' r='.8'%3E%3Cstop offset='0' stop-color='%238be9ff'/%3E%3Cstop offset='.4' stop-color='%232a7fd4'/%3E%3Cstop offset='1' stop-color='%23081a4e'/%3E%3C/radialGradient%3E%3ClinearGradient id='w' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f9bff'/%3E%3Cstop offset='1' stop-color='%233730a3'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%2364748b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23b)'/%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23c)'%3E%3Ccircle cx='32' cy='74' r='35' fill='url(%23p)'/%3E%3Cpath d='M17 45q8-5 13 0t-3 9q-9 1-10-9zM40 47q9-2 12 5l-6 5q-7-3-6-10z' fill='%233fae6a' opacity='.9'/%3E%3Ccircle cx='32' cy='74' r='35.6' fill='none' stroke='%238be9ff' stroke-width='1.4' opacity='.8'/%3E%3C/g%3E%3Cg transform='translate(32 25) rotate(24)'%3E%3Cg id='a'%3E%3Cpath d='M5-3l5-3v4l-5 3z' fill='%2394a3b8'/%3E%3Cpath d='M9-10l8 3v14l-8-1zM18-6l7 3v10l-7-1z' fill='url(%23w)' stroke='%23dbeafe' stroke-width='1'/%3E%3Cpath d='M3-11l4-3-1-6-3-2z' fill='%23cbd5e1'/%3E%3C/g%3E%3Cuse href='%23a' transform='scale(-1 1)'/%3E%3Cpath d='M0-16l5 5 2 9-1 9-3 6h-6l-3-6-1-9 2-9z' fill='url(%23h)' stroke='%230b1226'/%3E%3Ccircle r='4.6' cy='-1' fill='%230b1226'/%3E%3Ccircle r='3.3' cy='-1' fill='%2322d3ee'/%3E%3Ccircle r='1.5' cy='-1' fill='%23fff'/%3E%3Cpath d='M-2.4 14h4.8L0 23z' fill='%23c4b5fd'/%3E%3C/g%3E%3C/svg%3E">
   <meta name="description" content="Debris Surge 2.0 — limpia la órbita, expulsa el debris y mantén el cielo despejado.">
   <title>Debris Surge 2.0</title>
   <link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -45,7 +45,7 @@
       font-family: 'Space Grotesk', system-ui, sans-serif; background: #03040c;
       transition: opacity .9s cubic-bezier(.2,.8,.2,1), visibility .9s; }
     .boot.is-out { opacity: 0; visibility: hidden; pointer-events: none; }
-    .boot.is-out .boot__in { transform: scale(1.04); filter: blur(2px); }
+    .boot.is-out .boot__in { transform: scale(1.04); }
     .boot__sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .boot::after { content: ''; position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(120% 80% at 50% 50%, transparent 55%, rgba(2,3,10,.7) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px); }
@@ -61,7 +61,7 @@
     .boot__tele b { color: rgba(103,232,249,.8); font-weight: 600; }
     .boot__in { position: relative; z-index: 2; display: grid; justify-items: center; gap: 18px; width: min(460px, 86vw); text-align: center;
       transition: transform .9s cubic-bezier(.2,.8,.2,1), filter .9s; }
-    .boot__emblem { width: 220px; height: 220px; display: block; margin-bottom: -6px; }
+    .boot__emblem { width: 270px; height: 270px; display: block; margin: -14px 0 -8px; }
     .boot__kicker { font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: .38em; text-transform: uppercase; color: #22d3ee; display: flex; align-items: center; gap: 10px; }
     .boot__kicker i { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; animation: boot-blink 1.4s ease-in-out infinite; }
     @keyframes boot-blink { 50% { opacity: .3; } }
@@ -84,20 +84,22 @@
     @keyframes boot-head { 50% { transform: scale(1.45); } }
     .boot__run { position: absolute; inset: 0; will-change: transform; pointer-events: none; transform: translateX(0); }
     .boot__meta { display: flex; justify-content: space-between; align-items: center; font: 500 10px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: #64748b; }
-    .boot__meta span::after { content: '...'; display: inline-block; width: 1.6em; text-align: left; overflow: hidden; vertical-align: bottom; animation: boot-dots 1.2s steps(4) infinite; }
-    @keyframes boot-dots { from { width: 0; } to { width: 2em; } }
+    .boot__meta span::after { content: '...'; display: inline-block; animation: boot-dots 1.2s steps(4) infinite; }
+    @keyframes boot-dots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -20% 0 0); } } /* sin cambiar el ancho: no recoloca la fila */
     .boot__meta b { color: #e2e8f0; font-weight: 700; font-variant-numeric: tabular-nums; }
     .boot__steps { display: flex; justify-content: center; gap: 6px; }
     .boot__steps i { width: 18px; height: 3px; border-radius: 2px; background: rgba(148,163,184,.2); transition: background .4s, box-shadow .4s; }
     .boot__steps i.on { background: #22d3ee; box-shadow: 0 0 8px #22d3ee; }
     /* bienvenida */
-    .boot__start { display: none; align-items: center; gap: 12px; padding: 15px 30px; border-radius: 14px; cursor: pointer; border: 1px solid rgba(167,139,250,.5);
+    .boot__start { position: relative; display: none; align-items: center; gap: 12px; padding: 15px 30px; border-radius: 14px; cursor: pointer; border: 1px solid rgba(167,139,250,.5);
       font: 700 12px/1 'JetBrains Mono', monospace; letter-spacing: .3em; text-transform: uppercase; color: #fff;
       background: linear-gradient(90deg, rgba(167,139,250,.22), rgba(236,72,153,.22)); box-shadow: 0 0 28px -8px #a78bfa, inset 0 0 0 1px rgba(255,255,255,.05);
-      animation: boot-in .6s cubic-bezier(.2,.8,.2,1) both, boot-breath 2.4s ease-in-out .6s infinite; }
+      animation: boot-in .6s cubic-bezier(.2,.8,.2,1) both; }
+    /* el resplandor que respira es una capa aparte: solo cambia su opacidad */
+    .boot__start::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 44px -2px #a78bfa; opacity: 0; animation: boot-breath 2.4s ease-in-out .6s infinite; }
     .boot__start svg { width: 16px; height: 16px; }
     @keyframes boot-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
-    @keyframes boot-breath { 50% { box-shadow: 0 0 44px -4px #a78bfa, inset 0 0 0 1px rgba(255,255,255,.1); } }
+    @keyframes boot-breath { 50% { opacity: 1; } }
     .boot__hint { display: none; font: 500 10px/1 'JetBrains Mono', monospace; letter-spacing: .18em; text-transform: uppercase; color: #64748b; margin-top: -6px; animation: boot-in .6s .15s both; }
     /* preparación del primer lanzamiento (solo jugador nuevo, tras tocar «Comenzar») */
     .boot__prep { display: none; width: 100%; gap: 10px; animation: boot-in .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -115,7 +117,13 @@
     .boot.is-ready .boot__start { display: inline-flex; }
     .boot.is-ready .boot__hint { display: block; }
     .boot__foot { position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); z-index: 2; font: 500 9px/1 'JetBrains Mono', monospace; letter-spacing: .28em; text-transform: uppercase; color: #334155; }
-    @media (max-width: 520px) { .boot__tele { display: none; } .boot__emblem { width: 190px; height: 190px; } }
+    @media (max-width: 520px) { .boot__tele { display: none; } .boot__emblem { width: 240px; height: 240px; } }
+    /* celular acostado: el emblema va a la izquierda para que todo quepa */
+    @media (max-height: 520px) and (orientation: landscape) {
+      .boot__in { grid-template-columns: auto 1fr; column-gap: 34px; row-gap: 12px; width: min(640px, 90vw); align-content: center; }
+      .boot__in > * { grid-column: 2; }
+      .boot__emblem { grid-column: 1; grid-row: 1 / span 6; align-self: center; width: 230px; height: 230px; margin: 0; }
+    }
   </style>
 </head>
 <body data-screen="menu" data-mode="normal">
@@ -162,12 +170,11 @@
       var fill = document.getElementById('boot-fill');
       var run = document.getElementById('boot-run');
       var pct = document.getElementById('boot-pct');
-      var track = fill.parentNode;
       var steps = document.getElementById('boot-steps').children;
       var q = function (k) { return root.querySelector('[data-boot="' + k + '"]'); };
       q('kicker').textContent = T.k; q('sec').textContent = T.sec; q('orb').textContent = T.orb; q('lnk').textContent = T.lnk; q('status').textContent = T.s0; q('start').textContent = T.go; q('hint').textContent = matchMedia('(pointer: coarse)').matches ? T.hintM : T.hint; // en celular y tableta no hay teclas
       ['pk', 'p1', 'p2', 'p3', 'p4'].forEach(function (k) { q(k).textContent = T[k]; });
-      var t0 = performance.now(), stage = 0, shownV = 0;
+      var t0 = performance.now(), stage = 0, shownV = 0, lastP = -1, lastD = -1, clock = matchMedia('(max-width: 520px)').matches ? null : document.getElementById('boot-clock'); // (en celular no se ve)
       // Ritmo de carga constante: la barra sigue una línea de tiempo fija (DUR s con
       // entrada y salida suaves), así la carga dura siempre lo mismo y encaja con el diseño.
       // Nunca adelanta al trabajo real (como mucho un pelo, para no verse parada): si el
@@ -176,19 +183,15 @@
       var ease = function (x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
       // El compositor anima la barra (transform con transición lineal de LOOK s): si el hilo
       // principal se ocupa un momento, la barra sigue moviéndose hasta el siguiente objetivo.
-      var applied = 0;
-      var apply = function (v, dur) {
+      // `shown` es la misma recta calculada: así no se leen estilos en cada fotograma.
+      var from = 0, applied = 0, at0 = 0, span = 1;
+      var shown = function (now) { return from + (applied - from) * Math.min(1, (now - at0) / 1000 / span); };
+      var apply = function (v, dur, now) {
         if (v <= applied + 0.0005) return;
-        applied = Math.min(1, v);
-        var tr = 'transform ' + dur.toFixed(2) + 's linear';
-        fill.style.transition = tr; run.style.transition = tr;
+        from = shown(now); applied = Math.min(1, v); at0 = now; span = dur;
+        fill.style.transition = run.style.transition = 'transform ' + dur.toFixed(2) + 's linear';
         fill.style.transform = 'scaleX(' + applied.toFixed(4) + ')';
         run.style.transform = 'translateX(' + (applied * 100).toFixed(2) + '%)';
-      };
-      var shown = function () {
-        var m = getComputedStyle(fill).transform;
-        var a = m && m !== 'none' ? parseFloat(m.slice(m.indexOf('(') + 1)) : 0;
-        return isFinite(a) ? a : 0;
       };
       // Etapas visibles según lo que muestra la barra (nunca antes de tiempo)
       var MARKS = [[0.04, 's1'], [0.24, 's2'], [0.42, 's3'], [0.64, 's4'], [0.84, 's5'], [0.995, 'ok']];
@@ -204,13 +207,16 @@
         var sec = (now - t0) / 1000;
         // objetivo dentro de LOOK s, limitado por el progreso real (+3 % de margen)
         var cap = done ? 1 : Math.min(0.97, real + 0.03);
-        apply(Math.min(ease((sec + LOOK) / DUR), cap), done ? 0.3 : LOOK); // ya cargó: la barra termina enseguida
-        shownV = shown();
-        pct.textContent = Math.round(shownV * 100) + '%';
+        apply(Math.min(ease((sec + LOOK) / DUR), cap), done ? 0.3 : LOOK, now); // ya cargó: la barra termina enseguida
+        shownV = shown(now);
+        var p = Math.round(shownV * 100), d = Math.floor(sec * 10);
+        if (p !== lastP) pct.textContent = (lastP = p) + '%';
         for (var i = 0; i < MARKS.length; i++) if (shownV >= MARKS[i][0]) setStage(MARKS[i][1]);
         if (onDone && shownV >= 0.995) { var f = onDone; onDone = null; f(); }
-        var c = document.getElementById('boot-clock');
-        if (c) c.textContent = ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + Math.floor(sec % 60)).slice(-2) + '.' + Math.floor((sec * 10) % 10);
+        if (clock && d !== lastD) {
+          lastD = d;
+          clock.textContent = ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + Math.floor(sec % 60)).slice(-2) + '.' + (d % 10);
+        }
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
@@ -260,7 +266,7 @@
               root.classList.add('is-ready');
               var leave = function () {
                 root.classList.add('is-out');
-                setTimeout(function () { root.remove(); }, 1000);
+                setTimeout(function () { root.remove(); window.__bootFxEnd(); }, 1000);
                 onStart && onStart();
               };
               var go = function () {
@@ -489,8 +495,11 @@
         meteors.push(m);
         return m;
       }
+      var skip = false;
       function frame(now) {
         if (!ENV.alive()) return;
+        // sin fugaz a la vista todo se mueve a 2–4 px/s: basta pintar uno de cada dos fotogramas
+        if (!meteors.length && (skip = !skip)) return ENV.raf(frame);
         var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -568,232 +577,291 @@
 
 }</script>
   <script type="text/plain" id="src-emblem">function (cv, ENV) {
-    // Emblema: planeta procedural que gira de verdad (océanos, continentes, casquetes,
-    // nubes con su propia velocidad, luces de ciudades en el lado nocturno, brillo del sol
-    // en el mar y atmósfera) + satélite tipo Recon en órbita inclinada que pasa por detrás
-    // y por delante del planeta. Todo en un canvas pequeño, sin librerías.
-      var g = cv.getContext('2d');
-      var S = 220, D = ENV.D;
-      cv.width = S * D; cv.height = S * D;
-      var CX = 110, CY = 108, R = 44;
-      // ── ruido de valor 3D (para que la textura se cierre sin costura al girar) ──
-      function h3(x, y, z) { var n = (x * 374761393 + y * 668265263 + z * 1274126177) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
-      function sm(t) { return t * t * (3 - 2 * t); }
-      function vn(x, y, z) {
-        var xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = sm(x - xi), yf = sm(y - yi), zf = sm(z - zi);
-        function l(a, b, t) { return a + (b - a) * t; }
-        return l(l(l(h3(xi, yi, zi), h3(xi + 1, yi, zi), xf), l(h3(xi, yi + 1, zi), h3(xi + 1, yi + 1, zi), xf), yf),
-          l(l(h3(xi, yi, zi + 1), h3(xi + 1, yi, zi + 1), xf), l(h3(xi, yi + 1, zi + 1), h3(xi + 1, yi + 1, zi + 1), xf), yf), zf);
-      }
-      function fbm(x, y, z, o) { var a = 0.5, s = 0, f = 1; for (var i = 0; i < o; i++) { s += a * vn(x * f, y * f, z * f); f *= 2.03; a *= 0.5; } return s; }
-      // ── texturas equirectangulares: superficie (RGB + máscara de tierra) y nubes ──
-      var TW = 256, TH = 128;
-      var tex = new Uint8ClampedArray(TW * TH * 4), cloud = new Float32Array(TW * TH), land = new Float32Array(TW * TH), lights = new Float32Array(TW * TH);
-      function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
-      var DEEP = [8, 30, 92], SHALLOW = [26, 150, 205], SAND = [214, 196, 140], GREEN = [58, 140, 76], FOREST = [28, 92, 56], ROCK = [118, 102, 82], ICE = [236, 246, 255];
-      for (var y = 0; y < TH; y++) {
-        var lat = (y / (TH - 1) - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
-        for (var x = 0; x < TW; x++) {
-          var lon = (x / TW) * Math.PI * 2, px = Math.cos(lon) * cl * 2.2, pz = Math.sin(lon) * cl * 2.2, py = sl * 2.2;
-          var e = fbm(px + 7, py + 3, pz + 11, 6);
-          var c, i = y * TW + x, isLand = e > 0.53, k;
-          if (!isLand) { k = Math.min(1, Math.max(0, (e - 0.3) / 0.23)); c = mix(DEEP, SHALLOW, k * k); }
-          else {
-            k = (e - 0.53) / 0.2;
-            c = k < 0.05 ? mix(SAND, GREEN, k / 0.05) : k < 0.55 ? mix(GREEN, FOREST, (k - 0.05) / 0.5) : mix(FOREST, ROCK, Math.min(1, (k - 0.55) / 0.45));
-            var dry = fbm(px * 3 + 40, py * 3, pz * 3, 3);
-            if (dry > 0.62 && Math.abs(sl) < 0.5) c = mix(c, [196, 170, 110], Math.min(0.8, (dry - 0.62) * 3));
-          }
-          var pol = Math.abs(sl) + (fbm(px * 2, py * 2, pz * 2 + 5, 3) - 0.5) * 0.25;
-          if (pol > 0.84) c = mix(c, ICE, Math.min(1, (pol - 0.84) * 8));
-          tex[i * 4] = c[0]; tex[i * 4 + 1] = c[1]; tex[i * 4 + 2] = c[2];
-          land[i] = isLand ? 1 : 0;
-          lights[i] = isLand && pol < 0.8 && fbm(px * 9, py * 9, pz * 9, 2) > 0.58 ? 1 : 0;
-          var cn = fbm(px * 1.6 + 30, py * 3.2, pz * 1.6, 5);
-          cloud[i] = Math.max(0, Math.min(1, (cn - 0.5) * 3.2));
-        }
-      }
-      // ── proyección precalculada del disco ──
-      var PR = Math.round(R * D), N = PR * 2, img = g.createImageData(N, N), px_ = [];
-      var Lx = -0.62, Ly = -0.46, Lz = 0.64, ll = Math.hypot(Lx, Ly, Lz); Lx /= ll; Ly /= ll; Lz /= ll;
-      var Hx = Lx, Hy = Ly, Hz = Lz + 1, hl = Math.hypot(Hx, Hy, Hz); Hx /= hl; Hy /= hl; Hz /= hl;
-      for (var j = 0; j < N; j++) for (var i2 = 0; i2 < N; i2++) {
-        var nx = (i2 + 0.5 - PR) / PR, ny = (j + 0.5 - PR) / PR, r2 = nx * nx + ny * ny;
-        if (r2 > 1) continue;
-        var nz = Math.sqrt(1 - r2), edge = Math.min(1, (1 - Math.sqrt(r2)) * PR * 0.9);
-        // eje inclinado (~23°): la latitud sale de la normal rotada
-        var tl = 0.4, ry = ny * Math.cos(tl) - nx * Math.sin(tl), rx = nx * Math.cos(tl) + ny * Math.sin(tl);
-        var lat2 = Math.asin(Math.max(-1, Math.min(1, ry))), lon2 = Math.atan2(rx, nz);
-        var dif = nx * Lx + ny * Ly + nz * Lz, sp = Math.max(0, nx * Hx + ny * Hy + nz * Hz);
-        px_.push((j * N + i2) * 4, lon2 / (Math.PI * 2) + 0.5, Math.round((lat2 / Math.PI + 0.5) * (TH - 1)), dif, Math.pow(sp, 40), 1 - nz, edge);
-      }
-      function planet(rot) {
-        var d = img.data, F = 7;
-        for (var p = 0; p < px_.length; p += F) {
-          var o = px_[p], u = px_[p + 1] + rot, v = px_[p + 2], dif = px_[p + 3], spec = px_[p + 4], rim = px_[p + 5], edge = px_[p + 6];
-          var tx = ((u % 1) + 1) % 1 * TW | 0, ti = v * TW + tx;
-          var cx2 = (((u + rot * 0.35) % 1) + 1) % 1 * TW | 0, cc = cloud[v * TW + cx2];
-          var lit = Math.max(0, dif), day = Math.min(1, Math.max(0, dif * 3 + 0.15));
-          var r = tex[ti * 4], gg = tex[ti * 4 + 1], b = tex[ti * 4 + 2];
-          var sh = 0.06 + 0.98 * lit;
-          r *= sh; gg *= sh; b *= sh;
-          // luces de ciudades en el lado nocturno
-          if (lights[ti] && dif < 0.08) { var nl = Math.min(1, (0.08 - dif) * 9) * (1 - cc); r += 255 * nl * 0.75; gg += 180 * nl * 0.75; b += 90 * nl * 0.6; }
-          // brillo del sol en el océano
-          if (!land[ti]) { var s2 = spec * (1 - cc) * 255 * 0.9; r += s2; gg += s2; b += s2 * 0.9; }
-          // nubes
-          var ca = cc * 0.92, cs = 0.1 + 0.95 * lit;
-          r = r * (1 - ca) + 250 * cs * ca; gg = gg * (1 - ca) + 252 * cs * ca; b = b * (1 - ca) + 255 * cs * ca;
-          // atmósfera en el borde (más fuerte del lado iluminado)
-          var at = rim * rim * rim * (0.35 + day * 0.9);
-          r += 70 * at; gg += 170 * at; b += 255 * at;
-          d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255 * edge;
-        }
-        return img;
-      }
-      var pcv = ENV.mk(); pcv.width = pcv.height = N; var pg = pcv.getContext('2d');
-      // ── satélite estilo Orbital Recon (cuerpo metálico, lámina dorada, alas solares) ──
-      function sat(x, y, ang, k, t) {
-        g.save(); g.translate(x, y); g.rotate(ang); g.scale(k, k);
-        g.strokeStyle = 'rgba(203,213,225,.85)'; g.lineWidth = 0.6;
-        g.beginPath(); g.moveTo(-11, 0); g.lineTo(11, 0); g.stroke();
-        for (var sdx = -1; sdx <= 1; sdx += 2) {
-          var x0 = sdx < 0 ? -14.5 : 5.5;
-          g.fillStyle = '#94a3b8'; g.fillRect(x0 - 0.4, -3.4, 9.8, 6.8);
-          var gr = g.createLinearGradient(x0, -3, x0 + 9, 3); gr.addColorStop(0, '#2b5fd9'); gr.addColorStop(0.5, '#0b1a45'); gr.addColorStop(1, sdx < 0 ? '#155e75' : '#4c1d95');
-          g.fillStyle = gr; g.fillRect(x0, -3, 9, 6);
-          g.strokeStyle = 'rgba(203,213,225,.35)'; g.lineWidth = 0.35; g.beginPath();
-          for (var c2 = 1; c2 < 3; c2++) { g.moveTo(x0 + c2 * 3, -3); g.lineTo(x0 + c2 * 3, 3); }
-          g.moveTo(x0, 0); g.lineTo(x0 + 9, 0); g.stroke();
-        }
-        var bg = g.createLinearGradient(-3.5, -4, 3.5, 4); bg.addColorStop(0, '#f1f5f9'); bg.addColorStop(0.5, '#94a3b8'); bg.addColorStop(1, '#334155');
-        g.fillStyle = bg; g.fillRect(-3.5, -4.2, 7, 8.4);
-        g.fillStyle = '#d4a24c'; g.fillRect(-3.5, 1.2, 7, 3);
-        g.fillStyle = '#111827'; g.fillRect(-2.4, -3.2, 4.8, 2.6);
-        g.fillStyle = Math.sin(t * 6) > 0 ? '#34d399' : '#0f766e'; g.fillRect(-1.8, -2.6, 1.4, 1.2);
-        g.fillStyle = '#22d3ee'; g.fillRect(0.4, -2.6, 1.4, 1.2);
-        g.strokeStyle = '#e2e8f0'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, -4.2); g.lineTo(0, -7); g.stroke();
-        g.beginPath(); g.arc(0, -7.6, 1.4, Math.PI, 0); g.stroke();
-        g.globalCompositeOperation = 'lighter';
-        var fl = g.createRadialGradient(0, 6, 0, 0, 6, 4.5); fl.addColorStop(0, 'rgba(255,255,255,.95)'); fl.addColorStop(0.4, 'rgba(103,232,249,.6)'); fl.addColorStop(1, 'rgba(103,232,249,0)');
-        g.fillStyle = fl; g.fillRect(-5, 2, 10, 9);
-        g.restore();
-      }
-      var OR = 82, OT = 0.3, OA = -0.36, last = performance.now(), t = 0, rot = 0;
-      function orbitPt(a) { var ex = Math.cos(a) * OR, ey = Math.sin(a) * OR * OT; return [CX + ex * Math.cos(OA) - ey * Math.sin(OA), CY + ex * Math.sin(OA) + ey * Math.cos(OA)]; }
-      function orbitHalf(front) {
-        g.beginPath();
-        for (var k = 0; k <= 48; k++) { var a = (front ? 0 : Math.PI) + (k / 48) * Math.PI, p = orbitPt(a); k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }
-        g.stroke();
-      }
-      function frame(now) {
-        if (!ENV.alive()) return;
-        var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; rot += dt * 0.035;
-        g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, S, S);
-        // anillos de HUD con marcas, que giran en sentidos opuestos
-        g.save(); g.translate(CX, CY);
-        g.rotate(t * 0.12); g.strokeStyle = 'rgba(148,163,184,.25)'; g.lineWidth = 0.8; g.setLineDash([1.5, 5]);
-        g.beginPath(); g.arc(0, 0, 102, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-        g.rotate(-t * 0.3); g.strokeStyle = 'rgba(103,232,249,.4)'; g.lineWidth = 1.1;
-        for (var a4 = 0; a4 < 4; a4++) { g.beginPath(); g.arc(0, 0, 94, a4 * Math.PI / 2 + 0.2, a4 * Math.PI / 2 + 1.1); g.stroke(); }
-        for (var m = 0; m < 36; m++) { var am = m * Math.PI / 18; g.globalAlpha = m % 9 ? 0.25 : 0.7; g.beginPath(); g.moveTo(Math.cos(am) * 88, Math.sin(am) * 88); g.lineTo(Math.cos(am) * (m % 9 ? 85 : 82), Math.sin(am) * (m % 9 ? 85 : 82)); g.stroke(); }
-        g.globalAlpha = 1;
-        // barrido de radar
-        if (g.createConicGradient) {
-          var sw = t * 1.4, cg = g.createConicGradient(sw, 0, 0);
-          cg.addColorStop(0, 'rgba(103,232,249,0)'); cg.addColorStop(0.86, 'rgba(103,232,249,0)'); cg.addColorStop(0.995, 'rgba(103,232,249,.16)'); cg.addColorStop(1, 'rgba(103,232,249,0)');
-          g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 92, 0, Math.PI * 2); g.fill();
-        }
-        g.restore();
-        // resplandor del planeta
-        var gl = g.createRadialGradient(CX, CY, R * 0.8, CX, CY, R * 1.9);
-        gl.addColorStop(0, 'rgba(56,189,248,.35)'); gl.addColorStop(1, 'rgba(56,189,248,0)');
-        g.fillStyle = gl; g.beginPath(); g.arc(CX, CY, R * 1.9, 0, Math.PI * 2); g.fill();
-        // órbita (mitad trasera) + satélite si está detrás
-        var sa = t * 0.85, sp = orbitPt(sa), behind = Math.sin(sa) < 0;
-        var tg = orbitPt(sa + 0.01), ang = Math.atan2(tg[1] - sp[1], tg[0] - sp[0]) + Math.PI / 2, sk = 0.95 + Math.sin(sa) * 0.15;
-        g.strokeStyle = 'rgba(167,139,250,.28)'; g.lineWidth = 1; orbitHalf(false);
-        if (behind) { g.globalAlpha = 0.75; sat(sp[0], sp[1], ang, sk, t); g.globalAlpha = 1; }
-        // planeta
-        pg.putImageData(planet(rot), 0, 0);
-        g.drawImage(pcv, CX - R, CY - R, R * 2, R * 2);
-        // halo atmosférico fino
-        g.strokeStyle = 'rgba(125,211,252,.55)'; g.lineWidth = 1.2; g.beginPath(); g.arc(CX, CY, R + 0.6, Math.PI * 0.75, Math.PI * 1.9); g.stroke();
-        // órbita (mitad delantera) + satélite delante
-        g.strokeStyle = 'rgba(167,139,250,.55)'; g.lineWidth = 1.2; orbitHalf(true);
-        // estela del satélite
-        g.globalCompositeOperation = 'lighter';
-        for (var e2 = 1; e2 < 14; e2++) {
-          var pe = orbitPt(sa - e2 * 0.035), hid = Math.sin(sa - e2 * 0.035) < 0 && Math.hypot(pe[0] - CX, pe[1] - CY) < R;
-          if (hid) continue; g.globalAlpha = (1 - e2 / 14) * 0.5; g.fillStyle = '#67e8f9'; g.beginPath(); g.arc(pe[0], pe[1], 1.2 * (1 - e2 / 14) + 0.3, 0, Math.PI * 2); g.fill();
-        }
-        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-        if (!behind) sat(sp[0], sp[1], ang, sk, t);
-        // pequeños restos en una segunda órbita
-        for (var d2 = 0; d2 < 5; d2++) {
-          var ad = -t * 0.5 + d2 * 1.26, ex = Math.cos(ad) * 64, ey = Math.sin(ad) * 64 * 0.5, rx2 = CX + ex * Math.cos(0.5) - ey * Math.sin(0.5), ry2 = CY + ex * Math.sin(0.5) + ey * Math.cos(0.5);
-          if (Math.sin(ad) < 0 && Math.hypot(rx2 - CX, ry2 - CY) < R) continue;
-          g.save(); g.translate(rx2, ry2); g.rotate(t * (1 + d2 * 0.3)); g.fillStyle = d2 === 2 ? '#f43f5e' : '#94a3b8'; g.fillRect(-1.3, -1, 2.6, 2); g.restore();
-        }
-        ENV.raf(frame);
-      }
-      ENV.raf(frame);
+    // EMBLEMA (2189). La Tierra gira de verdad y a su alrededor trabaja la red de O.R.B.I.T.: aro de
+    // atraque con placas y escala, radar, cinturón de basura en perspectiva, escudo de celdas y el
+    // satélite de limpieza en su órbita. TODO se pinta una sola vez en imágenes: cada fotograma son
+    // unas 14 colocaciones (antes, unas 200 líneas, degradados y arcos redibujados).
+      const g = cv.getContext('2d'), TAU = Math.PI * 2, S = 240, C = S / 2, R = 47, D = ENV.D * 1.125; // (se muestra a 240–270 px)
+      cv.width = cv.height = Math.round(S * D);
+      const rnd = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(2189);
+      // imagen cuadrada de lado `u` unidades, centrada en (0, 0)
+      const bake = (u, paint) => {
+        const c = ENV.mk(); c.width = c.height = Math.ceil(u * D);
+        const x = c.getContext('2d'); x.setTransform(D, 0, 0, D, c.width / 2, c.height / 2);
+        x.lineCap = 'round'; x.lineJoin = 'round'; paint(x); c.u = u; return c;
+      };
+      const put = (c, x = 0, y = 0, k = 1) => g.drawImage(c, x - (c.u * k) / 2, y - (c.u * k) / 2, c.u * k, c.u * k);
+      const arc = (x, r, a, b, col, w) => { x.beginPath(); x.arc(0, 0, r, a, b); x.strokeStyle = col; x.lineWidth = w; x.stroke(); };
+      const poly = (x, p, col) => { x.beginPath(); for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); if (col) { x.fillStyle = col; x.fill(); } };
+      const lin = (x, x0, y0, x1, y1, ...s) => { const q = x.createLinearGradient(x0, y0, x1, y1); s.forEach((c, i) => q.addColorStop(i / (s.length - 1), c)); return q; };
+      const rad = (x, r0, r1, ...s) => { const q = x.createRadialGradient(0, 0, r0, 0, 0, r1); s.forEach(([o, c]) => q.addColorStop(o, c)); return q; };
 
+      // ── aro de atraque (quieto): resplandor, escala de grados y cuatro placas blindadas ──
+      const DOCK = bake(S, (x) => {
+        x.fillStyle = rad(x, R * 0.7, 92, [0, 'rgba(56,189,248,.42)'], [0.45, 'rgba(59,130,246,.13)'], [1, 'rgba(59,130,246,0)']);
+        x.beginPath(); x.arc(0, 0, 92, 0, TAU); x.fill();
+        arc(x, 114, 0, TAU, 'rgba(148,163,184,.16)', 0.7);
+        for (let i = 0; i < 120; i++) { // escala: grado fino, medio y mayor
+          const a = (i / 120) * TAU, L = i % 10 === 0 ? 6 : i % 5 === 0 ? 4 : 2;
+          x.beginPath(); x.moveTo(Math.cos(a) * 114, Math.sin(a) * 114); x.lineTo(Math.cos(a) * (114 - L), Math.sin(a) * (114 - L));
+          x.strokeStyle = i % 10 ? 'rgba(148,163,184,.3)' : 'rgba(103,232,249,.75)'; x.lineWidth = i % 10 ? 0.6 : 1; x.stroke();
+        }
+        for (let q = 0; q < 4; q++) {
+          x.save(); x.rotate(q * (TAU / 4) + TAU / 8);
+          const plate = (r0, r1, h, col) => { x.beginPath(); x.arc(0, 0, r1, -h, h); x.arc(0, 0, r0, h * 0.82, -h * 0.82, true); x.closePath(); x.fillStyle = col; x.fill(); };
+          plate(100, 112, 0.25, '#060a18');
+          plate(101, 111, 0.24, lin(x, 100, -26, 112, 26, '#e2e8f0', '#64748b', '#1e293b', '#94a3b8'));
+          plate(103.2, 108.6, 0.185, '#0b1226');
+          arc(x, 105.9, -0.14, 0.14, 'rgba(34,211,238,.35)', 3.6); arc(x, 105.9, -0.14, 0.14, '#a5f3fc', 1.2); // conducto de luz
+          for (const s of [-1, 1]) { x.beginPath(); x.arc(Math.cos(s * 0.212) * 106, Math.sin(s * 0.212) * 106, 0.9, 0, TAU); x.fillStyle = '#0b1226'; x.fill(); }
+          poly(x, [98.5, -2.6, 94.5, 0, 98.5, 2.6], '#22d3ee'); // guía que apunta a la órbita
+          x.restore();
+        }
+      });
+      // ── aro giratorio: tramos de energía con sus nodos ──
+      const RING = bake(196, (x) => {
+        for (let q = 0; q < 3; q++) {
+          x.save(); x.rotate((q * TAU) / 3);
+          arc(x, 93, 0.12, 1.5, 'rgba(34,211,238,.16)', 4); arc(x, 93, 0.12, 1.5, q === 1 ? '#a78bfa' : '#67e8f9', 1.3);
+          arc(x, 89.6, 0.3, 0.95, 'rgba(226,232,240,.4)', 0.7);
+          for (let i = 0; i < 7; i++) arc(x, 93, 1.62 + i * 0.055, 1.635 + i * 0.055, 'rgba(103,232,249,.6)', 2.4);
+          for (const a of [0.12, 1.5]) { x.save(); x.rotate(a); x.translate(93, 0); poly(x, [-3, 0, 0, -2.4, 3, 0, 0, 2.4], '#ecfeff'); x.restore(); }
+          x.restore();
+        }
+      });
+      const SWEEP = bake(180, (x) => {
+        if (!x.createConicGradient) return;
+        const q = x.createConicGradient(0, 0, 0);
+        q.addColorStop(0, 'rgba(103,232,249,0)'); q.addColorStop(0.8, 'rgba(103,232,249,0)'); q.addColorStop(0.998, 'rgba(103,232,249,.26)'); q.addColorStop(1, 'rgba(103,232,249,0)');
+        x.fillStyle = q; x.beginPath(); x.arc(0, 0, 88, 0, TAU); x.fill();
+        x.beginPath(); x.moveTo(R, 0); x.lineTo(88, 0); x.strokeStyle = 'rgba(207,250,254,.55)'; x.lineWidth = 0.8; x.stroke();
+      });
+
+      // ── planos vistos de canto: se pintan de frente y se aplastan al colocarlos ──
+      // cinturón de basura: carriles, polvo y chatarra (la roja es peligrosa)
+      const BELT = bake(172, (x) => {
+        arc(x, 72, 0, TAU, 'rgba(125,211,252,.13)', 15);
+        arc(x, 63.5, 0, TAU, 'rgba(125,211,252,.6)', 0.7); arc(x, 80.5, 0, TAU, 'rgba(125,211,252,.5)', 0.7);
+        for (let i = 0; i < 170; i++) {
+          const a = rnd() * TAU, r = 64 + rnd() * 16, big = i < 34, s = big ? 1.4 + rnd() * 1.7 : 0.5 + rnd() * 0.5;
+          x.save(); x.rotate(a); x.translate(r, 0); x.scale(1, 1.6); x.rotate(rnd() * TAU);
+          if (!big) { x.fillStyle = 'rgba(203,213,225,.65)'; x.fillRect(-s / 2, -s / 2, s, s); }
+          else {
+            const hot = i % 11 === 0, c = hot ? '#fb7185' : ['#cbd5e1', '#94a3b8', '#60a5fa', '#d6a45a'][i % 4];
+            if (hot) { x.fillStyle = 'rgba(244,63,94,.28)'; x.beginPath(); x.arc(0, 0, s * 2.2, 0, TAU); x.fill(); }
+            poly(x, [-s, -s * 0.5, s * 0.3, -s * 0.8, s, 0.1, s * 0.2, s * 0.8, -s * 0.7, s * 0.5], c);
+            poly(x, [-s, -s * 0.5, s * 0.3, -s * 0.8, s * 0.1, 0], 'rgba(255,255,255,.5)');
+          }
+          x.restore();
+        }
+      });
+      // órbita del satélite con su estela, que termina donde va él (ángulo 0)
+      const PATH = bake(196, (x) => {
+        arc(x, 90, 0, TAU, 'rgba(167,139,250,.6)', 1);
+        for (let i = 0; i < 40; i++) {
+          const a = -i * 0.036, k = 1 - i / 40;
+          arc(x, 90, a - 0.04, a, `rgba(103,232,249,${(0.3 * k * k).toFixed(3)})`, 1 + 5 * k); arc(x, 90, a - 0.04, a, `rgba(236,254,255,${(0.9 * k * k).toFixed(3)})`, 0.5 + 1.3 * k);
+        }
+      });
+
+      // ── satélite de limpieza: casco blindado, reactor, alas de celdas en flecha y pinzas de gravedad ──
+      const SAT = bake(56, (x) => {
+        const both = (f) => { f(); x.save(); x.scale(-1, 1); f(); x.restore(); };
+        both(() => {
+          poly(x, [4, -2, 9, -4.4, 9, -2.2, 4, 2.4], lin(x, 4, -3, 9, 2, '#cbd5e1', '#475569')); // larguero
+          // ala: tres paños que se escalonan hacia atrás
+          [[8, -7.4, 6.1, 11.4, 0], [14.4, -4.8, 5.4, 9.8, 1.7], [20.1, -1.6, 4.6, 7.6, 1.7]].forEach(([a, b, w, h, d]) => {
+            const p = [a, b, a + w, b + 1.9, a + w, b + h + 1.6, a, b + h - d * 0.4];
+            poly(x, p, lin(x, a, b, a + w, b + h, '#2f7bff', '#1d3fae', '#3b2a9e'));
+            x.save(); x.clip();
+            x.strokeStyle = 'rgba(147,197,253,.38)'; x.lineWidth = 0.26; x.beginPath(); // celdas hexagonales
+            for (let r = 0; r < 7; r++) for (let q = 0; q < 4; q++) {
+              const hx = a + q * 2.1 + (r % 2) * 1.05, hy = b + r * 1.82;
+              for (let k = 0; k <= 6; k++) { const t = (k * TAU) / 6 + TAU / 12; x[k ? 'lineTo' : 'moveTo'](hx + Math.cos(t) * 1.2, hy + Math.sin(t) * 1.2); }
+            }
+            x.stroke();
+            poly(x, [a, b, a + w * 0.7, b, a, b + h * 0.55], 'rgba(255,255,255,.2)'); // reflejo
+            x.restore();
+            poly(x, p); x.strokeStyle = '#e2e8f0'; x.lineWidth = 0.55; x.stroke();
+            x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[2], p[3]); x.strokeStyle = '#67e8f9'; x.lineWidth = 0.9; x.stroke(); // canto de ataque
+          });
+          // pinza de gravedad
+          poly(x, [2.6, -9, 5.6, -11.4, 5.4, -17, 2.7, -20, 3.6, -16.2, 3.2, -12.4, 1.4, -10], lin(x, 2, -20, 6, -9, '#f8fafc', '#94a3b8', '#334155'));
+          poly(x, [2.7, -20, 3.6, -16.2, 4.3, -16.8], '#22d3ee');
+          // tobera iónica
+          poly(x, [1.6, 10.4, 5, 9.6, 5.4, 13.4, 1.9, 14], lin(x, 1.6, 0, 5.4, 0, '#94a3b8', '#1e293b')); poly(x, [2.1, 13.2, 5, 12.7, 5.3, 13.6, 2, 14.1], '#c4b5fd');
+        });
+        const hull = [0, -13.4, 3.8, -9.6, 5.6, -2, 5.1, 7, 2.6, 12, -2.6, 12, -5.1, 7, -5.6, -2, -3.8, -9.6];
+        poly(x, hull, lin(x, -6, -8, 6, 8, '#ffffff', '#cbd5e1', '#64748b', '#1e293b')); x.strokeStyle = '#0b1226'; x.lineWidth = 0.8; x.stroke();
+        both(() => {
+          poly(x, [1.2, -11.2, 3.2, -9, 4.6, -3.2, 2.6, -4.2], 'rgba(255,255,255,.55)'); // placas
+          poly(x, [2.8, 5.2, 4.5, 4.2, 4.2, 7, 2.2, 10.8], '#d6a45a'); // lámina dorada
+          x.beginPath(); x.moveTo(5.2, 1); x.lineTo(3, 2.4); x.lineTo(3, 6); x.strokeStyle = 'rgba(11,18,38,.6)'; x.lineWidth = 0.45; x.stroke();
+        });
+        poly(x, [0, -11.6, 1.2, -8.6, 0, -6.4, -1.2, -8.6], '#0e7490'); // sensor de proa
+        x.beginPath(); x.arc(0, 0, 3.5, 0, TAU); x.fillStyle = '#0b1226'; x.fill(); arc(x, 3.5, 0, TAU, '#e2e8f0', 0.7);
+        x.fillStyle = rad(x, 0, 3.1, [0, '#ffffff'], [0.35, '#a5f3fc'], [0.75, '#06b6d4'], [1, '#0e3a5a']); x.beginPath(); x.arc(0, 0, 2.8, 0, TAU); x.fill(); // reactor
+        for (let i = 0; i < 6; i++) arc(x, 4.5, (i * TAU) / 6 + 0.15, (i * TAU) / 6 + 0.8, 'rgba(34,211,238,.8)', 0.5);
+      });
+      const GLOW = (col, a) => bake(30, (x) => { x.fillStyle = rad(x, 0, 15, [0, `rgba(255,255,255,${a})`], [0.22, `rgba(${col},${a * 0.8})`], [1, `rgba(${col},0)`]); x.fillRect(-15, -15, 30, 30); });
+      const FLAME = GLOW('139,92,246', 1), CORE = GLOW('34,211,238', 0.9);
+
+      // ── la Tierra ── luz y atmósfera: una imagen fija encima; escudo de celdas: otra
+      const lz = [-0.62, -0.46, 0.64].map((v) => v / Math.hypot(0.62, 0.46, 0.64));
+      const N = Math.round(R * D) * 2, PR = N / 2, TW = 512, TH = 208;
+      const layer = () => { const c = ENV.mk(); c.width = c.height = N; c.u = R * 2; return c; };
+      const EARTH = layer(), LIGHT = layer(), pg = EARTH.getContext('2d');
+      const img = pg.createImageData(N, N), out = new Uint32Array(img.data.buffer);
+      const at = [], tu = [], tv = [], al = []; // píxel del disco → sitio en la textura, y alfa del borde
+      {
+        const lg = LIGHT.getContext('2d'), li = lg.createImageData(N, N), d = li.data, ct = Math.cos(0.4), st = Math.sin(0.4);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+          const nx = (i + 0.5 - PR) / PR, ny = (j + 0.5 - PR) / PR, r2 = nx * nx + ny * ny;
+          if (r2 > 1) continue;
+          const nz = Math.sqrt(1 - r2), e = Math.min(1, (1 - Math.sqrt(r2)) * PR), ry = ny * ct - nx * st, rx = nx * ct + ny * st;
+          const o = j * N + i, dif = nx * lz[0] + ny * lz[1] + nz * lz[2], rim = (1 - nz) ** 3;
+          at.push(o); tu.push((Math.atan2(rx, nz) / TAU + 0.5) * TW); tv.push(Math.min(TH - 1, ((Math.asin(ry) / Math.PI + 0.5) * TH) | 0) * TW); al.push(Math.round(e * 255) << 24);
+          // sombra de la noche, atmósfera (más viva del lado del sol) y brillo del sol
+          const day = Math.max(0, Math.min(1, dif * 1.5 + 0.22)), sh = (1 - day) * 0.93, air = rim * (0.35 + day * 0.65), sun = Math.max(0, nx * lz[0] * 0.55 + ny * lz[1] * 0.55 + nz * 0.86) ** 60 * 0.4;
+          const a = 1 - (1 - sh) * (1 - Math.min(1, air + sun)), k = a > 0 ? 1 / a : 0;
+          d[o * 4] = (90 * air + 255 * sun + 2 * sh) * k; d[o * 4 + 1] = (190 * air + 250 * sun + 5 * sh) * k; d[o * 4 + 2] = (255 * air + 235 * sun + 18 * sh) * k; d[o * 4 + 3] = a * 255 * e;
+        }
+        lg.putImageData(li, 0, 0);
+      }
+      const U = Float32Array.from(tu), V = Uint32Array.from(tv), P = Uint32Array.from(at), A = Uint32Array.from(al), M = P.length;
+      const SHIELD = bake(R * 2 + 16, (x) => {
+        const r = R + 4; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.clip();
+        x.beginPath();
+        for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) {
+          const hx = i * 6.6 + (j & 1) * 3.3, hy = j * 5.72, q = Math.hypot(hx, hy) / r;
+          for (let k = 0; k <= 6; k++) { const a = (k * TAU) / 6 + TAU / 12, m = 3.5 * (1 - q * q * 0.35); x[k ? 'lineTo' : 'moveTo'](hx + Math.cos(a) * m, hy + Math.sin(a) * m); }
+        }
+        x.strokeStyle = rad(x, R * 0.74, r, [0, 'rgba(165,243,252,0)'], [0.6, 'rgba(165,243,252,.22)'], [1, 'rgba(236,254,255,.8)']); x.lineWidth = 0.42; x.stroke();
+        arc(x, r - 0.5, 0, TAU, 'rgba(165,243,252,.45)', 0.7); arc(x, r - 0.5, 3.4, 4.5, 'rgba(236,254,255,.95)', 1.1); // reflejo del lado del sol
+      });
+      // textura (512 × 208, sin costura): mares, tierra, hielo, nubes con sombra y ciudades. Se
+      // calcula por franjas, unas pocas por fotograma, y la Tierra aparece cuando está lista
+      const lat3 = new Float32Array(32768).map(rnd), tex = new Uint32Array(TW * TH), hot = new Uint8Array(TW * TH);
+      const noise = (x, y, z, o) => {
+        let s = 0, a = 0.5;
+        for (; o--; a *= 0.5, x *= 2.03, y *= 2.03, z *= 2.03) {
+          const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); let u = x - X, v = y - Y, w = z - Z; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); w *= w * (3 - 2 * w);
+          const x0 = X & 31, x1 = (X + 1) & 31, y0 = (Y & 31) << 5, y1 = ((Y + 1) & 31) << 5, z0 = (Z & 31) << 10, z1 = ((Z + 1) & 31) << 10;
+          const p = lat3[x0 | y0 | z0], q = lat3[x0 | y1 | z0], m = lat3[x0 | y0 | z1], n = lat3[x0 | y1 | z1];
+          const f = p + (lat3[x1 | y0 | z0] - p) * u, h = m + (lat3[x1 | y0 | z1] - m) * u;
+          const F = f + (q + (lat3[x1 | y1 | z0] - q) * u - f) * v, H = h + (n + (lat3[x1 | y1 | z1] - n) * u - h) * v;
+          s += a * (F + (H - F) * w);
+        }
+        return s;
+      };
+      const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+      // de abismo a cumbre, para no mezclar colores píxel a píxel
+      const RAMP = Array.from({ length: 256 }, (_, i) => {
+        const h = i / 255, STOP = [[0, [6, 22, 74]], [0.42, [14, 70, 150]], [0.52, [44, 178, 214]], [0.53, [222, 204, 150]], [0.56, [74, 160, 84]], [0.72, [30, 98, 60]], [0.85, [128, 112, 88]], [1, [236, 240, 246]]];
+        const j = Math.max(1, STOP.findIndex((s) => s[0] >= h)); return mix(STOP[j - 1][1], STOP[j][1], (h - STOP[j - 1][0]) / (STOP[j][0] - STOP[j - 1][0]));
+      });
+      const cloudRow = new Float32Array(TW);
+      let row = 0, born = 0;
+      const texRows = (n) => {
+        for (; n-- && row < TH; row++) {
+          const la = ((row + 0.5) / TH - 0.5) * Math.PI, cl = Math.cos(la) * 2.2, y = Math.sin(la) * 2.2;
+          for (let x = 0; x < TW; x++) { const lo = (x / TW) * TAU; cloudRow[x] = Math.max(0, Math.min(1, (noise(Math.cos(lo) * cl * 1.5 + 30, y * 2.9 + 9, Math.sin(lo) * cl * 1.5 + 17, 4) - 0.47) * 4)); }
+          for (let x = 0; x < TW; x++) {
+            const lo = (x / TW) * TAU, X = Math.cos(lo) * cl, Z = Math.sin(lo) * cl, e = noise(X + 7, y + 3, Z + 11, 5), i = row * TW + x;
+            const h = Math.max(0, Math.min(1, e < 0.5 ? (e - 0.25) * 2.12 : 0.53 + (e - 0.5) * 1.9)), ice = Math.max(0, Math.min(1, (Math.abs(y) / 2.2 + (e - 0.5) * 0.5 - 0.85) * 9));
+            const c = cloudRow[x] * 0.9, sh = 1 - cloudRow[(x + 5) & (TW - 1)] * 0.4, q = RAMP[(h * 255) | 0], f = (v, w) => ((v + (w - v) * ice) * sh * (1 - c) + 250 * c) | 0;
+            tex[i] = f(q[0], 236) | (f(q[1], 246) << 8) | (f(q[2], 255) << 16);
+            hot[i] = e > 0.5 && ice < 0.2 && c < 0.4 && lat3[(x * 7 + row * 131) & 32767] > 0.9 && noise(X * 3 + 5, y * 3, Z * 3, 2) > 0.36 ? 1 : 0; // ciudades
+          }
+        }
+      };
+      const CITY = layer(), cg = CITY.getContext('2d'), ci = cg.createImageData(N, N), co = new Uint32Array(ci.data.buffer);
+      const night = []; for (let i = 0; i < M; i++) { const o = P[i], nx = ((o % N) + 0.5 - PR) / PR, ny = (((o / N) | 0) + 0.5 - PR) / PR; if (nx * lz[0] + ny * lz[1] + Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * lz[2] < 0.02) night.push(i); }
+      const turn = (r) => {
+        const off = Math.floor(r * TW) + TW * 4;
+        for (let i = 0; i < M; i++) out[P[i]] = tex[V[i] + ((U[i] + off) & (TW - 1))] | A[i];
+        for (const i of night) co[P[i]] = hot[V[i] + ((U[i] + off) & (TW - 1))] ? (i % 5 ? 0xff7ad0ff : 0xfffff2a8) : 0; // ámbar y cian
+        pg.putImageData(img, 0, 0); cg.putImageData(ci, 0, 0);
+      };
+
+      // ── fotograma ──
+      const TILT = [-0.34, 0.3], BT = [0.42, 0.34]; // [giro, aplastado] de la órbita y del cinturón
+      const half = (c, [rot, sq], spin, front) => {
+        g.save(); g.rotate(rot); g.beginPath(); g.rect(-C, front ? 0 : -C, S, C); g.clip(); g.scale(1, sq); g.rotate(spin); put(c); g.restore();
+      };
+      let last = performance.now(), t = 0, n = 0, step = -1;
+      const frame = (now) => {
+        if (!ENV.alive()) return;
+        const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; n++;
+        if (row < TH) texRows(8);
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(D, 0, 0, D, C * D, C * D);
+        put(DOCK);
+        g.save(); g.rotate(t * 0.16); put(RING); g.rotate(-t * 1.3); put(SWEEP); g.restore();
+        const sa = t * 0.62, sx = Math.cos(sa) * 90, sy = Math.sin(sa) * 90 * TILT[1], c = Math.cos(TILT[0]), s = Math.sin(TILT[0]);
+        const px = sx * c - sy * s, py = sx * s + sy * c, front = Math.sin(sa) > 0;
+        const sat = () => {
+          const vx = -Math.sin(sa), vy = Math.cos(sa) * TILT[1], k = 0.98 + Math.sin(sa) * 0.17;
+          g.save(); g.translate(px, py); g.rotate(Math.atan2(vx * s + vy * c, vx * c - vy * s) + Math.PI / 2);
+          g.globalCompositeOperation = 'lighter';
+          const f = 0.8 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17); g.save(); g.scale(0.55, 1); put(FLAME, 0, 19 * k, k * f); g.restore();
+          g.globalCompositeOperation = 'source-over'; put(SAT, 0, 0, k);
+          g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 + 0.45 * Math.sin(t * 3.2); put(CORE, 0, 0, 0.62 * k); // el reactor late
+          g.restore();
+        };
+        half(PATH, TILT, sa, false); half(BELT, BT, -t * 0.11, false);
+        if (!front) sat();
+        // Tierra: se gira solo cuando avanza un píxel de textura
+        if (row >= TH) {
+          const q = Math.floor(t * 0.03 * TW); if (q !== step) turn((step = q) / TW);
+          born = Math.min(1, born + dt * 1.8);
+        }
+        g.beginPath(); g.arc(0, 0, R - 0.5, 0, TAU); g.fillStyle = '#071233'; g.fill();
+        g.globalAlpha = born; put(EARTH); g.globalAlpha = 1; put(LIGHT);
+        if (born) { g.globalAlpha = born * 0.9; put(CITY); }
+        g.globalAlpha = 0.5 + 0.22 * Math.sin(t * 1.7); put(SHIELD); g.globalAlpha = 1;
+        half(BELT, BT, -t * 0.11, true); half(PATH, TILT, sa, true);
+        if (front) sat();
+        ENV.raf(frame);
+      };
+      ENV.raf(frame);
 }</script>
   <script>
-    // Animaciones de la pantalla de carga en su propio hilo: cielo y emblema se dibujan en
-    // un Worker con OffscreenCanvas, así siguen fluidas aunque el hilo principal esté
-    // ocupado cargando módulos o generando planetas. Sin soporte, corren aquí como antes.
+    // Animaciones de la pantalla de carga en UN hilo aparte (cielo y emblema, con OffscreenCanvas):
+    // siguen fluidas aunque el principal esté cargando módulos. Sin soporte, corren aquí mismo.
     (function () {
-      var root = document.getElementById('boot');
-      var srcs = [['boot-sky', 'src-sky', true], ['boot-emblem', 'src-emblem', false]];
-      var D = Math.min(devicePixelRatio || 1, 2);
-      var TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-      var canWork = false;
-      try { canWork = typeof Worker !== 'undefined' && !!HTMLCanvasElement.prototype.transferControlToOffscreen && !!new OffscreenCanvas(1, 1).getContext('2d'); } catch (e) {}
-      var workers = [], envs = [];
-      srcs.forEach(function (s) {
-        var cv = document.getElementById(s[0]);
-        var code = document.getElementById(s[1]).textContent;
-        if (!cv) return;
-        if (canWork) {
-          var wsrc = 'var RUN = ' + code + ';\n' +
-            'var ENV = { D: 1, W: 1, H: 1, touch: false, on: true, mk: function () { return new OffscreenCanvas(1, 1); }, alive: function () { return ENV.on; },\n' +
-            '  raf: self.requestAnimationFrame ? function (f) { return self.requestAnimationFrame(f); } : function (f) { return setTimeout(function () { f(performance.now()); }, 16); } };\n' +
-            'onmessage = function (e) { var m = e.data;\n' +
-            '  if (m.t === "init") { ENV.D = m.D; ENV.W = m.W; ENV.H = m.H; ENV.touch = m.touch; RUN(m.cv, ENV); }\n' +
-            '  else if (m.t === "size") { ENV.W = m.W; ENV.H = m.H; ENV.onResize && ENV.onResize(); }\n' +
-            '  else if (m.t === "ptr") { ENV.onPointer && ENV.onPointer(m.x, m.y); }\n' +
-            '  else if (m.t === "stop") { ENV.on = false; close(); } };';
-          try {
-            var url = URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' }));
-            var w = new Worker(url);
-            var off = cv.transferControlToOffscreen();
-            w.postMessage({ t: 'init', cv: off, D: D, W: innerWidth, H: innerHeight, touch: TOUCH }, [off]);
-            workers.push([w, s[2]]);
-            return;
-          } catch (e) { /* sigue en el hilo principal */ }
-        }
-        var env = { D: D, W: innerWidth, H: innerHeight, touch: TOUCH, mk: function () { return document.createElement('canvas'); },
-          alive: function () { return cv.isConnected; }, raf: function (f) { return requestAnimationFrame(f); } };
-        envs.push([env, s[2]]);
-        (new Function('return ' + code))()(cv, env);
-      });
-      addEventListener('resize', function () {
-        workers.forEach(function (w) { if (w[1]) w[0].postMessage({ t: 'size', W: innerWidth, H: innerHeight }); });
-        envs.forEach(function (e) { if (e[1]) { e[0].W = innerWidth; e[0].H = innerHeight; e[0].onResize && e[0].onResize(); } });
-      });
-      addEventListener('pointermove', function (e) {
-        var x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-        workers.forEach(function (w) { if (w[1]) w[0].postMessage({ t: 'ptr', x: x, y: y }); });
-        envs.forEach(function (v) { if (v[1] && v[0].onPointer) v[0].onPointer(x, y); });
-      });
-      // al quitar la pantalla de carga se detienen los hilos
-      var watch = setInterval(function () {
-        if (root && root.isConnected) return;
-        clearInterval(watch);
-        workers.forEach(function (w) { w[0].postMessage({ t: 'stop' }); setTimeout(function () { w[0].terminate(); }, 200); });
-      }, 400);
+      const $ = (id) => document.getElementById(id), src = (id) => $(id).textContent;
+      const cvs = [$('boot-sky'), $('boot-emblem')], base = { D: Math.min(devicePixelRatio || 1, 2), touch: matchMedia('(pointer: coarse)').matches };
+      const send = (m, tr) => (worker ? worker.postMessage(m, tr) : take(m));
+      let worker = null, take = null;
+      const HOST = `let ENV; const take = (m) => {
+        if (m.t === 'init') { ENV = Object.assign(m, { on: true, mk: MK, alive: () => ENV.on, raf: RAF }); SKY(m.cvs[0], ENV); EMBLEM(m.cvs[1], ENV); }
+        else if (m.t === 'size') { ENV.W = m.W; ENV.H = m.H; ENV.onResize(); }
+        else if (m.t === 'ptr') ENV.onPointer(m.x, m.y);
+        else ENV.on = false;
+      };`;
+      const code = `const SKY = ${src('src-sky')}; const EMBLEM = ${src('src-emblem')}; ${HOST}`;
+      const size = { W: innerWidth, H: innerHeight };
+      try {
+        new OffscreenCanvas(1, 1).getContext('2d').fill();
+        worker = new Worker(URL.createObjectURL(new Blob([`const MK = () => new OffscreenCanvas(1, 1), RAF = self.requestAnimationFrame ? (f) => requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16); ${code} onmessage = (e) => take(e.data);`], { type: 'text/javascript' })));
+        const off = cvs.map((c) => c.transferControlToOffscreen());
+        send({ t: 'init', cvs: off, ...base, ...size }, off);
+      } catch (e) {
+        worker = null;
+        take = new Function('MK', 'RAF', `${code} return take;`)(() => document.createElement('canvas'), (f) => requestAnimationFrame(f));
+        send({ t: 'init', cvs, ...base, ...size });
+      }
+      const onSize = () => send({ t: 'size', W: innerWidth, H: innerHeight });
+      const onPtr = (e) => send({ t: 'ptr', x: e.clientX / innerWidth - 0.5, y: e.clientY / innerHeight - 0.5 });
+      addEventListener('resize', onSize);
+      addEventListener('pointermove', onPtr);
+      // la carga terminó y se fue: se suelta todo
+      window.__bootFxEnd = () => {
+        removeEventListener('resize', onSize);
+        removeEventListener('pointermove', onPtr);
+        if (worker) worker.terminate();
+        else send({ t: 'stop' });
+      };
     })();
   </script>
   <div class="fps mono" id="fps" hidden></div>
