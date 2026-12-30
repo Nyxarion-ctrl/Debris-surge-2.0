@@ -1,7 +1,7 @@
 // Categoría ANCESTRAL — reliquias de una civilización perdida (piedra oscura y glifos púrpura). 8 diseños.
 // 2.0: piedra con grano y estratos, glifos tallados (surco, brillo interior y canto),
-// grietas con energía, incrustaciones metálicas y cantos desgastados; mismas siluetas
-// y mismos puntos de luz animados.
+// incrustaciones metálicas; mismos puntos de luz animados. No son basura: llegan ENTERAS,
+// sin grietas ni golpes, y eso las distingue de la chatarra que las rodea.
 import { TAU, poly, rr, circle, radial, metal, stroke, halo, line, slab, bevel, ao, spec } from './kit.js';
 import { recastAll } from './relief.js';
 
@@ -95,30 +95,8 @@ function grain(g, rnd, path, lw) {
   g.restore();
 }
 
-// Grieta con energía púrpura escapando
-function rift(g, rnd, x, y, len, lw, within) {
-  const pts = [x, y];
-  let a = rnd() * TAU;
-  let px = x;
-  let py = y;
-  for (let i = 0; i < 4; i++) {
-    a += (rnd() - 0.5) * 1.1;
-    px += Math.cos(a) * len * 0.25;
-    py += Math.sin(a) * len * 0.25;
-    pts.push(px, py);
-  }
-  g.save();
-  if (within) {
-    within(g);
-    g.clip();
-  }
-  line(g, pts, 'rgba(5,2,12,.9)', lw * 2.4);
-  line(g, pts, 'rgba(232,121,249,.85)', lw * 0.9);
-  g.restore();
-}
-
 const ART = {
-  // Cristal ancestral facetado con vetas
+  // Cristal ancestral facetado
   a_shard(g, rnd, lw) {
     halo(g, '#a855f7', 0.38, 1.5);
     const pts = [0, -1, 0.42, -0.5, 0.6, 0.2, 0.2, 0.95, -0.35, 0.8, -0.58, 0.05, -0.38, -0.55];
@@ -137,7 +115,7 @@ const ART = {
       g.fill();
       line(g, [c0[0], c0[1], pts[i * 2], pts[i * 2 + 1]], 'rgba(250,232,255,.5)', lw * 0.9);
     }
-    // Inclusiones y vetas de energía
+    // Inclusiones
     g.save();
     P(g);
     g.clip();
@@ -147,12 +125,6 @@ const ART = {
       g.fill();
     }
     g.restore();
-    line(g, [-0.2, -0.3, 0.1, 0.0, 0.0, 0.45], 'rgba(126,34,206,.9)', lw * 3);
-    line(g, [-0.2, -0.3, 0.1, 0.0, 0.0, 0.45], 'rgba(240,171,252,.95)', lw * 1.3);
-    // Base de roca donde se arrancó
-    poly(g, [0.2, 0.95, -0.35, 0.8, -0.3, 0.98, 0.1, 1.05]);
-    g.fillStyle = stone(g, -0.35, 0.8, 0.2, 1.05);
-    g.fill();
     spec(g, -0.15, -0.5, 0.08, 0.3, 0.7, 0.35);
   },
 
@@ -183,8 +155,6 @@ const ART = {
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 3; c++) glyph(g, rnd, -0.38 + c * 0.38, -0.55 + r * 0.5, 0.3, 'rgba(216,180,254,.95)', lw * 1.5);
     }
-    // Esquina rota con grieta luminosa
-    rift(g, rnd, 0.55, -0.75, 0.8, lw, P);
     ao(g, P, 0.2, 0.4);
     bevel(g, P, 0.07, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
   },
@@ -258,7 +228,6 @@ const ART = {
       line(g, [s * 0.15, 0.32, s * 0.2, 0.62], 'rgba(5,2,12,.8)', lw * 2.4);
       line(g, [s * 0.15, 0.32, s * 0.2, 0.62], 'rgba(232,121,249,.75)', lw * 1.1);
     }
-    rift(g, rnd, 0.55, 0.55, 0.6, lw, C);
     ao(g, C, 0.2, 0.4);
     bevel(g, C, 0.07, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
   },
@@ -318,7 +287,7 @@ const ART = {
     }
   },
 
-  // Fragmento de obelisco con runas en columna
+  // Obelisco con runas en columna
   a_obelisk(g, rnd, lw) {
     g.rotate(0.25);
     const pts = [-0.22, -1, 0.22, -1, 0.38, -0.78, 0.42, 0.85, 0.15, 1, -0.32, 0.92, -0.42, -0.78];
@@ -349,28 +318,13 @@ const ART = {
     poly(g, [-0.22, -1, 0, -1.14, 0, -1]);
     g.fillStyle = 'rgba(255,255,255,.3)';
     g.fill();
-    // Base partida con grieta luminosa
-    rift(g, rnd, 0.1, 0.85, 0.7, lw, P);
     ao(g, P, 0.18, 0.4);
     bevel(g, P, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
   },
   // Disco-calendario: tres anillos de piedra tallados que giraban, con cristal en el eje
   a_disc(g, rnd, lw) {
-    const C = (c) => {
-      c.beginPath();
-      c.arc(0, 0, 0.96, 0.35, TAU - 0.1);
-      c.lineTo(Math.cos(0.12) * 0.7, Math.sin(0.12) * 0.7);
-      c.closePath();
-    };
-    slab(g, (() => {
-      const p = [];
-      for (let i = 0; i <= 24; i++) {
-        const a = 0.35 + (i / 24) * (TAU - 0.45);
-        p.push(Math.cos(a) * 0.96, Math.sin(a) * 0.96);
-      }
-      p.push(Math.cos(0.12) * 0.7, Math.sin(0.12) * 0.7);
-      return p;
-    })(), 0.1, '#0b0716');
+    const C = (c) => circle(c, 0, 0, 0.96);
+    slab(g, Array.from({ length: 72 }, (_, i) => (i % 2 ? Math.sin : Math.cos)(((i >> 1) / 36) * TAU) * 0.96), 0.1, '#0b0716');
     C(g);
     g.fillStyle = stone(g, -1, -1, 1, 1);
     g.fill();
@@ -409,22 +363,18 @@ const ART = {
     g.fillStyle = radial(g, -0.03, -0.04, 0.16, [[0, '#ffffff'], [0.4, '#f0abfc'], [1, '#7e22ce']]);
     g.fill();
     line(g, [0, -0.15, 0, 0.15], 'rgba(255,255,255,.5)', lw * 0.7);
-    // Trozo perdido: canto partido con grieta luminosa
-    rift(g, rnd, Math.cos(0.12) * 0.72, Math.sin(0.12) * 0.72, 0.6, lw, C);
     ao(g, C, 0.18, 0.4);
     bevel(g, C, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
   },
 
-  // Cetro ceremonial partido: asta de piedra con anillos de metal y garras con un cristal
+  // Cetro ceremonial: asta de piedra con anillos de metal y garras con un cristal
   a_scepter(g, rnd, lw) {
     const ax = (t) => [-0.8 + t * 1.2, 0.8 - t * 1.2];
-    // Asta (de abajo-izquierda al cristal arriba-derecha), partida por abajo
+    // Asta (de abajo-izquierda al cristal arriba-derecha)
     const shaft = (c) => {
       c.beginPath();
-      c.moveTo(-0.78, 0.68);
-      c.lineTo(-0.86, 0.76);
-      c.lineTo(-0.8, 0.86);
-      c.lineTo(-0.7, 0.8);
+      c.moveTo(-0.85, 0.75);
+      c.lineTo(-0.75, 0.85);
       c.lineTo(0.4, -0.3);
       c.lineTo(0.3, -0.4);
       c.closePath();
@@ -451,11 +401,13 @@ const ART = {
       line(g, [-0.07, 0, 0.07, 0], 'rgba(66,32,6,.6)', lw * 0.7);
       g.restore();
     }
-    // Pomo inferior roto
-    circle(g, -0.8, 0.8, 0.09);
-    g.fillStyle = stone(g, -0.9, 0.7, -0.7, 0.9);
+    // Pomo de metal con su cristal
+    circle(g, -0.8, 0.8, 0.1);
+    g.fillStyle = metal(g, '#a16207', '#fde68a', '#422006', -0.9, 0.7, -0.7, 0.9);
     g.fill();
-    rift(g, rnd, -0.8, 0.8, 0.3, lw, (c) => circle(c, -0.8, 0.8, 0.09));
+    circle(g, -0.8, 0.8, 0.045);
+    g.fillStyle = radial(g, -0.81, 0.79, 0.05, [[0, '#ffffff'], [0.4, '#f0abfc'], [1, '#7e22ce']]);
+    g.fill();
     // Cabeza: tres garras sujetando el cristal
     const cx = 0.55;
     const cy = -0.55;
@@ -492,7 +444,7 @@ const ART = {
     bevel(g, shaft, 0.04, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
   },
 
-  // Urna sellada con tapa de metal: una grieta deja escapar la energía de dentro
+  // Urna sellada con tapa de metal: lo que guarda se escapa como humo por el sello
   a_urn(g, rnd, lw) {
     const body = (c) => {
       c.beginPath();
@@ -526,10 +478,6 @@ const ART = {
     line(g, zig, 'rgba(5,2,12,.7)', lw * 2);
     line(g, zig.map((v, i) => v + (i % 2 ? 0.012 : 0.01)), 'rgba(196,181,253,.4)', lw * 0.8);
     g.restore();
-    // Grieta por donde escapa la energía (aquí titila su luz)
-    halo(g, '#e879f9', 0.45, 0.35, 0.3, 0.3);
-    rift(g, rnd, 0.3, 0.3, 0.7, lw, body);
-    rift(g, rnd, 0.3, 0.3, 0.5, lw, body);
     // Cuello y tapa de metal antiguo con sello
     rr(g, -0.32, -0.72, 0.64, 0.14, 0.04);
     g.fillStyle = metal(g, '#a16207', '#fde68a', '#422006', -0.32, -0.72, 0.32, -0.58);
@@ -552,17 +500,4 @@ const ART = {
   },
 };
 
-// Lo que el tiempo les partió (relief.js: bite, crack…): piedra desportillada, sin costillas ni hollín de metal
-const CHIP = { bars: 0, c: '#3b3157', lip: 'rgba(150,132,196,.5)', k: 1.35 };
-const LIVE = 'rgba(206,150,255,.75)';
-const HURT = {
-  a_shard(a) { a.bite(0.42, 0.24, 0.17, 0.24, 0, CHIP); a.bite(-0.42, -0.36, 0.13, 0.18, 0, CHIP); a.crack(0.24, 0.1, 3.4, 6, 0.09, LIVE); a.bits([0.74, 0.44, 0.08, '#6b45a0']); },
-  a_relic(a) { a.bite(-0.8, -0.76, 0.36, 0.34, 0, CHIP); a.bite(0.66, 0.36, 0.17, 0.24, 0, CHIP); a.crack(-0.4, -0.62, 1.1, 9, 0.11, LIVE); a.crack(0.5, 0.3, 2.6, 5, 0.09, LIVE); a.bits([-0.86, -0.62, 0.09, STONE]); },
-  a_mask(a) { a.bite(0.62, -0.7, 0.3, 0.24, 0.8, CHIP); a.bite(-0.72, 0.6, 0.2, 0.17, 0.8, CHIP); a.crack(0.46, -0.5, 2.2, 6, 0.1, LIVE); a.crack(-0.54, 0.46, -0.7, 4, 0.09, LIVE); },
-  a_idol(a) { a.bite(-0.42, -0.42, 0.24, 0.17, -0.7, CHIP); a.bite(0.3, 0.5, 0.16, 0.13, 0.5, CHIP); a.crack(-0.26, -0.26, 1.0, 6, 0.09, LIVE); },
-  a_obelisk(a) { a.bite(0.38, -0.34, 0.17, 0.26, 0, CHIP); a.bite(-0.3, 0.8, 0.2, 0.17, 0, CHIP); a.crack(0.24, -0.2, 2.6, 6, 0.09, LIVE); a.bits([0.62, -0.2, 0.08, STONE], [-0.56, 0.86, 0.06, STONE]); },
-  a_disc(a) { a.bite(-0.64, -0.68, 0.24, 0.18, -0.8, CHIP); a.crack(-0.5, -0.5, 0.9, 5, 0.09, LIVE); a.crack(0.7, 0.1, 3.0, 5, 0.09, LIVE); a.bits([-0.84, -0.82, 0.07, STONE]); },
-  a_scepter(a) { a.bite(-0.3, 0.16, 0.11, 0.07, -0.8, CHIP); a.bite(-0.72, 0.8, 0.12, 0.1, 0, CHIP); a.crack(-0.1, 0.04, 2.3, 4, 0.07, LIVE); },
-  a_urn(a) { a.bite(-0.6, 0.0, 0.2, 0.26, 0, CHIP); a.wound(0.02, 0.62, 0.17, 0.1, 0.2, CHIP); a.crack(-0.4, 0.14, 0.6, 6, 0.09, LIVE); a.bits([-0.86, 0.14, 0.09, STONE]); },
-};
-export const ANCIENT = recastAll(ART, 431, { art: [0.1, 0.45, 0.2], hurt: HURT, rim: [186, 110, 255], edge: 0.42 }, '#a855f7', 0.24); // art: metal, pulido y relieve del dibujo
+export const ANCIENT = recastAll(ART, 431, { art: [0.1, 0.45, 0.2], rim: [186, 110, 255], edge: 0.42 }, '#a855f7', 0.24); // art: metal, pulido y relieve del dibujo

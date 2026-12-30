@@ -1,9 +1,9 @@
 // Categoría LEGENDARIA — artefactos únicos: nebulosa, antimateria, magnetar, enjambre de
 // Dyson y reloj de cuásar. 5 diseños.
 // 2.0: cada uno con silueta propia (relicario, trampa de antimateria en cruz y jaula
-// giroscópica hexagonal), oro con volumen, grabados, gemas talladas, daños y núcleo
+// giroscópica hexagonal), oro con volumen, grabados, gemas talladas y núcleo
 // luminoso por capas. Mismos puntos de luz animados que antes (centro, bobinas y emisores).
-import { TAU, poly, rr, circle, radial, metal, cyl, stroke, halo, line, spec, cracks } from './kit.js';
+import { TAU, poly, rr, circle, radial, metal, cyl, stroke, halo, line, spec } from './kit.js';
 import { recastAll } from './relief.js';
 
 const GOLD = (g, x0, y0, x1, y1) => metal(g, '#d97706', '#fef3c7', '#451a03', x0, y0, x1, y1);
@@ -108,8 +108,8 @@ function stars(g, rnd, n, rx, ry, lw) {
 }
 
 const ART = {
-  // Corazón de nebulosa: relicario de oro con una nebulosa viva dentro (jaula abierta,
-  // una costilla partida), coronas con gemas arriba y abajo
+  // Corazón de nebulosa: relicario de oro con una nebulosa viva dentro (jaula de
+  // cuatro costillas), coronas con gemas arriba y abajo
   l_heart(g, rnd, lw) {
     halo(g, '#f472b6', 0.42, 1.55);
     const R = 0.6;
@@ -165,33 +165,21 @@ const ART = {
     g.fillRect(-R, -R, R * 2, R * 2);
     g.restore();
     spec(g, -0.24, -0.32, 0.16, 0.06, 0.8);
-    cracks(g, rnd, 0.35, 0.3, 0.5, 2, 'rgba(255,255,255,.55)', lw, (c) => circle(c, 0, 0, R));
-    // Jaula: cuatro costillas de oro curvas (la de abajo-derecha partida)
+    // Jaula: cuatro costillas de oro curvas
     const ribs = [-0.55, -0.18, 0.18, 0.55];
     ribs.forEach((k, i) => {
-      const draw = (w, c, broken) => {
+      const draw = (w, c) => {
         g.beginPath();
-        if (broken) {
-          g.moveTo(k * 0.95, -0.72);
-          g.quadraticCurveTo(k * 1.65, -0.1, k * 1.25, 0.25);
-        } else {
-          g.moveTo(k * 0.95, -0.72);
-          g.quadraticCurveTo(k * 1.75, 0, k * 0.95, 0.72);
-        }
+        g.moveTo(k * 0.95, -0.72);
+        g.quadraticCurveTo(k * 1.75, 0, k * 0.95, 0.72);
         g.strokeStyle = c;
         g.lineWidth = w;
         g.lineCap = 'round';
         g.stroke();
       };
-      const broken = i === 3;
-      draw(0.1, '#451a03', broken);
-      draw(0.075, i < 2 ? '#f59e0b' : '#b45309', broken);
-      draw(0.025, 'rgba(255,251,235,.8)', broken);
-      if (broken) {
-        circle(g, k * 1.25, 0.25, 0.04);
-        g.fillStyle = '#fde68a';
-        g.fill();
-      }
+      draw(0.1, '#451a03');
+      draw(0.075, i < 2 ? '#f59e0b' : '#b45309');
+      draw(0.025, 'rgba(255,251,235,.8)');
     });
     // Coronas superior e inferior
     for (const s of [-1, 1]) {
@@ -222,7 +210,7 @@ const ART = {
   },
 
   // Núcleo de antimateria: trampa de contención en cruz (cuatro bobinas mayores donde
-  // laten sus luces) con burbuja de cristal agrietada y una singularidad con disco
+  // laten sus luces) con burbuja de cristal y una singularidad con disco
   l_antimatter(g, rnd, lw) {
     halo(g, '#a855f7', 0.45, 1.55);
     // Bobinas menores en diagonal (detrás del anillo)
@@ -275,7 +263,7 @@ const ART = {
     g.lineWidth = lw * 1.2;
     g.stroke();
     disk(0, Math.PI);
-    // Burbuja de cristal de contención: reflejos y grieta luminosa
+    // Burbuja de cristal de contención: reflejos
     g.save();
     circle(g, 0, 0, 0.74);
     g.clip();
@@ -283,7 +271,6 @@ const ART = {
     g.fillRect(-0.8, -0.8, 1.6, 1.6);
     g.restore();
     spec(g, -0.32, -0.4, 0.2, 0.06, 0.7);
-    cracks(g, rnd, 0.42, 0.38, 0.7, 3, 'rgba(240,171,252,.85)', lw * 1.1, (c) => circle(c, 0, 0, 0.74));
     // Anillo de contención de oro
     goldRing(g, 0.74, 0.92, lw, 8, Math.PI / 8);
     // Cuatro bobinas mayores en cruz: cilindros con devanado de cobre y su tapa
@@ -537,7 +524,7 @@ const ART = {
     // Gema-sello en el vértice superior del marco
     gem(g, 0, -0.9, 0.06, '#38bdf8', '#e0f2fe', '#075985');
   },
-  // Fragmento de enjambre de Dyson: arco de oro con espejos hexagonales que rodea una
+  // Anillo de un enjambre de Dyson: aro de oro con espejos hexagonales que rodea una
   // estrella diminuta capturada en su foco (luces en los espejos, latido en la estrella)
   l_dyson(g, rnd, lw) {
     halo(g, '#fbbf24', 0.42, 1.55);
@@ -565,8 +552,8 @@ const ART = {
       g.stroke();
     }
     // Rayos de luz hacia los espejos
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI * 0.82 + (i / 6) * Math.PI * 1.36;
+    for (let i = 0; i < 9; i++) {
+      const a = ((i - 2.25) / 9) * TAU;
       g.beginPath();
       g.moveTo(Math.cos(a) * 0.22, Math.sin(a) * 0.22);
       g.lineTo(Math.cos(a) * 0.68, Math.sin(a) * 0.68);
@@ -574,12 +561,13 @@ const ART = {
       g.lineWidth = 0.06;
       g.stroke();
     }
-    // Arco estructural de oro (le falta un tercio: se arrancó)
-    const A0 = Math.PI * 0.75;
-    const A1 = Math.PI * 2.25;
+    // Aro estructural de oro
+    const [A0, A1] = [0, TAU];
     const arc = (r0, r1) => {
       g.beginPath();
       g.arc(0, 0, r1, A0, A1);
+      g.closePath();
+      g.moveTo(r0, 0);
       g.arc(0, 0, r0, A1, A0, true);
       g.closePath();
     };
@@ -592,12 +580,12 @@ const ART = {
     arc(0.7, 0.98);
     g.fillStyle = GOLD(g, -0.98, -0.98, 0.98, 0.98);
     g.fill();
-    // Celosía del arco
+    // Celosía del aro
     g.save();
     arc(0.7, 0.98);
     g.clip();
-    for (let i = 0; i < 26; i++) {
-      const a = A0 + (i / 26) * (A1 - A0);
+    for (let i = 0; i < 36; i++) {
+      const a = A0 + (i / 36) * (A1 - A0);
       line(g, [Math.cos(a) * 0.7, Math.sin(a) * 0.7, Math.cos(a + 0.12) * 0.98, Math.sin(a + 0.12) * 0.98], 'rgba(69,26,3,.4)', lw);
     }
     g.restore();
@@ -609,9 +597,8 @@ const ART = {
       g.stroke();
     }
     // Espejos hexagonales mirando a la estrella (azul celeste que refleja el oro)
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      const a = A0 + 0.16 + (i / (n - 1)) * (A1 - A0 - 0.32);
+    for (let i = 0; i < 9; i++) {
+      const a = ((i - 2.25) / 9) * TAU;
       const x = Math.cos(a) * 0.84;
       const y = Math.sin(a) * 0.84;
       const hx = [];
@@ -625,16 +612,6 @@ const ART = {
       line(g, [hx[0], hx[1], hx[6], hx[7]], 'rgba(255,255,255,.5)', lw * 0.7);
       poly(g, hx);
       stroke(g, '#fde68a', lw * 1.1);
-      if (i === 4) cracks(g, rnd, x, y, 0.2, 3, 'rgba(255,255,255,.8)', lw * 0.8, (c) => poly(c, hx));
-    }
-    // Extremos arrancados del arco con chispas
-    for (const a of [A0, A1]) {
-      const x = Math.cos(a) * 0.84;
-      const y = Math.sin(a) * 0.84;
-      line(g, [Math.cos(a) * 0.7, Math.sin(a) * 0.7, Math.cos(a) * 0.98, Math.sin(a) * 0.98], 'rgba(253,186,116,.9)', lw * 1.6);
-      circle(g, x + Math.cos(a + 1.5) * 0.06, y + Math.sin(a + 1.5) * 0.06, 0.025);
-      g.fillStyle = '#fde68a';
-      g.fill();
     }
   },
 
@@ -719,40 +696,20 @@ const ART = {
       }
       gem(g, 0, y + s * 0.12, 0.05, '#a78bfa', '#ede9fe', '#4c1d95');
     }
-    // Columnas torneadas de oro (una partida)
+    // Columnas torneadas de oro
     for (const x of [-0.6, 0.6]) {
-      const broken = x > 0;
-      const y1 = broken ? 0.2 : 0.78;
-      rr(g, x - 0.05, -0.78, 0.1, y1 + 0.78, 0.04);
+      rr(g, x - 0.05, -0.78, 0.1, 1.56, 0.04);
       g.fillStyle = cyl(g, x - 0.05, x + 0.05, '#b45309', '#fef3c7', '#451a03');
       g.fill();
       for (let k = 0; k < 6; k++) {
         const y = -0.7 + k * 0.28;
-        if (y > y1 - 0.05) break;
         g.beginPath();
         g.ellipse(x, y, 0.065, 0.03, 0, 0, TAU);
         g.fillStyle = GOLD(g, x - 0.065, y - 0.03, x + 0.065, y + 0.03);
-        g.fill();
-      }
-      if (broken) {
-        poly(g, [x - 0.05, 0.2, x - 0.02, 0.26, x + 0.02, 0.21, x + 0.05, 0.25, x + 0.05, 0.2]);
-        g.fillStyle = '#fde68a';
-        g.fill();
-        rr(g, x - 0.05, 0.55, 0.1, 0.23, 0.04);
-        g.fillStyle = cyl(g, x - 0.05, x + 0.05, '#b45309', '#fef3c7', '#451a03');
         g.fill();
       }
     }
   },
 };
 
-// Oro golpeado y partido (relief.js: bite, crack…)
-const TORN = { bars: 0, c: '#6b3f10', lip: 'rgba(255,226,150,.7)' };
-const HURT = {
-  l_heart(a) { a.bite(-0.66, 0.5, 0.17, 0.17, 0, TORN); a.bite(0.4, 0.78, 0.15, 0.12, 0, TORN); a.crack(-0.36, -0.7, 0.3, 4, 0.08); },
-  l_antimatter(a) { a.bite(0.58, -0.64, 0.17, 0.15, 0.8, TORN); a.bite(-0.62, 0.66, 0.15, 0.12, 0.8, TORN); a.crack(-0.7, -0.4, 1.8, 4, 0.08); },
-  l_magnetar(a) { a.bite(0.8, 0.36, 0.15, 0.17, 0, TORN); a.bite(-0.42, -0.72, 0.14, 0.12, 0, TORN); },
-  l_dyson(a) { a.bite(-0.78, -0.46, 0.16, 0.14, 0.8, TORN); a.crack(0.5, -0.7, 0.8, 4, 0.08); a.crack(-0.86, 0.1, 1.4, 4, 0.08); },
-  l_quasar(a) { a.bite(-0.62, -0.84, 0.15, 0.14, 0, TORN); a.bite(0.3, 0.86, 0.14, 0.12, 0, TORN); for (const q of [0.4, 1.6, 2.8]) a.crack(-0.2, -0.5, q, 4, 0.07, 'rgba(240,235,255,.8)'); },
-};
-export const LEGENDARY = recastAll(ART, 461, { art: [0.8, 0.85, 0.2], hurt: HURT, rim: [255, 206, 90], edge: 0.5 }, { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' }, 0.36); // art: metal, pulido y relieve del dibujo
+export const LEGENDARY = recastAll(ART, 461, { art: [0.8, 0.85, 0.2], rim: [255, 206, 90], edge: 0.5 }, { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' }, 0.36); // art: metal, pulido y relieve del dibujo

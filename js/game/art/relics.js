@@ -41,7 +41,7 @@ const twinkle = (g, c, x, y, r, a) => { // destello de cuatro puntas
 
 const PRISM = [0, -1, 0.55, -0.3, 0.38, 0.75, -0.1, 0.95, -0.5, 0.35, -0.45, -0.45];
 const GEODE = [0, -1, 0.42, -0.5, 0.6, 0.2, 0.2, 0.95, -0.35, 0.8, -0.58, 0.05, -0.38, -0.55];
-const VEIN = [0.02, -0.9, -0.2, -0.3, 0.1, 0, 0, 0.45, 0.05, 0.85];
+const VEIN = [0, -0.9, -0.05, 0.1, -0.02, 0.85];
 const ORDER = [4, 0, 5, 7, 2, 3, 8, 1, 6]; // en qué orden se enciende la tablilla
 const AXIS = -0.55; // eje del magnetar
 
@@ -177,7 +177,7 @@ export const RARE_LIFE = {
   } },
 
   // ─── Ancestral ───
-  a_shard: { box: [-0.88, -0.98, 0.89, 0.98], T: 3, draw(g, u) { // la veta late de la base a la punta
+  a_shard: { box: [-0.88, -1, 0.89, 0.98], T: 3, draw(g, u) { // la energía sube por el eje, de la base a la punta
     glow(g, VIO, 0, 0, 1, 0.3 + 0.14 * sin(u));
     clipTo(g, (c) => poly(c, GEODE), () => {
       for (let i = 0; i < 9; i++) {
@@ -281,23 +281,22 @@ export const RARE_LIFE = {
     }
     twinkle(g, '#ffffff', x - 0.04, y - 0.12, 0.26, up(u, 1) ** 5);
   } },
-  a_disc: { box: [-1, -1, 0.98, 1.01], T: 4, draw(g, u) { // tres manecillas de luz, cada anillo con su paso
+  a_disc: { box: [-1, -1, 1.01, 1.01], T: 4, draw(g, u) { // tres manecillas de luz, cada anillo con su paso
     for (const [r, c, n, w] of [[0.83, '#e879f9', 1, 0.17], [0.56, '#c084fc', -2, 0.16], [0.33, '#f5c6ff', 3, 0.13]]) for (let i = 0; i < 8; i++) {
       const a = fr(u * n - Math.sign(n) * i * 0.028) * TAU;
-      if (r > 0.7 && (a < 0.36 || a > TAU - 0.12)) continue; // trozo perdido
       glow(g, i ? c : '#ffffff', Math.cos(a) * r, Math.sin(a) * r, w * (1 - i * 0.05), (1 - i / 8) * 0.9);
     }
     glow(g, '#e879f9', 0, 0, 0.36, 0.55 + 0.35 * sin(u, 2));
     twinkle(g, '#ffffff', 0, 0, 0.2, 0.4 + 0.5 * up(u, 2));
   } },
-  a_urn: { box: [-0.68, -1.09, 1.01, 0.68], T: 2.4, draw(g, u) { // lo que guarda se va filtrando por la grieta
-    glow(g, '#e879f9', 0.3, 0.3, 0.4, 0.65 + 0.25 * sin(u, 3));
+  a_urn: { box: [-0.68, -1.43, 0.68, 0.82], T: 2.4, draw(g, u) { // lo que guarda late dentro y sube como humo por el sello
+    glow(g, '#e879f9', 0, 0.35, 0.5, 0.4 + 0.2 * sin(u, 3));
     for (let i = 0; i < 4; i++) { // hebras que salen y se enroscan
       const p = fr(u + i / 4);
       for (let k = 0; k < 6; k++) {
         const q = p - k * 0.035;
         if (q < 0) continue;
-        glow(g, k ? '#c46bff' : '#ffffff', 0.32 + q * 0.62 + Math.sin(q * 7 + i) * 0.09, 0.3 - q * q * 0.95 + Math.cos(q * 6 + i) * 0.05, 0.13 * (1 - q * 0.4), 0.85 * (1 - p) * (1 - k / 6) * Math.min(1, p * 8));
+        glow(g, k ? '#c46bff' : '#ffffff', (i - 1.5) * 0.14 * (1 + q) + Math.sin(q * 8 + i * 1.7) * 0.12, -0.8 - q * 0.62, 0.13 * (1 - q * 0.4), 0.85 * (1 - p) * (1 - k / 6) * Math.min(1, p * 8));
       }
     }
     for (let i = 0; i < 5; i++) glow(g, ROSE, -0.5 + i * 0.25, 0.03, 0.16, up(u, 1, -i / 5) ** 3);
@@ -364,7 +363,7 @@ export const RARE_LIFE = {
       glow(g, '#bae6fd', Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.22, 0.25 + 0.75 * up(u, 1, -i / 6) ** 2);
     }
   } },
-  l_dyson: { box: [-1.16, -1.18, 1.16, 0.82], T: 2.8, draw(g, u) { // la estrella arde y manda su luz a cada espejo
+  l_dyson: { box: [-1.16, -1.18, 1.16, 1.13], T: 2.8, draw(g, u) { // la estrella arde y manda su luz a cada espejo
     glow(g, '#fbbf24', 0, 0, 0.75, 0.5 + 0.12 * sin(u, 2));
     for (let i = 0; i < 9; i++) { // corona
       const a = (i / 9) * TAU + sin(u, 1, i / 9) * 0.3;
@@ -372,14 +371,13 @@ export const RARE_LIFE = {
       glow(g, i % 2 ? '#ff9a2c' : '#ffe08a', Math.cos(a) * r, Math.sin(a) * r, 0.13, 0.8);
     }
     glow(g, '#ffffff', 0, 0, 0.26, 0.85);
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI * 0.75 + 0.16 + (i / 6) * (Math.PI * 1.5 - 0.32);
+    for (let i = 0; i < 9; i++) {
+      const a = ((i - 2.25) / 9) * TAU;
       const [x, y] = [Math.cos(a), Math.sin(a)];
-      const p = fr(u - i / 7) * 3;
+      const p = fr(u - i / 9) * 3;
       if (p < 1) for (let k = 0; k < 4; k++) glow(g, k ? '#ffd166' : '#ffffff', x * (0.24 + p * 0.56 - k * 0.05), y * (0.24 + p * 0.56 - k * 0.05), 0.12 - k * 0.015, 1 - k / 4);
       else if (p < 2.2) twinkle(g, '#9be4ff', x * 0.84, y * 0.84, 0.34, 1 - (p - 1) / 1.2);
     }
-    for (const a of [Math.PI * 0.75, Math.PI * 2.25]) glow(g, '#ff8a2c', Math.cos(a) * 0.84, Math.sin(a) * 0.84, 0.17, 0.4 + 0.5 * hash(Math.floor(u * 30), a));
   } },
   l_quasar: { box: [-0.55, -0.68, 0.55, 1.03], T: 2.4, draw(g, u) { // cae la arena de luz y el cuásar gira en el cuello
     glow(g, '#a78bfa', 0, 0, 0.6, 0.45 + 0.15 * sin(u, 2));
