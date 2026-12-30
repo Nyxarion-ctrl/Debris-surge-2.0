@@ -4,6 +4,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { TYPES } from '../game/entities.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from '../game/sprites.js';
+import { alive } from '../game/art/live.js';
 import { drawSatellite, drawSilhouette } from '../game/ship.js';
 import { startAbility, stepAbility, cancelAbility, drawAbility } from '../game/abilities.js';
 import { TAU } from '../game/physics.js';
@@ -192,6 +193,7 @@ export function createDemo(canvas) {
       g.translate(d.x, d.y);
       g.rotate(d.rot);
       g.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+      alive(g, d.type, d.variant, d.r * sc * 1.5, rt);
       g.restore();
     }
     // Habilidad (el mismo dibujo que en la partida)

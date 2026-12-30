@@ -1,711 +1,504 @@
-// Peligro TÓXICO — residuos industriales, químicos, biológicos y radiactivos.
-// Rediseño: identidad de CONTAMINACIÓN, distinta de las rocas. Objetos fabricados y
-// deteriorados: pintura desconchada, óxido, abolladuras, manchas de derrame y una fuga
-// visible del producto (el único color vivo, y apagado: nada de neón). Sin halos de color.
-//   biobag     bolsa de residuo biológico (pequeña, plástico lechoso con contenido turbio)
-//   canister   bombona presurizada verde oliva, banda de peligro gastada y válvula rota
-//   drum       bidón de 200 L abollado y oxidado, goteando lodo
-//   nano       módulo hexagonal de nanitos con la mirilla rota (enjambre gris escapando)
-//   coolant    esfera criogénica con paneles de aislante y escarcha, venteando refrigerante
-//   sludge     masa compactada de residuos (chatarra embebida en lodo) — la más irregular
-//   rtg        generador de radioisótopos: aletas de disipación y núcleo al rojo apagado
-//   rod        haz de barras de combustible gastado, rejillas y resplandor Cherenkov
-import { TAU, poly, rr, circle, radial, metal, cyl, rivets } from './kit.js';
+// BASURA TÓXICA · residuos de 2189
+//
+// Contenciones de cerámica y grafito que fallaron: la carcasa rota va en el dibujo fijo y lo que
+// contienen sigue VIVO en su tira (art/live.js). Se leen de un golpe por tres cosas comunes: coraza
+// clara, galones ámbar de aviso y un producto encendido que se escapa. Cada una tiene silueta propia.
+//   biobag    saco de cultivo: membrana viva en una garra de cerámica, suelta esporas
+//   canister  célula de gas a presión: tubo de cristal agrietado con el gas girando dentro
+//   drum      reactor de ácido: tanque con ventana, el líquido se mece y gotea por la esquina rota
+//   nano      cubo de nanoplaga: el enjambre sale por la brecha y vuelve a entrar
+//   coolant   esfera criogénica con aro: niebla helada y cristales que crecen
+//   sludge    lodo reactivo: una masa que late, se traga la chatarra y revienta en burbujas
+//   rtg       estrella de isótopo: el calor corre por las aletas y emite anillos de radiación
+//   rod       haz de combustible en jaula magnética rota, con luz Cherenkov recorriéndolo
+import { TAU, poly, rr, circle, radial, regular, bolt, spec, cracks, line } from './kit.js';
+import { sin, cos, fr, hash, glow, disc, wire, clipTo, vent, drip, hull, chevrons, breach, CERAMIC, GRAPHITE } from './lifekit.js';
 
-// ─── recursos comunes ─────────────────────────────────────────────────────────────
-function trefoil(g, x, y, r, col) {
-  g.fillStyle = col;
+const LIME = '#b8f12e';
+const haze = (g, c, a = 0.34, r = 1.4) => glow(g, c, 0, 0, r, a);
+const P = (pts) => (g) => poly(g, pts);
+
+// Símbolos de peligro proyectados
+function trefoil(g, x, y, r, c) {
+  g.fillStyle = c;
   for (let i = 0; i < 3; i++) {
-    const a = -Math.PI / 2 + (i * TAU) / 3;
+    const a = -TAU / 4 + (i * TAU) / 3;
     g.beginPath();
     g.arc(x, y, r, a - 0.52, a + 0.52);
-    g.arc(x, y, r * 0.3, a + 0.52, a - 0.52, true);
-    g.closePath();
+    g.arc(x, y, r * 0.32, a + 0.52, a - 0.52, true);
     g.fill();
   }
-  circle(g, x, y, r * 0.18);
-  g.fill();
+  disc(g, c, x, y, r * 0.18);
 }
-
-function biohazard(g, x, y, r, col, bg) {
-  g.fillStyle = col;
+function biohazard(g, x, y, r, c) {
+  g.strokeStyle = c;
+  g.lineWidth = r * 0.24;
   for (let i = 0; i < 3; i++) {
-    const a = -Math.PI / 2 + (i * TAU) / 3;
-    circle(g, x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, r * 0.5);
-    g.fill();
+    const a = -TAU / 4 + (i * TAU) / 3;
+    g.beginPath();
+    g.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.42, a + 0.65, a - 0.65 + TAU);
+    g.stroke();
   }
-  g.fillStyle = bg;
-  for (let i = 0; i < 3; i++) {
-    const a = -Math.PI / 2 + (i * TAU) / 3;
-    circle(g, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.33);
-    g.fill();
-  }
-  circle(g, x, y, r * 0.16);
-  g.fill();
-}
-
-// Óxido y suciedad dentro del contorno actual (recortado por el llamador)
-function grime(g, rnd, n, x0, y0, w, h, cols = ['rgba(120,53,15,.35)', 'rgba(68,40,20,.3)', 'rgba(30,25,20,.25)']) {
-  for (let i = 0; i < n; i++) {
-    const x = x0 + rnd() * w;
-    const y = y0 + rnd() * h;
-    const r = 0.04 + rnd() * 0.12;
-    g.save();
-    g.translate(x, y);
-    g.scale(1, 0.6 + rnd() * 0.6);
-    circle(g, 0, 0, r);
-    g.fillStyle = cols[i % cols.length];
-    g.fill();
-    g.restore();
-  }
-}
-
-// Desconchones de pintura que dejan ver el metal
-function chips(g, rnd, n, x0, y0, w, h) {
-  for (let i = 0; i < n; i++) {
-    const x = x0 + rnd() * w;
-    const y = y0 + rnd() * h;
-    const s = 0.03 + rnd() * 0.06;
-    poly(g, [x, y, x + s, y - s * 0.4, x + s * 1.3, y + s * 0.5, x + s * 0.2, y + s * 0.8]);
-    g.fillStyle = 'rgba(176,180,186,.75)';
-    g.fill();
-  }
-}
-
-// Reguero de producto que escapa (gotas que se alejan y se encogen)
-function leak(g, rnd, x, y, ang, n, col, core) {
-  for (let i = 0; i < n; i++) {
-    const d = 0.08 + i * 0.12;
-    const a = ang + (rnd() - 0.5) * 0.4;
-    const r = 0.055 * (1 - i / (n + 1));
-    circle(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r);
-    g.fillStyle = col;
-    g.fill();
-    circle(g, x + Math.cos(a) * d - r * 0.3, y + Math.sin(a) * d - r * 0.3, r * 0.35);
-    g.fillStyle = core;
-    g.fill();
-  }
-}
-
-// Contorno oscuro fino (todas las piezas: legibles sin halos de color)
-const ink = (g, w = 0.035) => {
-  g.strokeStyle = 'rgba(8,10,8,.75)';
-  g.lineWidth = w;
+  circle(g, x, y, r * 0.34);
+  g.lineWidth = r * 0.14;
   g.stroke();
-};
-// Neblina tóxica tenue detrás de cada pieza (identidad de contaminación, sin neón)
-function haze(g, col = '143,163,58', a = 0.3, r = 1.35) {
-  g.fillStyle = radial(g, 0, 0, r, [[0, `rgba(${col},${a})`], [0.55, `rgba(${col},${a * 0.35})`], [1, `rgba(${col},0)`]]);
-  g.fillRect(-r, -r, r * 2, r * 2);
 }
-const shadowOf = (g, draw) => {
-  g.save();
-  g.translate(0.04, 0.05);
-  draw(g);
-  g.fillStyle = 'rgba(0,0,0,.35)';
-  g.fill();
-  g.restore();
+
+// ─── Siluetas y ventanas que comparten la carcasa y su vida ───
+const sac = (g) => {
+  g.beginPath();
+  g.moveTo(-0.16, -0.56);
+  g.bezierCurveTo(-0.86, -0.5, -0.86, 0.5, -0.34, 0.76);
+  g.bezierCurveTo(0.08, 0.95, 0.72, 0.78, 0.74, 0.16);
+  g.bezierCurveTo(0.76, -0.38, 0.46, -0.52, 0.16, -0.56);
+  g.closePath();
 };
+const tube = (g) => rr(g, -0.52, -0.31, 0.94, 0.62, 0.05);
+const tank = (g) => rr(g, -0.36, -0.5, 0.72, 0.94, 0.12);
+const HEX = regular(6, 0.94, TAU / 12);
+const well = (g) => circle(g, 0.05, -0.03, 0.44);
+const RIM = [0.3, -0.42, 0.52, -0.62, 0.74, -0.46, 0.98, -0.52, 0.9, -0.2, 0.68, -0.12, 0.62, 0.12, 0.42, 0.02];
+
+// Lodo reactivo: UNA masa cuyo borde late y empuja, con la chatarra que se está tragando dentro
+function mass(g, u) {
+  const edge = (k, o = 0) => (c) => {
+    c.beginPath();
+    for (let i = 0; i < 64; i++) {
+      const q = i / 64;
+      const r = (0.78 + 0.1 * sin(q, 3, u) + 0.07 * sin(q, 5, -u + 0.2) * (1 + 0.6 * sin(u, 1)) + 0.05 * sin(q, 8, 2 * u)) * k;
+      c.lineTo(Math.cos(q * TAU) * r + o, Math.sin(q * TAU) * r * 0.95 + o);
+    }
+    c.closePath();
+  };
+  const body = edge(1);
+  body(g);
+  g.fillStyle = radial(g, -0.25, -0.3, 1.15, [[0, '#dbe657'], [0.35, '#98a626'], [0.75, '#4d5714'], [1, '#191c06']]);
+  g.fill();
+  clipTo(g, body, () => {
+    const sink = 0.04 * sin(u, 1);
+    g.save(); // placa, tubo y chapa de aviso, medio hundidos
+    g.translate(-0.26, 0.2 + sink);
+    g.rotate(0.5 + 0.08 * sin(u, 1, 0.3));
+    hull(g, (c) => rr(c, -0.27, -0.19, 0.54, 0.38, 0.04), ['#6fd092', '#1f7a4c', '#07261a'], { w: 0.03, ink: 0.035 });
+    g.fillStyle = '#ffd36b';
+    for (let i = 0; i < 4; i++) g.fillRect(-0.2 + i * 0.11, -0.13, 0.06, 0.035);
+    g.fillStyle = '#0b130f';
+    g.fillRect(-0.09, -0.04, 0.2, 0.15);
+    g.restore();
+    g.save();
+    g.translate(0.2, -0.32 - sink);
+    g.rotate(0.35 - 0.07 * sin(u, 1));
+    const sign = (c) => rr(c, -0.26, -0.13, 0.52, 0.26, 0.03);
+    hull(g, sign, CERAMIC, { w: 0.03, ink: 0.035 });
+    chevrons(g, sign, -0.26, -0.07, 0.52, 0.14, { s: 0.08 });
+    g.restore();
+    hull(g, P([0.34, 0.1, 0.5, 0.04, 0.72, 0.5, 0.56, 0.58]), GRAPHITE, { w: 0.03, ink: 0.035 });
+    for (const [x, y, q] of [[-0.2, 0.46, 0.3], [0.24, -0.1, 0.24], [0.6, 0.44, 0.22]]) disc(g, '#7c8a1e', x, y + sink, q, 0.8); // lodo que ya las cubre
+    edge(0.86, 0.09)(g); // sombra del volumen
+    wire(g, 'rgba(25,28,6,.45)', 0.16);
+    g.beginPath();
+    g.arc(0, 0, 0.62, 3.5, 4.5);
+    wire(g, '#f7ffbe', 0.07, 0.75);
+  });
+  body(g);
+  g.lineJoin = 'round';
+  wire(g, '#0f1203', 0.055);
+}
 
 export const TOXIC = {
-  // Bolsa de residuo biológico: plástico lechoso, contenido turbio abajo, nudo y precinto
   t_biobag(g, rnd) {
-    haze(g);
+    haze(g, '#9fd12a');
     g.rotate(-0.25);
-    const bag = (c) => {
-      c.beginPath();
-      c.moveTo(-0.24, -0.66);
-      c.bezierCurveTo(-0.92, -0.5, -0.95, 0.55, -0.35, 0.84);
-      c.bezierCurveTo(0.1, 1.0, 0.82, 0.82, 0.86, 0.2);
-      c.bezierCurveTo(0.9, -0.4, 0.55, -0.58, 0.24, -0.66);
-      c.closePath();
-    };
-    shadowOf(g, bag);
-    bag(g);
-    g.fillStyle = radial(g, -0.25, -0.2, 1.2, [[0, '#ece6cf'], [0.55, '#c9c19e'], [1, '#6e6a4f']]);
+    sac(g);
+    g.fillStyle = radial(g, -0.2, -0.05, 1, [[0, '#f0f7c8'], [0.4, '#b9cf58'], [0.8, '#5d7420'], [1, '#26300c']]);
     g.fill();
-    g.save();
-    bag(g);
-    g.clip();
-    // contenido: líquido turbio verde pardo que llena la mitad inferior
-    g.beginPath();
-    g.moveTo(-1, 0.18);
-    g.quadraticCurveTo(0, 0.05, 1, 0.22);
-    g.lineTo(1, 1);
-    g.lineTo(-1, 1);
-    g.closePath();
-    g.fillStyle = 'rgba(92,104,38,.75)';
-    g.fill();
-    for (let i = 0; i < 6; i++) {
-      circle(g, (rnd() - 0.5) * 1.3, 0.35 + rnd() * 0.45, 0.06 + rnd() * 0.1);
-      g.fillStyle = 'rgba(52,58,20,.55)';
-      g.fill();
+    clipTo(g, sac, () => { // venas de la membrana
+      cracks(g, rnd, -0.3, -0.3, 0.9, 5, 'rgba(58,82,10,.6)', 0.035);
+      cracks(g, rnd, 0.3, 0.4, 0.7, 4, 'rgba(58,82,10,.5)', 0.03);
+      spec(g, -0.4, -0.2, 0.18, 0.42, 0.6, 0.25);
+    });
+    sac(g);
+    wire(g, 'rgba(20,28,6,.9)', 0.05);
+    // garra de cerámica: cuatro costillas que lo abrazan desde el collar
+    for (const [a, b, w] of [[-0.86, -0.1, 0.17], [-0.3, 0.1, 0.13], [0.3, 0.08, 0.13], [0.86, 0.02, 0.17]]) {
+      hull(g, (c) => {
+        const s = Math.sign(a) || 1;
+        c.beginPath();
+        c.moveTo(s * 0.08, -0.72);
+        c.quadraticCurveTo(a * 1.18, -0.62, a, b);
+        c.quadraticCurveTo(a * 0.9, b + 0.4, a * 0.52, b + 0.62);
+        c.quadraticCurveTo(a * 0.86 - s * w, b + 0.3, a - s * w, b);
+        c.quadraticCurveTo(a * 0.96 - s * w, -0.48, s * 0.02, -0.56);
+        c.closePath();
+      }, CERAMIC, { w: 0.04, ink: 0.035 });
     }
-    // pliegues del plástico
-    g.strokeStyle = 'rgba(255,255,255,.28)';
-    g.lineWidth = 0.035;
-    g.beginPath();
-    g.moveTo(-0.55, -0.35);
-    g.quadraticCurveTo(-0.3, 0, -0.5, 0.45);
-    g.moveTo(0.3, -0.4);
-    g.quadraticCurveTo(0.5, -0.05, 0.35, 0.3);
-    g.stroke();
-    grime(g, rnd, 5, -0.8, -0.5, 1.6, 1.3, ['rgba(80,70,40,.25)']);
-    g.restore();
-    bag(g);
-    ink(g);
-    // nudo con precinto
-    poly(g, [-0.2, -0.66, 0.2, -0.66, 0.12, -0.86, -0.12, -0.86]);
-    g.fillStyle = '#b5ad8a';
-    g.fill();
-    ink(g, 0.025);
-    rr(g, -0.17, -0.78, 0.34, 0.08, 0.03);
-    g.fillStyle = '#c2410c';
-    g.fill();
-    // etiqueta de riesgo biológico (descolorida)
-    rr(g, -0.48, -0.32, 0.56, 0.5, 0.05);
-    g.fillStyle = '#d6a91c';
-    g.fill();
-    biohazard(g, -0.2, -0.07, 0.17, '#1c1a14', '#d6a91c');
-    // desgarro con lodo
-    poly(g, [0.48, 0.45, 0.7, 0.38, 0.6, 0.6, 0.76, 0.66, 0.52, 0.7]);
-    g.fillStyle = '#2f3410';
-    g.fill();
-    leak(g, rnd, 0.66, 0.6, 0.7, 3, 'rgba(132,150,52,.9)', 'rgba(220,230,160,.6)');
+    const collar = (c) => rr(c, -0.33, -0.95, 0.66, 0.36, 0.09);
+    hull(g, collar, CERAMIC, { w: 0.06 });
+    chevrons(g, collar, -0.33, -0.83, 0.66, 0.13, { s: 0.09 });
+    disc(g, '#10160a', 0, 0.12, 0.27, 0.8);
+    biohazard(g, 0, 0.14, 0.2, '#ffc233');
+    breach(g, [0.5, 0.34, 0.72, 0.24, 0.66, 0.42, 0.84, 0.5, 0.6, 0.62, 0.54, 0.5], '#26360a', LIME);
   },
 
-  // Bombona presurizada: verde oliva desconchado, banda de peligro y válvula arrancada
-  t_canister(g, rnd) {
-    haze(g);
+  t_canister(g) {
+    haze(g, '#cfe87a', 0.36);
     g.rotate(0.35);
-    const body = (c) => rr(c, -0.9, -0.4, 1.72, 0.8, 0.4);
-    shadowOf(g, body);
-    body(g);
-    g.fillStyle = cyl(g, -0.4, 0.4, '#4d5a2e', '#9aa86b', '#151a0b') ?? '#4d5a2e';
-    const gr = g.createLinearGradient(0, -0.4, 0, 0.4);
-    gr.addColorStop(0, '#8d9a5f');
-    gr.addColorStop(0.35, '#55622f');
-    gr.addColorStop(1, '#161b0b');
-    g.fillStyle = gr;
+    tube(g);
+    g.fillStyle = '#0d150f';
     g.fill();
-    g.save();
-    body(g);
-    g.clip();
-    // banda de peligro gastada
-    g.fillStyle = '#b8901f';
-    g.fillRect(-0.18, -0.5, 0.36, 1);
-    g.strokeStyle = 'rgba(20,18,12,.85)';
-    g.lineWidth = 0.07;
-    g.beginPath();
-    for (let x = -0.5; x < 0.5; x += 0.15) {
-      g.moveTo(x, -0.5);
-      g.lineTo(x + 0.3, 0.5);
-    }
-    g.stroke();
-    chips(g, rnd, 9, -0.85, -0.35, 1.6, 0.7);
-    grime(g, rnd, 7, -0.9, -0.4, 1.7, 0.8);
-    // condensación en la parte baja
-    g.fillStyle = 'rgba(220,235,240,.12)';
-    g.fillRect(-0.9, 0.18, 1.8, 0.22);
-    g.restore();
-    body(g);
-    ink(g);
-    // cuello y válvula rota
-    rr(g, 0.8, -0.16, 0.18, 0.32, 0.05);
-    g.fillStyle = metal(g, '#6b7280', '#e5e7eb', '#1f2937', 0.8, -0.16, 0.98, 0.16);
-    g.fill();
-    ink(g, 0.025);
-    // etiqueta de aviso roja colgando
-    poly(g, [0.92, 0.14, 1.02, 0.3, 0.86, 0.4, 0.78, 0.24]);
-    g.fillStyle = '#9f1d1d';
-    g.fill();
-    // escape de gas: chorro pálido en el cuello
-    leak(g, rnd, 1.0, 0.0, 0.1, 3, 'rgba(206,214,170,.55)', 'rgba(255,255,255,.35)');
-  },
-
-  // Bidón de 200 L: amarillo descolorido, aros, abolladura, óxido y lodo goteando
-  t_drum(g, rnd) {
-    haze(g);
-    g.rotate(-0.3);
-    const body = (c) => {
-      c.beginPath();
-      c.moveTo(-0.5, -0.8);
-      c.lineTo(0.5, -0.8);
-      c.quadraticCurveTo(0.56, 0, 0.5, 0.8);
-      c.lineTo(-0.5, 0.8);
-      c.quadraticCurveTo(-0.4, 0.15, -0.56, 0.05); // abolladura en el costado
-      c.quadraticCurveTo(-0.56, -0.4, -0.5, -0.8);
-      c.closePath();
-    };
-    shadowOf(g, body);
-    body(g);
-    const gr = g.createLinearGradient(-0.56, 0, 0.56, 0);
-    gr.addColorStop(0, '#5a4a16');
-    gr.addColorStop(0.3, '#b59a3a');
-    gr.addColorStop(0.55, '#8c7629');
-    gr.addColorStop(1, '#2e260b');
-    g.fillStyle = gr;
-    g.fill();
-    g.save();
-    body(g);
-    g.clip();
-    // aros de refuerzo
+    clipTo(g, tube, () => {
+      g.fillStyle = radial(g, 0, 0, 0.6, [[0, '#6f8a4a'], [1, '#18230f']]);
+      g.fillRect(-0.6, -0.4, 1.2, 0.8);
+    });
+    // culatas de cerámica con hombros en ángulo
+    const L = P([-0.98, -0.22, -0.84, -0.44, -0.44, -0.44, -0.36, -0.3, -0.36, 0.3, -0.44, 0.44, -0.84, 0.44, -0.98, 0.22]);
+    const R = P([0.3, -0.3, 0.38, -0.44, 0.66, -0.44, 0.8, -0.2, 0.8, 0.2, 0.66, 0.44, 0.38, 0.44, 0.3, 0.3]);
+    hull(g, L);
+    hull(g, R);
+    chevrons(g, L, -0.74, -0.5, 0.17, 1, { s: 0.12, dir: 0.4 });
+    // varillas de sujeción por fuera del cristal
     for (const y of [-0.38, 0.38]) {
-      g.fillStyle = 'rgba(30,24,8,.55)';
-      g.fillRect(-0.6, y - 0.05, 1.2, 0.1);
-      g.fillStyle = 'rgba(255,240,190,.25)';
-      g.fillRect(-0.6, y - 0.05, 1.2, 0.025);
+      hull(g, (c) => rr(c, -0.5, y - 0.055, 0.94, 0.11, 0.05), GRAPHITE, { w: 0.03, ink: 0.03 });
     }
-    // óxido que chorrea desde los aros
-    for (let i = 0; i < 6; i++) {
-      const x = -0.45 + rnd() * 0.9;
-      const y = rnd() < 0.5 ? -0.33 : 0.43;
-      const L = 0.12 + rnd() * 0.25;
-      g.fillStyle = 'rgba(120,53,15,.5)';
-      g.fillRect(x, y, 0.035 + rnd() * 0.03, L);
-    }
-    grime(g, rnd, 6, -0.55, -0.8, 1.1, 1.6);
-    chips(g, rnd, 6, -0.5, -0.75, 1, 1.5);
-    // trébol estarcido medio borrado
-    g.globalAlpha = 0.7;
-    trefoil(g, 0.05, 0, 0.18, '#1d1a0e');
-    g.globalAlpha = 1;
-    g.restore();
-    body(g);
-    ink(g);
-    // tapa superior
-    g.save();
-    g.scale(1, 0.25);
-    circle(g, 0, -3.2, 0.5);
-    g.fillStyle = metal(g, '#6b5a1e', '#d6c27a', '#2a230a', -0.5, -3.6, 0.5, -2.8);
-    g.fill();
-    ink(g, 0.05);
-    g.restore();
-    // grieta con lodo que gotea
-    poly(g, [0.42, 0.52, 0.52, 0.48, 0.5, 0.6]);
-    g.fillStyle = '#20240b';
-    g.fill();
-    leak(g, rnd, 0.52, 0.58, 0.3, 4, 'rgba(110,130,40,.92)', 'rgba(200,215,130,.55)');
+    bolt(g, 0.52, -0.24, 0.055);
+    bolt(g, 0.52, 0.24, 0.055);
+    // válvula arrancada
+    hull(g, P([0.78, -0.14, 0.94, -0.2, 0.9, -0.05, 1.02, 0.02, 0.9, 0.1, 0.94, 0.2, 0.78, 0.14]), GRAPHITE, { w: 0.03, ink: 0.03 });
+    disc(g, '#ff5a3c', -0.88, 0, 0.055);
   },
 
-  // Contenedor de nanoplaga: hexágono blindado de grafito con franjas de peligro, la cúpula
-  // de cristal reventada y el enjambre verde ácido escapando; corrosión verde que se come el
-  // metal desde la rotura y pilotos rojos de alarma
+  t_drum(g, rnd) {
+    haze(g, '#a9e01e');
+    g.rotate(-0.3);
+    const body = P([-0.44, -0.94, 0.44, -0.94, 0.64, -0.7, 0.64, 0.44, 0.44, 0.6, 0.5, 0.78, 0.3, 0.94, -0.44, 0.94, -0.64, 0.7, -0.64, -0.7]);
+    hull(g, body);
+    chevrons(g, body, -0.7, -0.76, 1.4, 0.16);
+    chevrons(g, body, -0.7, 0.62, 1.4, 0.14, { dir: -1 });
+    // ventana del tanque, con su marco
+    hull(g, (c) => rr(c, -0.45, -0.58, 0.9, 1.1, 0.18), GRAPHITE, { w: 0.05, ink: 0.035 });
+    tank(g);
+    g.fillStyle = '#0c1407';
+    g.fill();
+    for (const [x, y] of [[-0.54, -0.5], [0.54, -0.5], [-0.54, 0.42]]) bolt(g, x, y, 0.05);
+    // esquina corroída
+    breach(g, [0.42, 0.34, 0.68, 0.26, 0.66, 0.5, 0.46, 0.62, 0.36, 0.5], '#1c2a07', LIME);
+    cracks(g, rnd, 0.42, 0.4, 0.5, 3, 'rgba(184,241,46,.8)', 0.022, body);
+  },
+
   t_nano(g, rnd) {
-    haze(g, '132,170,48', 0.34, 1.45);
-    const hex = [];
-    for (let i = 0; i < 6; i++) hex.push(Math.cos((i / 6) * TAU + Math.PI / 6) * 0.88, Math.sin((i / 6) * TAU + Math.PI / 6) * 0.88);
-    shadowOf(g, (c) => poly(c, hex));
-    poly(g, hex);
-    g.fillStyle = metal(g, '#3a3f44', '#8f989f', '#08090b');
-    g.fill();
-    g.save();
-    poly(g, hex);
-    g.clip();
-    // franjas de peligro amarillas y negras en tres de los lados
-    for (const k of [0, 2, 4]) {
-      const a0 = (k / 6) * TAU + Math.PI / 6;
-      const a1 = ((k + 1) / 6) * TAU + Math.PI / 6;
-      const x0 = Math.cos(a0) * 0.88;
-      const y0 = Math.sin(a0) * 0.88;
-      const x1 = Math.cos(a1) * 0.88;
-      const y1 = Math.sin(a1) * 0.88;
-      const ix = (x0 + x1) / 2;
-      const iy = (y0 + y1) / 2;
-      const L = Math.hypot(ix, iy);
-      const nx = -ix / L;
-      const ny = -iy / L;
-      poly(g, [x0, y0, x1, y1, x1 + nx * 0.16, y1 + ny * 0.16, x0 + nx * 0.16, y0 + ny * 0.16]);
-      g.fillStyle = '#c9a227';
-      g.fill();
+    haze(g, '#9ed32a', 0.36, 1.5);
+    const box = P(HEX);
+    hull(g, box, ['#c3ced3', '#55626a', '#151b1f'], { w: 0.1 });
+    // placas: tres caras en relieve con costuras encendidas
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      line(g, [Math.cos(a) * 0.5, Math.sin(a) * 0.5, Math.cos(a) * 0.8, Math.sin(a) * 0.8], LIME, 0.045);
+    }
+    for (const i of [2, 3, 4]) {
       g.save();
-      g.clip();
-      g.strokeStyle = '#141210';
-      g.lineWidth = 0.07;
-      g.beginPath();
-      for (let t = -1; t <= 1; t += 0.2) {
-        g.moveTo(ix + (x1 - x0) * t * 0.5 - nx * 0.1, iy + (y1 - y0) * t * 0.5 - ny * 0.1);
-        g.lineTo(ix + (x1 - x0) * (t + 0.12) * 0.5 + nx * 0.3, iy + (y1 - y0) * (t + 0.12) * 0.5 + ny * 0.3);
-      }
-      g.stroke();
+      g.rotate((i / 6) * TAU);
+      hull(g, P([0.56, -0.27, 0.77, -0.36, 0.77, 0.36, 0.56, 0.27]), CERAMIC, { w: 0.035, ink: 0.03 });
       g.restore();
     }
-    // juntas de los paneles
-    g.strokeStyle = 'rgba(0,0,0,.5)';
-    g.lineWidth = 0.022;
-    g.beginPath();
-    for (let i = 0; i < 6; i++) {
-      g.moveTo(0, 0);
-      g.lineTo(hex[i * 2], hex[i * 2 + 1]);
-    }
-    g.stroke();
-    grime(g, rnd, 6, -0.8, -0.8, 1.6, 1.6, ['rgba(20,20,22,.3)', 'rgba(90,70,40,.22)']);
-    // corrosión verde que avanza desde la rotura (arriba a la derecha)
-    for (let i = 0; i < 9; i++) {
-      const a = -0.7 + (rnd() - 0.5) * 1.3;
-      const d = 0.35 + rnd() * 0.45;
-      const r = 0.06 + rnd() * 0.1;
-      circle(g, Math.cos(a) * d, Math.sin(a) * d, r);
-      g.fillStyle = radial(g, Math.cos(a) * d, Math.sin(a) * d, r, [[0, 'rgba(120,150,40,.75)'], [0.7, 'rgba(70,90,25,.55)'], [1, 'rgba(40,50,15,0)']]);
-      g.fill();
-    }
+    g.save();
+    g.rotate(TAU / 2);
+    chevrons(g, P([0.6, -0.22, 0.72, -0.28, 0.72, 0.28, 0.6, 0.22]), 0.58, -0.3, 0.16, 0.6, { s: 0.09, dir: 0.5 });
     g.restore();
-    poly(g, hex);
-    ink(g);
-    // cúpula: aro metálico, interior con el enjambre verde
-    circle(g, 0, 0, 0.47);
-    g.fillStyle = metal(g, '#5b6168', '#cbd2d9', '#15181b');
+    hull(g, (c) => circle(c, 0.05, -0.03, 0.55), GRAPHITE, { w: 0.05, ink: 0.035 });
+    well(g);
+    g.fillStyle = radial(g, 0.05, -0.03, 0.46, [[0, '#5a7d18'], [0.6, '#1f2f0a'], [1, '#080d04']]);
     g.fill();
-    ink(g, 0.025);
-    circle(g, 0, 0, 0.37);
-    g.fillStyle = radial(g, 0.05, 0.05, 0.42, [[0, '#d4ec7a'], [0.35, '#8fb93a'], [0.75, '#3f5a17'], [1, '#141c08']]);
-    g.fill();
-    // nanitos dentro (motas claras y oscuras que se arremolinan)
-    for (let i = 0; i < 34; i++) {
-      const a = rnd() * TAU + i * 0.3;
-      const d = Math.sqrt(rnd()) * 0.33;
-      circle(g, Math.cos(a) * d, Math.sin(a) * d, 0.01 + rnd() * 0.014);
-      g.fillStyle = rnd() < 0.5 ? 'rgba(236,252,203,.85)' : 'rgba(30,40,12,.7)';
-      g.fill();
+    // la esquina que el enjambre se comió
+    breach(g, RIM, '#131d06', LIME);
+    for (let i = 0; i < 14; i++) { // metal digerido en cuadritos
+      const a = -0.6 + (rnd() - 0.5) * 1.5;
+      const d = 0.55 + rnd() * 0.36;
+      g.fillStyle = i % 3 ? '#0b1106' : '#9ccf2c';
+      g.fillRect(Math.cos(a) * d, Math.sin(a) * d, 0.05, 0.05);
     }
-    // cristal reventado: hueco con bordes afilados y grietas radiales
-    poly(g, [0.08, -0.12, 0.3, -0.3, 0.2, -0.06, 0.36, -0.02, 0.14, 0.04]);
-    g.fillStyle = 'rgba(10,14,6,.85)';
-    g.fill();
-    g.strokeStyle = 'rgba(235,245,240,.7)';
-    g.lineWidth = 0.018;
-    g.beginPath();
-    for (const [x, y] of [[0.32, -0.26], [0.02, -0.35], [0.35, 0.12], [-0.22, -0.2], [-0.1, 0.3]]) {
-      g.moveTo(0.16, -0.08);
-      g.lineTo(x, y);
-    }
-    g.stroke();
-    // reflejo del cristal
-    g.beginPath();
-    g.arc(0, 0, 0.3, Math.PI * 1.05, Math.PI * 1.45);
-    g.strokeStyle = 'rgba(255,255,255,.45)';
-    g.lineWidth = 0.035;
-    g.stroke();
-    // enjambre que escapa por la rotura
-    for (let i = 0; i < 16; i++) {
-      const d = 0.42 + rnd() * 0.55;
-      const a = -0.65 + (rnd() - 0.5) * 0.8 * (d / 0.7);
-      circle(g, Math.cos(a) * d, Math.sin(a) * d, 0.012 + rnd() * 0.014);
-      g.fillStyle = i % 3 ? 'rgba(190,230,110,.85)' : 'rgba(236,252,203,.9)';
-      g.fill();
-    }
-    // reguero de corrosión que gotea por el costado
-    leak(g, rnd, 0.62, 0.42, 0.9, 3, 'rgba(120,160,40,.9)', 'rgba(220,240,160,.6)');
-    // pilotos de alarma
-    for (const [x, y] of [[-0.58, -0.2], [-0.58, 0.2]]) {
-      circle(g, x, y, 0.05);
-      g.fillStyle = '#7f1d1d';
-      g.fill();
-      circle(g, x - 0.012, y - 0.012, 0.025);
-      g.fillStyle = '#f87171';
-      g.fill();
-    }
-    rivets(g, [0.62, 0.36, -0.62, 0.36, 0, -0.72, 0, 0.72], 0.035, 'rgba(200,205,210,.6)');
   },
 
-  // Tanque de refrigerante tóxico (amoníaco): esfera de pintura verde azulada con banda
-  // naranja de peligro y rombo de aviso; un panel reventado deja ver el refrigerante que se
-  // congela en cristales verdosos, costra de escarcha sucia y regueros de corrosión
   t_coolant(g, rnd) {
-    haze(g, '96,190,170', 0.32, 1.45);
-    shadowOf(g, (c) => circle(c, 0, 0, 0.82));
-    circle(g, 0, 0, 0.82);
-    g.fillStyle = radial(g, -0.3, -0.35, 1.15, [[0, '#9cc7bd'], [0.45, '#4f7f76'], [1, '#0f211e']]);
-    g.fill();
-    g.save();
-    circle(g, 0, 0, 0.82);
-    g.clip();
-    // banda ecuatorial de peligro (naranja gastada)
-    g.save();
-    g.rotate(-0.35);
-    g.fillStyle = '#b4531a';
-    g.fillRect(-1, -0.13, 2, 0.26);
-    g.fillStyle = 'rgba(0,0,0,.35)';
-    g.fillRect(-1, 0.09, 2, 0.04);
-    g.fillStyle = 'rgba(255,220,180,.25)';
-    g.fillRect(-1, -0.13, 2, 0.03);
-    g.restore();
-    // costuras de soldadura
-    g.strokeStyle = 'rgba(10,25,22,.5)';
-    g.lineWidth = 0.028;
-    g.beginPath();
-    g.ellipse(0, 0, 0.3, 0.82, -0.35, 0, TAU);
-    g.stroke();
-    chips(g, rnd, 8, -0.75, -0.75, 1.5, 1.5);
-    grime(g, rnd, 6, -0.8, -0.8, 1.6, 1.6, ['rgba(40,60,50,.3)', 'rgba(120,60,20,.25)']);
-    // regueros de corrosión que chorrean desde la rotura
-    for (let i = 0; i < 4; i++) {
-      const x = 0.15 + rnd() * 0.35;
-      g.fillStyle = 'rgba(90,130,40,.45)';
-      g.fillRect(x, -0.2, 0.03 + rnd() * 0.03, 0.3 + rnd() * 0.4);
-    }
-    // costra de escarcha sucia en la parte baja (sombra)
-    for (let i = 0; i < 10; i++) {
-      const a = 0.6 + rnd() * 2;
-      const d = 0.55 + rnd() * 0.3;
-      circle(g, Math.cos(a) * d, Math.sin(a) * d, 0.07 + rnd() * 0.1);
-      g.fillStyle = 'rgba(215,240,225,.32)';
-      g.fill();
-    }
-    // panel reventado: el refrigerante tóxico rebosa congelado (masa verde pálida que brilla)
-    const hole = [0.08, -0.68, 0.36, -0.74, 0.62, -0.52, 0.58, -0.12, 0.3, -0.08, 0.04, -0.3];
-    poly(g, hole);
-    g.fillStyle = '#18240d';
-    g.fill();
-    g.save();
-    poly(g, hole);
-    g.clip();
-    g.fillStyle = radial(g, 0.34, -0.4, 0.42, [[0, '#f2fccf'], [0.35, '#bfe27a'], [0.75, '#5f8a26'], [1, '#22330c']]);
-    g.fillRect(0, -0.8, 0.7, 0.8);
-    for (let i = 0; i < 14; i++) {
-      const x = 0.12 + rnd() * 0.44;
-      const y = -0.66 + rnd() * 0.52;
-      circle(g, x, y, 0.02 + rnd() * 0.035);
-      g.fillStyle = i % 2 ? 'rgba(250,255,235,.7)' : 'rgba(60,90,20,.45)';
-      g.fill();
-    }
-    g.restore();
-    // chapa desgarrada doblada hacia fuera alrededor de la rotura
-    g.fillStyle = '#7fa79d';
-    for (const [x0, y0, x1, y1, x2, y2] of [[0.08, -0.68, 0.36, -0.74, 0.16, -0.86], [0.62, -0.52, 0.58, -0.12, 0.76, -0.3], [0.3, -0.08, 0.04, -0.3, 0.1, -0.02]]) {
-      poly(g, [x0, y0, x1, y1, x2, y2]);
-      g.fill();
-      ink(g, 0.018);
-    }
-    // cristales de hielo tóxico que asoman por la rotura
-    for (const [x, y, a, L] of [[0.4, -0.5, -0.9, 0.3], [0.5, -0.32, -0.2, 0.26], [0.24, -0.5, -1.6, 0.22], [0.33, -0.25, 0.6, 0.18]]) {
-      poly(g, [x + Math.cos(a + 1.57) * 0.04, y + Math.sin(a + 1.57) * 0.04, x + Math.cos(a) * L, y + Math.sin(a) * L, x - Math.cos(a + 1.57) * 0.04, y - Math.sin(a + 1.57) * 0.04]);
-      g.fillStyle = 'rgba(225,250,200,.92)';
-      g.fill();
-      g.strokeStyle = 'rgba(80,130,60,.6)';
-      g.lineWidth = 0.012;
-      g.stroke();
-    }
-    // sombra propia
-    g.fillStyle = radial(g, -0.45, -0.5, 1.9, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.5)']]);
-    g.fillRect(-1, -1, 2, 2);
-    g.restore();
-    circle(g, 0, 0, 0.82);
-    ink(g);
-    // triángulo de aviso de peligro en el hemisferio iluminado
-    g.save();
-    g.translate(-0.34, 0.22);
-    g.rotate(-0.35);
-    poly(g, [0, -0.22, 0.22, 0.17, -0.22, 0.17]);
-    g.fillStyle = '#d9a52a';
-    g.fill();
-    g.lineJoin = 'round';
-    ink(g, 0.025);
-    g.fillStyle = '#16140f';
-    rr(g, -0.022, -0.1, 0.044, 0.17, 0.02);
-    g.fill();
-    circle(g, 0, 0.12, 0.026);
-    g.fill();
-    g.restore();
-    // válvula de venteo congelada
-    rr(g, 0.34, -0.9, 0.22, 0.17, 0.04);
-    g.fillStyle = metal(g, '#6b7680', '#e2e8f0', '#1e293b', 0.34, -0.9, 0.56, -0.73);
-    g.fill();
-    ink(g, 0.025);
-    // carámbanos verdosos colgando de la rotura
-    for (let i = 0; i < 3; i++) {
-      const x = 0.36 + i * 0.09;
-      poly(g, [x - 0.03, -0.12, x + 0.03, -0.12, x, 0.0 + rnd() * 0.1]);
-      g.fillStyle = 'rgba(200,240,210,.75)';
-      g.fill();
-    }
-    leak(g, rnd, 0.62, -0.5, -0.5, 3, 'rgba(150,215,190,.7)', 'rgba(240,255,245,.7)');
-  },
-
-  // Residuos compactados: masa irregular de lodo con chatarra incrustada y charcos de producto
-  t_sludge(g, rnd) {
-    haze(g, '130,150,40', 0.34, 1.4);
-    const pts = [];
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * TAU;
-      const r = 0.82 + Math.sin(a * 3 + 1) * 0.08 + (rnd() - 0.5) * 0.14;
-      pts.push(Math.cos(a) * r, Math.sin(a) * r * 0.9);
-    }
-    shadowOf(g, (c) => poly(c, pts));
-    poly(g, pts);
-    g.fillStyle = radial(g, -0.3, -0.35, 1.2, [[0, '#6f6a47'], [0.55, '#3c3a24'], [1, '#12120a']]);
-    g.fill();
-    g.save();
-    poly(g, pts);
-    g.clip();
-    // chatarra incrustada: chapas, una lata, un tubo
-    for (let i = 0; i < 6; i++) {
-      const x = (rnd() - 0.5) * 1.2;
-      const y = (rnd() - 0.5) * 1.1;
+    haze(g, '#8ff0e0', 0.34, 1.5);
+    // cuna: dos abrazaderas de cerámica en diagonal
+    const clamp = (q) => {
       g.save();
-      g.translate(x, y);
-      g.rotate(rnd() * TAU);
-      poly(g, [-0.12, -0.06, 0.14, -0.08, 0.12, 0.07, -0.1, 0.08]);
-      g.fillStyle = ['#7b7f84', '#8a5a2b', '#5c6b73'][i % 3];
-      g.fill();
+      g.rotate(q);
+      const c = P([-0.5, -0.62, -0.62, -0.86, -0.4, -1, 0.4, -1, 0.62, -0.86, 0.5, -0.62, 0.3, -0.72, -0.3, -0.72]);
+      hull(g, c, CERAMIC, { w: 0.05 });
+      chevrons(g, c, -0.4, -0.96, 0.8, 0.13, { s: 0.09 });
+      disc(g, '#ff5a3c', -0.47, -0.82, 0.045);
+      disc(g, '#ff5a3c', 0.47, -0.82, 0.045);
       g.restore();
-    }
-    rr(g, -0.5, 0.2, 0.42, 0.08, 0.03);
-    g.fillStyle = '#9ca3af';
+    };
+    const ball = (c) => circle(c, 0, 0, 0.74);
+    ball(g);
+    g.fillStyle = radial(g, -0.28, -0.32, 1.1, [[0, '#f2ffe9'], [0.35, '#9fe3c0'], [0.7, '#2f8a72'], [1, '#062a22']]);
     g.fill();
-    // charcos de producto tóxico (brillo apagado)
-    for (let i = 0; i < 3; i++) {
-      const x = (rnd() - 0.5) * 0.9;
-      const y = (rnd() - 0.5) * 0.8;
-      g.save();
-      g.translate(x, y);
-      g.scale(1, 0.65);
-      circle(g, 0, 0, 0.12 + rnd() * 0.08);
-      g.fillStyle = radial(g, -0.04, -0.04, 0.2, [[0, 'rgba(196,214,110,.9)'], [0.6, 'rgba(110,130,40,.85)'], [1, 'rgba(50,60,20,.8)']]);
-      g.fill();
-      g.restore();
-    }
-    // sombra propia
-    g.fillStyle = radial(g, -0.5, -0.55, 2, [[0.45, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.5)']]);
-    g.fillRect(-1, -1, 2, 2);
-    g.restore();
-    poly(g, pts);
-    ink(g);
-  },
-
-  // Generador de radioisótopos: cuerpo cilíndrico con aletas, placa de radiación y núcleo
-  t_rtg(g, rnd) {
-    haze(g, '214,170,40', 0.3);
-    // aletas de disipación (8)
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU;
-      g.save();
-      g.rotate(a);
-      poly(g, [0.42, -0.07, 0.95, -0.04, 0.95, 0.04, 0.42, 0.07]);
-      g.fillStyle = metal(g, '#4b4f54', '#b6bcc2', '#121417', 0.42, -0.07, 0.95, 0.07);
-      g.fill();
-      ink(g, 0.02);
-      g.restore();
-    }
-    shadowOf(g, (c) => circle(c, 0, 0, 0.5));
-    circle(g, 0, 0, 0.5);
-    g.fillStyle = radial(g, -0.15, -0.18, 0.7, [[0, '#7a7f84'], [0.6, '#3f4347'], [1, '#141618']]);
-    g.fill();
-    g.save();
-    circle(g, 0, 0, 0.5);
-    g.clip();
-    grime(g, rnd, 5, -0.5, -0.5, 1, 1);
-    g.restore();
-    circle(g, 0, 0, 0.5);
-    ink(g);
-    // placa con trébol
-    circle(g, 0, 0, 0.3);
-    g.fillStyle = '#b8901f';
-    g.fill();
-    ink(g, 0.02);
-    trefoil(g, 0, 0, 0.22, '#1c1a12');
-    // ranura del núcleo: calor rojizo apagado
-    rr(g, -0.08, 0.34, 0.16, 0.08, 0.03);
-    g.fillStyle = '#c2410c';
-    g.fill();
-  },
-
-  // Combustible nuclear gastado: haz de barras en un armazón de transporte roto. El
-  // revestimiento está reventado y deja ver las pastillas aún calientes; el agua de
-  // contaminación se ha secado en costra verdosa y todo el haz brilla en azul Cherenkov
-  t_rod(g, rnd) {
-    haze(g, '56,170,200', 0.4, 1.5);
-    g.rotate(-0.55);
-    const rods = [-0.36, -0.18, 0, 0.18, 0.36];
-    shadowOf(g, (c) => rr(c, -0.95, -0.48, 1.9, 0.96, 0.12));
-    // resplandor Cherenkov entre las barras (luz azul que sale del haz)
-    g.save();
-    g.globalCompositeOperation = 'lighter';
-    g.fillStyle = radial(g, 0.1, 0, 1, [[0, 'rgba(120,220,255,.55)'], [0.5, 'rgba(40,140,220,.25)'], [1, 'rgba(40,140,220,0)']]);
-    g.fillRect(-1.2, -0.8, 2.4, 1.6);
-    g.restore();
-    rods.forEach((y, i) => {
-      const bend = i === 4 ? 0.14 : i === 0 ? -0.05 : 0;
-      const len = i === 2 ? 1.6 : 1.84; // la central está partida
-      g.save();
-      g.translate(0, y);
-      g.rotate(bend);
-      rr(g, -0.92, -0.075, len, 0.15, 0.07);
-      const gr = g.createLinearGradient(0, -0.075, 0, 0.075);
-      gr.addColorStop(0, '#aeb7bf');
-      gr.addColorStop(0.45, '#5f6870');
-      gr.addColorStop(1, '#161b1f');
-      g.fillStyle = gr;
-      g.fill();
-      ink(g, 0.02);
-      // revestimiento reventado: pastillas incandescentes a la vista
-      if (i % 2 === 1 || i === 2) {
-        const x0 = -0.5 + rnd() * 0.7;
-        rr(g, x0, -0.06, 0.34, 0.12, 0.04);
-        g.fillStyle = '#120806';
-        g.fill();
-        for (let k = 0; k < 4; k++) {
-          rr(g, x0 + 0.02 + k * 0.08, -0.05, 0.065, 0.1, 0.02);
-          g.fillStyle = radial(g, x0 + 0.05 + k * 0.08, 0, 0.08, [[0, '#fff3c4'], [0.5, '#f59e0b'], [1, '#9a3412']]);
-          g.fill();
-        }
+    clipTo(g, ball, () => {
+      for (const r of [0.3, 0.58]) { // gajos de aislante
+        g.beginPath();
+        g.ellipse(0, 0, r, 0.74, 0.5, 0, TAU);
+        wire(g, 'rgba(6,34,32,.55)', 0.03);
       }
-      // extremo: brillo azul intenso
-      const ex = -0.92 + len - 0.02;
-      circle(g, ex, 0, 0.075);
-      g.fillStyle = radial(g, ex, 0, 0.12, [[0, '#f0fbff'], [0.45, '#5cc8f0'], [1, 'rgba(20,90,140,.6)']]);
+      for (let i = 0; i < 16; i++) { // escarcha
+        const a = 0.7 + rnd() * 2.2;
+        const d = 0.5 + rnd() * 0.24;
+        disc(g, '#eafff9', Math.cos(a) * d, Math.sin(a) * d, 0.05 + rnd() * 0.1, 0.4);
+      }
+    });
+    ball(g);
+    wire(g, 'rgba(3,18,17,.9)', 0.05);
+    breach(g, [0.06, -0.62, 0.34, -0.66, 0.4, -0.46, 0.64, -0.36, 0.56, -0.08, 0.3, -0.1, 0.24, -0.3, 0.02, -0.36], '#d9fff6', '#ffffff');
+    // racimo de hielo
+    for (const [x, y, a, L, w] of [[0.36, -0.3, -0.35, 0.62, 0.1], [0.3, -0.4, -1.05, 0.66, 0.11], [0.2, -0.46, -1.75, 0.48, 0.08], [0.42, -0.22, 0.25, 0.42, 0.075]]) {
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const tip = [x + c * L, y + s * L];
+      const m = [x + c * L * 0.6, y + s * L * 0.6];
+      poly(g, [x - s * w, y + c * w, m[0] - s * w, m[1] + c * w, ...tip, m[0] + s * w, m[1] - c * w, x + s * w, y - c * w]);
+      g.fillStyle = '#7fe3d6';
+      g.fill();
+      wire(g, '#0d4a48', 0.03);
+      poly(g, [x - s * w, y + c * w, m[0] - s * w, m[1] + c * w, ...tip, x, y]);
+      g.fillStyle = 'rgba(255,255,255,.75)';
+      g.fill();
+    }
+    clamp(-2.3);
+    clamp(2.35);
+  },
+
+  t_sludge(g) {
+    haze(g, '#a4b91e', 0.34, 1.4);
+    g.scale(0.82, 0.82); // (el borde vivo va por encima)
+    mass(g, 0);
+  },
+
+  t_rtg(g, rnd) {
+    haze(g, '#ff9d2e', 0.36, 1.5);
+    for (let i = 0; i < 6; i++) { // aletas en flecha, al rojo en la raíz
+      g.save();
+      g.rotate((i / 6) * TAU);
+      const fin = P([0.36, -0.2, 0.78, -0.13, 1, 0, 0.78, 0.13, 0.36, 0.2]);
+      hull(g, fin, GRAPHITE, { w: 0.05, ink: 0.04 });
+      clipTo(g, fin, () => {
+        const gr = g.createLinearGradient(0.36, 0, 0.86, 0);
+        gr.addColorStop(0, '#ffd27a');
+        gr.addColorStop(0.35, 'rgba(255,107,26,.85)');
+        gr.addColorStop(1, 'rgba(120,20,0,0)');
+        g.fillStyle = gr;
+        g.fillRect(0.3, -0.06, 0.6, 0.12);
+        g.fillStyle = 'rgba(0,0,0,.6)';
+        for (const x of [0.5, 0.62, 0.74]) g.fillRect(x, -0.2, 0.025, 0.4);
+      });
+      g.restore();
+    }
+    const hub = P(regular(6, 0.5, TAU / 12));
+    hull(g, hub);
+    clipTo(g, hub, () => cracks(g, rnd, 0.2, 0.3, 0.6, 3, 'rgba(255,140,40,.9)', 0.025));
+    hull(g, (c) => circle(c, 0, 0, 0.35), GRAPHITE, { w: 0.04, ink: 0.035 });
+    disc(g, '#1a0c02', 0, 0, 0.29);
+    trefoil(g, 0, 0, 0.25, '#ffb020');
+    for (let i = 0; i < 6; i++) disc(g, '#12160f', Math.cos((i / 6) * TAU + TAU / 12) * 0.42, Math.sin((i / 6) * TAU + TAU / 12) * 0.42, 0.03);
+  },
+
+  t_rod(g, rnd) {
+    haze(g, '#38c8ff', 0.42, 1.5);
+    g.rotate(-0.55);
+    [-0.33, -0.11, 0.11, 0.33].forEach((y, i) => {
+      const x0 = [-0.9, -0.98, -0.94, -0.86][i];
+      const x1 = [0.92, 0.7, 1, 0.84][i];
+      g.save();
+      g.rotate([0.02, 0, -0.03, 0.1][i]);
+      hull(g, (c) => rr(c, x0, y - 0.095, x1 - x0, 0.19, 0.07), ['#dfeef5', '#5d7483', '#0b1720'], { w: 0.04, ink: 0.04 });
+      // ranuras por donde se ve el combustible
+      g.fillStyle = '#041824';
+      rr(g, x0 + 0.14, y - 0.035, x1 - x0 - 0.28, 0.07, 0.03);
       g.fill();
       g.restore();
     });
-    // la barra partida: muñón dentado y astillas
-    poly(g, [0.68, -0.08, 0.76, -0.03, 0.7, 0.01, 0.77, 0.06, 0.68, 0.08]);
-    g.fillStyle = '#7b848c';
-    g.fill();
-    // armazón de transporte: dos rejillas y un larguero doblado
-    for (const x of [-0.55, 0.3]) {
-      rr(g, x - 0.07, -0.5, 0.14, 1, 0.03);
-      g.fillStyle = metal(g, '#4c5258', '#c3c9cf', '#121417', x - 0.07, -0.5, x + 0.07, 0.5);
-      g.fill();
-      ink(g, 0.02);
-      // franja de peligro en la rejilla
-      g.save();
-      rr(g, x - 0.07, -0.5, 0.14, 0.16, 0.03);
-      g.clip();
-      g.fillStyle = '#c9a227';
-      g.fillRect(x - 0.08, -0.5, 0.16, 0.16);
-      g.strokeStyle = '#141210';
-      g.lineWidth = 0.035;
-      g.beginPath();
-      for (let t = -0.2; t < 0.2; t += 0.07) {
-        g.moveTo(x + t, -0.52);
-        g.lineTo(x + t + 0.1, -0.32);
+    // jaula magnética: dos anillos, uno partido
+    for (const [x, cut] of [[-0.5, 0], [0.36, 1]]) {
+      const cage = cut ? P([x - 0.11, -0.6, x + 0.11, -0.6, x + 0.11, 0.1, x + 0.02, 0.24, x - 0.03, 0.12, x - 0.11, 0.22]) : P([x - 0.11, -0.6, x + 0.11, -0.6, x + 0.11, 0.6, x - 0.11, 0.6]);
+      hull(g, cage, CERAMIC, { w: 0.05, ink: 0.04 });
+      chevrons(g, cage, x - 0.12, -0.6, 0.24, 0.2, { s: 0.07 });
+      if (!cut) chevrons(g, cage, x - 0.12, 0.4, 0.24, 0.2, { s: 0.07, dir: -1 });
+      disc(g, '#38c8ff', x, -0.28, 0.04);
+    }
+    cracks(g, rnd, 0.4, 0.2, 0.4, 3, '#8fe6ff', 0.022);
+  },
+};
+
+// ─── LO QUE SIGUE VIVO ───
+export const TOX_LIFE = {
+  t_biobag: { box: [-0.71, -0.55, 1.51, 0.86], T: 2.6, draw(g, u) {
+    g.rotate(-0.25);
+    clipTo(g, sac, () => {
+      for (let i = 0; i < 7; i++) { // células que derivan y laten
+        const a = i * 0.9;
+        const x = -0.05 + 0.4 * cos(u, 1, i / 7) * (0.5 + hash(i) * 0.6);
+        const y = 0.18 + 0.42 * sin(u, i % 2 ? 1 : -1, i / 7 + 0.1) * (0.4 + hash(i, 2) * 0.6);
+        const r = 0.1 + 0.05 * hash(i, 4) + 0.02 * sin(u, 2, i / 5);
+        disc(g, '#dff56a', x, y, r, 0.45);
+        disc(g, '#5c7a10', x + Math.cos(a) * 0.02, y, r * 0.42, 0.9);
+        circle(g, x, y, r);
+        wire(g, '#f6ffc0', 0.018, 0.8);
       }
-      g.stroke();
+      glow(g, LIME, 0, 0.2, 0.9, 0.18 + 0.16 * (0.5 + 0.5 * sin(u, 2)));
+    });
+    disc(g, '#10160a', 0, 0.12, 0.27);
+    biohazard(g, 0, 0.14, 0.2, '#ffc233');
+    for (let i = 0; i < 5; i++) { // esporas
+      const p = fr(u + i / 5);
+      const q = 0.5 + (hash(i, 7) - 0.5) * 1.1;
+      disc(g, '#d6ee5c', 0.7 + Math.cos(q) * 0.75 * p, 0.45 + Math.sin(q) * 0.75 * p + 0.05 * sin(p, 2), 0.055 * (1 - p * 0.5), 1 - p);
+    }
+    vent(g, u, 0.7, 0.45, 0.55, { c: '#a8c832', len: 0.75, r: 0.2, k: 0.4, n: 4 });
+  } },
+
+  t_canister: { box: [-1.03, -0.55, 1.95, 0.95], T: 1.6, draw(g, u) {
+    g.rotate(0.35);
+    clipTo(g, tube, () => {
+      for (let i = 0; i < 8; i++) { // el gas gira dentro del tubo
+        const p = fr(u + i / 8);
+        glow(g, i % 2 ? '#f2ffb0' : '#b4e02e', -0.6 + p * 1.15, 0.2 * sin(p, 2, 0.12 * (i % 3)), 0.2, 0.75);
+      }
+      g.fillStyle = 'rgba(255,255,255,.32)';
+      g.fillRect(-0.6, -0.24, 1.2, 0.07);
+      g.beginPath();
+      for (const [x, y, X, Y] of [[0.02, -0.31, 0.12, -0.02], [0.12, -0.02, -0.04, 0.14], [0.12, -0.02, 0.28, 0.1], [-0.04, 0.14, 0.02, 0.31]]) { g.moveTo(x, y); g.lineTo(X, Y); }
+      wire(g, 'rgba(240,255,240,.85)', 0.022);
+    });
+    vent(g, u, 0.94, 0, 0, { c: '#e4f59a', n: 7, len: 0.85, r: 0.18, spread: 0.22, k: 0.95, turns: 2 });
+    glow(g, '#ff5a3c', -0.88, 0, 0.2, Math.max(0, sin(u, 2)));
+  } },
+
+  t_drum: { box: [-0.43, -0.43, 1.36, 0.65], T: 2.2, draw(g, u) {
+    g.rotate(-0.3);
+    clipTo(g, tank, () => {
+      const top = (x, k) => -0.16 + 0.07 * sin(u, 1, x * 0.55 + k) + 0.05 * x * sin(u, 1);
+      for (const [k, c] of [[0.3, '#5b7d0c'], [0, '#a6e01c']]) { // dos olas
+        g.beginPath();
+        g.moveTo(-0.4, 0.5);
+        for (let x = -0.4; x <= 0.41; x += 0.08) g.lineTo(x, top(x, k) - k * 0.2);
+        g.lineTo(0.4, 0.5);
+        g.fillStyle = c;
+        g.fill();
+      }
+      g.beginPath();
+      for (let x = -0.4; x <= 0.41; x += 0.08) g.lineTo(x, top(x, 0));
+      wire(g, '#f3ffbf', 0.04);
+      for (let i = 0; i < 6; i++) { // burbujas
+        const p = fr(u * (i % 2 ? 1 : 2) + i / 6);
+        const x = -0.26 + hash(i) * 0.52;
+        circle(g, x + 0.03 * sin(p, 2), 0.42 - p * 0.55, 0.03 + 0.03 * p);
+        wire(g, '#f3ffbf', 0.018, 1 - p);
+      }
+      g.fillStyle = 'rgba(255,255,255,.22)';
+      g.fillRect(-0.29, -0.5, 0.08, 1);
+    });
+    drip(g, u, 0.56, 0.46, 0.75, { c: '#a6e01c', n: 3, len: 0.7, r: 0.1 });
+    vent(g, u, 0.52, 0.42, 0.2, { c: '#8fb52a', n: 3, len: 0.6, r: 0.18, k: 0.35 });
+  } },
+
+  t_nano: { box: [-0.41, -1.18, 1.36, 0.43], T: 2.4, draw(g, u) {
+    clipTo(g, well, () => {
+      glow(g, LIME, 0.05, -0.03, 0.5, 0.45 + 0.2 * sin(u, 2));
+      for (let i = 0; i < 26; i++) { // remolino
+        const d = 0.06 + hash(i) * 0.36;
+        const a = (u * (1 + (i % 2)) + hash(i, 5)) * TAU;
+        g.fillStyle = i % 3 ? '#efffc2' : '#1a2806';
+        g.fillRect(0.05 + Math.cos(a) * d - 0.02, -0.03 + Math.sin(a) * d - 0.02, 0.04, 0.04);
+      }
+    });
+    for (let i = 0; i < 30; i++) { // sale por la brecha, se abre en lazo y regresa
+      const p = fr(u + i / 30 + hash(i, 9) * 0.06);
+      const q = -0.62 + (p - 0.5) * (1.5 + hash(i, 2)) * (i % 2 ? 1 : -1);
+      const d = 0.45 + Math.sin(p * Math.PI) * (0.6 + hash(i, 6) * 0.42);
+      const s = 0.028 + 0.026 * hash(i, 3);
+      g.save();
+      g.translate(Math.cos(q) * d, Math.sin(q) * d);
+      g.rotate(p * TAU);
+      g.fillStyle = i % 4 ? '#c8f54a' : '#f4ffd6';
+      g.fillRect(-s, -s, s * 2, s * 2);
       g.restore();
     }
-    g.save();
+  } },
+
+  t_coolant: { box: [-0.77, -1.24, 1.18, 0.68], T: 3, draw(g, u) {
+    vent(g, u, 0.3, -0.35, -0.95, { c: '#c9fff4', n: 6, len: 1, r: 0.26, spread: 0.5, k: 0.42 });
+    vent(g, u, 0.45, -0.2, 0.1, { c: '#8fe6dc', n: 4, len: 0.8, r: 0.22, spread: 0.5, k: 0.35 });
+    for (const [x, y, p] of [[0.62, -0.98, 0], [0.94, -0.5, 0.33], [0.1, -0.92, 0.6], [-0.5, 0.42, 0.8]]) { // destellos del hielo
+      const k = Math.max(0, sin(u, 1, p)) ** 6;
+      if (k < 0.02) continue;
+      glow(g, '#ffffff', x, y, 0.2 * k + 0.05, k);
+      g.beginPath();
+      g.moveTo(x - 0.2 * k, y); g.lineTo(x + 0.2 * k, y);
+      g.moveTo(x, y - 0.2 * k); g.lineTo(x, y + 0.2 * k);
+      wire(g, '#ffffff', 0.02, k);
+    }
+    g.beginPath(); // borde de agua helada que recorre la esfera
+    g.arc(0, 0, 0.7, 2.6, 4.2);
+    wire(g, '#e9fffa', 0.05, 0.3 + 0.25 * sin(u, 1));
+  } },
+
+  t_sludge: { box: [-1, -0.94, 1.03, 0.98], T: 2.8, draw(g, u) {
+    mass(g, u);
+    for (let i = 0; i < 5; i++) { // burbujas que crecen y revientan
+      const p = fr(u + i / 5);
+      const x = (hash(i, 3) - 0.5) * 0.85;
+      const y = (hash(i, 8) - 0.5) * 0.8;
+      if (p < 0.72) {
+        const r = 0.2 * Math.sqrt(p / 0.72) * (0.6 + 0.4 * hash(i));
+        disc(g, '#d4ec3c', x, y, r, 0.85);
+        circle(g, x, y, r);
+        wire(g, '#39430a', 0.03);
+        disc(g, '#fbffd8', x - r * 0.35, y - r * 0.35, r * 0.24);
+      } else {
+        const k = (p - 0.72) / 0.28;
+        circle(g, x, y, 0.16 + 0.16 * k);
+        wire(g, '#e9ff7a', 0.05 * (1 - k), 1 - k);
+      }
+    }
+  } },
+
+  t_rtg: { box: [-1.64, -1.64, 1.66, 1.64], T: 1.8, draw(g, u) {
+    for (let i = 0; i < 2; i++) { // anillos de radiación
+      const p = fr(u + i / 2);
+      circle(g, 0, 0, 0.6 + p * 1.2);
+      wire(g, '#ffb020', 0.05 * (1 - p) + 0.01, 0.7 * (1 - p) * Math.min(1, p * 5));
+    }
+    for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) { // calor que corre por las aletas
+      const p = fr(u + k / 2 + (i % 2) * 0.25);
+      const d = 0.4 + p * 0.55;
+      glow(g, '#ff7a1c', Math.cos((i / 6) * TAU) * d, Math.sin((i / 6) * TAU) * d, 0.2 * (1 - p * 0.5), 1 - p);
+    }
+    glow(g, '#ffb020', 0, 0, 0.55, 0.45 + 0.35 * sin(u, 2));
+    trefoil(g, 0, 0, 0.25, '#ffd98a');
+  } },
+
+  t_rod: { box: [-0.88, -1.03, 1.18, 0.74], T: 1.5, draw(g, u) {
+    g.rotate(-0.55);
+    [-0.33, -0.11, 0.11, 0.33].forEach((y, i) => { // la luz recorre el combustible
+      g.save();
+      g.rotate([0.02, 0, -0.03, 0.1][i]);
+      g.fillStyle = '#4fd0ff';
+      g.globalAlpha = 0.65 + 0.3 * sin(u, 2, i / 4);
+      const x0 = [-0.76, -0.84, -0.8, -0.72][i];
+      const x1 = [0.78, 0.56, 0.86, 0.7][i];
+      rr(g, x0, y - 0.03, x1 - x0, 0.06, 0.03);
+      g.fill();
+      g.globalAlpha = 1;
+      const p = fr(u * (i % 2 ? 1 : 2) + i * 0.3);
+      glow(g, '#e4f9ff', x0 + (x1 - x0) * p, y, 0.2, Math.sin(p * Math.PI));
+      glow(g, '#38c8ff', x1 + 0.12, y, 0.3, 0.55 + 0.3 * sin(u, 3, i / 4));
+      g.restore();
+    });
+    const f = Math.floor(u * 15); // arco que salta por el anillo partido
     g.beginPath();
-    g.moveTo(-0.9, 0.52);
-    g.quadraticCurveTo(0.1, 0.58, 0.9, 0.42);
-    g.strokeStyle = '#3f464c';
-    g.lineWidth = 0.06;
-    g.stroke();
-    g.restore();
-    // costra de contaminación seca (verde negruzco) y quemaduras
-    g.save();
-    rr(g, -0.95, -0.48, 1.9, 0.96, 0.12);
-    g.clip();
-    grime(g, rnd, 7, -0.9, -0.45, 1.8, 0.9, ['rgba(40,30,20,.32)', 'rgba(60,90,40,.35)', 'rgba(120,53,15,.25)']);
-    g.restore();
-    // placa de radiación colgando del armazón
-    g.save();
-    g.translate(-0.55, 0.6);
-    g.rotate(0.55);
-    poly(g, [0, -0.2, 0.19, 0.13, -0.19, 0.13]);
-    g.fillStyle = '#d4a82a';
-    g.fill();
-    ink(g, 0.02);
-    trefoil(g, 0, 0.02, 0.09, '#141210');
-    g.restore();
-  },
+    g.moveTo(0.38, 0.2);
+    for (let k = 1; k < 5; k++) g.lineTo(0.38 + (hash(f, k) - 0.5) * 0.26, 0.2 + k * 0.1);
+    wire(g, '#38c8ff', 0.09, 0.4);
+    wire(g, '#f2fcff', 0.03);
+  } },
 };

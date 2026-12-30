@@ -9,6 +9,7 @@
 //  · tail  (meteoros) color de la estela de entrada
 //  · anim  igual que en js/config/debris.js, más:
 //      puff [[x, y, ángulo, color, hz, tamaño], …] fuga de gas que sale y se disipa
+//      live  id de su tira horneada (js/game/art/live.js): todo lo que se mueve en una sola imagen
 
 export const HAZARD_GROUPS = {
   toxic: { weight: 7, minWave: 3, color: '#a3e635', hazard: true },
@@ -16,15 +17,15 @@ export const HAZARD_GROUPS = {
 };
 
 export const HAZARD_DESIGNS = [
-  // ─── TÓXICO · residuos peligrosos de estaciones y naves de 2041 ─────────────
-  { id: 't_biobag', group: 'toxic', r: 0.014, vs: 1.05, pts: 26, w: 1, anim: { spin: [0.3, 0.6], puff: [[0.78, 0.45, 0.45, '#b6c27a', 0.55, 0.28]] } },
-  { id: 't_canister', group: 'toxic', r: 0.015, vs: 1.18, pts: 29, w: 1.1, anim: { spin: [0.5, 1], puff: [[0.97, 0.36, 0.35, '#d8dcc0', 0.9, 0.3]] } },
-  { id: 't_drum', group: 'toxic', r: 0.016, pts: 28, w: 1.2, anim: { spin: [0.3, 0.7], puff: [[0.67, 0.4, 0.2, '#a3b15a', 0.6, 0.3]] } },
-  { id: 't_nano', group: 'toxic', r: 0.017, pts: 32, w: 0.7, anim: { spin: [0.2, 0.5], pulse: ['#84cc16', 0.7, 0.3, 0.45], lights: [[-0.58, -0.2, '#f87171', 1.4, 0, 0.1], [-0.58, 0.2, '#f87171', 1.4, 0.5, 0.1], [0.62, -0.5, '#d9f99d', 1.7, 0.2, 0.09], [0.77, -0.28, '#d9f99d', 1.3, 0.6, 0.08]], puff: [[0.45, -0.35, -0.6, '#8fae4a', 0.5, 0.38]], drip: [[0.62, 0.42, 0.9, '#a3c94a', 0.55, 0.07]] } },
-  { id: 't_coolant', group: 'toxic', r: 0.018, pts: 31, w: 0.9, anim: { spin: [0.2, 0.45], lights: [[0.33, -0.36, '#d9f99d', 0.9, 0, 0.16], [-0.5, 0.45, '#f0fdfa', 1.2, 0.4, 0.1]], puff: [[0.45, -0.85, -1.3, '#a7d8c8', 0.7, 0.34], [0.55, -0.45, -0.5, '#c6e8d5', 0.5, 0.26]], drip: [[0.3, 0.05, 1.6, '#bbf7d0', 0.45, 0.06]] } },
-  { id: 't_sludge', group: 'toxic', r: 0.019, pts: 30, w: 0.9, anim: { spin: [0.15, 0.4], lights: [[-0.3, -0.25, '#bef264', 0.35, 0, 0.32], [0.35, 0.2, '#a3e635', 0.3, 0.45, 0.28], [-0.1, 0.45, '#d9f99d', 0.4, 0.75, 0.22]] } },
-  { id: 't_rtg', group: 'toxic', r: 0.02, pts: 35, w: 0.6, anim: { spin: [0.25, 0.5], pulse: ['#ea580c', 0.5, 0.35, 0.6], flick: [0, 0.38, '#fdba74', 0.16] } },
-  { id: 't_rod', group: 'toxic', r: 0.021, pts: 36, w: 0.55, anim: { spin: [0.15, 0.35], pulse: ['#38bdf8', 0.55, 0.35, 0.85], lights: [[0.58, -0.78, '#bae6fd', 0.9, 0, 0.17], [0.77, -0.47, '#bae6fd', 0.8, 0.35, 0.18], [0.95, -0.16, '#bae6fd', 0.7, 0.7, 0.16]], flick: [0.08, -0.04, '#7dd3fc', 0.3] } },
+  // ─── TÓXICO · residuos de 2189: contenciones rotas con el producto aún vivo ─────────────
+  { id: 't_biobag', group: 'toxic', r: 0.014, vs: 1.05, pts: 26, w: 1, anim: { spin: [0.3, 0.6], live: 't_biobag' } },
+  { id: 't_canister', group: 'toxic', r: 0.015, vs: 1.18, pts: 29, w: 1.1, anim: { spin: [0.5, 1], live: 't_canister' } },
+  { id: 't_drum', group: 'toxic', r: 0.016, pts: 28, w: 1.2, anim: { spin: [0.3, 0.7], live: 't_drum' } },
+  { id: 't_nano', group: 'toxic', r: 0.017, pts: 32, w: 0.7, anim: { spin: [0.2, 0.5], live: 't_nano' } },
+  { id: 't_coolant', group: 'toxic', r: 0.018, pts: 31, w: 0.9, anim: { spin: [0.2, 0.45], live: 't_coolant' } },
+  { id: 't_sludge', group: 'toxic', r: 0.019, pts: 30, w: 0.9, anim: { spin: [0.15, 0.4], live: 't_sludge' } },
+  { id: 't_rtg', group: 'toxic', r: 0.02, pts: 35, w: 0.6, anim: { spin: [0.25, 0.5], live: 't_rtg' } },
+  { id: 't_rod', group: 'toxic', r: 0.021, pts: 36, w: 0.55, anim: { spin: [0.15, 0.35], live: 't_rod' } },
 
   // ─── METEOROS · rocas de entrada balística (apuntan al planeta) ─────────────
   { id: 'h_pebble', group: 'meteor', r: 0.013, vs: 1.46, pts: 30, w: 1.3, speed: 1.35, tail: '#fdba74', anim: { spin: [1.2, 2.2] } },

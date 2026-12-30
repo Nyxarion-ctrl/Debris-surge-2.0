@@ -5,7 +5,7 @@ import { emit } from '../core/events.js';
 import { rand, pickWeighted, TAU } from './physics.js';
 import { CATEGORIES, shareAt, DESIGNS, COLLECTIBLE_WEIGHT, DEBUT_CHANCE, massOf } from '../config/debris.js';
 import { HAZARD_GROUPS, HAZARD_DESIGNS, SPECIAL_ROCKS, hazardMass } from '../config/hazards.js';
-import { HULK_ANIM, CORE_ANIM, HULKS } from './art/heavy.js';
+import { HULK_ANIM, HULKS } from './art/heavy.js';
 import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
 import { initHazard } from './hazardfx.js';
 import { entrySpeed, setSpeed, familyOf } from '../config/speeds.js';
@@ -54,7 +54,7 @@ export const TYPES = {
   // variante = diseño del casco × 3 + pieza (art/hulkfrag.js)
   hulk_frag: { id: 'hulk_frag', r: 0.029 * FRAG_K, esMax: 1.15, mass: 0.7, pts: 20, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,
     designs: HULKS.length * FRAG_N, animV: HULKS.flatMap((_, v) => Array.from({ length: FRAG_N }, (__, k) => fragAnim(v, k))) },
-  unstable: { id: 'unstable', r: 0.0205, esMax: 1.15, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: CORE_ANIM },
+  unstable: { id: 'unstable', r: 0.0205, esMax: 1.15, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: Array.from({ length: 6 }, (_, i) => ({ live: `core${i}` })) },
   // Mejoras (6), cada una con forma propia (js/game/art/powerups.js), animación y baliza de
   // recogida (pumarks.js). Peso total 4.8 (antes 4.2 con 4): ~1 mejora por oleada.
   // anim: pulso del núcleo + detalle propio, todo con drawImage 'lighter' (barato en móvil)

@@ -21,7 +21,8 @@ import { LEGENDARY } from './art/legendary.js';
 import { ODDITY } from './art/oddity.js';
 import { TOXIC } from './art/toxic.js';
 import { METEOR } from './art/meteor.js';
-import { HULKS, CORES } from './art/heavy.js';
+import { HULKS } from './art/heavy.js';
+import { CORES } from './art/cores.js';
 import { PU_ART } from './art/powerups.js';
 import { drawDamaged, drawFragment, FRAG_N } from './art/hulkfrag.js';
 

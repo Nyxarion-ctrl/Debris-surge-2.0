@@ -1493,16 +1493,16 @@ function drawToxicHazards(ctx, rt, lw) {
 }
 
 // ─── Tóxicos: material, gas y gotas por diseño ───────────────────────────────────────
-// Colores de gases y gotas de cada residuo (tonos de contaminación, apagados: sin neón)
+// Colores de gases y gotas de cada residuo (los de su dibujo, art/toxic.js)
 const TOXIC = {
-  t_biobag: { gas: '#8a9a3c', drop: '#c4cf86' },
-  t_canister: { gas: '#c9cfae', drop: '#eef0e6', jet: true },
-  t_drum: { gas: '#6f7f2a', drop: '#a6b552' },
-  t_nano: { gas: '#78716c', drop: '#d6d3d1', motes: true },
-  t_coolant: { gas: '#8fc9c0', drop: '#d9efec', frost: true },
-  t_sludge: { gas: '#56662a', drop: '#9fb04a', goo: true },
-  t_rtg: { gas: '#8a5a1a', drop: '#f0b860', rad: true },
-  t_rod: { gas: '#2c6f68', drop: '#7fd3c7', rad: true },
+  t_biobag: { gas: '#9ab832', drop: '#cfe85c' },
+  t_canister: { gas: '#d4e58a', drop: '#f0ffc4' },
+  t_drum: { gas: '#86a826', drop: '#b8f12e' },
+  t_nano: { gas: '#7f9f34', drop: '#c8f54a' },
+  t_coolant: { gas: '#8fe0cc', drop: '#d9fff2' },
+  t_sludge: { gas: '#6d7d22', drop: '#b4c43c' },
+  t_rtg: { gas: '#a8621a', drop: '#ffb84a' },
+  t_rod: { gas: '#2a86b0', drop: '#8fe0ff' },
 };
 export const toxicLook = (id) => TOXIC[id];
 
@@ -1522,7 +1522,6 @@ export function drawHazardFx(ctx, rt, lw) {
       ctx.drawImage(glowDot('#fff7ed'), d.x - d.r * 1.4, d.y - d.r * 1.4, d.r * 2.8, d.r * 2.8);
     }
     if (d.cls) drawMeteorFx(ctx, d, rt, lw, 1);
-    else if (d.type.group === 'toxic') drawToxicFx(ctx, d, rt, lw, 1);
   }
   if (PENDING.length) drawPending(ctx, rt);
   if (ZONES.length || GLOBS.length || G.sat?.frz > 0) drawToxicHazards(ctx, rt, lw);
@@ -1912,72 +1911,4 @@ export function drawSpecial(ctx, d, rt, px) {
   ctx.restore();
   ctx.globalCompositeOperation = 'lighter';
   drawMeteorFx(ctx, d, rt, 1, 1);
-}
-
-function drawToxicFx(ctx, d, rt, lw, a) {
-  const g = TOXIC[d.type.id];
-  if (!g) return;
-  const r = d.r;
-  const sd = d.seed * 10;
-  const dmg = d.awake ? 1 : 0;
-  if (g.motes) {
-    // enjambre de nanitos orbitando
-    ctx.globalAlpha = a * 0.8;
-    ctx.fillStyle = '#e7e5e4';
-    ctx.beginPath(); // los 5 nanitos en un solo relleno (mismo brillo)
-    for (let i = 0; i < 5; i++) {
-      const q = rt * (1.4 + i * 0.3) + i * 1.3 + sd;
-      const R = r * (1.25 + 0.2 * Math.sin(rt * 2 + i));
-      ctx.rect(d.x + Math.cos(q) * R - r * 0.06, d.y + Math.sin(q) * R - r * 0.06, r * 0.12, r * 0.12);
-    }
-    ctx.fill();
-  }
-  if (g.rad) {
-    // anillo de radiación que se expande cada pocos segundos
-    const k = (rt * 0.6 + d.seed) % 1;
-    ctx.globalAlpha = a * (1 - k) * 0.45;
-    ctx.strokeStyle = g.drop;
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, r * (1 + k * 1.4), 0, TAU);
-    ctx.stroke();
-  }
-  if (g.frost) {
-    // destellos de escarcha
-    const k = Math.max(0, Math.sin(rt * 3.3 + sd));
-    if (k > 0.3) {
-      ctx.globalAlpha = a * k * k * 0.8;
-      const q = d.rot + sd;
-      ctx.drawImage(glowDot('#f0fdfa'), d.x + Math.cos(q) * r * 0.6 - r * 0.2, d.y + Math.sin(q) * r * 0.6 - r * 0.2, r * 0.4, r * 0.4);
-    }
-  }
-  if (g.jet && (dmg || Math.sin(rt * 1.7 + sd) > 0.85)) {
-    // chorro de presión por la válvula
-    const q = d.rot + 0.35;
-    ctx.globalAlpha = a * 0.6;
-    ctx.strokeStyle = '#f1f5f9';
-    ctx.lineWidth = lw * 1.4;
-    ctx.beginPath();
-    ctx.moveTo(d.x + Math.cos(q) * r * 0.9, d.y + Math.sin(q) * r * 0.9);
-    ctx.lineTo(d.x + Math.cos(q) * r * (1.6 + 0.3 * Math.sin(rt * 40)), d.y + Math.sin(q) * r * (1.6 + 0.3 * Math.sin(rt * 40)));
-    ctx.stroke();
-  }
-  if (g.goo || dmg) {
-    // gotas que se desprenden y se quedan atrás
-    // las gotas en un solo relleno; se encogen al alejarse en vez de transparentarse
-    ctx.globalAlpha = a * 0.8;
-    ctx.fillStyle = g.drop;
-    ctx.beginPath();
-    for (let i = 0; i < (dmg ? 3 : 2); i++) {
-      const k = (rt * 0.7 + i / 3 + d.seed) % 1;
-      const q = sd + i * 2.2;
-      const R = r * (0.8 + k * 1.2);
-      const x = d.x + Math.cos(q) * R;
-      const y = d.y + Math.sin(q) * R;
-      const s = r * 0.105 * Math.sqrt(1 - k);
-      ctx.moveTo(x + s, y);
-      ctx.arc(x, y, s, 0, TAU);
-    }
-    ctx.fill();
-  }
 }

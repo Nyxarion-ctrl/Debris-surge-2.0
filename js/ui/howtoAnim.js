@@ -10,6 +10,7 @@
 import { t } from '../core/i18n.js';
 import { TYPES } from '../game/entities.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from '../game/sprites.js';
+import { alive } from '../game/art/live.js';
 import { drawSatellite } from '../game/ship.js';
 
 const TAU = Math.PI * 2;
@@ -44,6 +45,7 @@ export function createHowtoAnim(canvas, capEl, dotsEl, getSkin) {
     g.translate(x, y);
     g.rotate(rot);
     g.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+    alive(g, T, 0, r, performance.now() / 1000, a * actors);
     g.restore();
   }
 

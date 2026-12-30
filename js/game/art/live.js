@@ -1,0 +1,110 @@
+// VIDA DE CADA PIEZA · tiras horneadas
+//
+// Lo que se mueve dentro de una pieza (líquido, enjambre, plasma, gas que escapa) se pinta UNA vez
+// como un ciclo de dibujos y en partida es UNA sola copia por pieza y fotograma, igual en PC y en
+// celular, tenga dentro lo que tenga. Cada dibujo se hornea al preparar la pieza (o al primer uso).
+//   LIFE[id] = { box: [x0, y0, x1, y1] lo que ocupa (en radios de la pieza), T: segundos, draw(g, u) }
+//   u va de 0 a 1 y vuelve: todo lo que se mueva debe usar vueltas enteras de u
+import { baked, onRebake } from '../../core/baked.js';
+import { prep } from '../../core/prep.js';
+import { TOX_LIFE } from './toxic.js';
+import { CORE_LIFE } from './cores.js';
+
+const TAU = Math.PI * 2;
+export const LIFE = { ...TOX_LIFE, ...CORE_LIFE };
+const PPU = 34; // px por radio de pieza
+const COLS = 6;
+const N = 30; // dibujos por ciclo
+const strips = baked(new Map());
+
+function strip(id) {
+  let S = strips.get(id);
+  const now = performance.now();
+  if (S) {
+    S.at = now;
+    return S;
+  }
+  // con muchas a la vez se sueltan las que ya nadie usa (nunca una que esté en pantalla)
+  if (strips.size >= 12) for (const [k, o] of strips) if (now - o.at > 4000) strips.delete(k);
+  const L = LIFE[id];
+  const w = Math.ceil((L.box[2] - L.box[0]) * PPU);
+  const h = Math.ceil((L.box[3] - L.box[1]) * PPU);
+  const cv = Object.assign(document.createElement('canvas'), { width: w * COLS, height: h * (N / COLS) });
+  S = { cv, w, h, at: now, done: new Uint8Array(N) };
+  strips.set(id, S);
+  return S;
+}
+function bake(S, id, f) {
+  S.done[f] = 1;
+  const { box: [x0, y0], draw } = LIFE[id];
+  const g = S.cv.getContext('2d');
+  g.save();
+  g.setTransform(PPU, 0, 0, PPU, (f % COLS) * S.w - x0 * PPU, ((f / COLS) | 0) * S.h - y0 * PPU);
+  g.beginPath();
+  g.rect(x0, y0, S.w / PPU, S.h / PPU);
+  g.clip();
+  g.lineCap = g.lineJoin = 'round';
+  draw(g, f / N);
+  g.restore();
+}
+export function prepLive(id) {
+  for (let n = 0; n < N; n += 3) prep(`v${id}:${n}`, () => {
+    if (n && !strips.has(id)) return;
+    const S = strip(id);
+    for (let f = n; f < n + 3; f++) if (!S.done[f]) bake(S, id, f);
+  }, true);
+}
+// en coordenadas de la pieza (1 = su radio)
+export function drawLive(ctx, id, t, seed, alpha) {
+  const L = LIFE[id];
+  const S = strip(id);
+  const f = Math.floor((((t / L.T + seed * 7.3) % 1) + 1) * N) % N;
+  if (!S.done[f]) bake(S, id, f);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(S.cv, (f % COLS) * S.w, ((f / COLS) | 0) * S.h, S.w, S.h, L.box[0], L.box[1], S.w / PPU, S.h / PPU);
+}
+
+// Para el manual y las demostraciones: lo vivo de una pieza de radio r, si lo tiene
+export function alive(g, type, variant, r, t, a = 1) {
+  const id = (type.animV?.[variant] ?? type.anim)?.live;
+  if (!id) return;
+  g.save();
+  g.scale(r, r);
+  drawLive(g, id, t, 0, a);
+  g.restore();
+}
+
+// ─── Núcleo en cuenta crítica ─── arcos de energía: 12 dibujos al azar, uno por fotograma
+const ARC_N = 12;
+const ARC_Z = 110;
+let arcs = null;
+onRebake(() => { arcs = null; });
+export function critArcs(ctx, x, y, r, frame, a) {
+  if (!arcs) {
+    arcs = Object.assign(document.createElement('canvas'), { width: ARC_Z * ARC_N, height: ARC_Z });
+    const g = arcs.getContext('2d');
+    g.lineCap = g.lineJoin = 'round';
+    for (let i = 0; i < ARC_N; i++) {
+      g.save();
+      g.setTransform(ARC_Z / 2, 0, 0, ARC_Z / 2, (i + 0.5) * ARC_Z, ARC_Z / 2);
+      g.beginPath();
+      for (let k = 0; k < 4; k++) {
+        let q = Math.random() * TAU;
+        g.moveTo(Math.cos(q) * 0.26, Math.sin(q) * 0.26);
+        for (let s = 1; s <= 5; s++) {
+          q += (Math.random() - 0.5) * 0.8;
+          const e = 0.26 + s * 0.135;
+          g.lineTo(Math.cos(q) * e, Math.sin(q) * e);
+        }
+      }
+      for (const [w, c] of [[0.12, 'rgba(244,63,94,.28)'], [0.045, '#fda4af'], [0.018, '#ffffff']]) {
+        g.lineWidth = w;
+        g.strokeStyle = c;
+        g.stroke();
+      }
+      g.restore();
+    }
+  }
+  ctx.globalAlpha = a;
+  ctx.drawImage(arcs, (((frame % ARC_N) + ARC_N) % ARC_N) * ARC_Z, 0, ARC_Z, ARC_Z, x - r, y - r, r * 2, r * 2);
+}

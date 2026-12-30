@@ -10,6 +10,7 @@ import { DESIGNS, CATEGORIES } from '../config/debris.js';
 import { SKINS } from '../config/skins.js';
 import { MODES } from '../config/modes.js';
 import { debrisSprite, SPRITE_PAD } from '../game/sprites.js';
+import { alive } from '../game/art/live.js';
 import { createHowtoAnim } from './howtoAnim.js';
 
 // Pieza representativa de cada familia
@@ -40,6 +41,7 @@ function paintNow(cv, id, S = 76) {
   g.translate((S * dpr) / 2, (S * dpr) / 2);
   if (!type.pu) g.rotate(-0.35); // las mejoras van derechas
   g.drawImage(img, -hs, -hs, hs * 2, hs * 2);
+  alive(g, type, 0, r, 0.3);
 }
 
 // Cifras de la portada: salen de los datos del juego, así no se quedan viejas

@@ -20,6 +20,7 @@ import { repairLook } from './repair.js';
 import { drawWreck, drawWreckWorld } from './wreck.js';
 import { shake, drawFlash } from './juice.js';
 import { drawAnim } from './art/anim.js';
+import { critArcs } from './art/live.js';
 import { drawAbility } from './abilities.js';
 import { drawCargo, phantomGun, titanGuns, cargoInfo } from './cargo.js';
 import { drawAbsorb } from './absorb.js';
@@ -453,30 +454,8 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
         ctx.globalAlpha = p * (0.7 + 0.3 * Math.sin(rt * 40));
         if (img) ctx.drawImage(glowDot('#fff1f2'), d.x - R, d.y - R, R * 2, R * 2);
       }
+      if (p > 0 && img) critArcs(ctx, d.x, d.y, d.r * (1.5 + 1.1 * p), Math.floor(rt * 16 + d.seed * 12), 0.45 + 0.5 * p);
       if (p > 0 && vec) {
-        // arcos de energía
-        const n = 2 + Math.floor(p * 3);
-        const f = Math.floor(rt * 16);
-        ctx.strokeStyle = '#fda4af';
-        ctx.lineWidth = lw * (0.9 + 0.6 * p);
-        ctx.globalAlpha = 0.4 + 0.4 * p;
-        ctx.beginPath();
-        for (let i = 0; i < n; i++) {
-          let h = Math.sin((f + i * 7.3) * 12.9898 + d.seed * 78.2) * 43758.5;
-          const a0 = (h - Math.floor(h)) * TAU;
-          const L = d.r * (0.8 + 1.0 * p);
-          let x = d.x + Math.cos(a0) * d.r * 0.5;
-          let y = d.y + Math.sin(a0) * d.r * 0.5;
-          ctx.moveTo(x, y);
-          for (let k = 1; k <= 4; k++) {
-            h = Math.sin((f + i * 3.1 + k) * 78.233) * 43758.5;
-            const off = (h - Math.floor(h) - 0.5) * 1.3;
-            x = d.x + Math.cos(a0 + off) * (d.r * 0.5 + (L * k) / 4);
-            y = d.y + Math.sin(a0 + off) * (d.r * 0.5 + (L * k) / 4);
-            ctx.lineTo(x, y);
-          }
-        }
-        ctx.stroke();
         // implosión final
         if (d.fuse < 0.25) {
           const k = d.fuse / 0.25;

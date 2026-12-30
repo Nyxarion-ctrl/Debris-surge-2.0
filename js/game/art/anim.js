@@ -4,6 +4,7 @@
 import { baked, bakedWeak } from '../../core/baked.js';
 import { prep } from '../../core/prep.js';
 import { glowDot } from '../sprites.js';
+import { drawLive, prepLive } from './live.js';
 
 const TAU = Math.PI * 2;
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -113,6 +114,7 @@ let serial = 0;
 const ID = new WeakMap();
 export function prepAnim(anim) {
   if (!anim) return;
+  if (anim.live) return prepLive(anim.live);
   let id = ID.get(anim);
   if (!id) ID.set(anim, (id = ++serial));
   if (!TOUCH || parts(anim) < 1.4) {
@@ -132,6 +134,7 @@ export function prepAnim(anim) {
 // px: tamaño real en pantalla (px por radio). En celular, una luz que no llega a 2 px no se manda.
 export function drawAnim(ctx, anim, t, seed, alpha = 1, px = 99) {
   if (!anim) return;
+  if (anim.live) return drawLive(ctx, anim.live, t, seed, alpha);
   if (!TOUCH || parts(anim) < 1.4) return rawAnim(ctx, anim, t, seed, alpha, px);
   const S = strip(anim);
   const f = Math.floor((((t + seed * 7.3) % PER) / PER) * SN + SN) % SN;
