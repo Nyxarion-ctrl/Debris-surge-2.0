@@ -21,22 +21,7 @@ const along = (p, t) => { // punto a lo largo de un trazo
   return [p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * k, p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * k];
 };
 // Conducto de energía hundido en la coraza
-function duct(a, q, w = 0.022) {
-  a.cut(q, w * 2.2, 0.55, 0.85);
-  const p = (g) => {
-    g.beginPath();
-    for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]);
-  };
-  a.raw((H, C, L) => {
-    L.globalCompositeOperation = 'lighter';
-    for (const [c, k, u] of [['60,130,255', 0.25, 3], ['90,165,255', 0.8, 1], ['225,242,255', 0.8, 0.4]]) {
-      p(L);
-      L.strokeStyle = `rgba(${c},${k})`;
-      L.lineWidth = w * u;
-      L.stroke();
-    }
-  });
-}
+const duct = (a, q, w = 0.022) => a.vein(q, w, ['60,130,255', '90,165,255', '225,242,255']);
 
 // Panel del inhibidor: hexágonos en tresbolillo
 const NODES = [];

@@ -5,9 +5,9 @@
 import {
   TAU, poly, rr, circle, regular, metal, cyl, radial, gloss, line, stroke, halo,
   torn, scorch, cracks, wires,
-  slab, bevel, ao, bolt, freshEdge, stencil, spec,
+  slab, bevel, ao, bolt, stencil, spec,
 } from './kit.js';
-import { finish } from './finish.js';
+import { recastAll } from './relief.js';
 
 const TI = (g, x0 = -1, y0 = -1, x1 = 1, y1 = 1) => metal(g, '#1e293b', '#64748b', '#020617', x0, y0, x1, y1);
 
@@ -97,9 +97,6 @@ const ART = {
     cracks(g, rnd, 0.6, -0.2, 0.9, 3, 'rgba(165,243,252,.65)', lw, P);
     ao(g, P, 0.14, 0.35);
     bevel(g, P, 0.05, 'rgba(165,243,252,.3)');
-    freshEdge(g, pts, 1, 7, lw, 'rgba(165,243,252,.6)');
-    P(g);
-    stroke(g, '#22d3ee', lw * 1.4);
   },
 
   // Esquirla de cristal de memoria holográfica con capas grabadas por láser
@@ -145,8 +142,6 @@ const ART = {
     g.fill();
     spec(g, -0.2, -0.45, 0.12, 0.3, 0.7, 0.4);
     spec(g, 0.25, 0.3, 0.05, 0.15, 0.5, 0.4);
-    O(g);
-    stroke(g, '#a5f3fc', lw * 1.4);
   },
 
   // Terminal de comunicación láser con óptica agrietada y cardán torcido
@@ -197,8 +192,6 @@ const ART = {
       const a = (i / 6) * TAU + 0.3;
       bolt(g, Math.cos(a) * 0.635, Math.sin(a) * 0.635, 0.022, a);
     }
-    circle(g, 0, 0, 0.68);
-    stroke(g, '#22d3ee', lw * 1.4);
     bevel(g, (c) => circle(c, 0, 0, 0.68), 0.05, 'rgba(165,243,252,.3)');
     wires(g, rnd, -0.5, 0.5, Math.PI * 0.75, 2, 0.35, 0.045);
   },
@@ -263,8 +256,6 @@ const ART = {
     circle(g, 0, 0, 0.08);
     g.fillStyle = radial(g, -0.02, -0.02, 0.08, [[0, '#ecfeff'], [0.6, '#22d3ee'], [1, '#0e7490']]);
     g.fill();
-    circle(g, 0, 0, 0.22);
-    stroke(g, '#22d3ee', lw);
   },
 
   // Bobina superconductora rota con escarcha y línea criogénica cortada
@@ -323,8 +314,6 @@ const ART = {
     }
     stencil(g, '4 K', 0, 0.78, 0.09, '#0f172a', 0, 0.8);
     bevel(g, shell, 0.05, 'rgba(165,243,252,.3)');
-    shell(g);
-    stroke(g, '#22d3ee', lw * 1.4);
     // Línea criogénica cortada con vapor
     for (const [w, c] of [[0.11, '#0f172a'], [0.08, '#cbd5e1'], [0.02, '#ffffff']]) line(g, [0.42, 0.5, 0.75, 0.55, 0.9, 0.8], c, w);
     rr(g, 0.38, 0.44, 0.1, 0.12, 0.02);
@@ -384,9 +373,6 @@ const ART = {
     Gl(g);
     gloss(g, -0.3, -0.7, 0.2, 0.5, 0.5);
     line(g, [-0.22, -0.65, -0.22, 0.4], 'rgba(255,255,255,.55)', lw * 1.4);
-    freshEdge(g, glass, 2, 7, lw, 'rgba(236,254,255,.9)');
-    Gl(g);
-    stroke(g, '#a5f3fc', lw * 1.2);
   },
 
   // Panel de metamaterial iridiscente agrietado (superficie que desvía la luz)
@@ -435,9 +421,6 @@ const ART = {
     spec(g, -0.35, -0.3, 0.4, 0.1, 0.45);
     ao(g, P, 0.14, 0.25);
     bevel(g, P, 0.05, 'rgba(255,255,255,.35)');
-    freshEdge(g, pts, 2, 7, lw);
-    P(g);
-    stroke(g, '#cffafe', lw * 1.3);
   },
 
   // Nodo de red de microsatélites (enjambre) con antenas de fase y núcleo latente
@@ -504,9 +487,7 @@ const ART = {
     spec(g, -0.08, -0.09, 0.08, 0.04, 0.7);
     scorch(g, Math.cos(a4) * 0.7, Math.sin(a4) * 0.7, 0.5, 0.8);
     bevel(g, H, 0.05, 'rgba(165,243,252,.3)');
-    H(g);
-    stroke(g, '#22d3ee', lw * 1.4);
   },
 };
 
-export const SPECIAL = finish(ART, { rim: '#22d3ee', glow: 0.2, sharp: ['x_fusion'] });
+export const SPECIAL = recastAll(ART, 401, { art: [0.45, 0.8, 0.16], rim: [60, 214, 238], edge: 0.42 }, '#22d3ee', 0.16); // art: metal, pulido y relieve del dibujo

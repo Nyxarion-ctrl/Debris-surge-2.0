@@ -330,18 +330,6 @@ export function bolt(g, x, y, r, rot = 0, base = '#aab4c3') {
   g.fill();
 }
 
-// Canto recién arrancado: línea brillante sobre los lados i0..i1 del polígono.
-export function freshEdge(g, pts, i0, i1, lw, color = 'rgba(255,255,255,.85)') {
-  const k = pts.length / 2;
-  g.beginPath();
-  g.moveTo(pts[(i0 % k) * 2], pts[(i0 % k) * 2 + 1]);
-  for (let i = i0 + 1; i <= i1; i++) g.lineTo(pts[(i % k) * 2], pts[(i % k) * 2 + 1]);
-  g.strokeStyle = color;
-  g.lineWidth = lw * 1.3;
-  g.lineJoin = 'round';
-  g.stroke();
-}
-
 // Rotulación pintada (número de pieza, avisos) girada y algo gastada.
 export function stencil(g, str, x, y, size, color, rot = 0, a = 0.75) {
   g.save();

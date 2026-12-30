@@ -9,7 +9,7 @@
 //   relief(id, seed, pintar, { rim, burn }) → función de dibujo para sprites.js
 //   pintar(a): a.add · a.lathe · a.tube … en radios de la pieza (cabe en 1,18)
 import { baked, onRebake } from '../../core/baked.js';
-import { TAU, rr } from './kit.js';
+import { TAU, rr, halo, noHalo } from './kit.js';
 
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const PX = TOUCH ? 44 : 56; // px por radio del original que se guarda
@@ -391,6 +391,21 @@ function pen(N, S, seed) {
       L.fill(p.rule);
       L.globalAlpha = 1;
     },
+    // Grieta o conducto encendido: surco hundido y luz de fuera adentro. cols: tres 'r,g,b'
+    vein(q, w, [far, mid, core], k = 1) {
+      a.cut(q, w * 2.2, 0.55, 0.85);
+      a.raw((h, c, l) => {
+        l.globalCompositeOperation = 'lighter';
+        for (const [col, o, u] of [[far, 0.25, 3], [mid, 0.8, 1], [core, 0.8, 0.4]]) stroke(l, path(q), `rgba(${col},${o * k})`, w * u);
+      });
+    },
+    // Franja de aviso pintada y gastada, dentro de p
+    warn(p, x, y, w, h, s = 0.07) {
+      a.clip(p, () => {
+        a.dye(B(x, y, w, h, 0), '#b8862a', 0.85);
+        for (let t = -h; t < w; t += s * 2) a.dye(P(x + t, y + h, x + t + h, y, x + t + h + s, y, x + t + s, y + h), '#14130f', 0.85);
+      });
+    },
     // Coraza de nave: paneles de tonos parecidos, juntas quebradas y registros. s: tamaño de panel
     plating(p, s = 0.2, { k = 0.14, rows = true, n = 12 } = {}) {
       const { R } = a;
@@ -549,6 +564,54 @@ function* light(N, S, seed, { rim, edge = 1, burn = [] }) {
   yield cv;
 }
 
+// Piezas ya dibujadas (art/special.js, ancient.js, legendary.js): su dibujo da el color; de su silueta
+// y sus claros sale la altura, y se iluminan como las demás. Lo muy claro sigue siendo luz propia
+function* recast(N, S, seed, paint, look) {
+  const me = (owner = {});
+  pen(N, S, seed);
+  const [H, C, M, L] = pool.slice(0, 4).map((c) => c.getContext('2d'));
+  noHalo(true);
+  paint(C, rng(seed), 0.026, 0);
+  noHalo(false);
+  const D = C.getImageData(0, 0, N, N).data;
+  yield null;
+  if (owner !== me) return;
+  const n = N * N;
+  let al = new Float32Array(n);
+  let lu = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    al[i] = D[i * 4 + 3] / 255;
+    lu[i] = ((D[i * 4] * 0.3 + D[i * 4 + 1] * 0.55 + D[i * 4 + 2] * 0.15) / 255) * al[i];
+  }
+  const r = Math.max(1, Math.round(N * 0.022));
+  al = blur(blur(al, N, r), N, r);
+  lu = blur(lu, N, 1);
+  const [met, pol, relief] = look.art;
+  const h = H.createImageData(N, N);
+  const m = H.createImageData(N, N);
+  const l = H.createImageData(N, N);
+  for (let i = 0; i < n; i++) {
+    const j = i * 4;
+    const a = D[j + 3];
+    const v = 255 * Math.min(1, 0.3 + 0.42 * al[i] + relief * lu[i]);
+    h.data[j] = h.data[j + 1] = h.data[j + 2] = v;
+    h.data[j + 3] = m.data[j + 3] = a;
+    m.data[j] = met * 255;
+    m.data[j + 1] = pol * 255;
+    const e = Math.max(0, lu[i] - 0.52) * 1.5;
+    for (let q = 0; q < 3; q++) l.data[j + q] = D[j + q];
+    l.data[j + 3] = Math.min(1, e) * a;
+  }
+  const flat = (g, im) => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.putImageData(im, 0, 0);
+  };
+  flat(H, h);
+  flat(M, m);
+  flat(L, l);
+  yield* light(N, S, seed, look);
+}
+
 const masters = baked(new Map());
 let owner = null;
 // look: rim color del contraluz (edge: cuánto) · burn hollín [x, y, radio] · px original más fino
@@ -556,6 +619,10 @@ export function relief(id, seed, paint, look) {
   const own = Math.round(PX * (look.px ?? 1));
   function* steps(px) {
     const N = Math.ceil(px * SPAN * 2);
+    if (look.art) {
+      yield* recast(N, px, seed, paint, look);
+      return;
+    }
     const me = (owner = {}); // los lienzos de trabajo son de todas: si otra pieza los toma, se empieza de nuevo
     const a = pen(N, px, seed);
     paint(a);
@@ -596,3 +663,13 @@ export function relief(id, seed, paint, look) {
   };
   return draw;
 }
+// Una familia de piezas ya dibujadas, con su aura (un color, o uno por pieza)
+export const recastAll = (arts, seed, look, aura, k) => Object.fromEntries(Object.entries(arts).map(([id, paint], i) => {
+  const f = relief(id, seed + i * 7, paint, look);
+  const draw = (g) => {
+    halo(g, aura[id] ?? aura, k, 1.5);
+    f(g);
+  };
+  draw.warm = f.warm;
+  return [id, draw];
+}));

@@ -4,7 +4,7 @@
 // giroscópica hexagonal), oro con volumen, grabados, gemas talladas, daños y núcleo
 // luminoso por capas. Mismos puntos de luz animados que antes (centro, bobinas y emisores).
 import { TAU, poly, rr, circle, radial, metal, cyl, stroke, halo, line, spec, cracks } from './kit.js';
-import { finish } from './finish.js';
+import { recastAll } from './relief.js';
 
 const GOLD = (g, x0, y0, x1, y1) => metal(g, '#d97706', '#fef3c7', '#451a03', x0, y0, x1, y1);
 
@@ -746,4 +746,4 @@ const ART = {
   },
 };
 
-export const LEGENDARY = finish(ART, { rim: '#ffc83d', glow: 0.42, sharp: ['l_magnetar'], aura: { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' } });
+export const LEGENDARY = recastAll(ART, 461, { art: [0.8, 0.85, 0.2], rim: [255, 206, 90], edge: 0.5 }, { l_heart: '#f472b6', l_antimatter: '#a855f7', l_magnetar: '#7dd3fc', l_dyson: '#fbbf24', l_quasar: '#a78bfa' }, 0.36); // art: metal, pulido y relieve del dibujo

@@ -3,7 +3,7 @@
 // grietas con energía, incrustaciones metálicas y cantos desgastados; mismas siluetas
 // y mismos puntos de luz animados.
 import { TAU, poly, rr, circle, radial, metal, stroke, halo, line, slab, bevel, ao, spec } from './kit.js';
-import { finish } from './finish.js';
+import { recastAll } from './relief.js';
 
 const STONE = '#2a2340';
 
@@ -154,8 +154,6 @@ const ART = {
     g.fillStyle = stone(g, -0.35, 0.8, 0.2, 1.05);
     g.fill();
     spec(g, -0.15, -0.5, 0.08, 0.3, 0.7, 0.35);
-    P(g);
-    stroke(g, '#e9d5ff', lw * 1.4);
   },
 
   // Tablilla con glifos luminosos
@@ -189,8 +187,6 @@ const ART = {
     rift(g, rnd, 0.55, -0.75, 0.8, lw, P);
     ao(g, P, 0.2, 0.4);
     bevel(g, P, 0.07, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
-    P(g);
-    stroke(g, '#a855f7', lw * 1.6);
   },
 
   // Sello-máscara circular con ojo
@@ -242,7 +238,7 @@ const ART = {
     g.fillStyle = radial(g, 0, 0, 0.6, [[0, '#2e1065'], [1, '#0b0716']]);
     g.fill();
     eye(g);
-    stroke(g, '#d8b4fe', lw * 1.6);
+    stroke(g, '#8b5cc4', lw * 0.8);
     // Iris con anillos y pupila
     halo(g, '#e879f9', 0.45, 0.4);
     circle(g, 0, 0, 0.22);
@@ -265,8 +261,6 @@ const ART = {
     rift(g, rnd, 0.55, 0.55, 0.6, lw, C);
     ao(g, C, 0.2, 0.4);
     bevel(g, C, 0.07, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
-    C(g);
-    stroke(g, '#a855f7', lw * 1.8);
   },
 
   // Orbe-ídolo con anillos orbitales
@@ -359,8 +353,6 @@ const ART = {
     rift(g, rnd, 0.1, 0.85, 0.7, lw, P);
     ao(g, P, 0.18, 0.4);
     bevel(g, P, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
-    P(g);
-    stroke(g, '#a855f7', lw * 1.6);
   },
   // Disco-calendario: tres anillos de piedra tallados que giraban, con cristal en el eje
   a_disc(g, rnd, lw) {
@@ -421,8 +413,6 @@ const ART = {
     rift(g, rnd, Math.cos(0.12) * 0.72, Math.sin(0.12) * 0.72, 0.6, lw, C);
     ao(g, C, 0.18, 0.4);
     bevel(g, C, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
-    C(g);
-    stroke(g, '#a855f7', lw * 1.6);
   },
 
   // Cetro ceremonial partido: asta de piedra con anillos de metal y garras con un cristal
@@ -499,11 +489,7 @@ const ART = {
       g.fill();
     }
     spec(g, cx - 0.05, cy - 0.12, 0.04, 0.1, 0.8, 0.4);
-    poly(g, cr);
-    stroke(g, '#f5d0fe', lw * 1.2);
     bevel(g, shaft, 0.04, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
-    shaft(g);
-    stroke(g, '#a855f7', lw * 1.4);
   },
 
   // Urna sellada con tapa de metal: una grieta deja escapar la energía de dentro
@@ -563,9 +549,7 @@ const ART = {
     ao(g, body, 0.2, 0.45);
     bevel(g, body, 0.06, 'rgba(196,181,253,.35)', 'rgba(0,0,0,.5)');
     spec(g, -0.38, -0.15, 0.08, 0.25, 0.3, 0.2);
-    body(g);
-    stroke(g, '#a855f7', lw * 1.6);
   },
 };
 
-export const ANCIENT = finish(ART, { rim: '#b45cff', glow: 0.3 });
+export const ANCIENT = recastAll(ART, 431, { art: [0.1, 0.45, 0.2], rim: [186, 110, 255], edge: 0.42 }, '#a855f7', 0.24); // art: metal, pulido y relieve del dibujo

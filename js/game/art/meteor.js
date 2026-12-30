@@ -3,16 +3,16 @@
 // Cada una es un mineral distinto con relieve de verdad (art/stone.js) y silueta propia; lo que en
 // ella arde, gotea o chispea va en su tira viva (METEOR_LIFE, art/live.js). Todas comparten la estela
 // de entrada (renderer.js), que es lo que avisa: va recta hacia el planeta.
-//   pebble    condrita: racimo de esferas minerales, algunas aún incandescentes
-//   iron      hierro cristalizado en terrazas cúbicas con reflejos de color; está imantado
+//   pebble    condrita: matriz oscura llena de esferitas minerales, algunas aún incandescentes
+//   iron      hierro-níquel: huellas de ablación y su red de cristales donde se partió; está imantado
 //   pallasite gemas de ámbar y olivino encajadas en una red de metal
 //   carbon    carbón de estrella: negro, se deshace en láminas y humea
 //   comet     hielo tallado con luz azul en el fondo de las grietas y chorros de vapor
-//   magma     placas de basalto flotando sobre lava viva
+//   magma     costra de basalto en placas con la lava asomando por las juntas
 //   binary    dos cuerpos atados por un puente de plasma
 //   bolide    el gigante: costra de vidrio negro agrietada con el interior al blanco
 // Los tamaños (pequeño · mediano · grande) los da hazardfx.js por clase sobre cada diseño.
-import { TAU, circle, radial } from './kit.js';
+import { TAU } from './kit.js';
 import { stone, named, fbm, noise, cell, seedsOf, craters, sm, mixTo } from './stone.js';
 import { sin, fr, hash, glow, disc, wire, vent, drip } from './lifekit.js';
 
@@ -31,20 +31,6 @@ function shape(rnd, n, lobes, rough, sx = 1, sy = 1, ph = 0) {
   let m = 0;
   for (let i = 0; i < pts.length; i += 2) m = Math.max(m, Math.hypot(pts[i], pts[i + 1]));
   return pts.map((v) => (v / m) * 0.96);
-}
-
-function path(g, pts) {
-  const n = pts.length / 2;
-  g.beginPath();
-  for (let i = 0; i <= n; i++) {
-    const a = i % n;
-    const b = (i + 1) % n;
-    const mx = (pts[a * 2] + pts[b * 2]) / 2;
-    const my = (pts[a * 2 + 1] + pts[b * 2 + 1]) / 2;
-    if (i === 0) g.moveTo(mx, my);
-    else g.quadraticCurveTo(pts[a * 2], pts[a * 2 + 1], mx, my);
-  }
-  g.closePath();
 }
 
 const polar = (pts) => pts.length / 2;
@@ -71,67 +57,92 @@ const LAKES = [[-0.3, 0.26, 0.2], [0.36, -0.3, 0.16], [0.28, 0.42, 0.12]];
 
 export const METEOR = {
   h_pebble(g, rnd) {
-    const S = seedsOf(rnd, 15, 0.8);
-    const R = S.map((s) => 0.2 + s[2] * 0.12);
-    const T = [[214, 200, 178], [128, 140, 158], [176, 104, 66], [232, 222, 204], [96, 88, 84]];
-    const far = (x, y) => {
-      let m = -1;
-      for (let i = 0; i < S.length; i++) m = Math.max(m, R[i] - Math.hypot(x - S[i][0], y - S[i][1]));
-      return m;
-    };
+    // condrita partida: matriz oscura llena de cóndrulos de todos los tamaños
+    const sd = 1 + ((rnd() * 900) | 0);
+    const S = seedsOf(rnd, 74, 0.98);
+    for (const s of S) s[4] = 0.035 + s[2] ** 2 * 0.095;
+    const T = [[186, 176, 158], [112, 116, 122], [142, 92, 62], [206, 198, 182], [84, 78, 74], [158, 138, 108]];
+    const pit = craters(rnd, 3, 0.14, 0.24);
     stone(g, {
-      inside: far, dome: 0.35, bump: 1.7, gloss: 26,
+      edge: outline(rnd, [0.1, 0.08, 0.06], 0.1, 1, 0.92, 38), dome: 0.85, bump: 1.5, gloss: 20, amb: 0.34, rim: [255, 214, 170],
       at(x, y, o) {
-        const [d, , i] = cell(S, x, y);
-        const k = d / R[i];
-        const n = fbm(x * 7, y * 7, i + 3);
-        o.h = R[i] * Math.sqrt(Math.max(0, 1 - k * k)) + n * 0.03;
-        mixTo(o, T[i % 5], [40, 34, 32], sm(0.75, 1.1, k) * 0.7 + n * 0.25);
-        o.s = 0.55;
-        if (i % 5 === 1) { // cóndrulo aún fundido
-          o.e = sm(0.95, 0.2, k) * 0.92;
-          fire(o, 1 - k * 0.8);
+        const n = fbm(x * 9, y * 9, sd);
+        const w = fbm(x * 2.6, y * 2.6, sd + 5);
+        o.h = pit(x, y) + n * 0.09 + w * 0.12;
+        mixTo(o, [92, 82, 74], [48, 42, 40], n * 0.8 + w * 0.3);
+        o.s = 0.12;
+        let b = 0;
+        for (let i = 0; i < S.length; i++) { // el cóndrulo que más asoma aquí
+          const d = Math.hypot(x - S[i][0], y - S[i][1]) / S[i][4];
+          if (d < 1.12 && 1.12 - d > b) {
+            b = 1.12 - d;
+            const k = sm(1.12, 0.9, d);
+            const c = T[i % 6];
+            const v = 0.7 + 0.45 * noise(x * 40, y * 40, i);
+            o.r += (c[0] * v - o.r) * k;
+            o.g += (c[1] * v - o.g) * k;
+            o.b += (c[2] * v - o.b) * k;
+            o.h += Math.sqrt(Math.max(0, 1.02 - d * d)) * S[i][4] * 0.5 * k;
+            o.s = 0.5;
+            o.e = 0;
+            if (i % 11 === 3) { // aún incandescente
+              o.e = sm(1, 0.3, d) * 0.85;
+              fire(o, 0.75 - d * 0.6);
+            }
+          }
+        }
+        const rg = Math.abs(fbm(x * 2.2, y * 2.2, sd + 9) - 0.47); // grietas calientes de la entrada
+        const c = sm(0.016, 0.003, rg) * sm(0.4, 0.8, Math.hypot(x, y));
+        if (c > o.e) {
+          o.e = c * 0.8;
+          fire(o, 0.3);
         }
       },
     });
   },
 
   h_iron(g, rnd) {
-    // cubos encajados que crecieron en terrazas, girados apenas entre sí
-    const B = Array.from({ length: 7 }, (_, i) => {
-      const q = i ? (i / 6) * TAU + rnd() * 0.5 : 0;
-      const d = i ? 0.42 + rnd() * 0.12 : 0;
-      return [Math.cos(q) * d, Math.sin(q) * d, i ? 0.24 + rnd() * 0.12 : 0.5, 0.35 + rnd() * 0.25 + (i % 2) * 0.785, rnd()];
-    });
-    const pick = [0, 0, 0];
-    const box = (x, y) => {
-      pick[0] = -1;
-      B.forEach(([bx, by, s, a, h], i) => {
-        const u = Math.abs((x - bx) * Math.cos(a) + (y - by) * Math.sin(a));
-        const v = Math.abs((y - by) * Math.cos(a) - (x - bx) * Math.sin(a));
-        const e = s - Math.max(u, v);
-        if (e > 0 && (pick[0] < 0 || h + e * 0.6 > pick[2])) {
-          pick[0] = e;
-          pick[1] = i;
-          pick[2] = h + e * 0.6;
-        }
-      });
-      return pick[0];
-    };
-    const TINT = [[92, 104, 128], [150, 118, 62], [126, 70, 92], [58, 86, 142], [112, 122, 140]];
+    // hierro-níquel: huellas de la ablación por fuera y, donde se partió, su red de cristales
+    const sd = 1 + ((rnd() * 900) | 0);
+    const S = seedsOf(rnd, 15, 0.98);
+    const q0 = rnd() * TAU;
+    const face = (x, y) => (x - 0.1) * Math.cos(q0) + (y - 0.05) * Math.sin(q0) + (fbm(x * 3, y * 3, sd + 3) - 0.5) * 0.2;
     stone(g, {
-      inside: box, dome: 0, bump: 1, gloss: 26, amb: 0.46, rim: [230, 240, 255],
+      edge: outline(rnd, [0.13, 0.1, 0.06], 0.1, 1, 0.86, 26), dome: 0.6, bump: 1.3, gloss: 22, amb: 0.3, rim: [220, 232, 255],
       at(x, y, o) {
-        const e = box(x, y);
-        const i = pick[1];
-        const st = e * 8.5;
-        const f = st - Math.floor(st);
-        o.h = Math.floor(st) * 0.045 + sm(0.62, 1, f) * 0.045 + pick[2] * 0.16; // escalones
-        const a = TINT[(Math.floor(st) + i) % 5];
-        mixTo(o, a, [190, 200, 220], noise(x * 26, y * 5, 5) * 0.3);
-        o.s = 0.6;
-        o.tx = (B[i][4] - 0.35) * 0.7;
-        o.ty = (hash(i, 5) - 0.35) * 0.7;
+        const f = sm(0.02, 0.1, face(x, y));
+        const [d, j, i] = cell(S, x + (fbm(x * 4, y * 4, sd) - 0.5) * 0.12, y);
+        const n = fbm(x * 12, y * 12, sd + 1);
+        o.h = (1 - f) * (Math.min(d, 0.3) * 0.62 + sm(0.05, 0, j) * 0.05 + n * 0.04); // pulgares con cresta viva
+        mixTo(o, [108, 104, 106], [48, 46, 52], n * 0.9 + S[i][2] * 0.25);
+        const rust = sm(0.5, 0.68, fbm(x * 3.2, y * 3.2, sd + 7)) * (1 - f);
+        o.r += (118 - o.r) * rust * 0.6;
+        o.g += (70 - o.g) * rust * 0.6;
+        o.b += (42 - o.b) * rust * 0.6;
+        o.s = 0.55 * (1 - rust);
+        if (f > 0) { // figuras de Widmanstätten: láminas a 60°
+          let l = 0;
+          let v = 0;
+          for (let k = 0; k < 3; k++) {
+            const a = q0 + 0.4 + (k * TAU) / 6;
+            const t = (x * Math.cos(a) + y * Math.sin(a)) * 13;
+            const c = Math.floor(t);
+            const w = hash(c, k + sd % 7);
+            const u = (y * Math.cos(a) - x * Math.sin(a)) * 1.6 + w * 5;
+            if (hash(Math.floor(u), c + k * 31) > 0.42 && w > l) {
+              l = w;
+              v = Math.min(t - c, 1 - t + c);
+              o.tx = Math.cos(a) * (w - 0.5) * 0.34 * f;
+              o.ty = Math.sin(a) * (w - 0.5) * 0.34 * f;
+            }
+          }
+          const m = 88 + l * 74 - sm(0.12, 0, v) * 52;
+          o.r += (m - o.r) * f;
+          o.g += (m * 1.02 - o.g) * f;
+          o.b += (m * 1.1 - o.b) * f;
+          o.s += 0.12 * f;
+          o.h += f * 0.05;
+        }
       },
     });
   },
@@ -207,26 +218,31 @@ export const METEOR = {
   },
 
   h_magma(g, rnd) {
-    glow(g, '#f97316', 0, 0, 1.5, 0.5);
-    const S = seedsOf(rnd, 13, 0.95);
+    glow(g, '#f97316', 0, 0, 1.45, 0.42);
+    const S = seedsOf(rnd, 34, 1);
     const sd = 1 + ((rnd() * 900) | 0);
     stone(g, {
-      edge: outline(rnd, [0.09, 0.07, 0.04], 0.07, 1, 0.95), dome: 0.7, bump: 1.4, gloss: 30, amb: 0.34, rim: [255, 170, 110],
+      edge: outline(rnd, [0.09, 0.08, 0.05], 0.1, 1, 0.94, 38), dome: 0.8, bump: 1.7, gloss: 34, amb: 0.3, rim: [255, 150, 90],
       at(x, y, o) {
-        const w = fbm(x * 3.2, y * 3.2, sd);
-        const [, j, i] = cell(S, x + (w - 0.5) * 0.24, y + (w - 0.5) * 0.2);
+        const w = fbm(x * 3.6, y * 3.6, sd);
+        const w2 = fbm(x * 3.6, y * 3.6, sd + 11);
+        const [, j, i] = cell(S, x + (w - 0.5) * 0.3, y + (w2 - 0.5) * 0.3);
         let lake = 0;
-        for (const [lx, ly, r] of LAKES) lake = Math.max(lake, sm(r * 1.15, r * 0.8, Math.hypot(x - lx, y - ly)));
-        const crust = sm(0.05, 0.12, j) * (1 - lake);
-        const v = fbm(x * 10, y * 10, sd + 3);
-        o.h = crust * (0.09 + S[i][2] * 0.05) + v * 0.05 * crust;
-        mixTo(o, [78, 66, 62], [34, 26, 28], v * 0.7 + S[i][2] * 0.3);
-        o.s = 0.25;
-        o.e = 1 - crust;
-        fire(o, sm(0.1, 0, j) * 0.75 + lake * 0.55 * (0.5 + w));
-        if (crust > 0.9 && j < 0.2) { // el canto de la placa aún se enfría
-          o.e = sm(0.2, 0.12, j) * 0.5;
-          fire(o, 0.05);
+        for (const [lx, ly, r] of LAKES) lake = Math.max(lake, sm(r * 1.1, r * 0.55, Math.hypot(x - lx, y - ly) + (w - 0.5) * 0.24));
+        const open = 0.02 + 0.045 * sm(0.35, 0.7, w2); // unas juntas abiertas, otras casi cerradas
+        const crust = sm(open * 0.5, open + 0.035, j) * (1 - lake);
+        const v = fbm(x * 13, y * 13, sd + 3);
+        o.h = crust * (0.07 + S[i][2] * 0.09) + v * 0.08 * crust;
+        o.tx = (S[i][2] - 0.5) * 0.36 * crust;
+        o.ty = (noise(i * 3.1, 1.7, sd) - 0.5) * 0.36 * crust;
+        mixTo(o, [84, 74, 72], [26, 22, 24], v * 0.95 + S[i][2] * 0.2);
+        o.s = 0.2;
+        o.e = (1 - crust) * 0.97;
+        const skin = noise(x * 20 + w * 6, y * 20, sd + 5); // piel que se forma sobre la lava
+        fire(o, Math.max(0.05, sm(open + 0.02, 0, j) * 0.5 + lake * 0.5 - skin * 0.35));
+        if (crust > 0.85 && j < 0.13) { // el canto de la placa aún se enfría
+          o.e = sm(0.13, 0.06, j) * 0.34;
+          fire(o, 0.02);
         }
       },
     });
@@ -275,21 +291,6 @@ export const METEOR = {
     });
   },
 };
-
-// Pizarra azul de la geoda (meteoro de energía)
-function slate(g, rnd, edge) {
-  const sd = 1 + ((rnd() * 900) | 0);
-  const pit = craters(rnd, 3, 0.08, 0.14);
-  stone(g, {
-    edge, dome: 0.85, bump: 1.3, gloss: 24, amb: 0.34, rim: [180, 220, 255],
-    at(x, y, o) {
-      const n = fbm(x * 4, y * 4, sd);
-      o.h = n * 0.2 + pit(x, y);
-      mixTo(o, [126, 150, 196], [44, 58, 92], n);
-      o.s = 0.35;
-    },
-  });
-}
 
 // ─── METEOROS ESPECIALES: roca propia de cada habilidad ─────────────────────────────
 // Se reconocen por su cuerpo, no por un detalle encima de otra roca (antes el volátil era un
@@ -438,66 +439,65 @@ Object.assign(METEOR, {
     });
   },
 
-  // ENERGÍA: geoda. Roca azul noche partida que deja ver una bolsa de cristales cian, con vetas
-  // que llevan la carga hasta el borde y puntas de cristal que asoman fuera
+  // ENERGÍA: geoda partida. Roca oscura con una bolsa de cristales cian encendidos y grietas por las
+  // que la carga llega hasta el borde
   h_energy(g, rnd) {
-    const p = shape(rnd, 30, [0.07, 0.06], 0.06, 1, 1);
-    const crystal = (x, y, q, L, w) => {
-      g.save();
-      g.translate(x, y);
-      g.rotate(q);
-      for (const [k, c] of [[-1, '#e6fdff'], [1, '#22b8d6']]) {
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(0, k * w);
-        g.lineTo(L * 0.68, k * w);
-        g.lineTo(L, 0);
-        g.closePath();
-        g.fillStyle = c;
-        g.fill();
-      }
-      g.strokeStyle = 'rgba(8,47,73,.75)';
-      g.lineWidth = 0.025;
-      g.strokeRect(0, -w, L * 0.68, w * 2);
-      g.restore();
-    };
-    // puntas que asoman por fuera (tapadas en la base por la roca)
-    for (let i = 0; i < 3; i++) {
-      const q = 0.4 + i * 2.09;
-      const e = reach(p, q);
-      for (const j of [-0.17, 0.15]) crystal(Math.cos(q + j) * (e - 0.12), Math.sin(q + j) * (e - 0.12), q + j * 1.8, j < 0 ? 0.36 : 0.27, 0.08);
-    }
-    slate(g, rnd, (q) => reach(p, q));
-    g.lineCap = g.lineJoin = 'round';
-    // vetas: surco oscuro, cian y corazón claro
-    for (const [c, w] of [['rgba(4,12,26,.8)', 0.15], ['#0891b2', 0.085], ['#a5f3fc', 0.035]]) {
-      g.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const q = 0.4 + i * 2.09;
-        g.moveTo(Math.cos(q) * 0.3, Math.sin(q) * 0.3);
-        g.lineTo(Math.cos(q + 0.17) * 0.55, Math.sin(q + 0.17) * 0.55);
-        g.lineTo(Math.cos(q - 0.08) * 0.7, Math.sin(q - 0.08) * 0.7);
-        g.lineTo(Math.cos(q) * reach(p, q) * 0.95, Math.sin(q) * reach(p, q) * 0.95);
-      }
-      g.strokeStyle = c;
-      g.lineWidth = w;
-      g.stroke();
-    }
-    // boca de la geoda: costra de ágata en bandas y el hueco
-    const m = shape(rnd, 12, [0.13, 0.1], 0.16, 1, 0.84);
-    for (const [k, c] of [[0.58, '#0a1322'], [0.53, '#e0f2fe'], [0.48, '#38a3bd'], [0.44, '#062b3d']]) {
-      path(g, m.map((u) => u * k));
-      g.fillStyle = c;
-      g.fill();
-    }
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      const q = (i / n) * TAU + rnd() * 0.3;
-      crystal(Math.cos(q) * 0.4, Math.sin(q) * 0.38, q + Math.PI + (rnd() - 0.5) * 0.5, 0.27 + rnd() * 0.12, 0.075);
-    }
-    circle(g, 0, 0, 0.3);
-    g.fillStyle = radial(g, 0, 0, 0.3, [[0, 'rgba(236,254,255,.95)'], [0.4, 'rgba(103,232,249,.5)'], [1, 'rgba(34,211,238,0)']]);
-    g.fill();
+    const sd = 1 + ((rnd() * 900) | 0);
+    const S = seedsOf(rnd, 40, 0.62);
+    const V = Array.from({ length: 5 }, (_, i) => ((i + rnd() * 0.6) / 5) * TAU);
+    const pit = craters(rnd, 5, 0.07, 0.16);
+    const mouth = outline(rnd, [0.16, 0.12, 0.08], 0.1, 1, 0.84, 26);
+    stone(g, {
+      edge: outline(rnd, [0.09, 0.08, 0.05], 0.09, 1, 0.95, 36), dome: 0.9, bump: 1.4, gloss: 16, amb: 0.32, rim: [170, 226, 255],
+      at(x, y, o) {
+        const n = fbm(x * 8, y * 8, sd);
+        const w = fbm(x * 3, y * 3, sd + 4);
+        const r = Math.hypot(x, y);
+        const q = Math.atan2(y, x);
+        const m = mouth(q) * 0.56 + (w - 0.5) * 0.12 - r; // + dentro de la bolsa
+        o.h = pit(x, y) + n * 0.12 + w * 0.12;
+        mixTo(o, [98, 104, 122], [38, 42, 56], n * 0.8 + w * 0.3);
+        o.s = 0.15;
+        const rim = sm(-0.1, -0.02, m) * sm(0.05, 0, m); // costra de ágata en bandas
+        if (rim > 0) {
+          const b = 0.5 + 0.5 * Math.sin(m * 190);
+          o.r += (150 + b * 70 - o.r) * rim;
+          o.g += (178 + b * 60 - o.g) * rim;
+          o.b += (192 + b * 50 - o.b) * rim;
+          o.h -= rim * 0.02;
+        }
+        if (m > 0) { // cristales: cada celda, una punta con su cara
+          const [d, j, i] = cell(S, x, y);
+          const a = Math.atan2(y - S[i][1], x - S[i][0]);
+          const f = Math.floor(((a + S[i][3]) / TAU) * 6 + 12);
+          const t = ((f + 0.5) / 6) * TAU - S[i][3];
+          const k = sm(0, 0.06, m);
+          o.h = o.h * (1 - k) - sm(0, 0.3, m) * 0.12 + k * Math.max(0, 0.1 - d) * 0.9;
+          o.tx = Math.cos(t) * 0.75 * k;
+          o.ty = Math.sin(t) * 0.75 * k;
+          mixTo(o, [58, 176, 204], [14, 66, 96], hash(f, i));
+          o.s = 0.95;
+          o.e = Math.min(0.8, 0.12 + sm(0.02, 0.45, m) * 0.55 + sm(0.02, 0, j) * 0.2);
+          const l = hash(f, i + 3);
+          o.er = 40 + 150 * l;
+          o.eg = 170 + 80 * l;
+          o.eb = 225 + 30 * l;
+          return;
+        }
+        for (const c of V) { // grietas cargadas
+          const e = Math.abs(Math.sin(q - c + (fbm(r * 6, c * 3, sd) - 0.5) * 0.7)) * r;
+          if (Math.cos(q - c) < 0) continue;
+          const z = sm(0.028, 0.004, e) * sm(1, 0.7, r);
+          if (z > o.e) {
+            o.e = z;
+            o.er = 90 + 130 * z;
+            o.eg = 210 + 40 * z;
+            o.eb = 255;
+          }
+          o.h -= sm(0.05, 0, e) * 0.05;
+        }
+      },
+    });
   },
 });
 
@@ -513,33 +513,23 @@ const embers = (g, u, n, { c = '#ffb35c', r = 0.045, from = 0.7, len = 0.75, t =
   }
 };
 export const METEOR_LIFE = {
-  h_pebble: { box: [-0.73, -1.16, 1.13, 1.03], T: 1.8, draw(g, u) {
-    glow(g, '#ff9a3c', 0, 0, 0.7, 0.16 + 0.12 * sin(u, 2));
-    embers(g, u, 9, { r: 0.04, len: 0.6 });
+  h_pebble: { box: [-0.71, -1.13, 1.1, 1.03], T: 1.8, draw(g, u) {
+    glow(g, '#ff8a3c', 0, 0, 0.8, 0.14 + 0.08 * sin(u, 2));
+    embers(g, u, 12, { r: 0.026, len: 0.6 });
   } },
-  h_iron: { box: [-1.24, -1.24, 1.25, 1.25], T: 2, draw(g, u) {
-    for (const s of [1, -1]) for (const [k, w] of [[1, 0.05], [0.72, 0.035]]) { // líneas de campo
-      g.save();
-      g.rotate(0.5);
-      g.scale(1, s);
-      g.setLineDash([0.16, 0.12]);
-      g.lineDashOffset = -u * 0.28 * 3;
-      g.beginPath();
-      g.ellipse(0, 0.5 * k, 1.04 * k, 0.6 * k, 0, 0.35, Math.PI - 0.35);
-      wire(g, '#9cc4ff', w, 0.55 + 0.25 * sin(u, 1, k));
-      g.restore();
-    }
-    for (let i = 0; i < 7; i++) { // limaduras que siguen el campo
-      const p = fr(u + i / 7);
-      const q = 0.35 + p * (Math.PI - 0.7);
+  h_iron: { box: [-1.27, -1.24, 1.28, 1.25], T: 2.4, draw(g, u) {
+    for (let i = 0; i < 46; i++) { // limaduras que siguen el campo de polo a polo
+      const p = fr(u + hash(i, 3));
+      const q = 0.3 + p * (Math.PI - 0.6);
+      const k = 0.78 + hash(i) * 0.3;
       const s = i % 2 ? 1 : -1;
       g.save();
       g.rotate(0.5);
-      disc(g, '#e8f0ff', Math.cos(q) * 1.04, s * (0.5 + Math.sin(q) * 0.6), 0.045, Math.sin(p * Math.PI));
+      disc(g, i % 3 ? '#aab6cc' : '#eef3ff', Math.cos(q) * 1.04 * k, s * (0.46 * k + Math.sin(q) * 0.6 * k), 0.008 + 0.011 * hash(i, 5), Math.sin(p * Math.PI));
       g.restore();
     }
     const p = fr(u);
-    glow(g, '#ffffff', -0.5 + p, -0.4 + p * 0.7, 0.3, 0.55 * Math.sin(p * Math.PI));
+    glow(g, '#ffffff', -0.5 + p, -0.4 + p * 0.7, 0.2, 0.35 * Math.sin(p * Math.PI));
   } },
   h_pallasite: { box: [-0.85, -0.88, 0.91, 0.82], T: 2.4, draw(g, u) {
     glow(g, '#ffb52e', 0, 0, 1.05, 0.14 + 0.12 * sin(u, 1));
@@ -576,15 +566,17 @@ export const METEOR_LIFE = {
     }
   } },
   h_magma: { box: [-0.98, -1.27, 1.25, 0.98], T: 2, draw(g, u) {
-    LAKES.forEach(([x, y, r], i) => { // la lava hierve en los lagos
-      glow(g, '#ffb03c', x, y, r * 2, 0.55 + 0.35 * sin(u, 2, i / 3));
-      const p = fr(u * 2 + i / 3);
-      disc(g, '#fff3c4', x + (hash(i) - 0.5) * r, y, r * 0.5 * p, (1 - p) * 0.95);
-      circle(g, x + (hash(i) - 0.5) * r, y, r * 0.5 * p);
-      wire(g, '#ff7a1c', 0.03, 1 - p);
+    LAKES.forEach(([x, y, r], i) => { // la lava se aviva en los lagos y revienta en salpicaduras
+      glow(g, '#ff8a2c', x, y, r * 1.8, 0.4 + 0.25 * sin(u, 2, i / 3));
+      glow(g, '#fff0c4', x + (hash(i) - 0.5) * r * 0.6, y, r * 0.5, 0.35 + 0.35 * sin(u, 3, i / 3));
+      for (let k = 0; k < 4; k++) {
+        const p = fr(u * 2 + i / 3 + k * 0.02);
+        const q = -1.6 + (hash(i, k) - 0.5) * 2;
+        disc(g, '#ffc06a', x + Math.cos(q) * p * 0.3, y + Math.sin(q) * p * 0.3 + p * p * 0.2, 0.016 * (1 - p), 1 - p);
+      }
     });
-    for (let i = 0; i < 3; i++) drip(g, u, Math.cos(i * 2.1 + 0.3) * 0.82, Math.sin(i * 2.1 + 0.3) * 0.82, i * 2.1 + 0.3, { c: '#ff8a1c', hi: '#fff0b0', n: 2, len: 0.42, r: 0.1 });
-    embers(g, u, 5, { len: 0.5 });
+    for (let i = 0; i < 3; i++) drip(g, u, Math.cos(i * 2.1 + 0.3) * 0.84, Math.sin(i * 2.1 + 0.3) * 0.84, i * 2.1 + 0.3, { c: '#ff7a1c', hi: '#ffe0a0', n: 3, len: 0.42, r: 0.042 });
+    embers(g, u, 9, { len: 0.5, r: 0.028 });
   } },
   h_binary: { box: [-1.13, -0.83, 1.18, 0.82], T: 1.4, draw(g, u) {
     const k = 0.5 + 0.5 * sin(u, 2);
