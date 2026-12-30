@@ -601,56 +601,48 @@ const MAPS = {
     return { surface, clouds, lights };
   },
 
-  // Glacia: corteza helada tipo Europa. Placas en relieve, crestas dobles que cruzan medio
-  // planeta, terreno caótico de bloques, cráteres con eyecta blanca y casquetes de escarcha
+  // Glacia: corteza helada. Placas en relieve, vetas de escarcha que se ramifican en racimos
+  // (borde blanco, fondo azul), cuencas de hielo viejo, bloques, cráteres con eyecta blanca y
+  // casquetes. Sin líneas largas: cruzaban el planeta como caminos dibujados
   ice(w, h, H, seed) {
     const p = noise(w, h, H, { f: 3, n: 6, more: 3 });
+    const veins = noise(w, h, H, { f: 7, n: 5, more: 2, ridge: true });
     const chaos = noise(w, h, H, { f: 14, n: 3, more: 3, du: 0.37 });
     const tint = noise(w, h, H, { f: 4, n: 4, more: 2, du: 0.55 });
-    const z = w / 1024;
-    const A = lines(noise(w, h, H, { f: 6, n: 2, du: 0.11 }), w, h);
-    const B = lines(noise(w, h, H, { f: 9, n: 3, du: 0.71 }), w, h);
-    const D = lines(noise(w, h, H, { f: 21, n: 3, du: 0.29 }), w, h);
     const e = p.slice();
     const alb = new Float32Array(w * h);
-    craters(e, alb, w, h, rng(seed * 31), 60, 0.024, 0.014, 4);
-    const E = lines(noise(w, h, H, { f: 34, n: 2, du: 0.83 }), w, h);
+    craters(e, alb, w, h, rng(seed * 31), 60, 0.022, 0.013, 3);
     for (let i = 0; i < w * h; i++) {
-      const wd = 0.35 + tint[i] * 1.1; // la cresta doble engorda y adelgaza
-      const a = A[i] / z / wd;
-      const b = (B[i] / z / wd) * 1.4;
-      e[i] += (smooth(6, 2.6, a) - smooth(2.2, 0.4, a) * 1.5) * 0.014 + (smooth(5, 2.2, b) - smooth(2, 0.4, b) * 1.5) * 0.009;
-      e[i] += (chaos[i] - 0.5) * (0.03 + 0.09 * smooth(0.5, 0.6, p[i]));
-      e[i] -= smooth(1.4, 0.2, D[i] / z) * 0.006 * smooth(0.4, 0.5, tint[i]);
+      const g = veins[i];
+      e[i] += smooth(0.74, 0.82, g) * 0.02 - smooth(0.83, 0.88, g) * 0.03; // hombro y grieta
+      e[i] += (chaos[i] - 0.5) * (0.035 + 0.08 * smooth(0.5, 0.6, p[i]));
     }
     const shade = relief(e, w, h, 30);
     const surface = paint(w, h, (i, v) => {
       const lat = Math.abs(v - 0.5) * 2;
       const q = p[i];
-      tone(PAL.ice, 0.3 + (q - 0.4) * 2.3 + lat * 0.14 + (chaos[i] - 0.5) * 0.42 - smooth(0.42, 0.36, q) * 0.16 + alb[i]);
-      mixTo(84, 214, 226, smooth(0.52, 0.66, tint[i]) * 0.42); // hielo con sales
-      mixTo(12, 40, 104, smooth(0.42, 0.35, q) * 0.45);
-      const wd = 0.35 + tint[i] * 1.1;
-      const a = A[i] / z / wd;
-      const b = (B[i] / z / wd) * 1.4;
-      mixTo(236, 250, 255, Math.max(smooth(7, 2.6, a) * 0.55, smooth(6, 2.4, b) * 0.4)); // hombros de hielo limpio
-      mixTo(26, 96, 172, Math.max(smooth(2, 0.5, a), smooth(1.8, 0.4, b) * 0.8) * 0.8); // surco
-      mixTo(238, 250, 255, smooth(1.3, 0.2, D[i] / z) * 0.42 * smooth(0.38, 0.55, tint[i]));
-      mixTo(30, 92, 160, smooth(1, 0.2, E[i] / z) * 0.26 * smooth(0.5, 0.6, q));
+      const g = veins[i];
+      tone(PAL.ice, 0.27 + (q - 0.4) * 2.2 + lat * 0.14 + (chaos[i] - 0.5) * 0.4 - smooth(0.42, 0.36, q) * 0.16 + alb[i]);
+      mixTo(84, 214, 226, smooth(0.52, 0.66, tint[i]) * 0.4); // hielo con sales
+      mixTo(12, 40, 104, smooth(0.42, 0.35, q) * 0.42);
+      mixTo(196, 232, 250, smooth(0.66, 0.78, g) * 0.3); // escarcha alrededor de la veta
+      mixTo(244, 252, 255, smooth(0.775, 0.815, g) * 0.72);
+      mixTo(30, 104, 178, smooth(0.835, 0.87, g) * 0.72); // fondo de la grieta
       const s = shade[i];
-      if (s > 0) mixTo(252, 254, 255, s * 0.75);
+      if (s > 0) mixTo(252, 254, 255, s * 0.62);
       else {
-        lit(1 + s * 0.62);
+        lit(1 + s * 0.58);
         C[2] += -s * 18;
       }
-      mixTo(247, 252, 255, smooth(0.74, 0.9, lat + (chaos[i] - 0.5) * 0.3) * (0.85 + s * 0.3));
+      mixTo(247, 252, 255, smooth(0.76, 0.92, lat + (chaos[i] - 0.5) * 0.3) * (0.85 + s * 0.3));
       return out(150);
     });
     const cl = noise(w, h, H, { f: 6, n: 5, more: 2, vs: 2.6 });
-    const clouds = paint(w, h, (i) => pack(236, 248, 255, smooth(0.6, 0.84, cl[i]) * 0.42));
+    const clouds = paint(w, h, (i) => pack(236, 248, 255, smooth(0.6, 0.84, cl[i]) * 0.36));
+    // depósitos cian en el fondo de las vetas, visibles de noche
     const lights = paint(w, h, (i) => {
-      const k = Math.max(smooth(2.6, 0.2, A[i] / z), smooth(2, 0.2, B[i] / z) * 0.7) * smooth(0.4, 0.62, tint[i]);
-      return k < 0.01 ? 0 : pack(120, 220, 255, k * 0.75);
+      const k = smooth(0.8, 0.86, veins[i]) * smooth(0.42, 0.6, tint[i]);
+      return k < 0.01 ? 0 : pack(120, 220, 255, k * 0.6);
     });
     return { surface, clouds, lights };
   },

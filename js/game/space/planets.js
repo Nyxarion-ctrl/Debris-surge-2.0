@@ -753,7 +753,7 @@ function buildSphere(body, S) {
         const t = -(rn[0] * nx + rn[1] * ny + rn[2] * nz) / rl;
         if (t > 0) {
           const rr = (Math.hypot(nx + L[0] * t, ny + L[1] * t, nz + L[2] * t) - ring.inner) / (ring.outer - ring.inner);
-          day *= 1 - 0.55 * (ring.alpha ?? 1) * smooth(0, 0.08, rr) * smooth(1, 0.9, rr) * (1 - 0.8 * smooth(0.05, 0, Math.abs(rr - 0.62)));
+          day *= 1 - (ring.frost ? 0.2 * smooth(0, 0.25, rr) * smooth(0.7, 0.3, rr) : 0.55 * smooth(0, 0.08, rr) * smooth(1, 0.9, rr)) * (1 - 0.8 * smooth(0.05, 0, Math.abs(rr - 0.62)));
         }
       }
       lit[n] = day * 255;
