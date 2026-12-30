@@ -7,6 +7,28 @@ import { glowDot } from '../sprites.js';
 import { drawLive, prepLive } from './live.js';
 
 const TAU = Math.PI * 2;
+const GLINT = 0.62;
+// Destello de cuatro puntas del metal pulido
+const stars = baked(new Map());
+function star(c) {
+  let cv = stars.get(c);
+  if (cv) return cv;
+  cv = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+  const g = cv.getContext('2d');
+  g.translate(32, 32);
+  g.globalAlpha = 0.6;
+  g.drawImage(glowDot(c), -16, -16, 32, 32);
+  g.globalAlpha = 1;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 ? 3 : i % 4 ? 18 : 31;
+    g.lineTo(Math.sin((i / 8) * TAU) * r, -Math.cos((i / 8) * TAU) * r);
+  }
+  g.fill();
+  stars.set(c, cv);
+  return cv;
+}
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 // CELULAR: las bocanadas de una fuga (2) y las gotas de un goteo (3) van siempre juntas y se
@@ -70,7 +92,7 @@ const strips = baked(new Map());
 const COUNT = new WeakMap();
 const parts = (a) => {
   let n = COUNT.get(a);
-  if (n === undefined) COUNT.set(a, (n = (a.pulse ? 1 : 0) + (a.lights?.length ?? 0) * 0.45 + (a.flick ? 1 : 0) + (a.sweep ? 0.3 : 0) + (a.puff?.length ?? 0) + (a.drip?.length ?? 0)));
+  if (n === undefined) COUNT.set(a, (n = (a.pulse ? 1 : 0) + (a.lights?.length ?? 0) * 0.45 + (a.flick ? 1 : 0) + (a.sweep ? 0.3 : 0) + (a.glint ? 0.14 : 0) + (a.puff?.length ?? 0) + (a.drip?.length ?? 0)));
   return n;
 };
 function strip(anim) {
@@ -82,6 +104,7 @@ function strip(anim) {
   for (const [x, y, , , , z] of anim.lights ?? []) far(x, y, z);
   if (anim.flick) far(anim.flick[0], anim.flick[1], anim.flick[3] * 1.2);
   if (anim.sweep) far(1.1, 0, 0.22);
+  if (anim.glint) far(anim.glint[0], anim.glint[1], GLINT);
   for (const [x, y, a, , , z] of anim.puff ?? []) far(x + Math.cos(a) * 0.85, y + Math.sin(a) * 0.85, z * 1.95);
   for (const [x, y, a, , , z] of anim.drip ?? []) far(x + Math.cos(a) * 0.7, y + Math.sin(a) * 0.7, z);
   const Z = Math.min(84, Math.ceil(R * 2 * PPU));
@@ -187,6 +210,16 @@ function rawAnim(ctx, anim, t, seed, alpha, px) {
       const x = -1.1 + (p / 0.3) * 2.2;
       ctx.globalAlpha = alpha * 0.4 * Math.sin((p / 0.3) * Math.PI);
       ctx.drawImage(glowDot(c), x - 0.22, -0.8, 0.44, 1.6);
+    }
+  }
+
+  if (anim.glint) {
+    const [x, y, c, hz] = anim.glint;
+    const p = ((t * hzOf(hz) + seed) % 1) / 0.14; // encendido un séptimo del ciclo
+    if (p < 1) {
+      const s = GLINT * Math.sin(p * Math.PI);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(star(c), x - s, y - s, s * 2, s * 2);
     }
   }
 

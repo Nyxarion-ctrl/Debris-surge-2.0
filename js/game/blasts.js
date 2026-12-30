@@ -104,7 +104,7 @@ export const blastCount = () => LIVE.length;
 // Qué rotura le toca a una pieza
 const SPECIAL = { h_volatile: 'volatile', h_shrapnel: 'shrapnel', h_splitter: 'splitter', h_energy: 'energy', h_chunk: 'splitter' };
 export const blastOf = (type, kind) => {
-  const id = SPECIAL[type?.id] ?? type?.base ?? type?.id;
+  const id = SPECIAL[type?.id] ?? type?.mat ?? type?.base ?? type?.id;
   return hasBlast(id) ? id : hasBlast(kind) ? kind : 'normal';
 };
 

@@ -2,7 +2,7 @@
 // Cada tipo/variante/tamaño se dibuja una sola vez; en el loop solo hay drawImage.
 //
 // Debris de la 2.0 (objetos reconocibles, no manchas):
-//   recolectables: 40 diseños en js/game/art/ (normal, satélite, militar, especial,
+//   recolectables: 51 diseños en js/game/art/ (normal, satélite, militar, especial,
 //                  ancestral, legendario) — catálogo en js/config/debris.js
 //   hulk     trozo de casco: costillas, remaches, número de serie y antena parabólica
 //   peligros: 8 tóxicos y 8 meteoros en js/game/art/ (toxic, meteor) — catálogo en

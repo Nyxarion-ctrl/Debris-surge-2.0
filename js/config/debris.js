@@ -22,6 +22,10 @@
 //  pulse  [color, hz, amplitud, tamaño] halo que late en el centro
 //  flick  [x, y, color, tamaño] llama o chispa que titila sin ritmo fijo
 //  sweep  [color, hz] destello que barre la pieza (vidrio, metal pulido)
+//  glint  [x, y, color, hz] destello de metal al girar: una estrella breve en ese punto
+//  live   vida propia ya horneada en una tira (art/live.js): 1 orden, sea lo que sea
+//
+// mat (opcional): material con el que se rompe, si no es el de su categoría (art/blasts.js)
 
 export const CATEGORIES = {
   normal: { name: 'Normal', color: '#cbd5e1', share: [0.58, 0.26], minWave: 1, cap: 99, cooldown: 0 },
@@ -48,40 +52,40 @@ export const COLLECTIBLE_WEIGHT = 83;
 
 export const DESIGNS = [
   // ─── NORMAL · chatarra estructural común (titanio, carbono, cerámica) ─────
-  { id: 'n_cable', cat: 'normal', r: 0.009, vs: 1.75, pts: 8, w: 1.3, anim: { spin: [0.8, 1.6], lights: [[-0.42, 0.83, '#a5f3fc', 0.4, 0, 0.22]] } },
-  { id: 'n_bracket', cat: 'normal', r: 0.0095, vs: 1.61, pts: 9, w: 1.25, anim: { spin: [1, 2], sweep: ['#ffffff', 0.4] } },
-  { id: 'n_shard', cat: 'normal', r: 0.011, vs: 1.62, pts: 10, w: 1.2, anim: { spin: [0.8, 1.8], sweep: ['#ffffff', 0.35] } },
-  { id: 'n_tile', cat: 'normal', r: 0.0115, vs: 1.14, pts: 10, w: 1.1, anim: { spin: [0.5, 1.1] } },
-  { id: 'n_carbon', cat: 'normal', r: 0.012, vs: 1.11, pts: 11, w: 1, anim: { spin: [0.5, 1.2], sweep: ['#e5e7eb', 0.3] } },
-  { id: 'n_foil', cat: 'normal', r: 0.013, vs: 1.23, pts: 11, w: 0.95, anim: { spin: [0.3, 0.8], sweep: ['#fef3c7', 0.45] } },
-  { id: 'n_strut', cat: 'normal', r: 0.0145, vs: 1.21, pts: 12, w: 0.8, anim: { spin: [0.3, 0.7] } },
-  { id: 'n_hull', cat: 'normal', r: 0.016, pts: 13, w: 0.7, anim: { spin: [0.15, 0.45], sweep: ['#ffffff', 0.25] } },
-  { id: 'n_valve', cat: 'normal', r: 0.0125, vs: 1.1, pts: 10, w: 1.05, anim: { spin: [0.4, 1], sweep: ['#ffffff', 0.35] } },
-  { id: 'n_rail', cat: 'normal', r: 0.012, vs: 1.3, pts: 11, w: 1, anim: { spin: [0.5, 1.1], sweep: ['#ffffff', 0.3] } },
-  { id: 'n_tank', cat: 'normal', r: 0.0135, pts: 11, w: 0.95, anim: { spin: [0.25, 0.6], sweep: ['#ffffff', 0.3], puff: [[0.62, -0.95, -0.4, '#e2e8f0', 0.9, 0.2]] } },
-  { id: 'n_hatch', cat: 'normal', r: 0.0145, pts: 12, w: 0.85, anim: { spin: [0.2, 0.5], sweep: ['#ffffff', 0.25] } },
+  { id: 'n_cable', cat: 'normal', r: 0.009, vs: 1.75, pts: 8, w: 1.3, anim: { spin: [0.8, 1.6], glint: [-0.1, -0.7, '#ffffff', 0.35] } },
+  { id: 'n_bracket', cat: 'normal', r: 0.0095, vs: 1.61, pts: 9, w: 1.25, anim: { spin: [1, 2], glint: [-0.7, -0.8, '#ffffff', 0.4] } },
+  { id: 'n_shard', cat: 'normal', r: 0.011, vs: 1.62, pts: 10, w: 1.2, anim: { spin: [0.8, 1.8], glint: [-0.4, -0.6, '#dbeafe', 0.35] } },
+  { id: 'n_tile', cat: 'normal', r: 0.0115, vs: 1.14, pts: 10, w: 1.1, mat: 'tile', anim: { spin: [0.5, 1.1], glint: [-0.6, -0.65, '#dbeafe', 0.3] } },
+  { id: 'n_carbon', cat: 'normal', r: 0.012, vs: 1.11, pts: 11, w: 1, mat: 'fiber', anim: { spin: [0.5, 1.2], glint: [-0.72, -0.4, '#ffffff', 0.3] } },
+  { id: 'n_foil', cat: 'normal', r: 0.013, vs: 1.23, pts: 11, w: 0.95, mat: 'foil', anim: { spin: [0.3, 0.8], glint: [0.28, -0.12, '#fff3c4', 0.45] } },
+  { id: 'n_strut', cat: 'normal', r: 0.0145, vs: 1.21, pts: 12, w: 0.8, anim: { spin: [0.3, 0.7], glint: [-0.3, -0.35, '#ffffff', 0.3] } },
+  { id: 'n_hull', cat: 'normal', r: 0.016, pts: 13, w: 0.7, anim: { spin: [0.15, 0.45], glint: [-0.6, -0.1, '#dbeafe', 0.28] } },
+  { id: 'n_valve', cat: 'normal', r: 0.0125, vs: 1.1, pts: 10, w: 1.05, anim: { spin: [0.4, 1], glint: [-0.2, -0.1, '#ffffff', 0.35] } },
+  { id: 'n_rail', cat: 'normal', r: 0.012, vs: 1.3, pts: 11, w: 1, anim: { spin: [0.5, 1.1], glint: [0.2, -0.55, '#ffe4c4', 0.3] } },
+  { id: 'n_tank', cat: 'normal', r: 0.0135, pts: 11, w: 0.95, mat: 'tank', anim: { spin: [0.25, 0.6], puff: [[0.7, -0.95, -0.6, '#e2e8f0', 0.9, 0.2]] } },
+  { id: 'n_hatch', cat: 'normal', r: 0.0145, pts: 12, w: 0.85, anim: { spin: [0.2, 0.5], glint: [-0.3, -0.35, '#ffffff', 0.28] } },
 
   // ─── SATÉLITE · restos de satélites (ámbar) ──────────────────────────────
-  { id: 's_board', cat: 'satellite', r: 0.011, vs: 1.19, pts: 14, w: 1.2, anim: { spin: [0.6, 1.3], lights: [[-0.45, -0.25, '#fbbf24', 1.3, 0, 0.22]] } },
-  { id: 's_battery', cat: 'satellite', r: 0.0115, vs: 1.15, pts: 15, w: 1.15, anim: { spin: [0.5, 1.1], lights: [[-0.62, 0.48, '#fbbf24', 0.9, 0, 0.25]], flick: [0.8, 0.25, '#fb923c', 0.3] } },
-  { id: 's_wheel', cat: 'satellite', r: 0.012, vs: 1.11, pts: 16, w: 1.05, anim: { spin: [2.2, 3.4], pulse: ['#fb923c', 1.3, 0.25, 0.55] } },
-  { id: 's_boom', cat: 'satellite', r: 0.013, vs: 1.59, pts: 16, w: 1, anim: { spin: [0.4, 0.9], lights: [[0.216, -0.783, '#f43f5e', 1, 0, 0.3]] } },
-  { id: 's_ion', cat: 'satellite', r: 0.014, vs: 1.07, pts: 17, w: 0.95, anim: { spin: [0.3, 0.7], pulse: ['#7dd3fc', 0.5, 0.3, 0.7] } },
-  { id: 's_cubesat', cat: 'satellite', r: 0.0145, pts: 18, w: 0.9, anim: { spin: [0.3, 0.8], lights: [[0.25, -0.75, '#4ade80', 1.2, 0, 0.25]] } },
-  { id: 's_panel', cat: 'satellite', r: 0.016, pts: 19, w: 0.8, anim: { spin: [0.2, 0.6], sweep: ['#c7d2fe', 0.4], flick: [-1.05, 0.25, '#fbbf24', 0.25] } },
-  { id: 's_mesh', cat: 'satellite', r: 0.0175, vs: 1.2, pts: 20, w: 0.7, anim: { spin: [0.15, 0.4], sweep: ['#fde68a', 0.3] } },
-  { id: 's_tracker', cat: 'satellite', r: 0.0125, vs: 1.1, pts: 16, w: 1, anim: { spin: [0.4, 0.9], lights: [[0.08, 0.1, '#7dd3fc', 0.8, 0, 0.3]] } },
-  { id: 's_dish', cat: 'satellite', r: 0.015, vs: 1.05, pts: 18, w: 0.85, anim: { spin: [0.25, 0.6], lights: [[0.35, -0.55, '#fbbf24', 1.1, 0, 0.28]], sweep: ['#ffffff', 0.25] } },
+  { id: 's_board', cat: 'satellite', r: 0.011, vs: 1.19, pts: 14, w: 1.2, mat: 'circuit', anim: { spin: [0.6, 1.3], lights: [[-0.74, -0.3, '#fbbf24', 1.3, 0, 0.24]] } },
+  { id: 's_battery', cat: 'satellite', r: 0.0115, vs: 1.15, pts: 15, w: 1.15, mat: 'battery', anim: { spin: [0.5, 1.1], flick: [0.5, -0.1, '#fb923c', 0.4] } },
+  { id: 's_wheel', cat: 'satellite', r: 0.012, vs: 1.11, pts: 16, w: 1.05, mat: 'brass', anim: { spin: [0.4, 0.9], live: 's_wheel' } },
+  { id: 's_boom', cat: 'satellite', r: 0.013, vs: 1.59, pts: 16, w: 1, mat: 'brass', anim: { spin: [0.4, 0.9], lights: [[0.22, -0.55, '#fb923c', 1, 0, 0.3]] } },
+  { id: 's_ion', cat: 'satellite', r: 0.014, vs: 1.07, pts: 17, w: 0.95, mat: 'ion', anim: { spin: [0.3, 0.7], live: 's_ion' } },
+  { id: 's_cubesat', cat: 'satellite', r: 0.0145, pts: 18, w: 0.9, anim: { spin: [0.3, 0.8], lights: [[-0.28, -0.6, '#4ade80', 1.2, 0, 0.26]] } },
+  { id: 's_panel', cat: 'satellite', r: 0.016, pts: 19, w: 0.8, anim: { spin: [0.2, 0.6], glint: [-0.4, -0.2, '#dbeafe', 0.4] } },
+  { id: 's_mesh', cat: 'satellite', r: 0.0175, vs: 1.2, pts: 20, w: 0.7, mat: 'brass', anim: { spin: [0.15, 0.4], glint: [-0.45, -0.2, '#fff3c4', 0.35] } },
+  { id: 's_tracker', cat: 'satellite', r: 0.0125, vs: 1.1, pts: 16, w: 1, mat: 'circuit', anim: { spin: [0.4, 0.9], live: 's_tracker' } },
+  { id: 's_dish', cat: 'satellite', r: 0.015, vs: 1.05, pts: 18, w: 0.85, mat: 'brass', anim: { spin: [0.25, 0.6], lights: [[0.08, -0.37, '#fbbf24', 1.1, 0, 0.28]] } },
 
   // ─── MILITAR · defensa orbital destruida (azul) ──────────────────────────
-  { id: 'm_slug', cat: 'military', r: 0.0105, vs: 1.75, pts: 20, w: 1.3, anim: { spin: [1.8, 3], flick: [0, -0.98, '#fb923c', 0.3] } },
-  { id: 'm_jammer', cat: 'military', r: 0.0115, vs: 1.21, pts: 22, w: 1.1, anim: { spin: [0.4, 0.9], lights: [[0.43, -0.2, '#ef4444', 2, 0, 0.2]] } },
-  { id: 'm_pod', cat: 'military', r: 0.0125, vs: 1.12, pts: 23, w: 1.05, anim: { spin: [0.4, 0.9], pulse: ['#3b82f6', 0.6, 0.35, 0.45] } },
-  { id: 'm_drone', cat: 'military', r: 0.0135, vs: 1.13, pts: 24, w: 1, anim: { spin: [0.3, 0.8], lights: [[0, -0.32, '#60a5fa', 0.7, 0, 0.3]], flick: [0.65, 0.3, '#f97316', 0.3] } },
-  { id: 'm_missile', cat: 'military', r: 0.0145, vs: 1.29, pts: 25, w: 0.9, anim: { spin: [0.3, 0.7], flick: [0, -0.62, '#f97316', 0.4] } },
-  { id: 'm_laser', cat: 'military', r: 0.015, vs: 1.08, pts: 26, w: 0.85, anim: { spin: [0.2, 0.5], pulse: ['#93c5fd', 0.9, 0.4, 0.4] } },
-  { id: 'm_wing', cat: 'military', r: 0.0165, pts: 27, w: 0.8, anim: { spin: [0.15, 0.4], sweep: ['#bfdbfe', 0.3] } },
-  { id: 'm_armor', cat: 'military', r: 0.017, pts: 28, w: 0.7, anim: { spin: [0.12, 0.35], sweep: ['#bfdbfe', 0.25] } },
+  { id: 'm_slug', cat: 'military', r: 0.0105, vs: 1.75, pts: 20, w: 1.3, mat: 'beam', anim: { spin: [1.8, 3], live: 'm_slug' } },
+  { id: 'm_jammer', cat: 'military', r: 0.0115, vs: 1.21, pts: 22, w: 1.1, mat: 'beam', anim: { spin: [0.4, 0.9], live: 'm_jammer' } },
+  { id: 'm_pod', cat: 'military', r: 0.0125, vs: 1.12, pts: 23, w: 1.05, mat: 'beam', anim: { spin: [0.4, 0.9], live: 'm_pod' } },
+  { id: 'm_drone', cat: 'military', r: 0.0135, vs: 1.13, pts: 24, w: 1, anim: { spin: [0.3, 0.8], live: 'm_drone' } },
+  { id: 'm_missile', cat: 'military', r: 0.0145, vs: 1.29, pts: 25, w: 0.9, mat: 'ordnance', anim: { spin: [0.3, 0.7], live: 'm_missile' } },
+  { id: 'm_laser', cat: 'military', r: 0.015, vs: 1.08, pts: 26, w: 0.85, mat: 'beam', anim: { spin: [0.2, 0.5], live: 'm_laser' } },
+  { id: 'm_wing', cat: 'military', r: 0.0165, pts: 27, w: 0.8, anim: { spin: [0.15, 0.4], live: 'm_wing' } },
+  { id: 'm_armor', cat: 'military', r: 0.017, pts: 28, w: 0.7, anim: { spin: [0.12, 0.35], live: 'm_armor' } },
 
   // ─── ESPECIAL · tecnología punta dañada (cian) ───────────────────────────
   { id: 'x_qchip', cat: 'special', r: 0.0105, vs: 1.19, pts: 32, w: 1.2, anim: { spin: [0.5, 1.1], pulse: ['#22d3ee', 1.2, 0.4, 0.6] } },

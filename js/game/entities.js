@@ -10,14 +10,14 @@ import { fragAnim, FRAG_N, FRAG_K } from './art/hulkfrag.js';
 import { initHazard } from './hazardfx.js';
 import { entrySpeed, setSpeed, familyOf } from '../config/speeds.js';
 
-// Debris recolectable: 40 diseños en 6 categorías (js/config/debris.js).
+// Debris recolectable: 51 diseños en 7 categorías (js/config/debris.js).
 // vs: los diseños finos (cables, varillas, viales…) se agrandan para verse bien; su masa
 // (saturación del anillo) sigue saliendo del tamaño base r.
 const COLLECTIBLES = {};
 for (const d of DESIGNS) {
   COLLECTIBLES[d.id] = {
     id: d.id, cat: d.cat, r: d.r * (d.vs ?? 1), mass: massOf(d), pts: d.pts, w: d.w,
-    absorb: true, color: CATEGORIES[d.cat].color, anim: d.anim,
+    absorb: true, color: CATEGORIES[d.cat].color, anim: d.anim, mat: d.mat,
   };
 }
 const BY_CAT = {};
