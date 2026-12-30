@@ -72,6 +72,11 @@ const spot = (G, scene) => {
   const R = r * Math.min(G.W, G.H) * (scene === 'menu' ? menuScale(G) : 1);
   return [x * G.W, Math.max(y * G.H, PLACE[scene].top[+(G.H > G.W)] + R * DISC), R];
 };
+// Disco del Sol en px CSS: [x, y, radio]
+export function sunSpot(G, scene) {
+  const [x, y, r] = spot(G, scene);
+  return [x, y, r * DISC];
+}
 // Dirección del Sol vista desde (ox, oy), en px CSS
 export function sunAngle(G, scene, ox, oy) {
   const [x, y] = spot(G, scene);

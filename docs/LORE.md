@@ -46,6 +46,11 @@ la **Estación Umbral**, la base de operaciones del Sector 7. Su trabajo: conten
 1. **KRONOS** era un ancla temporal de AstroVeil para guardar satélites valiosos «fuera del
    tiempo» y cobrar el seguro (el fraude de HERMES-VII de la v1). En la Cascada de 2041 no
    se destruyó: **se partió**. Su núcleo quedó atrapado en el Sector 7.
+   - **En el juego**: La Maraña (oleadas 10, 30, 50… y La Cacería) es la mano con la que KRONOS se
+     cubre de chatarra. Al formarse eclipsa al Sol y detrás de la Tierra se ve su cuerpo: un reloj
+     muerto, partido, con la aguja corta en las 22:47. El minutero marca el tiempo que queda.
+     Rebobina (sus trozos vuelven), saca la sombra de la nave y mira por un ojo que es la grieta.
+     Desde la oleada 30 el aviso ya lo llama por su nombre, a la vez que se abre su expediente.
 2. Al partirse abrió **la Costura**: un pliegue que cose la órbita del Sector 7 con órbitas
    de **otras épocas** y de **otros mundos**. Por eso llegan restos imposibles: chatarra
    humana de 2041, tecnología del futuro, reliquias de los Precursores y piezas legendarias

@@ -60,9 +60,11 @@ export function initAudio(sound, music) {
   on('planetShield', () => SFX.planetShield());
   on('explode', (e) => SFX.explode(e.x));
   // La Maraña: se junta, se rompe o cae (con los sonidos que ya existen)
-  on('tangleForm', (e) => SFX.shove(e.x, 1));
-  on('tangleWake', (e) => SFX.shove(e.x, 1));
-  on('tangleBare', (e) => SFX.shove(e.x, 0.7));
+  on('tangleForm', (e) => { SFX.shove(e.x, 1); SFX.toll(e.x, 3); });
+  on('tangleWake', (e) => SFX.rewind(e.x));
+  on('tangleStun', (e) => SFX.stun(e.x));
+  on('tangleShade', (e) => SFX.shade(e.x));
+  on('tangleBare', (e) => { SFX.shove(e.x, 0.7); SFX.toll(e.x); });
   on('tangleBreak', (e) => SFX.explode(e.x));
   on('tangleWarn', (e) => SFX.coil(e.x));
   on('tangleWhip', (e) => SFX.whip(e.x));

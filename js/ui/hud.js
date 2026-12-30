@@ -180,7 +180,7 @@ export function createHud(root, G) {
     } else if (e.phase === 'calm') {
       hideBanner('rest');
       hideBanner('escape');
-      if (e.boss) banner('boss', G.mode === 'hunt' ? t('wb.hunt.eye', { n: e.n }) : t('wb.boss.eye', { n: e.n }), t(e.tangle ? 'wb.tan.title' : 'wb.boss.title'), e.tangle ? t(`tan.${G.skin.model}`) : t('wb.boss.sub'));
+      if (e.boss) banner('boss', G.mode === 'hunt' ? t('wb.hunt.eye', { n: e.n }) : t('wb.boss.eye', { n: e.n }), t(e.tangle ? (G.mode !== 'hunt' && e.n >= 30 ? 'wb.tan.kronos' : 'wb.tan.title') : 'wb.boss.title'), e.tangle ? t(`tan.${G.skin.model}`) : t('wb.boss.sub'));
       else if (e.n > 1) {
         // un solo aviso: oleada, su carácter (oleadas avanzadas) y el premio por órbita limpia
         const th = e.theme ? ` · ${t(`daily.${e.theme}`)}` : '';
@@ -194,6 +194,8 @@ export function createHud(root, G) {
   });
   on('repairBonus', (e) => { if (wbKind === 'rest') el.wbSub.textContent = t(e.full ? 'wb.rest.full' : 'wb.rest.pts', { n: e.pts.toLocaleString() }); });
   on('tangleWake', () => toast(t('toast.wake'), 'danger'));
+  on('tangleStun', () => toast(t('toast.stun'), 'ok'));
+  on('tangleShadow', () => toast(t('toast.shade'), 'danger'));
   on('tangleAim', () => toast(t('toast.whip'), 'danger'));
   on('tangleSpit', () => toast(t('toast.spit'), 'danger'));
   on('tangleSweep', () => toast(t('toast.sweep'), 'danger'));

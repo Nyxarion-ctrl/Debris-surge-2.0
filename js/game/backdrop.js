@@ -10,7 +10,9 @@ import { TAU } from './physics.js';
 import { buildStarfield, drawStarfield, dropMenuSky } from './space/starfield.js';
 import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
-import { buildPlayScene, drawPlayScene, drawPlayFast, drawPlayBase, playBackdrop } from './space/playScene.js';
+import { buildPlayScene, drawPlayScene, drawPlayFast, drawPlayBase, playBackdrop, tickDusk } from './space/playScene.js';
+import { drawColossus } from './space/colossus.js';
+import { tangleShare } from './tangle.js';
 import { tickPointer } from './space/pointer.js';
 import { drawSection, SECTION_SCENES, resetSections } from './space/sections.js';
 
@@ -37,6 +39,7 @@ export function buildBackdrop(G) {
 // gl: { ctx, flush } del lote WebGL para el fondo de la partida (estrellas y polvo)
 export function drawSky(ctx, G, rt, dt, gl = null) {
   tickPointer(rt, dt);
+  tickDusk(G, rt);
   tickPlanets(G);
   const target = G.phase === 'menu' ? 1 : 0;
   menuMix += (target - menuMix) * (1 - Math.exp(-4 * dt));
@@ -94,5 +97,6 @@ export function drawOrbitZone(ctx, G, rt) {
 }
 
 export function drawPlanet(ctx, G, rt) {
+  if (G.dark) drawColossus(ctx, G, rt, tangleShare(G));
   drawHomePlanet(ctx, G, rt);
 }

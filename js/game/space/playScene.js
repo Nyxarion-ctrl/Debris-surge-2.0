@@ -11,6 +11,8 @@
 import { BALANCE as B } from '../../config/balance.js';
 import { onRebake } from '../../core/baked.js';
 import { bakeSun, sunAngle } from './sun.js';
+import { duskStep, DUSK_STEPS } from './colossus.js';
+import { prep } from '../../core/prep.js';
 import { drawStation, lightDot } from './station.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
@@ -364,6 +366,7 @@ function buildBase(G) {
   bakeSun(g, G, 'play', G.W * 0.04 * sx, G.H * 0.04 * sx, sx, G.gfx.rays);
   g.globalAlpha = 1;
   base = c;
+  dusk = null; // el del eclipse sale de este: se rehace
   baseVer = nebulaVersion();
   baseW = w;
   baseH = h;
@@ -381,8 +384,45 @@ export function drawPlayBase(ctx, G) {
   const px = -G.sat.x * m * 0.2 * 0.035;
   const py = -G.sat.y * m * 0.2 * 0.035;
   // copia 1:1 en píxeles enteros (el desplazamiento de paralaje es de pocos píxeles)
-  ctx.drawImage(base, Math.round((-G.W * 0.04 + px) * d), Math.round((-G.H * 0.04 + py) * d));
+  const x = Math.round((-G.W * 0.04 + px) * d);
+  const y = Math.round((-G.H * 0.04 + py) * d);
+  const k = G.phase === 'menu' ? 0 : G.dark ?? 0;
+  if (k > 0) finishDusk(G);
+  if (k < 0.995) ctx.drawImage(base, x, y);
+  if (k > 0) {
+    ctx.globalAlpha = k;
+    ctx.drawImage(dusk.c, x, y);
+    ctx.globalAlpha = 1;
+  }
   return true;
+}
+
+// ─── El eclipse de KRONOS (colossus.js): segundo fondo, solo mientras hay jefe ───
+let dusk = null; // { c, n: pasos hechos }
+function duskPaint(G) {
+  dusk ??= { c: canvas(baseW, baseH), n: 0 };
+  const sx = baseW / (G.W * 1.08);
+  duskStep(dusk.c.getContext('2d'), G, base, G.W * 0.04 * sx, G.H * 0.04 * sx, sx, dusk.n++);
+}
+function finishDusk(G) {
+  while (!dusk || dusk.n < DUSK_STEPS) duskPaint(G);
+}
+// En la calma anterior al jefe se prepara de a poco
+let duskN = 0;
+export function prepDusk(G) {
+  if (!base) return;
+  duskN++;
+  for (let i = 0; i < DUSK_STEPS; i++) prep(`dusk${duskN}:${i}`, () => { if (base && (!dusk || dusk.n < DUSK_STEPS)) duskPaint(G); });
+}
+// Se apaga al formarse La Maraña y vuelve la luz al terminar
+let duskT = 0;
+export function tickDusk(G, rt) {
+  const dt = Math.max(0, Math.min(0.1, rt - duskT)); // reloj del dibujo: igual a 30 o a 120 por segundo
+  duskT = rt;
+  const on = G.tangle && !G.tangle.done && G.phase !== 'menu';
+  const was = G.dark ?? 0;
+  G.dark = on ? Math.min(1, was + dt / 1.5) : Math.max(0, was - dt / 1.1);
+  if (was && !G.dark && !G.modeCfg?.hunt) dusk = null; // se suelta la memoria
 }
 
 // Fondo de la partida ya horneado (lo usa la muestra de Ajustes → Calidad gráfica)
@@ -414,7 +454,9 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
-  const a = alpha * ALPHA;
+  const dark = G.dark ?? 0; // el eclipse se los traga
+  if (dark >= 0.98) return;
+  const a = alpha * ALPHA * (1 - dark);
   // Quietos si el jugador apagó las animaciones de fondo o en calidad Ligera sin hilo de
   // planetas. Los PLANETAS además van quietos siempre en celular y tableta (cada uno en su
   // mejor vista, planets.js · DEFS.view): repintarlos girando ocupaba el hilo de planetas y la
@@ -433,13 +475,13 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   }
   const st = lay.station;
   const [sx, sy] = par(st.depth);
-  drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, frozen ? 8 : rt, alpha * 0.95, frozen);
+  drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, frozen ? 8 : rt, alpha * 0.95 * (1 - dark), frozen);
   ctx.globalAlpha = 1;
 }
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
-  base = rocks = null;
+  base = rocks = dusk = null;
   baseVer = -1;
   rocksKey = '';
 });

@@ -346,6 +346,42 @@ export const SFX = {
     voice(DRY, t, { wave: 'sawtooth', f: 95, f2: 250, pt: 0.75, vib: [19, 40], flt: ['bandpass', 500, 1900, 0.75, 5], a: 0.3, d: 0.5, vol: 0.075, pan: p });
     for (let i = 0; i < 3; i++) blip(t + 0.12 + i * 0.13, 84 + i * 2, 0.06, 0.045, 'square');
   },
+  // KRONOS: campana hundida de un reloj parado
+  toll(x, n = 1) {
+    if (!ok()) return;
+    for (let i = 0; i < n; i++) {
+      const t = now() + i * 1.15;
+      for (const [f, d, v] of [[55, 3.4, 0.2], [110.6, 2.8, 0.1], [131, 2.2, 0.07], [164.5, 1.7, 0.05], [277, 0.9, 0.035]]) voice(HALL, t, { wave: 'sine', f, fm: [2.01, 0.7, d * 0.4], d, vol: v });
+      voice(WET, t, { wave: 'noise', flt: ['bandpass', 900, 200, 0.12, 2], d: 0.12, vol: 0.16 });
+    }
+  },
+  // Rebobina: el sonido llega al revés (crece y se corta) con el tictac acelerando
+  rewind(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(WET, t, { wave: 'sawtooth', f: 60, f2: 340, pt: 3.2, vib: [11, 50], flt: ['bandpass', 260, 2400, 3.2, 4], a: 2.9, d: 3.3, vol: 0.12, pan: p });
+    voice(DRY, t, { wave: 'noise', flt: ['bandpass', 400, 4200, 3.2, 2], a: 3, d: 3.3, vol: 0.1, pan: p });
+    for (let i = 0, k = 0; k < 3.2; i++, k += 0.34 * 0.88 ** i + 0.05) voice(DRY, t + k, { wave: 'square', f: i % 2 ? 1500 : 2100, d: 0.02, vol: 0.035, pan: p });
+  },
+  // El ojo cede: cristal que se parte y todo cae de tono
+  stun(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    boom(t, 150, 0.7, 0.45, p, WET);
+    crack(t, 5200, 0.25, 0.24, p, WET);
+    for (let i = 0; i < 5; i++) ping(t + i * 0.05, R(1400, 3600), 0.35, 0.05, p);
+    voice(WET, t + 0.05, { wave: 'sawtooth', f: 420, f2: 45, pt: 0.9, flt: ['lowpass', 1800, 160, 0.9, 5], d: 1, vol: 0.1, pan: p });
+  },
+  // Tu sombra: susurro que baja y un eco de tu propio motor
+  shade(x) {
+    if (!ok()) return;
+    const t = now();
+    const p = panOf(x);
+    voice(HALL, t, { wave: 'noise', flt: ['bandpass', 1800, 300, 1, 5], a: 0.35, d: 1.1, vol: 0.14, pan: p });
+    for (const [o, f] of [[0, 196], [0.16, 185], [0.32, 174.6]]) voice(HALL, t + o, { wave: 'triangle', f, f2: f * 0.5, pt: 0.9, vib: [6, 20], a: 0.06, d: 0.9, vol: 0.06, pan: -p });
+  },
   clank(x) {
     if (!ok() || !gate('clank', 0.045)) return;
     voice(DRY, now(), { wave: 'square', f: R(900, 1500), fm: [1.41, 2, 0.03], d: 0.04, vol: 0.035, pan: panOf(x) });

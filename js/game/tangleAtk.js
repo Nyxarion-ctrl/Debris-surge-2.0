@@ -8,6 +8,12 @@
 //             de él, correr delante o ponerse detrás de la Tierra, que lo detiene
 //   GANCHO    (desde la 2.ª aparición) agarra chatarra suelta y la pone de escudo hacia la nave.
 //             Gira más despacio que ella: se rodea, o se deshace a golpes
+//   SOMBRA    (desde la 2.ª aparición) saca una copia oscura de tu nave que repite tu camino unos
+//             instantes por detrás: no te quedes quieto ni cruces tu propio rastro. Un pulso la deshace
+//
+// EN ORDEN (SONG): siempre alterna uno contra ti y uno contra la Tierra, y tras cada pareja descansa:
+// ahí se la golpea. Lo que va contra ti espera a que pase lo que va a la Tierra (en PC se juntan desde
+// `both`). Esconderse tras la Tierra para los cables, pero no a la sombra.
 //
 // Con el núcleo destapado encadena ataques. Con cada aparición: menos espera, menos aviso (siempre
 // por encima de lo que da tiempo a esquivar), más trozos, sectores más anchos y rápidos. En celular
@@ -23,6 +29,7 @@ import { spawn, pickOf } from './entities.js';
 import { launch } from './orbital.js';
 import { damage, bonus } from './scoring.js';
 import { TAU } from './physics.js';
+import { drawSilhouette } from './ship.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { burst, ring } from './particles.js';
 
@@ -36,7 +43,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const cl = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { const k = cl(x); return k * k * (3 - 2 * k); };
 
-export const newAtk = (first) => ({ wait: first, n: 0, last: '', acts: [], shots: [], hook: null, hookAt: 0, told: {}, chain: 0, sweepN: -9 });
+export const newAtk = (first) => ({ wait: first, n: 0, last: '', acts: [], shots: [], hook: null, hookAt: 0, told: {}, chain: 0, beat: 0, live: false });
 
 // ─── geometría ───
 // hasta dónde llega un cable desde la masa en el ángulo a: la Tierra lo detiene
@@ -85,6 +92,7 @@ const lashEnd = (act) => act.warn + A.lash.out + act.hold + A.lash.back;
 function tickLash(g, K, act) {
   const S = A.lash;
   const t = act.t - act.warn;
+  if (t < S.out) act.L = reachTo(g, K, act.a, act.L); // la masa se mueve: la Tierra puede quedar en medio
   if (t < 0) return;
   if (!act.on) {
     act.on = true;
@@ -209,6 +217,68 @@ export function dropShots(K) {
   K.at.acts.length = 0;
 }
 
+// ─── TU SOMBRA ───
+// Rastro de la nave: una muestra cada 1/30 s, en círculo
+const HZ = 30;
+const N = 128;
+const PX = new Float32Array(N);
+const PY = new Float32Array(N);
+const PA = new Float32Array(N);
+let head = 0; // muestras escritas
+let acc = 0;
+function track(g, dt) {
+  acc += dt;
+  if (acc < 1 / HZ) return;
+  acc %= 1 / HZ;
+  const i = head++ % N;
+  PX[i] = g.sat.x;
+  PY[i] = g.sat.y;
+  PA[i] = g.sat.rot || 0;
+}
+// dónde estaba la nave hace t s
+const W3 = [0, 0, 0];
+function past(t) {
+  const f = Math.max(0, Math.min(N - 2, t * HZ - acc * HZ));
+  const j = Math.floor(f);
+  const k = f - j;
+  const a = Math.max(0, head - 1 - j) % N;
+  const b = Math.max(0, head - 2 - j) % N;
+  W3[0] = PX[a] + (PX[b] - PX[a]) * k;
+  W3[1] = PY[a] + (PY[b] - PY[a]) * k;
+  W3[2] = PA[a];
+  return W3;
+}
+function newShade(g, K) {
+  const S = A.shade;
+  return { id: 'shade', t: 0, warn: S.warn, back: lim(S.back[g.touch ? 'touch' : 'desk'], K.j), x: K.x, y: K.y, struck: false, gone: 0 };
+}
+const shadeEnd = (act) => (act.gone ? act.gone + 0.3 : act.warn + A.shade.life);
+function tickShade(g, K, act) {
+  if (act.gone) return;
+  const [x, y] = past(act.back);
+  const k = smooth(act.t / act.warn); // sale de la masa y toma tu camino
+  act.x = K.x + (x - K.x) * k;
+  act.y = K.y + (y - K.y) * k;
+  if (act.t < act.warn) return;
+  if (!act.on) {
+    act.on = true;
+    emit('tangleShade', { x, y });
+  }
+  if (Math.hypot(g.sat.x - x, g.sat.y - y) > B.sat.r * g.ES * A.shade.r) return;
+  hitShip(g, K, act);
+  act.gone = act.t;
+}
+// Un pulso que la alcance la deshace
+export function dispel(K, e) {
+  for (const act of K.at.acts) {
+    if (act.id !== 'shade' || act.gone || act.t < act.warn || Math.hypot(act.x - e.x, act.y - e.y) > e.r * 0.8) continue;
+    act.gone = act.t;
+    ring(act.x, act.y, HOT, 0.01, 0.5, 0.4, 0.007);
+    burst(act.x, act.y, '#ff8ab8', 12, 0.3, 0.008, 0.5);
+    emit('clank', { x: act.x, y: act.y });
+  }
+}
+
 // ─── GANCHO Y ESCUDO ───
 const loose = (d) => !d.dead && d.state === 'orbit' && d.type.cat && !d.spit && !(d.pushT > 0) && !d.held;
 function newHook(g, K) {
@@ -307,8 +377,8 @@ export function blockPiece(g, K, d, D, nx, ny) {
 }
 
 // ─── director: qué ataca y cuándo ───
-const END = { lash: lashEnd, sweep: sweepEnd, spit: spitEnd };
-const TICK = { lash: tickLash, sweep: tickSweep, spit: tickSpit };
+const END = { lash: lashEnd, sweep: sweepEnd, spit: spitEnd, shade: shadeEnd };
+const TICK = { lash: tickLash, sweep: tickSweep, spit: tickSpit, shade: tickShade };
 // Tras un impacto en el núcleo contesta enseguida
 export const provoke = (K) => { if (!K.at.acts.length) K.at.wait = Math.min(K.at.wait, 0.4); };
 
@@ -316,6 +386,7 @@ export function tickAtk(g, K, ts, hold) {
   const S = K.at;
   const R = K.rules;
   tickShots(g, K, ts);
+  track(g, ts);
   if (hold || S.wait === Infinity) return; // tiempo detenido o prisma: no puede atacar
   if (K.jam > 0) ts *= 0.4; // paralizada por los rayos de Tempest: ataca más lento
   tickHook(g, K, ts);
@@ -330,12 +401,10 @@ export function tickAtk(g, K, ts, hold) {
     if (!act.struck) emit('tangleMiss', { x: K.x, y: K.y }); // esquivado
     if (act.again && !act.struck) begin(g, K, newLash(g, K)); // doble: el segundo, a donde te moviste
   }
-  // al despertar tira de la chatarra: la primera vez (y siempre en táctil) no ataca a la vez.
-  // En La Cacería no hay pausa
-  if (R.rest && K.wake > 0 && (g.touch || !K.j)) return;
+  if (K.wake > 0) return; // rebobina: no ataca (y es el momento de golpear el ojo)
   S.wait -= ts * (K.rage ? A.rage[K.rage - 1] : 1);
-  if (S.acts.length || (S.shots.length && g.touch)) {
-    S.wait = Math.max(S.wait, S.chain ? A.calm * 0.45 : S.acts.some((a) => a.struck) ? A.mercy : A.calm); // siempre queda un respiro al terminar
+  if (S.acts.length || (S.shots.length && (g.touch || K.j < plat(g).both))) {
+    S.wait = Math.max(S.wait, S.chain ? A.calm * 0.45 : S.acts.some((a) => a.struck) ? A.mercy : A.calm + (S.beat % 2 ? 0 : lim(A.pause, K.j))); // siempre queda un respiro al terminar
     return;
   }
   if (S.wait > 0) return;
@@ -344,6 +413,8 @@ export function tickAtk(g, K, ts, hold) {
   S.wait = S.chain ? 0.01 : lim(g.touch ? R.gap.touch : R.gap.desk, K.j);
   choose(g, K);
 }
+// Lo que lanza contra la nave en cada fase (entera · media corteza · núcleo al aire), por turnos
+const SONG = [['lash', 'shade'], ['sweep', 'lash', 'shade'], ['shade', 'lash', 'sweep']];
 function choose(g, K) {
   const S = K.at;
   const n = S.n++;
@@ -356,30 +427,31 @@ function choose(g, K) {
       return;
     }
   }
-  const hidden = covered(g, K); // detrás de la Tierra los cables no llegan
-  const pool = ['spit'];
-  if (!hidden) pool.push('lash');
-  if (!hidden && K.rage && n - S.sweepN > 2) pool.push('sweep'); // como mucho, uno de cada tres
-  // los dos primeros siempre igual (se aprenden); luego, sin repetir
-  let id = n === 0 && !hidden ? 'lash' : n === 1 ? 'spit' : '';
-  if (!id) {
-    const fresh = pool.filter((p) => p !== S.last);
-    id = (fresh.length ? fresh : pool)[(Math.random() * (fresh.length || pool.length)) | 0];
+  // el turno: par = contra ti · impar = contra la Tierra
+  if (S.phase !== K.rage) {
+    S.phase = K.rage;
+    S.beat = 0;
   }
-  S.last = id;
+  const song = SONG[K.rage];
+  const i = S.beat++;
+  let id = i % 2 ? 'spit' : song[(i / 2) % song.length];
+  if (id === 'shade' && K.j < A.shade.from) id = 'lash';
+  if (id !== 'spit' && id !== 'shade' && covered(g, K)) id = K.j >= A.shade.from ? 'shade' : 'spit'; // tras la Tierra los cables no llegan
   if (id === 'spit') {
     tell(K, 'spit', 'tangleSpit');
     begin(g, K, newSpit(g, K));
-    if (K.j >= plat(g).both && !hidden && n % 3 === 2) begin(g, K, newLash(g, K)); // a la vez (solo PC)
+    if (K.j >= plat(g).both && !covered(g, K) && n % 3 === 2) begin(g, K, newLash(g, K)); // a la vez (solo PC)
   } else if (id === 'sweep') {
-    S.sweepN = n;
     tell(K, 'sweep', 'tangleSweep');
     begin(g, K, newSweep(g, K));
+  } else if (id === 'shade') {
+    tell(K, 'shade', 'tangleShadow');
+    begin(g, K, newShade(g, K));
   } else {
     tell(K, 'lash', 'tangleAim');
     const act = begin(g, K, newLash(g, K));
-    if (K.j >= A.fork[g.touch ? 'touch' : 'desk'] && n % 2) begin(g, K, newLash(g, K, act.side * 0.62)); // dos cables en V
-    else act.again = K.j >= A.twice && n % 2 === 0;
+    if (K.j >= A.fork[g.touch ? 'touch' : 'desk'] && S.beat % 4 === 3) begin(g, K, newLash(g, K, act.side * 0.62)); // dos cables en V
+    else act.again = K.j >= A.twice && S.beat % 4 === 1;
   }
 }
 function begin(g, K, act) {
@@ -761,7 +833,50 @@ function drawHook(ctx, g, K) {
   ctx.setTransform(M);
 }
 
-const DRAW = { lash: drawLash, sweep: drawSweep, spit: drawSpit };
+// Copia oscura de la nave con el borde encendido, horneada una vez por aspecto
+let shadeImg = null;
+function shadeOf(g) {
+  const px = g.S * g.dpr;
+  if (shadeImg?.skin === g.skin && shadeImg.px === px) return shadeImg;
+  const u = B.sat.r * g.SS * 0.9 * px;
+  const half = B.sat.r * g.SS * 2.6;
+  const n = Math.ceil(half * 2 * px);
+  const c = Object.assign(document.createElement('canvas'), { width: n, height: n });
+  const q = c.getContext('2d');
+  q.setTransform(u, 0, 0, u, n / 2, n / 2);
+  drawSilhouette(q, g.skin, '#12020c', HOT);
+  return (shadeImg = { skin: g.skin, px, half, c });
+}
+function drawShade(ctx, g, K, act, rt) {
+  const I = shadeOf(g);
+  const M = ctx.getTransform();
+  const k = smooth(act.t / act.warn);
+  const out = act.gone ? 1 - cl((act.t - act.gone) / 0.3) : cl((act.warn + A.shade.life - act.t) / 0.4);
+  const h = I.half * (0.5 + 0.5 * k) * (act.gone ? 1.6 - 0.6 * out : 1);
+  // por dónde va a pasar: puntos entre ella y tú
+  if (!act.gone) for (let i = 1; i < 6; i++) {
+    const [x, y] = past(act.back * (1 - i / 6));
+    const z = 0.012 * g.ES;
+    ctx.globalAlpha = 0.75 * k * out * (0.55 + 0.45 * Math.sin(rt * 9 - i * 1.3));
+    ctx.drawImage(glowDot(HOT), x - z, y - z, z * 2, z * 2);
+  }
+  for (let i = g.touch ? 1 : 2; i >= 0; i--) { // estela de sí misma
+    const p = past(act.back + i * 0.09);
+    const x = i ? K.x + (p[0] - K.x) * k : act.x;
+    const y = i ? K.y + (p[1] - K.y) * k : act.y;
+    ctx.translate(x, y);
+    if (!i) {
+      ctx.globalAlpha = 0.8 * out * k;
+      ctx.drawImage(glowDot(HOT), -h * 1.1, -h * 1.1, h * 2.2, h * 2.2);
+    }
+    ctx.rotate(p[2]);
+    ctx.globalAlpha = (i ? 0.4 / i : 1) * out * (k < 1 ? 0.5 + 0.4 * Math.sin(rt * 40) : 1);
+    ctx.drawImage(I.c, -h, -h, h * 2, h * 2);
+    ctx.setTransform(M);
+  }
+}
+
+const DRAW = { lash: drawLash, sweep: drawSweep, spit: drawSpit, shade: drawShade };
 export function drawAtk(ctx, g, K, rt) {
   const S = K.at;
   if (!S.acts.length && !S.shots.length && !S.hook) return;

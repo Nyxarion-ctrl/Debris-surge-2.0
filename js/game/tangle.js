@@ -6,11 +6,14 @@
 //      para seguir golpeándola), y la carga y la habilidad de cada nave, a SU manera
 //      (config/tangleShips.js). El pulso por sí solo únicamente la aleja del planeta. Lo que la roza
 //      sin haber sido lanzado se le pega.
-//   2. EL NÚCLEO DESPIERTA  a la mitad atrae la chatarra suelta para rehacerse.
+//   2. REBOBINA  a la mitad hace retroceder el tiempo: los trozos sueltos le vuelven. El ojo queda
+//      abierto; golpearla fuerte antes de que acabe lo interrumpe y la deja aturdida.
 //   3. GOLPE FINAL  con el núcleo destapado hacen falta 4 impactos o más: tras cada uno sus cables
 //      se cierran un momento. Se agrieta y estalla, con un remate propio de cada nave.
 //
-// ATAQUES: game/tangleAtk.js (latigazo, ráfaga, barrido y gancho-escudo). Se enfurece al perder
+// Es la mano de KRONOS: el eclipse, el reloj y sus garras están en space/colossus.js.
+//
+// ATAQUES: game/tangleAtk.js (latigazo, ráfaga, barrido, gancho-escudo y tu sombra). Se enfurece al perder
 // media corteza y al quedar el núcleo al aire.
 //
 // CADA APARICIÓN ES MÁS DURA (j = las anteriores): aguanta más por golpe (tough), su núcleo pide más
@@ -44,13 +47,15 @@ import { TAU, attract } from './physics.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from './sprites.js';
 import { burst, ring, cloud, popup, shard } from './particles.js';
 import { mod } from './modifiers.js';
-import { HOT, PREP, blockPiece, coilOf, drawAtk, dropShots, guarded, hitShield, newAtk, prepClaw, provoke, tickAtk } from './tangleAtk.js';
+import { prepDusk } from './space/playScene.js';
+import { HOT, PREP, blockPiece, coilOf, dispel, drawAtk, dropShots, guarded, hitShield, newAtk, prepClaw, provoke, tickAtk } from './tangleAtk.js';
 
 const T = B.waves.tangle;
 const HUNT = { ...T.atk, ...T.hunt.atk }; // ataques en La Cacería
 const grow = ([a, b, max], j) => Math.min(max, a + b * j);
 const GEO = B.geo;
-const LID = 4; // piezas que tapan el núcleo al empezar
+const EYE = 0.039; // radio del ojo
+const LID = 4; // piezas que rodean el ojo al empezar
 const GOLD = Math.PI * (3 - Math.sqrt(5));
 // segundo color de los cables: ninguno es de un peligro ni del jugador (verde, naranja, cian)
 const WIRE = ['#f59e0b', '#e2e8f0', '#8b5cf6', '#ef4444', '#fde047', '#3b82f6'];
@@ -109,9 +114,15 @@ export function strike(g, x, y, k = 1, chain = 0) {
   wound(w, x, y, chain);
 }
 // Suma daño; cada unidad entera arranca un trozo (o agrieta el núcleo si ya está destapado)
-function wound(w, x, y, chain, k = 1) {
+function wound(w, x, y, chain) {
   const K = G.tangle;
-  K.sum += (w / K.tough) * mod(G, 'cut') * (K.wake > 0 ? T.shell : 1) * k; // cut: «Cortacables» (taller)
+  const hit = (w / K.tough) * mod(G, 'cut'); // cut: «Cortacables» (taller)
+  if (K.wake > 0) { // rebobinando: todo va al ojo
+    K.hit = 1;
+    if ((K.eye -= hit) <= 0) jolt(K);
+    return;
+  }
+  K.sum += hit * (K.stun > 0 ? T.rewind.open : 1);
   const n = Math.floor(K.sum);
   if (n < 1) return void (K.hit = Math.max(K.hit, 0.5));
   K.sum -= n;
@@ -124,11 +135,24 @@ export function initTangle(g) {
   on('pulse', (e) => {
     const k = G.tangle;
     if (!k || k.form < 1) return;
+    dispel(k, e);
     const d = Math.hypot(k.x - e.x, k.y - e.y);
     if (d > e.r * 0.62 + k.R * 0.5) return;
     k.r = Math.min(k.r0, k.r + T.lift); // la aleja un poco del planeta (romperla, no)
     k.hit = Math.max(k.hit, 0.35);
   });
+}
+
+// El ojo no aguantó: se corta el rebobinado y queda aturdida
+function jolt(K) {
+  K.wake = 0;
+  K.stun = T.rewind.stun;
+  K.at.wait = Math.max(K.at.wait, 1);
+  ring(K.x, K.y, '#ffffff', 0.02, 0.9, 0.5, 0.012);
+  ring(K.x, K.y, G.skin.colors.a, 0.02, 0.6, 0.6, 0.008);
+  burst(K.x, K.y, '#ffe4ef', G.touch ? 8 : 18, 0.5, 0.01, 0.6);
+  bonus(G, T.pts * 5);
+  emit('tangleStun', { x: K.x, y: K.y });
 }
 
 const roll = (n, not) => { // al azar entre 0 y n − 1, distinto de `not`
@@ -169,6 +193,7 @@ export function prepTangle(g, k) {
   for (let i = 0; i < 4; i++) prep(id + i, () => { if (plan?.look === look) coreOf(g, look, i); });
   for (const [i, f] of PREP.entries()) prep(`${id}a${i}`, f);
   prep(`${id}c`, () => prepClaw(look.wire));
+  prepDusk(g);
 }
 
 // k: número de jefe (1.º, 2.º…): crece con cada uno y con lo sucio que esté el anillo
@@ -191,7 +216,7 @@ export function startTangle(g, k, hunt = false) {
     spin: [0, 0], hit: 0, stickT: 0, grab: 0, emberT: 0, feedT: 1.2, stale: [true, true, true, true], fall: 0, done: '',
     prox: { type: { id: 'tangle', heavy: true, r: 0.03, color: HOT }, state: 'orbit', dead: false, mass: 9, prox: true },
     sum: 0, quill: 0, quillT: 0, jam: 0, ab: null, // daño acumulado y estado de armas
-    hp0: 0, wakes: k > 1 ? 2 : 1, wake: 0, room: 0, hp: Math.floor(grow(T.hp, lv)), hpT: 0, tough: grow(T.tough, lv),
+    hp0: 0, wakes: j ? 2 : 1, wake: 0, room: 0, eye: 0, eye0: 1, stun: 0, look2: [0, 0], hp: Math.floor(grow(T.hp, lv)), hpT: 0, tough: grow(T.tough, lv),
     // j: apariciones anteriores (en La Cacería, las que valen) · rules: ritmo de sus ataques · at: su estado (tangleAtk.js)
     j: lv, look, rules: hunt ? HUNT : T.atk, rage: 0, at: newAtk(hunt ? HUNT.first : T.atk.first),
   });
@@ -211,7 +236,7 @@ export function startTangle(g, k, hunt = false) {
     d ??= spawn(g, pickOf(g, 'collect'), false, true);
     if (!d) break;
     // disposición en espiral: compacta y sin huecos con cualquier cantidad
-    // (hueco al centro para el núcleo; las últimas lo tapan y son las primeras en saltar)
+    // (hueco al centro para el ojo; las últimas lo rodean, como párpados, y son las primeras en saltar)
     const lid = i >= n - LID;
     let u = lid ? (i / LID) * TAU : i * GOLD;
     // silueta: la corteza sale en `n` puntas, más marcadas cuanto más afuera. Se compensa para
@@ -221,7 +246,7 @@ export function startTangle(g, k, hunt = false) {
       const e = Math.round((look.n * u + look.ph) / TAU) * TAU;
       u += ((e - look.ph) / look.n - u) * 0.62 * f;
     }
-    const q = lid ? 0.0135 * g.ES : (Math.sqrt(i + 3.2) * T.pack * g.ES * (1 + look.amp * f * Math.cos(look.n * u + look.ph))) / (1 + look.amp * 0.8);
+    const q = lid ? 0.049 * g.ES : (Math.sqrt(i + 3.2) * T.pack * g.ES * (1 + look.amp * f * Math.cos(look.n * u + look.ph))) / (1 + look.amp * 0.8);
     items.push({ type: d.type, variant: d.variant, r: d.r, ox: Math.cos(u) * q, oy: Math.sin(u) * q, rot: d.rot, l: i < T.inner ? 0 : 1, sx: d.x, sy: d.y, d: own ? 0 : i * 0.02 }); // l: capa (0 dentro, 1 corteza)
     d.dead = true;
   }
@@ -240,6 +265,9 @@ export function clearTangle() {
 }
 // segundos que faltan para que llegue al planeta (para el HUD)
 export const tangleTime = (g) => (g.tangle ? Math.max(0, (g.tangle.r - g.tangle.end) / g.tangle.fall) : 0);
+
+// 1 recién formada · 0 a punto de caer (las agujas de KRONOS)
+export const tangleShare = (g) => (g.tangle ? Math.max(0, Math.min(1, (g.tangle.r - g.tangle.end) / (g.tangle.r0 - g.tangle.end))) : 1);
 
 function measure() {
   const K = G.tangle;
@@ -318,15 +346,17 @@ function tear(n, fx, fy, chain, gone = '') {
   const share = (K.items.length - T.core) / (K.n0 - T.core);
   if (K.items.length <= T.core) {
     // corteza deshecha: queda el núcleo al aire
-    K.wake = 0;
+    K.wake = K.stun = 0;
     K.hpT = 0.7;
     ring(K.x, K.y, '#ff8ab8', 0.02, 0.6, 0.5, 0.008);
     emit('tangleBare', { x: K.x, y: K.y });
   } else if (K.wakes > 0 && share <= (K.wakes === 2 ? 0.66 : 0.42)) {
     K.wakes--;
-    K.wake = T.wakeT;
-    K.room = T.regain;
+    K.wake = T.rewind.t;
+    K.room = T.rewind.regain;
+    K.eye = K.eye0 = grow(T.rewind.eye, K.j);
     K.wakeT = 0;
+    K.stun = 0;
     emit('tangleWake', { x: K.x, y: K.y });
   }
 }
@@ -483,6 +513,7 @@ export function tickTangle(g, dt, feed) {
   }
   K.hpT -= dt;
   K.jam = Math.max(0, K.jam - dt);
+  K.stun = Math.max(0, K.stun - dt);
   const hold = abilityTick(g, dt);
   if (K.done) return '';
   if (K.quillT > 0 && (K.quillT -= dt) <= 0) {
@@ -492,19 +523,20 @@ export function tickTangle(g, dt, feed) {
     wound(w, g.sat.x, g.sat.y, 0);
     if (K.done) return '';
   }
-  // EL NÚCLEO DESPIERTA: tira de toda la chatarra suelta que tenga cerca
+  // REBOBINA: el tiempo retrocede y los trozos sueltos vuelven a su sitio
   if (K.wake > 0) {
+    const W = T.rewind;
     K.wake -= dt;
     if ((K.wakeT -= dt) <= 0) {
       K.wakeT = 0.45;
-      ring(K.x, K.y, HOT, T.wakeR * 0.8, -T.wakeR * 1.4, 0.5, 0.006); // onda hacia dentro
+      ring(K.x, K.y, HOT, W.reach * 0.8, -W.reach * 1.4, 0.5, 0.006); // onda hacia dentro
     }
-    for (const d of g.debris) {
+    if (K.wake < W.t - W.wait) for (const d of g.debris) {
       if (d.dead || d.state !== 'orbit' || !d.type.cat || d.pushT > 0 || d.spit === 1) continue;
-      if (Math.hypot(d.x - K.x, d.y - K.y) < T.wakeR) attract(d, K.x, K.y, T.pull, dt);
+      if (Math.hypot(d.x - K.x, d.y - K.y) < W.reach) attract(d, K.x, K.y, W.pull, dt);
     }
   }
-  if (!hold) K.r -= K.fall * ts;
+  if (!hold && !(K.stun > 0)) K.r -= K.fall * ts;
   K.a += (T.spin * GEO.ringOut * ts) / Math.max(0.16, K.r);
   K.x = Math.cos(K.a) * K.r;
   K.y = Math.sin(K.a) * K.r;
@@ -519,7 +551,7 @@ export function tickTangle(g, dt, feed) {
     burst(K.x + Math.cos(a) * K.R * 0.85, K.y + Math.sin(a) * K.R * 0.85, Math.random() < 0.5 ? '#fb923c' : '#fde047', 1, 0.12, 0.009, 0.55, Math.cos(K.a) * 0.1, Math.sin(K.a) * 0.1);
   }
   if (K.at.wait < Infinity) fury(K);
-  tickAtk(g, K, ts, hold);
+  tickAtk(g, K, ts, hold || K.stun > 0);
   if (K.done || g.phase !== 'playing') return '';
   // munición: chatarra que sigue llegando, con aforo
   if ((K.feedT -= dt) <= 0) {
@@ -552,9 +584,9 @@ export function tickTangle(g, dt, feed) {
       d.vx += nx * vn * 1.5;
       d.vy += ny * vn * 1.5;
       d.torn = g.t;
-      wound(n, d.x, d.y, d.chain, K.wake > 0 ? 1 / T.shell : 1); // (despierta, la chatarra le entra igual)
+      wound(n, d.x, d.y, d.chain);
       if (K.done) return '';
-    } else if (d.type.cat && d.pushT <= 0 && K.items.length > T.core && (K.wake > 0 ? K.room-- > 0 : K.stickT <= 0) && K.items.length < K.n0) {
+    } else if (d.type.cat && d.pushT <= 0 && K.items.length > T.core && !(K.stun > 0) && (K.wake > 0 ? K.room-- > 0 : K.stickT <= 0) && K.items.length < K.n0) {
       // suelta y lenta: se le pega
       K.stickT = T.stick;
       const c = Math.cos(-K.spin[1]);
@@ -647,11 +679,11 @@ const layer = (n) => Object.assign(document.createElement('canvas'), { width: n,
 function coreOf(g0, look, i) {
   const px = g0.S * g0.dpr;
   const { ES } = g0;
-  if (core?.px !== px || core.ES !== ES || core.look !== look) core = { px, ES, look, half: 0.03 * ES * 1.55, img: [] };
+  if (core?.px !== px || core.ES !== ES || core.look !== look) core = { px, ES, look, half: EYE * ES * 1.55, img: [] };
   return (core.img[i] ??= bakeCore(px, ES, look, i));
 }
 function bakeCore(px, ES, look, part) {
-  const R = 0.03 * ES;
+  const R = EYE * ES;
   const n = Math.max(16, Math.ceil(R * 1.55 * 2 * px));
   const make = (draw) => {
     const c = layer(n);
@@ -668,32 +700,34 @@ function bakeCore(px, ES, look, part) {
     gr.addColorStop(1, 'rgba(255,46,126,0)');
     g.fillStyle = gr;
     g.fillRect(-1.55, -1.55, 3.1, 3.1);
+    // el iris: abismo en el centro, corona encendida y borde negro
     const dark = look.core > 1;
-    gr = dark ? g.createRadialGradient(0, 0, 0, 0, 0, 1) : g.createRadialGradient(-0.12, -0.14, 0, 0, 0, 1);
+    gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     for (const [p, c] of dark
-      // eclipse: centro negro y corona encendida
-      ? [[0, '#050003'], [0.52, '#14010b'], [0.66, '#9d174d'], [0.78, HOT], [0.88, '#ffe4ef'], [1, HOT]]
+      ? [[0, '#050003'], [0.5, '#22020f'], [0.68, '#c01a5e'], [0.8, '#ffe4ef'], [0.86, HOT], [1, '#1c0210']]
       : look.core
-        ? [[0, '#fffbeb'], [0.2, '#fde047'], [0.36, '#f59e0b'], [0.58, HOT], [0.84, '#9d174d'], [1, '#3b0620']]
-        : [[0, '#ffffff'], [0.22, '#ffe4ef'], [0.5, HOT], [0.8, '#9d174d'], [1, '#3b0620']]) gr.addColorStop(p, c);
+        ? [[0, '#1a0208'], [0.3, '#7c1d12'], [0.52, '#f59e0b'], [0.62, '#fde68a'], [0.76, HOT], [0.9, '#7a0f3e'], [1, '#1c0210']]
+        : [[0, '#1a0210'], [0.3, '#7a0f3e'], [0.56, HOT], [0.64, '#ffc2da'], [0.76, HOT], [0.9, '#7a0f3e'], [1, '#1c0210']]) gr.addColorStop(p, c);
     g.fillStyle = gr;
     g.beginPath();
     g.arc(0, 0, 0.96, 0, TAU);
     g.fill();
-    // vetas de plasma que se enroscan hacia el centro
-    g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 9; i++) {
-      const a = i * GOLD;
-      g.strokeStyle = dark ? (i % 3 ? 'rgba(255,46,126,.4)' : 'rgba(255,138,184,.55)') : i % 3 ? 'rgba(255,190,215,.5)' : look.core ? 'rgba(255,247,200,.95)' : 'rgba(255,255,255,.75)';
-      g.lineWidth = (i % 3 ? 0.035 : 0.055) * (look.core === 1 ? 1.5 : 1);
+    // fibras del iris: oscuras desde fuera, claras desde dentro
+    for (let i = 0; i < 84; i++) {
+      const a = (i / 84) * TAU + ((i * 7) % 5) * 0.012;
+      const k = ((i * 37) % 11) / 11;
+      const lit = i % 3 === 0;
+      const r0 = lit ? 0.3 + k * 0.14 : 0.92;
+      const r1 = lit ? 0.66 + k * 0.2 : 0.5 + k * 0.28;
+      g.strokeStyle = lit ? (look.core === 1 ? 'rgba(255,247,200,.6)' : 'rgba(255,214,230,.55)') : 'rgba(30,2,16,.6)';
+      g.lineWidth = lit ? 0.018 : 0.03;
       g.beginPath();
-      g.moveTo(Math.cos(a) * 0.86, Math.sin(a) * 0.86);
-      g.bezierCurveTo(Math.cos(a + 0.7) * 0.72, Math.sin(a + 0.7) * 0.72, Math.cos(a + 1.5) * 0.45, Math.sin(a + 1.5) * 0.45, Math.cos(a + 2.3) * 0.18, Math.sin(a + 2.3) * 0.18);
+      g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      g.lineTo(Math.cos(a + 0.05) * r1, Math.sin(a + 0.05) * r1);
       g.stroke();
     }
-    g.globalCompositeOperation = 'source-over';
     g.strokeStyle = 'rgba(255,228,239,.8)';
-    g.lineWidth = 0.04;
+    g.lineWidth = 0.025;
     g.beginPath();
     g.arc(0, 0, 0.95, 0, TAU);
     g.stroke();
@@ -731,6 +765,105 @@ function bakeCore(px, ES, look, part) {
       g.fill();
     }
   });
+}
+
+// LA PUPILA: un agujero negro con su anillo de luz, casi una ranura. Sigue a la nave; se afila al cargar
+// un ataque, se abre redonda al rebobinar y va perdida si está aturdida
+let pupil = null;
+function pupilOf() {
+  if (pupil) return pupil;
+  pupil = layer(160);
+  const g = pupil.getContext('2d');
+  g.setTransform(78, 0, 0, 78, 80, 80);
+  const gr = g.createRadialGradient(0, 0, 0.3, 0, 0, 1);
+  gr.addColorStop(0, 'rgba(10,0,6,.95)');
+  gr.addColorStop(0.55, 'rgba(40,2,24,.6)');
+  gr.addColorStop(1, 'rgba(60,4,34,0)');
+  g.fillStyle = gr;
+  g.fillRect(-1, -1, 2, 2);
+  const lens = (rx, ry, lw, c) => {
+    g.strokeStyle = c;
+    g.lineWidth = lw;
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    g.stroke();
+  };
+  lens(0.62, 0.62, 0.07, 'rgba(255,46,126,.9)');
+  lens(0.55, 0.55, 0.05, '#ffe4ef');
+  g.fillStyle = '#000';
+  g.beginPath();
+  g.arc(0, 0, 0.52, 0, TAU);
+  g.fill();
+  return pupil;
+}
+function drawPupil(ctx, g, K, rt, c, bare) {
+  const R = EYE * g.ES * c;
+  const p = K.look2;
+  if (K.stun > 0) {
+    p[0] = Math.cos(rt * 9) * 0.42;
+    p[1] = Math.sin(rt * 9) * 0.42;
+  } else {
+    const dx = g.sat.x - K.x;
+    const dy = g.sat.y - K.y;
+    const L = Math.hypot(dx, dy) || 1;
+    p[0] += ((dx / L) * 0.3 - p[0]) * 0.12; // la mirada llega con un poco de retraso
+    p[1] += ((dy / L) * 0.3 - p[1]) * 0.12;
+  }
+  const q = R * (1.05 + 0.05 * bare + 0.02 * Math.sin(rt * 5));
+  const slit = K.wake > 0 ? 0.95 : K.stun > 0 ? 0.3 : 0.5 - 0.26 * coilOf(K);
+  ctx.save();
+  ctx.translate(K.x + p[0] * R, K.y + p[1] * R);
+  ctx.rotate(0.22 + p[0] * 0.5);
+  ctx.drawImage(pupilOf(), -q * slit, -q, q * 2 * slit, q * 2);
+  ctx.restore();
+}
+// Rebobinando: dos aros de reloj que giran hacia atrás y lo que le queda al ojo por aguantar
+function drawRewind(ctx, g, K, rt) {
+  const q = K.R * 1.28 + 0.02 * g.ES;
+  const M = ctx.getTransform();
+  ctx.translate(K.x, K.y);
+  ctx.globalAlpha = Math.min(1, K.wake * 3, (T.rewind.t - K.wake) * 4);
+  ctx.rotate(-rt * 4);
+  ctx.drawImage(dial(), -q, -q, q * 2, q * 2);
+  ctx.setTransform(M);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 0.006 * g.ES;
+  ctx.beginPath();
+  ctx.arc(K.x, K.y, q * 1.06, -TAU / 4, -TAU / 4 + TAU * Math.max(0, K.eye / K.eye0));
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+let dialImg = null;
+function dial() {
+  if (dialImg) return dialImg;
+  dialImg = layer(320);
+  const g = dialImg.getContext('2d');
+  g.setTransform(158, 0, 0, 158, 160, 160);
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * TAU;
+    const h = i % 5 === 0;
+    g.strokeStyle = h ? '#ff8ab8' : 'rgba(255,46,126,.75)';
+    g.lineWidth = h ? 0.03 : 0.013;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * (h ? 0.84 : 0.9), Math.sin(a) * (h ? 0.84 : 0.9));
+    g.lineTo(Math.cos(a) * 0.97, Math.sin(a) * 0.97);
+    g.stroke();
+  }
+  g.fillStyle = '#ffd0e2'; // tres flechas en sentido contrario al reloj
+  for (let i = 0; i < 3; i++) {
+    g.save();
+    g.rotate((i / 3) * TAU + 0.26);
+    g.beginPath();
+    for (const o of [0, 0.09]) {
+      g.moveTo(0.78 - 0.055, o);
+      g.lineTo(0.78, o - 0.1);
+      g.lineTo(0.78 + 0.055, o);
+      g.closePath();
+    }
+    g.fill();
+    g.restore();
+  }
+  return dialImg;
 }
 
 // Cable: funda oscura, alma de color y brillo
@@ -888,19 +1021,21 @@ export function drawTangle(ctx, g, rt) {
   put(cv[0], K.half, K.spin[0], z);
   // núcleo: crece y late más fuerte cuanto más destapado queda
   const bare = 1 - (K.items.length - T.core) / Math.max(1, K.n0 - T.core);
-  // despierta: se hincha y tiembla · paralizado (Volt): parpadea
+  // rebobinando: se abre de par en par y tiembla · aturdido o paralizado (Volt): parpadea
   const wake = K.wake > 0 ? 0.28 + 0.1 * Math.sin(rt * 26) : 0;
   const c = (0.86 + 0.42 * bare + wake) * (1 + (0.05 + 0.06 * bare) * beat + K.hit * 0.12);
-  if (K.jam > 0 && Math.sin(rt * 60) > 0) ctx.globalAlpha = 0.55;
+  if ((K.jam > 0 || K.stun > 0) && Math.sin(rt * 60) > 0) ctx.globalAlpha = 0.55;
   put(coreOf(g, K.look, Math.min(2, Math.floor(((K.hp0 - K.hp) / K.hp0) * 3.2))), core.half, rt * 0.8, c);
   ctx.globalAlpha = 1;
   put(coreOf(g, K.look, 3), core.half, -rt * (0.55 + (K.wake > 0 ? 3 : 0)), c);
+  drawPupil(ctx, g, K, rt, c, bare);
   put(cv[1], K.half, K.spin[1], z);
   if (hot > 0) {
     ctx.globalAlpha = hot * (0.62 + 0.2 * beat);
     put(cv[3], K.half, K.spin[1], z);
     ctx.globalAlpha = 1;
   }
+  if (K.wake > 0) drawRewind(ctx, g, K, rt);
   if (K.hpT > 0 && K.items.length <= T.core) { // tras un impacto, los cables se cierran sobre el núcleo
     const q = Math.min(1, K.hpT / 0.2, (T.hpGap - K.hpT) / 0.15 + 0.3);
     ctx.globalAlpha = q;
@@ -913,7 +1048,7 @@ export function drawTangle(ctx, g, rt) {
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
-  core = null;
+  core = pupil = dialImg = null;
   cv = [];
   G?.tangle?.stale.fill(true);
 });

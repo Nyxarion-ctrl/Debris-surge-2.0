@@ -530,7 +530,7 @@ function drawStarLayers(ctx, G, rt, menuMix, gctx = null) {
   } else {
     const S = starLayers(G);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1 - (1 - menuMix) * (G.dark ?? 0); // el eclipse las apaga
     tile(ctx, S.bmp || S.c[1], P.x * d, P.y * d, S.w, S.h);
   }
   // las que titilan van con la capa cercana
@@ -541,7 +541,7 @@ function drawStarLayers(ctx, G, rt, menuMix, gctx = null) {
       const ph = twList[t + 5];
       const b = 0.62 + 0.28 * Math.sin(rt * twList[t + 6] * TAU + ph) + 0.1 * Math.sin(rt * 6.3 + ph * 4);
       const sz = twList[t + 2] * d * (1.7 + m) * (0.85 + 0.25 * b);
-      ctx.globalAlpha = Math.max(0, Math.min(1, (0.45 + m * 0.55) * b));
+      ctx.globalAlpha = Math.max(0, Math.min(1, (0.45 + m * 0.55) * b)) * (1 - (1 - menuMix) * (G.dark ?? 0));
       const x = wrapMod(twList[t] + P.x, G.W) * d;
       const y = wrapMod(twList[t + 1] + P.y, G.H) * d;
       blit(ctx, A, AT.glow[twList[t + 4]], x - sz / 2, y - sz / 2, sz);
@@ -896,14 +896,14 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
   // transición: las que titilan del fondo de la partida, que va debajo
   if (!DEEP && playDrawn && play > 0.001) playTwinkles(ctx, G, rt, play);
   // PC: las capas de estrellas con su deriva y paralaje (menú, partida y transición)
-  if (DEEP) drawStarLayers(ctx, G, rt, menuMix);
+  if (DEEP && !(G.dark > 0.98 && menuMix < 0.01)) drawStarLayers(ctx, G, rt, menuMix);
   // (respaldo: si la partida no tenía su fondo listo, su nebulosa sin estrellas)
   if (play > 0.001 && !playDrawn) {
     ctx.globalAlpha = menuMix > 0.001 ? play : 1;
     ctx.drawImage(skyNebula(G), -W * 0.03 * dpr, -H * 0.03 * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
     ctx.globalAlpha = 1;
   }
-  drawHeroes(ctx, G, rt, menuMix);
+  if (!(G.dark > 0.6 && menuMix < 0.01)) drawHeroes(ctx, G, rt, menuMix);
   drawDust(ctx, G, rt, menuMix);
   drawMeteors(ctx, G, dt, menuMix);
 }

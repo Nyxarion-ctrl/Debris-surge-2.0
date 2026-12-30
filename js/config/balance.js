@@ -130,7 +130,7 @@ export const BALANCE = Object.freeze({
     //  lift: cuánto la aleja cada pulso cercano (el pulso solo no la rompe) · hitV/hardV: velocidad de choque que arranca 1
     //  trozo o 2 · debris: piezas que suelta al terminar · feed/ring: cada cuánto llega chatarra y hasta cuánta · stick: s entre pegadas
     tangle: {
-      base: 24, grow: 4, dirt: 8, max: 38, core: 3, inner: 7, pack: 0.0115, time: 100, timeMin: 92, formT: 1.3,
+      base: 28, grow: 3, dirt: 8, max: 42, core: 3, inner: 7, pack: 0.0136, time: 100, timeMin: 92, formT: 1.3,
       lift: 0.0012, spin: 0.1, hitV: 0.12, hardV: 0.42, feed: 1.5, feedTouch: 0.95, ring: 9, stick: 0.8,
       debris: 9, pts: 40,
       // En La Cacería el tamaño depende sobre todo de lo que dejes sin limpiar (`dirt`)
@@ -139,12 +139,14 @@ export const BALANCE = Object.freeze({
         // step: cuánto endurece cada una (sale una tras otra: 1 sería como en Normal)
         step: 0.6, base: 20, grow: 2, top: 32, dirt: 14, debris: 13, out: 0.2,
         // y ataca más seguido que en Normal (cambia estos valores de `atk`; el aviso es el mismo:
-        // aprieta por ritmo, no por sorpresa). rest: si deja de atacar mientras se rehace
-        atk: { first: 2.5, rest: false, gap: { desk: [2, 2], touch: [2.8, 2.2] } },
+        // aprieta por ritmo, no por sorpresa)
+        atk: { first: 2.5, gap: { desk: [2, 2], touch: [2.8, 2.2] } },
       },
-      // EL NÚCLEO DESPIERTA a la mitad (dos veces desde el 2.º jefe): `wakeT` s atrayendo la
-      // chatarra suelta para rehacerse, hasta `regain` trozos; mientras, el daño baja a `shell`
-      wakeT: 2.6, regain: 7, wakeR: 0.5, pull: 0.75, shell: 0.35,
+      // REBOBINAR, a media corteza (dos veces desde la 2.ª aparición): durante `t` s hace retroceder el
+      // tiempo y los trozos sueltos (a menos de `reach`) le vuelven, hasta `regain`. No ataca y el ojo
+      // queda abierto: `eye` golpes [1.ª, + por aparición, tope] lo interrumpen y queda ATURDIDA `stun` s
+      // (no ataca ni cae, y el daño vale `open` veces)
+      rewind: { t: 3.4, wait: 0.8, regain: 7, reach: 0.55, pull: 0.8, eye: [2.8, 0.45, 6], stun: 3.2, open: 1.6 },
       // GOLPE FINAL: con el núcleo destapado, `hp` impactos (tras cada uno se cierra `hpGap` s).
       // tough: golpes que cuesta cada trozo. Los dos: [1.ª aparición, + por cada una, tope]
       hp: [4, 0.5, 7], hpGap: 1, tough: [1.15, 0.12, 2.4],
@@ -154,11 +156,11 @@ export const BALANCE = Object.freeze({
       //  first: s hasta el primero · gap: s entre ataques · calm: respiro mínimo tras uno (mercy: si te acertó) · rage: ritmo
       //  al perder media corteza y con el núcleo destapado · chainFrom: desde qué j encadena de dos
       //  en dos con el núcleo al aire · twice: desde qué j el latigazo repite · fork: desde qué j salen
-      //  dos cables en V · rest: no ataca mientras se rehace · w: medio ancho del cable
+      //  dos cables en V · pause: s de más tras cada pareja nave + Tierra (el hueco para atacarla) · w: medio ancho del cable
       atk: {
-        ease: 0.87, first: 4, calm: 1.5, mercy: 3, rage: [1.1, 1.2], rest: true, chainFrom: 2, twice: 3, fork: { desk: 5, touch: 6 },
+        ease: 0.87, first: 4, calm: 1.5, mercy: 3, rage: [1.1, 1.2], chainFrom: 2, twice: 3, fork: { desk: 5, touch: 6 }, pause: [0.7, 0.8],
         w: 0.013, reach: 0.09,
-        gap: { desk: [3, 2.8], touch: [3.1, 3.1] },
+        gap: { desk: [2.6, 2.1], touch: [2.7, 2] },
         // warn: s de aviso · fly: s que vuela cada trozo · shots: trozos por ráfaga [1.ª aparición, tope],
         // uno más cada tres apariciones
         // · both: desde qué j van latigazo y ráfaga a la vez · arc: medio sector del barrido (rad) ·
@@ -170,6 +172,9 @@ export const BALANCE = Object.freeze({
         // más que arranca si se lo devuelves · turns: cuánto rodea cada uno (rad)
         spit: { every: 0.6, later: 0.85, back: 2, turns: [1.7, 2.1, 2.7, 3] },
         sweep: { len: 0.5, bend: 0.4 },
+        // TU SOMBRA: from: desde qué aparición · warn: s que tarda en tomar forma · back: s que va por
+        // detrás de ti · life: s que te sigue · r: radio que hiere (en radios de la nave)
+        shade: { from: 1, warn: 1.2, back: { desk: [1.25, 0.45], touch: [1.55, 0.5] }, life: 5, r: 1.35 },
         // n: piezas del escudo (+1 cada dos apariciones, hasta max) · half: medio arco que tapa · turn: lo que
         // gira para seguir a la nave (rad/s) · life: s que lo sostiene · every: ataques entre uno y otro
         hook: { from: 1, n: 3, min: 2, max: 6, range: 0.5, half: 0.75, turn: [1, -0.55], out: 0.45, in: 0.5, life: 8, every: 3 },
