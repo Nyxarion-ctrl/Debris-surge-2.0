@@ -2,7 +2,7 @@
 //  · Planetas colocados para lucirse (no tapados por la interfaz), con flotación suave
 //    y parallax según el puntero.
 //  · El Sol en el borde izquierdo, bajo la insignia del piloto, de donde viene la luz de todos.
-//  · Selene, la luna, queda fija junto a la Tierra.
+//  · Selene, la luna, del lado del Sol: queda fija junto a la Tierra.
 //  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
 //    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
 import { wantPlanet, drawPlanetBody } from './planets.js';
@@ -27,7 +27,7 @@ const LAYOUT = {
     vex: { x: 0.535, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
     nyx: { x: 0.425, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
     ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },
-    selene: { x: 0.268, y: 0.062, r: 0.026, depth: 0.32, bob: 0.003 },
+    selene: { x: 0.066, y: 0.302, r: 0.028, depth: 0.32, bob: 0.003 },
     zefira: { x: 0.968, y: 0.56, r: 0.036, depth: 0.6, bob: 0.006 },
     home: { x: 0.168, y: 0.2, r: 0.115, depth: 0.3, bob: 0.004 },
   },
@@ -37,7 +37,7 @@ const LAYOUT = {
     vex: { x: 0.94, y: 0.288, r: 0.032, depth: 0.8, bob: 0.006 },
     nyx: { x: 0.86, y: 0.2, r: 0.09, depth: 0.35, bob: 0.004 },
     ignis: { x: 0.075, y: 0.282, r: 0.056, depth: 0.5, bob: 0.005 },
-    selene: { x: 0.275, y: 0.185, r: 0.024, depth: 0.27, bob: 0.003 },
+    selene: { x: 0.202, y: 0.121, r: 0.024, depth: 0.27, bob: 0.003 },
     zefira: { x: 0.9, y: 0.112, r: 0.026, depth: 0.6, bob: 0.004 },
     home: { x: 0.13, y: 0.19, r: 0.1, depth: 0.25, bob: 0.004 },
   },

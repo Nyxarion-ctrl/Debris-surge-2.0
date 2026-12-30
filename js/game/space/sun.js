@@ -66,6 +66,11 @@ const spot = (G, scene) => {
   const [x, y, r] = PLACE[scene][G.W >= G.H ? 'land' : 'port'];
   return [x * G.W, y * G.H, r * Math.min(G.W, G.H)];
 };
+// Dirección del Sol vista desde (ox, oy), en px CSS
+export function sunAngle(G, scene, ox, oy) {
+  const [x, y] = spot(G, scene);
+  return Math.atan2(y - oy, x - ox);
+}
 // Al fondo horneado: (ox, oy) dónde cae el px CSS (0, 0) · k: px del fondo por px CSS
 export function bakeSun(g, G, scene, ox, oy, k, glow = 1) {
   const p = spot(G, scene);

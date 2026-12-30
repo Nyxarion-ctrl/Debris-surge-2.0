@@ -1,6 +1,6 @@
 // Escena de PARTIDA: el mismo Sector 7 del menú, visto desde el puesto del piloto.
 //  · La misma nebulosa (más oscura), las mismas estrellas y el mismo Sol.
-//  · Nyx y la Luna, a lo lejos: se reconocen del menú.
+//  · La Luna junto a la Tierra y Nyx a lo lejos: se reconocen del menú.
 //  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo, en los huecos que deja
 //    el HUD: solo se ven desde aquí.
 //  · El Sol asomando por la izquierda, bajo el marcador (sun.js).
@@ -8,8 +8,9 @@
 //  · La Estación Umbral (station.js): aguja, anillo habitable que gira y una lanzadera.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
+import { BALANCE as B } from '../../config/balance.js';
 import { onRebake } from '../../core/baked.js';
-import { bakeSun } from './sun.js';
+import { bakeSun, sunAngle } from './sun.js';
 import { drawStation, lightDot } from './station.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
@@ -23,7 +24,6 @@ const LAYOUT = {
     aurelia: { x: 0.12, y: 0.57, r: 0.085, depth: 0.4 }, // anillo entero dentro de la pantalla
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
     nyx: { x: 0.29, y: 0.17, r: 0.052, depth: 0.22 },
-    selene: { x: 0.735, y: 0.15, r: 0.02, depth: 0.3 },
     station: { x: 0.875, y: 0.65, s: 0.041, depth: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
@@ -34,11 +34,13 @@ const LAYOUT = {
     aurelia: { x: 0.2, y: 0.865, r: 0.062, depth: 0.4, a: 0.5 },
     kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
     nyx: { x: 0.18, y: 0.215, r: 0.036, depth: 0.22, a: 0.7 },
-    selene: { x: 0.6, y: 0.165, r: 0.02, depth: 0.3, a: 0.7 },
     station: { x: 0.66, y: 0.83, s: 0.043, depth: 0.5 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
   },
 };
+// La Luna acompaña a la Tierra: pegada por fuera al anillo de juego (no tapa piezas ni se
+// confunde con ellas) y siempre del lado del Sol, sea cual sea la pantalla
+const MOON = { r: 0.25, gap: 0.014 }; // r en radios de la Tierra · gap en unidades de mundo
 const ALPHA = 0.8;
 let orient = 'land';
 // Fondo de la partida horneado en UNA textura: nebulosa + velo oscuro + cinturón +
@@ -325,7 +327,8 @@ export function buildPlayScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
-  for (const id of ['aurelia', 'kora', 'nyx', 'selene']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
+  for (const id of ['aurelia', 'kora', 'nyx']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
+  wantPlanet('selene', MOON.r * G.planetR * G.U * 2 * G.dpr);
   // El planeta hogar se ve en el centro del mundo
   wantPlanet('home', G.planetR * G.U * 2 * G.dpr * 1.2);
   base = null;
@@ -419,7 +422,11 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   const frozen = G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
   const still = frozen || (G.touch && 'still'); // táctil: planetas sin girar, con sus animaciones; la estación sigue animada
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
-  for (const id of ['nyx', 'selene', 'kora', 'aurelia']) {
+  const mr = MOON.r * G.planetR * G.U;
+  const md = (B.geo.ringOut + MOON.gap) * G.U + mr;
+  const ma = sunAngle(G, 'play', G.ox, G.oy);
+  drawPlanetBody(ctx, 'selene', (G.ox + Math.cos(ma) * md) * d, (G.oy + Math.sin(ma) * md) * d, mr * d, a, rt, still);
+  for (const id of ['nyx', 'kora', 'aurelia']) {
     const p = lay[id];
     const [px, py] = par(p.depth);
     drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a * (p.a ?? 1), rt, still);
