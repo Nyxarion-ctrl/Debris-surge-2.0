@@ -39,7 +39,7 @@ export function initAbsorb(game) {
   G = game;
 }
 const style = () => STYLE[G.skin.model] ?? STYLE.recon;
-const unit = () => B.sat.r * G.ES * 0.9 * (MODELS[G.skin.model]?.scale ?? 1);
+const unit = () => B.sat.r * G.SS * 0.9 * (MODELS[G.skin.model]?.scale ?? 1);
 const smooth = (t) => t * t * (3 - 2 * t);
 
 // Distancia (mundo) a la que empieza la absorción: fuera del casco, para que se vea entrar

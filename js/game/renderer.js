@@ -560,7 +560,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const jx = (Math.random() - 0.5) * look.j;
     const jy = (Math.random() - 0.5) * look.j;
     ctx.globalAlpha = look.a;
-    place(s.x + jx, s.y + jy - (look.rise ?? 0), s.rot + (look.spin ?? 0), B.sat.r * G.ES * 0.9 * look.s);
+    place(s.x + jx, s.y + jy - (look.rise ?? 0), s.rot + (look.spin ?? 0), B.sat.r * G.SS * 0.9 * look.s);
     drawSatellite(ctx, G.skin, rt, look.heat ?? 0, 0, 0, { dmg: look.dmg ?? s.dmg, deployed: look.deployed });
     ctx.globalAlpha = 1;
   }
@@ -571,7 +571,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const s = G.sat;
     const M = modelOf(G.skin);
     if (!M.engines.length) return [s.x, s.y, 0];
-    const u = B.sat.r * G.ES * 0.9 * (M.scale ?? 1);
+    const u = B.sat.r * G.SS * 0.9 * (M.scale ?? 1);
     let ey = 0;
     let ex = 0;
     for (const e of M.engines) {
@@ -600,11 +600,11 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     // Carga del pulso: indicador propio de cada nave, y SOLO mientras recarga
     // (pulsering.js). Al llenarse se apaga solo: con el pulso listo no hay nada alrededor
     // de la nave y el campo de absorción se lee sin estorbos.
-    drawPulseRing(ctx, G, rt, s.x, s.y, B.sat.r * G.ES * 3.4, lw);
+    drawPulseRing(ctx, G, rt, s.x, s.y, B.sat.r * G.SS * 3.4, lw);
 
     // Estela de iones (debajo de la nave)
     const [ax, ay, spread] = nozzle();
-    const tw = B.sat.r * G.ES * 0.55;
+    const tw = B.sat.r * G.SS * 0.55;
     const trot = modelOf(sk).engines.length ? s.rot : null;
     drawTrail(ctx, sk, tw, rt, ax, ay, spread, trot);
 
@@ -620,8 +620,8 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const speed = Math.hypot(s.hvx ?? s.vx, s.hvy ?? s.vy);
     // Retroceso del cañón de riel del Phantom: la nave cede un instante hacia atrás
     const gun = sk.model === 'phantom' ? phantomGun() : null;
-    const kick = gun ? gun.recoil * gun.recoil * B.sat.r * G.ES * 0.35 : 0;
-    place(s.x - Math.sin(s.rot) * kick, s.y + Math.cos(s.rot) * kick, s.rot, B.sat.r * G.ES * 0.9);
+    const kick = gun ? gun.recoil * gun.recoil * B.sat.r * G.SS * 0.35 : 0;
+    place(s.x - Math.sin(s.rot) * kick, s.y + Math.cos(s.rot) * kick, s.rot, B.sat.r * G.SS * 0.9);
     // Propulsores laterales: en las naves que giran, según el giro; en el resto, según el desplazamiento
     const side = sk.motion.steer ? -s.turn : Math.max(-1, Math.min(1, (s.hvx ?? s.vx) / 0.6));
     drawSatellite(ctx, sk, rt, boost, Math.min(1, speed / 0.8), side, { dmg: s.dmg, repair: repairLook(G), deployed: ab === 'drones', gun, guns: sk.model === 'titan' && G.phase === 'playing' ? titanGuns() : null, net: sk.model === 'recon' ? cargoInfo() : null, energy: s.energy });
@@ -632,12 +632,12 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     // LUZ DE MAESTRÍA (módulo de la nave al nivel 3): dos destellos que la orbitan. Solo dos
     // imágenes ya horneadas por fotograma, sin trazos: igual en PC y en celular
     if (G.modLv >= 3) {
-      const R = B.sat.r * G.ES * 2.1;
+      const R = B.sat.r * G.SS * 2.1;
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 2; i++) {
         const a = rt * 1.9 + i * Math.PI;
         const z = Math.sin(a); // delante o detrás: cambia tamaño y brillo, como en órbita
-        const q = B.sat.r * G.ES * (0.42 + 0.16 * z);
+        const q = B.sat.r * G.SS * (0.42 + 0.16 * z);
         ctx.globalAlpha = 0.62 + 0.3 * z;
         ctx.drawImage(glowDot(i ? sk.colors.b : sk.colors.a), s.x + Math.cos(a) * R - q, s.y + z * R * 0.42 - q, q * 2, q * 2);
       }

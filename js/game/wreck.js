@@ -140,7 +140,7 @@ export function spawnWreck(G, type) {
   const M = modelOf(skin);
   const s = G.sat;
   const k = M.scale ?? 1;
-  const u = B.sat.r * G.ES * 0.9 * k; // mundo por unidad de modelo
+  const u = B.sat.r * G.SS * 0.9 * k; // mundo por unidad de modelo
   W = { skin, M, spr: wreckSprite(skin, 64), u, st, c: skin.colors, t: 0, x: s.x, y: s.y };
   pieces.length = 0;
   const cs = Math.cos(s.rot);

@@ -13,7 +13,7 @@ export const G = {
 
   // Vista (px CSS) y mundo (u)
   touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, // pantalla táctil
-  W: 0, H: 0, U: 1, ES: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
+  W: 0, H: 0, U: 1, ES: 1, SS: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
   planetR: B.geo.planetR, // radio del planeta hogar en u (se adapta al dispositivo)
   ringIn: B.geo.ringIn, // borde interior del anillo en u (se aparta del planeta: setViewport)
   // Cámara: origen del mundo en pantalla (ox, oy en px CSS) y escala S (px por u)
@@ -103,6 +103,8 @@ export function setViewport(w, h, dpr) {
     : Math.min(1.3, Math.max(1, Math.sqrt(820 / G.U))) * (G.touch ? Z.touch : Z.desk);
   // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de aquí
   if (G.touch) G.ES = Math.max(G.ES, B.touch.esMin);
+  const kind = phonePortrait ? 'phone' : G.touch ? 'touch' : 'desk';
+  G.SS = (G.ES * Z.ship[kind]) / Z[kind]; // la nave, algo mayor que las piezas
   G.planetR = planetRadius(w, h, G.U, G.ES);
   G.ringIn = B.geo.ringIn + ringPush(w, h) / G.U; // borde interior del anillo (ver arriba)
   G.cx = w / 2;

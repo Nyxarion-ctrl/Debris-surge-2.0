@@ -7,7 +7,9 @@ export const BALANCE = Object.freeze({
   // Tamaño de todo lo que se mueve respecto al mundo (state.js · G.ES), y de los carteles:
   // popup = números de puntos · plate/word = placa del combo y rótulos (combo.js)
   // blast = explosiones (blasts.js)
-  size: { phone: 0.85, touch: 0.9, desk: 0.9, popup: [0.9, 0.85], blast: [1.42, 1.15] }, // [PC, táctil]
+  // ship = la nave aparte (state.js · G.SS): es una sola y es donde se luce el detalle, así que se
+  // DIBUJA mayor que las piezas; el choque con peligros sigue usando G.ES (un roce de ala no cuesta vida)
+  size: { phone: 0.85, touch: 0.9, desk: 0.9, ship: { phone: 0.95, touch: 0.97, desk: 1 }, popup: [0.9, 0.85], blast: [1.42, 1.15] }, // [PC, táctil]
 
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 

@@ -108,7 +108,7 @@ function move(G, inp, dt) {
 
   // El satélite no puede atravesar el planeta.
   const r = Math.hypot(s.x, s.y);
-  const min = G.planetR + S.r * G.ES * 1.6;
+  const min = G.planetR + S.r * G.SS * 1.6;
   if (r < min) {
     const k = min / (r || 1e-6);
     s.x = r ? s.x * k : 0;
@@ -367,7 +367,7 @@ export function firePulse(G, opts = {}) {
 const W = {
   G: null, sat: null, debris: null, chain: 0,
   // tamaño de 1 unidad del dibujo de la nave en el mundo (para lanzar desde sus piezas)
-  get shipU() { return B.sat.r * W.G.ES * 0.9; },
+  get shipU() { return B.sat.r * W.G.SS * 0.9; },
   // type nulo = pieza ya devuelta al pool (una referencia guardada por la habilidad)
   active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
   kill(d) {

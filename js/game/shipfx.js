@@ -25,7 +25,7 @@ function toWorld(G, px, py) {
   py *= k;
   const c = Math.cos(s.rot);
   const n = Math.sin(s.rot);
-  const u = U * G.ES;
+  const u = U * G.SS;
   return [s.x + (px * c - py * n) * u, s.y + (px * n + py * c) * u];
 }
 
@@ -359,7 +359,7 @@ export function deathLook(G) {
 }
 
 // ─── Capas propias (coordenadas de mundo, en luz). u: mundo por unidad de modelo ───
-const unitOf = (G) => U * G.ES * (modelOf(G.skin).scale ?? 1);
+const unitOf = (G) => U * G.SS * (modelOf(G.skin).scale ?? 1);
 function lay(ctx, M, G, img, R, rot, a, sy = 1) {
   ctx.globalAlpha = Math.max(0, Math.min(1, a));
   stamp(ctx, M, img, G.sat.x, G.sat.y, R, rot, sy);

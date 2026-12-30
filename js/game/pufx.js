@@ -20,7 +20,7 @@ const GAUGE = { recon: [24, 0.6], nova: [36, 0.35], phantom: [9, 0.82], aurora: 
 let G = null;
 let ghost = null; // la última que terminó: se abre y se apaga { id, t0 }
 const colOf = (id) => (id === 'field' ? G.skin.colors.a : COL[id]);
-const Rs = () => B.sat.r * G.ES;
+const Rs = () => B.sat.r * G.SS;
 const shieldR = () => Rs() * SHIP_U * (SHIELD_U[G.skin.model] ?? 3.3);
 const domeR = () => (G.planetR ?? B.geo.planetR) * 1.22;
 // tamaño con que se hornean, siempre el mismo: el campo y la onda cambian de radio a cada instante y

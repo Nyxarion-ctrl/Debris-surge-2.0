@@ -1421,7 +1421,7 @@ function drawToxicHazards(ctx, rt, lw) {
   const sat = G.sat;
   if (sat.frz > 0 && G.phase === 'playing') {
     const k = Math.min(1, sat.frz);
-    const R = B.sat.r * G.ES * 1.25;
+    const R = B.sat.r * G.SS * 1.25;
     ctx.globalAlpha = k * 0.45;
     ctx.drawImage(glowDot('#a5f3fc'), sat.x - R * 1.3, sat.y - R * 1.3, R * 2.6, R * 2.6);
     ctx.strokeStyle = '#f0fdfa';
@@ -1450,7 +1450,7 @@ function drawToxicHazards(ctx, rt, lw) {
   // radiación: arco que se llena alrededor de la nave mientras está dentro del campo
   // (lleno = pierde una vida): se ve cuánto queda para salir
   if (sat.radK > 0 && G.phase === 'playing') {
-    const R = B.sat.r * G.ES * 1.5;
+    const R = B.sat.r * G.SS * 1.5;
     const k = sat.radK;
     ctx.strokeStyle = k > 0.7 ? '#f43f5e' : '#38bdf8';
     ctx.lineWidth = lw * 2.4;

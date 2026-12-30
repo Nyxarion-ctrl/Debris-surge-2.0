@@ -94,7 +94,7 @@ export function clearEcho() {
   G.eco = null;
 }
 
-const scale = () => B.sat.r * G.ES * 0.9;
+const scale = () => B.sat.r * G.SS * 0.9;
 function bake() {
   E.skin = E.who.skin;
   E.ppu = scale() * G.S * G.dpr;
@@ -201,7 +201,7 @@ const reach = () => ECO.reach * (0.6 + 0.4 * G.ES);
 // Un peligro que la toca la daña y sale rebotado (sin puntos: el mérito es protegerla)
 function knock() {
   if (E.hitT > 0 || E.t < 1) return;
-  const R = B.sat.r * G.ES * 1.4;
+  const R = B.sat.r * G.SS * 1.4;
   for (const d of G.debris) {
     if (d.dead || !d.type.hazard || d.state === 'expelled' || d.state === 'absorbing') continue;
     const dx = d.x - E.x;
@@ -278,7 +278,7 @@ function fly(s, dt) {
     E.y += (s.y + 0.045 + Math.sin(E.t * 2.1) * 0.006 - E.y) * k;
     // nunca por encima del planeta
     const m = Math.hypot(E.x, E.y);
-    const min = G.planetR + B.sat.r * G.ES * 1.4;
+    const min = G.planetR + B.sat.r * G.SS * 1.4;
     if (m < min && m > 0) {
       E.x *= min / m;
       E.y *= min / m;
