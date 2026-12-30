@@ -64,6 +64,12 @@ la **Estación Umbral**, la base de operaciones del Sector 7. Su trabajo: conten
 8. La **Seraph Ascendant** no la construyeron los humanos de 2189: viene del otro lado de la
    Costura, de un futuro en el que alguien ya la cruzó.
 
+9. **Los siete mundos** que se ven desde el Sector 7 (Nyx, Ignis, Glacia, Vex, Aurelia, Kora y
+   Zéfira) no son del sistema solar ni han llegado a él: están **al otro lado de la Costura**, y
+   solo se ven desde dentro del sector. La Tierra, la Luna (Selene) y el Sol sí son los nuestros;
+   el Sol los ilumina porque la Costura une los dos cielos. Cada uno es la órbita de una
+   civilización que ahogó su cielo: el anillo de Nyx es **chatarra**, metal trabajado.
+
 ## 4. Facciones
 
 - **O.R.B.I.T.** — agencia orbital de limpieza y tránsito. Ya no es una cuadrilla: es la
@@ -93,19 +99,21 @@ la **Estación Umbral**, la base de operaciones del Sector 7. Su trabajo: conten
 |---|---|---|---|---|
 | 1 | S7-001 | Orden de despliegue | Desde el principio | Varga |
 | 2 | HIST-2041 | La Cascada de 2041 | Jugar 1 partida | Archivo histórico |
-| 3 | S7-MAP | Sector 7, el sector sellado | Llegar a la oleada 5 | Archivo histórico |
-| 4 | V7-4118 | La Marea | Jugar 5 partidas | VESPER-7 |
-| 5 | XA-0001 | Reliquias imposibles | Absorber una pieza ancestral | Hara |
-| 6 | S7-INC-10 | Marea mayor | Derrotar 1 oleada jefe | Varga |
-| 7 | ICARUS-01 | Transmisión fantasma | Derrotar 2 oleadas jefe | Okafor |
-| 8 | V7-DIAG | Registro de anomalía | Jugar 15 partidas | VESPER-7 |
-| 9 | XA-0002 | Objetos sin origen | Absorber una pieza legendaria | Hara |
-| 10 | CORP-HV-62 | Helion-Veil | Desbloquear 4 unidades | Filtración corporativa |
-| 11 | CLS-5-KRONOS | KRONOS | Llegar a la oleada 20 | Archivo clasificado |
-| 12 | ICARUS-02 | Lo que hay al otro lado | Derrotar 5 oleadas jefe | Okafor |
-| 13 | S7-013 | Expediente 13 | **Cifrado** (siguiente parte) | — |
-| 15 | ECO-01 | La nave vacía | Rescatar la nave de Okafor (El Eco) | Cmdte. Varga |
+| 3 | S7-MAP | Sector 7, el sector sellado | Llegar a la oleada 6 | Archivo histórico |
+| 4 | V7-4118 | La Marea | Jugar 25 partidas | VESPER-7 |
+| 5 | XA-0001 | Reliquias imposibles | Absorber 5 piezas ancestrales | Hara |
+| 6 | S7-INC-10 | Marea mayor | Derrotar 1 jefe | Varga |
+| 7 | ICARUS-01 | Transmisión fantasma | Derrotar 5 jefes | Okafor |
+| 8 | V7-DIAG | Registro de anomalía | Jugar 120 partidas | VESPER-7 |
+| 9 | XA-0002 | Objetos sin origen | Absorber 3 piezas legendarias | Hara |
+| 17 | XA-0003 | Los siete mundos | Llegar a la oleada 20 | Hara |
+| 10 | CORP-HV-62 | Helion-Veil | Desbloquear 6 unidades | Filtración corporativa |
+| 11 | CLS-5-KRONOS | KRONOS | Llegar a la oleada 30 | Archivo clasificado |
+| 12 | ICARUS-02 | Lo que hay al otro lado | 4 jefes en una partida | Okafor |
+| 14 | XA-ODD | Objetos perdidos | 3 objetos raros | Hara |
+| 15 | ECO-01 | La nave vacía | Rescatar la nave de Okafor (El Eco) | Varga |
 | 16 | ECO-11 | El otro piloto | Rescatar 11 naves de la Costura | VESPER-7 |
+| 13 | S7-013 | Expediente 13 | **Cifrado** (siguiente parte) | — |
 
 Los personajes aparecen en la **Tripulación** cuando se abre su primer expediente
 (Varga 1, VESPER 4, Hara 5, Okafor 7, Vell 10).
@@ -118,6 +126,8 @@ Los personajes aparecen en la **Tripulación** cuando se abre su primer expedien
 - **El cruce**: la siguiente parte puede transcurrir **al otro lado**: órbitas de otras
   épocas (la Tierra de 2041 en plena Cascada, mundos de los Precursores, futuros
   abandonados) con restos y peligros propios de cada una.
+- **Los siete mundos**: destinos naturales del modo historia. Cada uno, una órbita ahogada con su
+  propia chatarra; el primero en dar la pista es Nyx y su anillo de metal.
 - **La Seraph**: de dónde viene, quién la pilota en 2241 y por qué volvió.
 - **VESPER**: su informe futuro dice que el sector queda limpio y la estación muere.
   ¿Profecía o advertencia? ¿Puede evitarse?

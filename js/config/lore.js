@@ -12,7 +12,7 @@
 //   Acto 2 · aprendiz (primeros días) E04 10 partidas · E05 5 reliquias ancestrales ·
 //                                     E06 primer jefe (oleada 10)
 //   Acto 3 · veterano (semanas)       E07 5 jefes · E08 30 partidas · E09 3 legendarias ·
-//                                     E10 6 unidades
+//                                     E10 6 unidades · E17 oleada 20 (los siete mundos)
 //   Acto 4 · élite (dominio)          E11 oleada 30 · E12 4 jefes en UNA partida (oleada 40)
 //   El Eco (naves rescatadas, game/echo.js): E15 la primera, la de Okafor · E16 once
 //   E13 sellado: la próxima parte
@@ -104,10 +104,10 @@ export const FILES = [
     id: 'e03', code: 'S7-MAP', unlock: { stat: 'best_wave', n: 6 }, author: 'archive', date: '—', cls: 'hist',
     title: { es: 'Sector 7, el sector sellado', en: 'Sector 7, the sealed sector', pt: 'Setor 7, o setor selado', ja: '封鎖区域 セクター7' },
     text: {
-      es: 'La órbita terrestre se divide en doce sectores. Once fueron despejados durante la Gran Limpieza (2061-2097). El Sector 7 no: en 2045 se emitió una orden de no aproximación que ningún director se atrevió a revocar. Durante un siglo fue una franja oscura en los mapas, un cementerio que nadie visitaba. Hasta que, en 2186, empezó a llenarse. Sin lanzamientos. Sin colisiones registradas. La chatarra simplemente aparecía, como si alguien la estuviera vertiendo desde otro lugar.',
-      en: 'Earth\'s orbit is divided into twelve sectors. Eleven were cleared during the Great Cleanup (2061-2097). Sector 7 was not: in 2045 a no-approach order was issued that no director ever dared to revoke. For a century it was a dark band on the maps, a graveyard nobody visited. Until, in 2186, it began to fill up. No launches. No recorded collisions. The scrap simply appeared, as if someone were pouring it in from somewhere else.',
-      pt: 'A órbita terrestre é dividida em doze setores. Onze foram limpos durante a Grande Limpeza (2061-2097). O Setor 7, não: em 2045 foi emitida uma ordem de não aproximação que nenhum diretor ousou revogar. Durante um século foi uma faixa escura nos mapas, um cemitério que ninguém visitava. Até que, em 2186, começou a encher. Sem lançamentos. Sem colisões registradas. A sucata simplesmente aparecia, como se alguém a despejasse de outro lugar.',
-      ja: '地球の軌道は12のセクターに分けられている。そのうち11は「大清掃」(2061〜2097年)で一掃された。だがセクター7だけは違った。2045年に接近禁止令が出され、歴代の長官の誰ひとりとして撤回しようとしなかったのだ。1世紀の間、そこは地図上の暗い帯であり、誰も訪れない墓場だった。2186年に、そこが埋まり始めるまでは。打ち上げはない。衝突の記録もない。残骸はただ現れた。まるで誰かが、どこか別の場所から注ぎ込んでいるかのように。',
+      es: 'La órbita terrestre se divide en doce sectores. Once fueron despejados durante la Gran Limpieza (2061-2097). El Sector 7 no: en 2045 se emitió una orden de no aproximación que ningún director se atrevió a revocar. Durante un siglo fue una franja oscura en los mapas, un cementerio que nadie visitaba. Hasta que, en 2186, empezó a llenarse. Sin lanzamientos. Sin colisiones registradas. La chatarra simplemente aparecía, como si alguien la estuviera vertiendo desde otro lugar. Desde entonces, los pilotos informan de algo más: en su cielo se ven mundos que no figuran en ningún mapa.',
+      en: 'Earth\'s orbit is divided into twelve sectors. Eleven were cleared during the Great Cleanup (2061-2097). Sector 7 was not: in 2045 a no-approach order was issued that no director ever dared to revoke. For a century it was a dark band on the maps, a graveyard nobody visited. Until, in 2186, it began to fill up. No launches. No recorded collisions. The scrap simply appeared, as if someone were pouring it in from somewhere else. Since then, pilots have reported one more thing: worlds in its sky that appear on no map.',
+      pt: 'A órbita terrestre é dividida em doze setores. Onze foram limpos durante a Grande Limpeza (2061-2097). O Setor 7, não: em 2045 foi emitida uma ordem de não aproximação que nenhum diretor ousou revogar. Durante um século foi uma faixa escura nos mapas, um cemitério que ninguém visitava. Até que, em 2186, começou a encher. Sem lançamentos. Sem colisões registradas. A sucata simplesmente aparecia, como se alguém a despejasse de outro lugar. Desde então, os pilotos relatam algo mais: no céu dele há mundos que não constam em nenhum mapa.',
+      ja: '地球の軌道は12のセクターに分けられている。そのうち11は「大清掃」(2061〜2097年)で一掃された。だがセクター7だけは違った。2045年に接近禁止令が出され、歴代の長官の誰ひとりとして撤回しようとしなかったのだ。1世紀の間、そこは地図上の暗い帯であり、誰も訪れない墓場だった。2186年に、そこが埋まり始めるまでは。打ち上げはない。衝突の記録もない。残骸はただ現れた。まるで誰かが、どこか別の場所から注ぎ込んでいるかのように。それ以来、パイロットたちはもう一つ報告している。あの空には、どの地図にも載っていない世界が見える、と。',
     },
   },
   {
@@ -168,6 +168,16 @@ export const FILES = [
       en: 'REPORT · DR. NOOR HARA · ADDENDUM. The legendary pieces change everything. A heart inside a reliquary, beating at 0.3 hertz. Antimatter held with no power source. A cage holding a shard of a neutron star. A fragment of a Dyson sphere. No one in the solar system can build these. They don\'t come from another where — they come from another when. Sector 7 is a seam between the orbits of different ages and different worlds. And every world that reaches space ends up choking its own sky.',
       pt: 'RELATÓRIO · DRA. NOOR HARA · ADENDO. As peças lendárias mudam tudo. Um coração dentro de um relicário que bate a 0,3 hertz. Antimatéria contida sem fonte de energia. Uma jaula que segura um fragmento de estrela de nêutrons. Um pedaço de esfera de Dyson. Ninguém no sistema solar consegue fabricar isso. Não vêm de outro onde: vêm de outro quando. O Setor 7 é uma costura entre órbitas de épocas diferentes e de mundos diferentes. E todo mundo que alcança o espaço acaba sufocando o próprio céu.',
       ja: 'ヌール・ハラ博士 報告書・補遺。伝説級の破片がすべてを変えた。0.3ヘルツで鼓動する、聖遺物箱に収められた心臓。電源もなく封じ込められた反物質。中性子星の欠片を閉じ込めた檻。ダイソン球の断片。太陽系の誰にも、これは作れない。それらは別の「どこ」から来たのではない。別の「いつ」から来たのだ。セクター7は、異なる時代と異なる世界の軌道をつなぐ「縫い目」だ。そして宇宙に届いたすべての世界は、やがて自らの空を窒息させる。',
+    },
+  },
+  {
+    id: 'e17', code: 'XA-0003', unlock: { stat: 'best_wave', n: 20 }, author: 'hara', date: '—', cls: 'sci',
+    title: { es: 'Los siete mundos', en: 'The seven worlds', pt: 'Os sete mundos', ja: '七つの世界' },
+    text: {
+      es: 'INFORME DRA. NOOR HARA. Desde el Sector 7 se ven siete mundos: Nyx, Ignis, Glacia, Vex, Aurelia, Kora y Zéfira. Los nombres se los pusieron los pilotos, porque en los mapas no existen. Salgo del sector por cualquiera de sus bordes y el telescopio me devuelve el cielo de siempre. Vuelvo a entrar y ahí están, iluminados por nuestro Sol, como si llevaran toda la vida girando a su alrededor. No han venido hasta aquí. Es el sector el que nos deja verlos. Hoy enfoqué el anillo de Nyx. No es de hielo ni de roca: es metal trabajado. Allí también hubo alguien que alcanzó el espacio. Y no limpió a tiempo.',
+      en: 'REPORT · DR. NOOR HARA. Seven worlds can be seen from Sector 7: Nyx, Ignis, Glacia, Vex, Aurelia, Kora and Zefira. The pilots named them, because no map shows them. I leave the sector across any of its borders and the telescope gives me back the sky I have always known. I go back in and there they are, lit by our own Sun, as if they had circled it all their lives. They did not come here. It is the sector that lets us see them. Today I focused on the ring of Nyx. It is not ice, and it is not rock: it is worked metal. Someone there reached space too. And did not clean up in time.',
+      pt: 'RELATÓRIO DRA. NOOR HARA. Do Setor 7 avistam-se sete mundos: Nyx, Ignis, Glacia, Vex, Aurelia, Kora e Zéfira. Os nomes foram dados pelos pilotos, porque nos mapas eles não existem. Saio do setor por qualquer uma de suas bordas e o telescópio me devolve o céu de sempre. Volto a entrar e lá estão, iluminados pelo nosso Sol, como se sempre tivessem girado ao redor dele. Eles não vieram até aqui. É o setor que nos deixa vê-los. Hoje foquei o anel de Nyx. Não é gelo nem rocha: é metal trabalhado. Lá também houve alguém que alcançou o espaço. E não limpou a tempo.',
+      ja: 'ヌール・ハラ博士 報告書。セクター7からは七つの世界が見える。ニクス、イグニス、グラシア、ヴェクス、アウレリア、コラ、ゼフィラ。名付けたのはパイロットたちだ。どの地図にも存在しないからである。どの境界からでもセクターの外へ出れば、望遠鏡に映るのはいつもの空だ。中へ戻ると、そこにある。まるで初めからその周りを巡っていたかのように、私たちの太陽に照らされて。向こうがここへ来たのではない。このセクターが、私たちに見せているのだ。今日、ニクスの環に焦点を合わせた。氷でも岩でもない。加工された金属だった。あそこにも、宇宙へ手を届かせた誰かがいた。そして、片付けが間に合わなかった。',
     },
   },
   {
