@@ -2,15 +2,14 @@
 // espacio). Nada se comparte con el menú salvo el motor de planetas:
 //  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo: planetas que solo
 //    existen aquí, lejanos y en los huecos que deja el HUD.
-//  · Zéfira, gigante de tormentas coral con huracán, relámpagos y dos lunas que la orbitan.
+//  · Zéfira, gigante de tormentas coral con huracán y relámpagos.
 //  · Una estrella lejana que asoma por un borde con rayos de luz suaves.
 //  · Un cinturón de asteroides que cruza el fondo en diagonal: rocas vivas que giran y avanzan.
-//  · Una estación orbital con anillo habitable que gira, alas solares, luces de navegación
-//    y una lanzadera que sale y vuelve; deriva despacio en una órbita pequeña.
+//  · La Estación Umbral (station.js): aguja, anillo habitable que gira y una lanzadera.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
-import { baked, onRebake } from '../../core/baked.js';
-import { prep } from '../../core/prep.js';
+import { onRebake } from '../../core/baked.js';
+import { drawStation, lightDot } from './station.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
 import { playNebula, dropPlayNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
@@ -23,7 +22,7 @@ const LAYOUT = {
     aurelia: { x: 0.12, y: 0.57, r: 0.085, depth: 0.4 }, // anillo entero dentro de la pantalla
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
     zefira: { x: 0.3, y: 0.165, r: 0.048, depth: 0.22 },
-    station: { x: 0.875, y: 0.64, s: 0.026, depth: 0.5 },
+    station: { x: 0.875, y: 0.65, s: 0.041, depth: 0.5 },
     sun: { x: 0.985, y: -0.06, s: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
@@ -34,7 +33,7 @@ const LAYOUT = {
     aurelia: { x: 0.2, y: 0.865, r: 0.062, depth: 0.4, a: 0.5 },
     kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
     zefira: { x: 0.13, y: 0.2, r: 0.032, depth: 0.22, a: 0.6 },
-    station: { x: 0.66, y: 0.83, s: 0.028, depth: 0.5 },
+    station: { x: 0.66, y: 0.83, s: 0.043, depth: 0.5 },
     sun: { x: 1.04, y: 0.06, s: 0.55 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
   },
@@ -435,269 +434,6 @@ export function drawPlayFast(ctx, G, rt, dt, gl = null) {
   return true;
 }
 
-// Estación orbital: núcleo cilíndrico con puerto de atraque, anillo habitable que gira
-// (módulos con ventanas encendidas que pasan por delante y por detrás del núcleo), armazón
-// con dos alas de paneles solares que siguen a la estrella balanceándose despacio,
-// radiadores, antena parabólica y luces de navegación (roja, verde y estroboscópica).
-// Toda la estación deriva despacio en una órbita pequeña y una lanzadera sale y vuelve.
-// COSTE: antes se dibujaba pieza a pieza en cada fotograma (~190 órdenes de lienzo). Ahora
-// el MISMO dibujo se hornea en imágenes y por fotograma solo se colocan:
-//   · cuerpo (anillo con módulos y radios, núcleo, radiadores): el anillo gira, pero cada
-//     cuarto de vuelta el dibujo se repite (8 módulos iguales, radios cada 2), así que basta
-//     con ST_N fotogramas de ese cuarto de vuelta en un atlas → 1 drawImage
-//   · ala solar: una imagen que se balancea (misma escala vertical que antes) → 1 por ala
-//   · luces y estela de la lanzadera: un destello horneado por color → 1 drawImage cada una
-// Total ≈ 25 órdenes. Los fotogramas se hornean al irse necesitando (≤2 por fotograma, sin
-// tirón al empezar) y se rehacen solo si cambia el tamaño de la pantalla.
-const ST_N = 64; // fotogramas del cuarto de vuelta: el paso es de medio píxel, no se nota
-const ST_PERIOD = TAU / 4;
-const ST_X = 1.22; // medio ancho del cuerpo (en radios de anillo)
-const ST_Y0 = -0.7; // borde superior e inferior del cuerpo
-const ST_Y1 = 1.0;
-const ST_COLS = 8;
-let ST = null;
-function stationKit(s) {
-  if (ST && Math.abs(ST.s - s) < 0.5) return ST;
-  const k = Math.max(1, Math.min(1.5, 40 / s)); // horneado algo mayor: nítido al rotarlo
-  const S = s * k;
-  const fw = Math.ceil(S * ST_X * 2) + 2;
-  const fh = Math.ceil(S * (ST_Y1 - ST_Y0)) + 2;
-  const atlas = canvas(fw * ST_COLS, fh * Math.ceil(ST_N / ST_COLS));
-  const ww = Math.ceil(S * 0.92) + 2;
-  const wh = Math.ceil(S * 1.56) + 2;
-  const wing = canvas(ww, wh);
-  const wg = wing.getContext('2d');
-  wg.translate(ww / 2, wh / 2);
-  paintWing(wg, S);
-  ST = { s, k, S, fw, fh, atlas, ag: atlas.getContext('2d'), done: new Uint8Array(ST_N), wing, ww, wh };
-  const me = ST;
-  for (let i = 0; i < ST_N; i += 2) prep(`st${Math.round(s * 10)}:${i}`, () => { if (ST === me) for (const f of [i, i + 1]) stationFrame(me, f); });
-  return ST;
-}
-function stationFrame(K, i) {
-  if (!K.done[i]) {
-    const g = K.ag;
-    g.save();
-    g.translate((i % ST_COLS) * K.fw + K.fw / 2, Math.floor(i / ST_COLS) * K.fh - ST_Y0 * K.S + 1);
-    g.lineCap = 'round';
-    paintBody(g, K.S, (i / ST_N) * ST_PERIOD);
-    g.restore();
-    K.done[i] = 1;
-  }
-  return i;
-}
-const LIGHTS = baked(new Map()); // destello horneado por color (mismo degradado que antes)
-function lightDot(col, mid) {
-  const key = col + mid;
-  let c = LIGHTS.get(key);
-  if (!c) {
-    c = canvas(64, 64);
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, '#ffffff');
-    gr.addColorStop(mid, col);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    LIGHTS.set(key, c);
-  }
-  return c;
-}
-
-// Ala solar (dos paneles con rejilla de células y marco dorado), centrada en su anclaje
-function paintWing(ctx, s) {
-  for (const k of [-1, 1]) {
-    const y0 = k * s * 0.12;
-    const h = k * s * 0.62;
-    const gr = ctx.createLinearGradient(0, y0, 0, y0 + h);
-    gr.addColorStop(0, '#1e3a8a');
-    gr.addColorStop(0.5, '#2563eb');
-    gr.addColorStop(1, '#172554');
-    ctx.fillStyle = gr;
-    ctx.fillRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
-    ctx.strokeStyle = 'rgba(147,197,253,.45)';
-    ctx.lineWidth = s * 0.015;
-    ctx.beginPath();
-    for (let i = -2; i <= 2; i++) {
-      ctx.moveTo(i * s * 0.17, y0);
-      ctx.lineTo(i * s * 0.17, y0 + h);
-    }
-    ctx.moveTo(-s * 0.42, y0 + h * 0.5);
-    ctx.lineTo(s * 0.42, y0 + h * 0.5);
-    ctx.stroke();
-    ctx.strokeStyle = '#c9a227';
-    ctx.lineWidth = s * 0.025;
-    ctx.strokeRect(-s * 0.42, Math.min(y0, y0 + h), s * 0.84, Math.abs(h));
-  }
-}
-
-// Cuerpo: radiadores, anillo habitable (mitad trasera, núcleo, mitad delantera) con sus
-// 8 módulos y radios, en el giro `spin`
-function paintBody(ctx, s, spin) {
-  const R = s; // radio del anillo habitable
-  const ry = 0.36; // perspectiva del anillo
-  const mods = [];
-  for (let i = 0; i < 8; i++) {
-    const q = spin + (i / 8) * TAU;
-    mods.push({ q, x: Math.cos(q) * R, y: Math.sin(q) * R * ry, front: Math.sin(q) > 0 });
-  }
-  const ringHalf = (front) => {
-    ctx.strokeStyle = front ? '#a9b4c2' : '#5b6574';
-    ctx.lineWidth = s * 0.13;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, R, R * ry, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
-    ctx.stroke();
-    ctx.strokeStyle = front ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.12)';
-    ctx.lineWidth = s * 0.03;
-    ctx.beginPath();
-    ctx.ellipse(0, -s * 0.03, R, R * ry, 0, front ? 0 : Math.PI, front ? Math.PI : TAU);
-    ctx.stroke();
-  };
-  const module = (m) => {
-    ctx.save();
-    ctx.translate(m.x, m.y);
-    ctx.rotate(m.q + Math.PI / 2);
-    ctx.fillStyle = m.front ? '#cbd5e1' : '#64748b';
-    ctx.fillRect(-s * 0.13, -s * 0.07, s * 0.26, s * 0.14);
-    // ventanas encendidas (más visibles en los de delante)
-    ctx.fillStyle = m.front ? '#fde68a' : 'rgba(253,230,138,.45)';
-    ctx.fillRect(-s * 0.09, -s * 0.02, s * 0.05, s * 0.04);
-    ctx.fillRect(s * 0.03, -s * 0.02, s * 0.05, s * 0.04);
-    ctx.restore();
-  };
-  const spokes = (front) => {
-    ctx.strokeStyle = front ? '#94a3b8' : '#475569';
-    ctx.lineWidth = s * 0.045;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 2) {
-      const m = mods[i];
-      if (m.front !== front) continue;
-      ctx.moveTo(0, 0);
-      ctx.lineTo(m.x * 0.92, m.y * 0.92);
-    }
-    ctx.stroke();
-  };
-  // radiadores blancos
-  ctx.fillStyle = '#e5e7eb';
-  ctx.fillRect(-s * 0.95, -s * 0.5, s * 0.16, s * 0.28);
-  ctx.fillRect(s * 0.79, s * 0.22, s * 0.16, s * 0.28);
-  // mitad trasera del anillo
-  ringHalf(false);
-  spokes(false);
-  for (const m of mods) if (!m.front) module(m);
-  // núcleo: cilindro metálico con puerto de atraque y antena
-  const hub = ctx.createLinearGradient(-s * 0.2, 0, s * 0.2, 0);
-  hub.addColorStop(0, '#475569');
-  hub.addColorStop(0.4, '#e2e8f0');
-  hub.addColorStop(1, '#334155');
-  ctx.fillStyle = hub;
-  ctx.fillRect(-s * 0.2, -s * 0.55, s * 0.4, s * 1.1);
-  ctx.fillStyle = '#94a3b8';
-  ctx.beginPath();
-  ctx.ellipse(0, -s * 0.55, s * 0.2, s * 0.07, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.ellipse(0, -s * 0.55, s * 0.09, s * 0.03, 0, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = s * 0.03;
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.55);
-  ctx.lineTo(0, s * 0.85);
-  ctx.stroke();
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.ellipse(0, s * 0.88, s * 0.14, s * 0.05, 0.3, 0, TAU);
-  ctx.fill();
-  // mitad delantera del anillo
-  spokes(true);
-  ringHalf(true);
-  for (const m of mods) if (m.front) module(m);
-}
-
-function drawStation(ctx, x, y, s, rt, a) {
-  if (!(s > 1)) return;
-  const K = stationKit(s);
-  // deriva: pequeña órbita elíptica y un leve cabeceo
-  x += Math.cos(rt * 0.05) * s * 1.6;
-  y += Math.sin(rt * 0.05) * s * 0.7;
-  const tilt = -0.32 + Math.sin(rt * 0.07) * 0.06;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(tilt);
-  ctx.globalAlpha = a;
-  // armazón (detrás de las alas)
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#7c8796';
-  ctx.lineWidth = s * 0.06;
-  ctx.beginPath();
-  ctx.moveTo(-s * 2.05, 0);
-  ctx.lineTo(s * 2.05, 0);
-  ctx.stroke();
-  // alas solares: siguen a la estrella balanceándose (la misma escala vertical de antes)
-  const sway = Math.sin(rt * 0.22) * 0.12;
-  const iw = K.ww / K.k;
-  const ih = K.wh / K.k;
-  for (const side of [-1, 1]) {
-    const sy = Math.cos(sway + side * 0.05) * 0.95;
-    ctx.save();
-    ctx.translate(side * s * 1.55, 0);
-    ctx.scale(1, sy);
-    ctx.drawImage(K.wing, -iw / 2, -ih / 2, iw, ih);
-    ctx.restore();
-    // reflejo del sol que barre el panel
-    const g = 0.5 + 0.5 * Math.sin(rt * 0.22 + side);
-    if (g > 0.85) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = a * (g - 0.85) * 4;
-      ctx.fillStyle = 'rgba(191,219,254,.8)';
-      ctx.fillRect(side * s * 1.55 - s * 0.42, -s * 0.7, s * 0.84, s * 1.4);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = a;
-    }
-  }
-  // cuerpo con el anillo en su giro (fotograma horneado)
-  const f = (((rt * 0.35) % ST_PERIOD) + ST_PERIOD) % ST_PERIOD;
-  const i = stationFrame(K, Math.floor((f / ST_PERIOD) * ST_N) % ST_N);
-  ctx.drawImage(K.atlas, (i % ST_COLS) * K.fw, Math.floor(i / ST_COLS) * K.fh, K.fw, K.fh, -K.fw / 2 / K.k, (ST_Y0 * K.S - 1) / K.k, K.fw / K.k, K.fh / K.k);
-  // luces de navegación
-  ctx.globalCompositeOperation = 'lighter';
-  const blink = (t, on) => ((rt + t) % 2 < on ? 1 : 0);
-  const light = (lx, ly, col, k, size) => {
-    if (!k) return;
-    ctx.globalAlpha = a * k;
-    ctx.drawImage(lightDot(col, 0.3), lx - size, ly - size, size * 2, size * 2);
-  };
-  light(-s * 2.05, 0, '#f43f5e', blink(0, 0.5), s * 0.22);
-  light(s * 2.05, 0, '#22c55e', blink(1, 0.5), s * 0.22);
-  light(0, -s * 0.6, '#ffffff', blink(0.3, 0.08), s * 0.35);
-  light(0, -s * 0.55, '#38bdf8', 0.5 + 0.3 * Math.sin(rt * 2), s * 0.12);
-  ctx.restore();
-  // lanzadera: cada 14 s sale del puerto, se aleja y vuelve (no en calidad Ligera: fondo quieto)
-  const T = (rt % 14) / 14;
-  if (T < 0.8 && rt !== 8) {
-    const k = Math.sin((T / 0.8) * Math.PI);
-    const dx = Math.cos(tilt - Math.PI / 2);
-    const dy = Math.sin(tilt - Math.PI / 2);
-    const px = x + dx * s * (0.6 + k * 2.6) + Math.sin(T * 9) * s * 0.15 * k;
-    const py = y + dy * s * (0.6 + k * 2.6);
-    ctx.save();
-    ctx.globalAlpha = a * Math.min(1, k * 4);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.beginPath();
-    ctx.arc(px, py, s * 0.07, 0, TAU);
-    ctx.fill();
-    ctx.globalCompositeOperation = 'lighter';
-    const out = T < 0.4 ? 1 : -1; // el motor apunta según vaya o vuelva
-    const ex = px - dx * s * 0.12 * out;
-    const ey = py - dy * s * 0.12 * out;
-    ctx.drawImage(lightDot('#7dd3fc', 0.35), ex - s * 0.18, ey - s * 0.18, s * 0.36, s * 0.36);
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
-}
-
 // El fondo horneado (que ya lleva los rayos y el cinturón) está pintado debajo
 export function drawPlayScene(ctx, G, rt, dt, alpha) {
   drawRocks(ctx, G, rt, dt, alpha);
@@ -725,13 +461,13 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   }
   const st = lay.station;
   const [sx, sy] = par(st.depth);
-  drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, frozen ? 8 : rt, alpha * 0.9);
+  drawStation(ctx, (st.x * G.W + sx) * d, (st.y * G.H + sy) * d, st.s * m * d, frozen ? 8 : rt, alpha * 0.95, frozen);
   ctx.globalAlpha = 1;
 }
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
-  base = rocks = ST = null;
+  base = rocks = null;
   baseVer = -1;
   rocksKey = '';
 });
