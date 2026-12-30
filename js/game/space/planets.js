@@ -1,19 +1,18 @@
-// Planetas procedurales con rotación esférica real.
+// Planetas con rotación esférica real y luz por píxel.
 //
-// Cómo funciona (y por qué es rápido):
-//  1. Cada tipo de planeta genera UNA vez una textura equirectangular (mapa del mundo) con ruido.
-//  2. Para el tamaño en pantalla se calcula una tabla (LUT) que dice, para cada píxel del disco,
-//     qué texel del mapa le corresponde en una esfera. Girar = desplazar la columna del mapa.
-//  3. El disco solo se re-pinta cuando la rotación avanza un texel (≈8 veces por segundo),
-//     no en cada frame. Luz, sombra, atmósfera y anillos son capas pre-renderizadas.
+//  1. planetmaps.js genera UNA vez el mapa de cada mundo (superficie, nubes, luces).
+//  2. Para el tamaño en pantalla se calcula una tabla: qué punto del mapa ve cada píxel del
+//     disco y cuánta luz, noche, brillo de sol y borde le tocan. Eso no cambia al girar.
+//  3. Un fotograma del planeta es UNA pasada: superficie + sombra de las nubes en el suelo +
+//     nubes + sombra del anillo + terminador + reflejo del sol en el mar + ciudades. Sale UNA
+//     imagen (antes eran seis capas que había que pegar cada vez). Solo se rehace cuando el
+//     giro avanza un punto del mapa (unas 3 veces por segundo); entre uno y otro se funden.
 //
-// Este módulo solo sabe construir y dibujar planetas; dónde aparece cada uno lo decide scenes.js.
-//
-// Capas por planeta: superficie · nubes (giran a otra velocidad) · sombra/terminador ·
-// luces nocturnas o emisivas (ciudades, lava, ácido) · brillo de borde + especular + halo · anillo.
+// Este módulo solo construye y dibuja planetas; dónde aparece cada uno lo deciden las escenas.
 import { baked, onRebake } from '../../core/baked.js';
 import { BALANCE as B } from '../../config/balance.js';
 import { createNoise, ramp, smooth } from './noise.js';
+import { genTexture } from './planetmaps.js';
 import { texGet, texKey, texSaved, texMark } from '../../core/texcache.js';
 
 const TAU = Math.PI * 2;
@@ -48,140 +47,15 @@ const rgbOf = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
-const at = (lut, t) => lut[Math.max(0, Math.min(255, (t * 255) | 0))];
-
-// Mezcla dos colores empaquetados.
-function mix32(a, b, k) {
-  if (k <= 0) return a;
-  if (k >= 1) return b;
-  const m = (s) => (((a >>> s) & 255) + ((((b >>> s) & 255) - ((a >>> s) & 255)) * k)) & 255;
-  return ((m(24) << 24) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0;
-}
 
 // =====================================================================================
-//  Paletas (rampas de color)
+//  Paletas de los anillos
 // =====================================================================================
 const PAL = {
-  sea: ramp([[0, '#020d1f'], [0.45, '#05305a'], [0.78, '#0a6a8a'], [0.93, '#1aa8b8'], [1, '#5fe0dc']]),
-  land: ramp([[0, '#1d5a45'], [0.25, '#2f7044'], [0.5, '#6f8a4a'], [0.7, '#a3846a'], [0.86, '#8a7b70'], [1, '#f4f1ea']]),
-  desert: ramp([[0, '#7a5a36'], [0.55, '#c39d66'], [1, '#ecd7a6']]),
-  gas: ramp([[0, '#12061f'], [0.16, '#2a0f4f'], [0.33, '#4c1d95'], [0.5, '#7c3aed'], [0.64, '#a78bfa'], [0.78, '#e9b8f0'], [0.9, '#fbd5c8'], [1, '#fff1d6']]),
   ringGas: ramp([[0, '#3b1272'], [0.25, '#a78bfa'], [0.5, '#fbcfe8'], [0.7, '#fde68a'], [0.88, '#c4b5fd'], [1, '#7c3aed']]),
-  crust: ramp([[0, '#060202'], [0.45, '#1c0b07'], [0.8, '#3a1a12'], [1, '#5b2b1a']]),
-  magma: ramp([[0, '#7c2d12'], [0.4, '#dc2626'], [0.62, '#f97316'], [0.85, '#fdba74'], [1, '#fff7d6']]),
-  ash: ramp([[0, '#1c1917'], [0.6, '#44403c'], [1, '#78716c']]),
-  ice: ramp([[0, '#0b2f57'], [0.22, '#1d5f96'], [0.45, '#4f9cd0'], [0.68, '#a8d8f0'], [0.86, '#e2f4fc'], [1, '#ffffff']]),
   ringFrost: ramp([[0, '#a9dcfa'], [0.25, '#e6f6ff'], [0.5, '#d4efff'], [0.8, '#b7e3fb'], [1, '#8ccff2']]),
-  mars: ramp([[0, '#2a0f08'], [0.18, '#5a2214'], [0.38, '#8f3a1f'], [0.56, '#b8572c'], [0.74, '#d27d45'], [0.9, '#e9a96f'], [1, '#f6d3a4']]),
-  swamp: ramp([[0, '#030b07'], [0.5, '#0d2615'], [1, '#2a4a1c']]),
-  acid: ramp([[0, '#365314'], [0.55, '#84cc16'], [1, '#f0fdc4']]),
-  basalt: ramp([[0, '#0a0706'], [0.3, '#1c1310'], [0.55, '#342520'], [0.75, '#53403a'], [0.9, '#6e5a4e'], [1, '#8a7563']]),
-  acidSea: ramp([[0, '#06201a'], [0.45, '#0f3a28'], [0.75, '#235e2a'], [0.92, '#4f8a2c'], [1, '#8fbf3c']]),
-  toxicLand: ramp([[0, '#1d2a19'], [0.3, '#2f3f1e'], [0.55, '#485225'], [0.75, '#636530'], [0.9, '#7e7842'], [1, '#9c9462']]),
-  rock: ramp([[0, '#1f1f24'], [0.35, '#45454d'], [0.7, '#8e8e98'], [1, '#e7e7ea']]),
-  dune: ramp([[0, '#3b120a'], [0.3, '#7c2d12'], [0.55, '#b45309'], [0.78, '#d97706'], [1, '#fcd9a8']]),
-  icegiant: ramp([[0, '#03142b'], [0.16, '#082f57'], [0.32, '#0d4f7e'], [0.48, '#1477a3'], [0.62, '#1f9cbf'], [0.76, '#4cc3d9'], [0.88, '#9fe6ef'], [1, '#effdff']]),
   ringIce: ramp([[0, '#7dd3fc'], [0.4, '#e0f2fe'], [0.7, '#bae6fd'], [1, '#38bdf8']]),
-  tempest: ramp([[0, '#3a1430'], [0.2, '#7a2e4f'], [0.4, '#c25a6b'], [0.58, '#ec9b7a'], [0.74, '#f8c99b'], [0.88, '#fde7c4'], [1, '#fffaf0']]),
 };
-
-// Óvalo de tormenta con remolino (sobre la textura, sin costura)
-function storm(g, W, H, x, y, rx, ry, cols, swirl = 3) {
-  wrapDraw(W, x, (xx) => {
-    g.save();
-    g.translate(xx, y);
-    g.scale(1, ry / rx);
-    const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-    cols.forEach(([o, c]) => gr.addColorStop(o, c));
-    g.fillStyle = gr;
-    g.beginPath();
-    g.arc(0, 0, rx, 0, TAU);
-    g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.28)';
-    g.lineWidth = rx * 0.05;
-    for (let k = 0; k < swirl; k++) {
-      g.beginPath();
-      g.arc(0, 0, rx * (0.3 + k * 0.18), k * 1.3, k * 1.3 + Math.PI * 1.25);
-      g.stroke();
-    }
-    g.restore();
-  });
-}
-
-// Cráteres con borde iluminado arriba-izquierda (coherente con la luz de la escena)
-function craters(g, W, H, rnd, n, maxR, rays = 0) {
-  for (let k = 0; k < n; k++) {
-    const y = H * (0.12 + rnd() * 0.76);
-    const lat = (y / H - 0.5) * Math.PI;
-    const big = k < rays;
-    const r = H * (big ? 0.03 + rnd() * 0.025 : 0.006 + rnd() ** 3 * maxR);
-    const sx = 1 / Math.max(0.3, Math.cos(lat));
-    wrapDraw(W, rnd() * W, (x) => {
-      g.save();
-      g.translate(x, y);
-      g.scale(sx, 1);
-      if (big) {
-        // sistema de rayos de eyección (cráter joven)
-        g.strokeStyle = 'rgba(255,255,255,.16)';
-        g.lineWidth = r * 0.12;
-        for (let i = 0; i < 14; i++) {
-          const a = rnd() * TAU;
-          const L = r * (2.2 + rnd() * 3.5);
-          g.beginPath();
-          g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          g.lineTo(Math.cos(a) * L, Math.sin(a) * L);
-          g.stroke();
-        }
-      }
-      const gr = g.createRadialGradient(r * 0.15, r * 0.15, 0, 0, 0, r);
-      gr.addColorStop(0, 'rgba(0,0,0,.42)');
-      gr.addColorStop(0.8, 'rgba(0,0,0,.2)');
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr;
-      g.beginPath();
-      g.arc(0, 0, r, 0, TAU);
-      g.fill();
-      g.lineWidth = Math.max(1, r * 0.14);
-      g.strokeStyle = 'rgba(255,255,255,.3)';
-      g.beginPath();
-      g.arc(0, 0, r * 0.92, Math.PI * 0.9, Math.PI * 1.65);
-      g.stroke();
-      g.strokeStyle = 'rgba(0,0,0,.35)';
-      g.beginPath();
-      g.arc(0, 0, r * 0.92, Math.PI * 1.9, Math.PI * 2.65);
-      g.stroke();
-      if (big) {
-        g.fillStyle = 'rgba(255,255,255,.18)';
-        g.beginPath();
-        g.arc(-r * 0.05, -r * 0.05, r * 0.16, 0, TAU);
-        g.fill();
-      }
-      g.restore();
-    });
-  }
-}
-
-// Líneas largas que cruzan la superficie (grietas de hielo, cañones)
-function lineae(g, W, H, rnd, n, col, w) {
-  g.strokeStyle = col;
-  g.lineCap = 'round';
-  for (let k = 0; k < n; k++) {
-    let x = rnd() * W;
-    let y = H * (0.2 + rnd() * 0.6);
-    let a = rnd() * TAU;
-    const steps = 18 + ((rnd() * 20) | 0);
-    g.lineWidth = H * w * (0.5 + rnd());
-    g.beginPath();
-    g.moveTo(x, y);
-    for (let i = 0; i < steps; i++) {
-      a += (rnd() - 0.5) * 0.16;
-      x += Math.cos(a) * H * 0.025;
-      y += Math.sin(a) * H * 0.008;
-      g.lineTo(x, y);
-    }
-    g.stroke();
-  }
-}
 
 // =====================================================================================
 //  Animaciones de superficie (se dibujan cada frame encima del planeta, baratas)
@@ -192,7 +66,6 @@ const hash = (n) => {
 };
 const glowCache = baked(new Map());
 const RING_PTS = [[], [], []]; // cristales del anillo por brillo (x, y, radio)
-const TOUCH_P = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function flushRing(ctx, alpha, col) {
   ctx.fillStyle = col;
   for (let b = 0; b < 3; b++) {
@@ -292,79 +165,83 @@ function flashes(ctx, x, y, r, rt, seed, alpha, every, col, size, side, n = 1) {
     ctx.drawImage(glowDisc(col), fx - s, fy - s, s * 2, s * 2);
   }
 }
-// Aurora: cortina de luz junto al borde del disco, ondulando
-function aurora(ctx, x, y, r, rt, alpha, a0, a1, cols) {
+// Arco de luz horneado (cortinas de aurora, barridos de los anillos): se apaga hacia las
+// puntas y los bordes. Un drawImage girado en vez de trazos de grosor y brillo planos.
+//   r0: radio interior (el exterior es 1) · span: medio ángulo · rays: cortina con flecos
+const arcs = baked(new Map());
+function arcGlow(col, r0, span, rays = false) {
+  const key = `${col}${r0}${span}${rays}`;
+  let c = arcs.get(key);
+  if (c) return c;
+  // solo la porción que ocupa: de x0 a 1 y ±h (radio exterior = 1 = 200 px)
+  const x0 = Math.max(-1, r0 * Math.cos(span) - 0.02);
+  const h = Math.sin(Math.min(Math.PI / 2, span)) + 0.02;
+  c = canvas(Math.ceil((1 - x0) * 200), Math.ceil(h * 400));
+  const cx = c.getContext('2d');
+  const img = cx.createImageData(c.width, c.height);
+  const out = new Uint32Array(img.data.buffer);
+  const [r, g, b] = rgbOf(col);
+  for (let y = 0, i = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++, i++) {
+      const px = x0 + (x + 0.5) / 200;
+      const py = (y + 0.5) / 200 - h;
+      const an = Math.atan2(py, px);
+      const a = Math.abs(an) / span;
+      const t = (Math.hypot(px, py) - r0) / (1 - r0);
+      if (a >= 1 || t <= 0 || t >= 1) continue;
+      const fall = rays ? smooth(0, 0.7, t) * smooth(1, 0.82, t) * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(an * 61 + Math.sin(an * 17) * 2)) * (0.6 + 0.4 * Math.sin(an * 149))) : Math.sin(t * Math.PI) ** 0.6;
+      out[i] = pack(r, g, b, ((1 - a * a) ** 2 * fall * 255) | 0);
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  c.x0 = x0;
+  arcs.set(key, c);
+  return c;
+}
+const drawArc = (ctx, c, R) => ctx.drawImage(c, c.x0 * R, (-c.height / 400) * R, (c.width / 200) * R, (c.height / 200) * R);
+// Aurora polar: dos cortinas que ondean una sobre otra
+function aurora(ctx, x, y, r, rt, alpha, mid, span, cols) {
   ctx.globalCompositeOperation = 'lighter';
-  if (TOUCH_P) {
-    // celular: los tres velos, con su mismo vaivén, en un solo trazo
-    ctx.beginPath();
-    for (let i = 0; i < 3; i++) {
-      const wob = Math.sin(rt * 0.9 + i * 1.7);
-      const R = r * (0.9 - i * 0.04 + wob * 0.01);
-      ctx.moveTo(x + Math.cos(a0 + wob * 0.05) * R, y + Math.sin(a0 + wob * 0.05) * R);
-      ctx.arc(x, y, R, a0 + wob * 0.05, a1 + wob * 0.05);
-    }
-    ctx.globalAlpha = alpha * (0.24 + 0.1 * Math.sin(rt * 1.3));
-    ctx.strokeStyle = cols[0];
-    ctx.lineWidth = r * 0.036;
-    ctx.stroke();
-    return;
+  for (let i = 0; i < 2; i++) {
+    const wob = Math.sin(rt * 0.7 + i * 1.9);
+    const R = r * (0.95 - i * 0.07 + wob * 0.012);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(mid + wob * 0.07);
+    ctx.globalAlpha = alpha * (0.62 + 0.24 * Math.sin(rt * 1.1 + i * 2.1));
+    drawArc(ctx, arcGlow(cols[i], 0.72, span, true), R);
+    ctx.restore();
   }
-  for (let i = 0; i < 3; i++) {
-    const wob = Math.sin(rt * 0.9 + i * 1.7);
-    ctx.globalAlpha = alpha * (0.22 + 0.12 * Math.sin(rt * 1.3 + i * 2.1));
-    ctx.strokeStyle = cols[i % cols.length];
-    ctx.lineWidth = r * (0.05 - i * 0.012);
-    ctx.beginPath();
-    ctx.arc(x, y, r * (0.9 - i * 0.04 + wob * 0.01), a0 + wob * 0.05, a1 + wob * 0.05);
-    ctx.stroke();
+}
+// Barrido de luz: dos reflejos opuestos que dan la vuelta al anillo (el de detrás se esconde
+// tras el planeta)
+function sweepRing(ctx, r, ring, a0, r0, r1, col, k, alpha) {
+  const img = arcGlow(col, +(r0 / r1).toFixed(2), 0.42);
+  const R = r * r1;
+  for (let i = 0; i < 2; i++) {
+    const a = a0 + i * Math.PI;
+    const front = Math.sin(a) > 0;
+    ctx.save();
+    if (!front || Math.sin(a) < 0.45) {
+      // lo que caiga en la mitad de atrás, tapado por el planeta
+      ctx.beginPath();
+      ctx.rect(-r * 3, 0, r * 6, r * 3);
+      ctx.rect(-r * 3, -r * 3, r * 6, r * 3);
+      ctx.moveTo(r * 0.99, 0);
+      ctx.arc(0, 0, r * 0.99, 0, Math.PI, true);
+      ctx.clip('evenodd');
+    }
+    ctx.scale(1, ring.tilt);
+    ctx.rotate(a);
+    ctx.globalAlpha = alpha * k * (front ? 1 : 0.55);
+    drawArc(ctx, img, R);
+    ctx.restore();
   }
 }
 
 // =====================================================================================
-//  Tipos de planeta (datos). gen() devuelve las capas en baja resolución;
-//  decorate() añade detalles nítidos sobre la superficie; decorateClouds() sobre las nubes.
+//  Tipos de planeta: atmósfera, luz, anillo, lunas y animaciones (los mapas: planetmaps.js)
 // =====================================================================================
-// Ríos de lava de Ignis: cauces que serpentean entre las mesetas, nítidos a resolución
-// completa. Nacen anchos y se afinan; tres pasadas (costra rojo oscuro, lava naranja e hilo
-// amarillo). Semilla fija: la superficie y la capa de luces dibujan exactamente los mismos.
-function lavaRivers(g, W, H, glow) {
-  const rnd = rng(2323);
-  const rivers = [];
-  for (let k = 0; k < 28; k++) {
-    let x = rnd() * W;
-    let y = H * (0.18 + rnd() * 0.64);
-    let a = rnd() * TAU;
-    const pts = [[x, y]];
-    const n = 14 + ((rnd() * 22) | 0);
-    for (let i = 0; i < n; i++) {
-      a += (rnd() - 0.5) * 0.9;
-      x += Math.cos(a) * H * 0.012;
-      y += Math.sin(a) * H * 0.008;
-      pts.push([x, y]);
-    }
-    rivers.push([pts, 0.8 + rnd() * 1]);
-  }
-  const passes = glow
-    ? [['rgba(234,88,12,.55)', 0.01], ['rgba(253,186,116,.9)', 0.004]]
-    : [['rgba(60,10,6,.7)', 0.011], ['rgba(185,40,16,.9)', 0.0065], ['rgba(249,115,22,.95)', 0.0038], ['rgba(254,215,140,.9)', 0.0014]];
-  g.lineCap = 'round';
-  for (const [col, wd] of passes) {
-    g.strokeStyle = col;
-    for (const [pts, k] of rivers) {
-      for (let i = 1; i < pts.length; i++) {
-        g.lineWidth = Math.max(0.7, H * wd * k * (1 - (i / pts.length) * 0.75));
-        for (const off of [0, W, -W]) {
-          g.beginPath();
-          g.moveTo(pts[i - 1][0] + off, pts[i - 1][1]);
-          g.lineTo(pts[i][0] + off, pts[i][1]);
-          g.stroke();
-        }
-      }
-    }
-  }
-}
-
 const TYPES = {
   // Planeta hogar: océanos, continentes con desiertos y montañas, casquetes, nubes con un
   // ciclón y luces de ciudades en el lado nocturno
@@ -373,71 +250,8 @@ const TYPES = {
   // y nubes son idénticos en la carga, el menú y la partida. Estilo limpio: sin auroras ni
   // ciclón dibujado; solo superficie, nubes, luces de ciudades, brillo del sol y atmósfera.
   terra: {
-    atm: '#46aaff', shadow: 0.93, spec: 0.5, tilt: 0.4,
+    atm: '#46aaff', shadow: 0.95, spec: 0.62, tilt: 0.4, dusk: 46,
     lights: { color: '#ffd27a', pulse: 0 },
-    gen(N, w, h) {
-      const E = emblemNoise();
-      const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-      const DEEP = [8, 30, 92];
-      const SHALLOW = [26, 150, 205];
-      const SAND = [178, 176, 128]; // arena apagada: costa limpia también a tamaño grande
-      const GREEN = [58, 140, 76];
-      const FOREST = [28, 92, 56];
-      const ROCK = [118, 102, 82];
-      const ICE = [236, 246, 255];
-      const elev = new Float32Array(w * h);
-      const pole = new Float32Array(w * h);
-      const pts = new Float32Array(w * h * 3);
-      for (let y = 0, i = 0; y < h; y++) {
-        const lat = ((y + 0.5) / h - 0.5) * Math.PI;
-        const cl = Math.cos(lat);
-        const sl = Math.sin(lat);
-        for (let x = 0; x < w; x++, i++) {
-          const lon = ((x + 0.5) / w) * TAU;
-          const px = Math.cos(lon) * cl * 2.2;
-          const pz = Math.sin(lon) * cl * 2.2;
-          const py = sl * 2.2;
-          pts[i * 3] = px;
-          pts[i * 3 + 1] = py;
-          pts[i * 3 + 2] = pz;
-          elev[i] = E.fbm(px + 7, py + 3, pz + 11, 6);
-          pole[i] = Math.abs(sl) + (E.fbm(px * 2, py * 2, pz * 2 + 5, 3) - 0.5) * 0.25;
-        }
-      }
-      const SEA = 0.53;
-      const surface = paint(w, h, (i) => {
-        const e = elev[i];
-        const px = pts[i * 3];
-        const py = pts[i * 3 + 1];
-        const pz = pts[i * 3 + 2];
-        let c;
-        if (e <= SEA) {
-          const k = Math.min(1, Math.max(0, (e - 0.3) / 0.23));
-          c = mix(DEEP, SHALLOW, k * k);
-          // costa: franja turquesa muy fina (plataforma continental)
-          c = mix(c, [60, 186, 214], smooth(SEA - 0.025, SEA, e) * 0.4);
-        } else {
-          const k = (e - SEA) / 0.2;
-          c = k < 0.05 ? mix(SAND, GREEN, k / 0.05) : k < 0.55 ? mix(GREEN, FOREST, (k - 0.05) / 0.5) : mix(FOREST, ROCK, Math.min(1, (k - 0.55) / 0.45));
-          const dry = E.fbm(px * 3 + 40, py * 3, pz * 3, 3);
-          if (dry > 0.62 && Math.abs(py / 2.2) < 0.5) c = mix(c, [196, 170, 110], Math.min(0.8, (dry - 0.62) * 3));
-        }
-        const pol = pole[i];
-        if (pol > 0.84) c = mix(c, ICE, Math.min(1, (pol - 0.84) * 8));
-        return pack(c[0] | 0, c[1] | 0, c[2] | 0);
-      });
-      const clouds = paint(w, h, (i) => {
-        const cn = E.fbm(pts[i * 3] * 1.6 + 30, pts[i * 3 + 1] * 3.2, pts[i * 3 + 2] * 1.6, 5);
-        const k = Math.max(0, Math.min(1, (cn - 0.5) * 3.2));
-        return pack(250, 252, 255, (k * 0.92 * 255) | 0);
-      });
-      const lights = paint(w, h, (i) => {
-        if (elev[i] <= SEA || pole[i] >= 0.8) return 0;
-        const k = smooth(0.56, 0.62, E.fbm(pts[i * 3] * 9, pts[i * 3 + 1] * 9, pts[i * 3 + 2] * 9, 2));
-        return pack(255, 205, 120, (k * 255) | 0);
-      });
-      return { surface, clouds, lights };
-    },
   },
 
   // Nyx: gigante gaseoso con bandas finas y turbulentas, festones, una gran tormenta,
@@ -465,32 +279,6 @@ const TYPES = {
         const s = r * 0.045 * (0.6 + tw);
         ctx.globalAlpha = alpha * tw * 0.9;
         ctx.drawImage(glowDisc('rgba(253,230,138,.9)'), Math.cos(a) * rr - s, sy * rr * tilt - s, s * 2, s * 2);
-      }
-    },
-    gen(N, w, h) {
-      const surface = paint(w, h, (i, u, v) => {
-        const turb = N.cyl(N.fbm, u, v, 3, 5);
-        const fine = N.cyl(N.fbm, u, v, 11, 4);
-        const shear = N.cyl(N.fbm, u * 1, v, 6, 3);
-        const t1 = 0.5 + 0.5 * Math.sin(v * 46 + turb * 9 + fine * 2.2);
-        const t2 = 0.5 + 0.5 * Math.sin(v * 13 + turb * 3 + shear * 2);
-        const t3 = 0.5 + 0.5 * Math.sin(v * 90 + fine * 5);
-        const k = (t1 * 0.3 + t2 * 0.45 + t3 * 0.1 + fine * 0.15) * (0.45 + 0.55 * Math.sin(v * Math.PI));
-        return at(PAL.gas, k);
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u * 1, v, 7, 4);
-        const streak = 0.5 + 0.5 * Math.sin(v * 70 + c * 6);
-        const a = smooth(0.55, 0.8, c) * streak * 0.55;
-        return pack(250, 232, 255, (a * 255) | 0);
-      });
-      return { surface, clouds };
-    },
-    decorate(g, W, H, rnd) {
-      storm(g, W, H, W * 0.32, H * 0.64, W * 0.05, H * 0.055, [[0, 'rgba(255,247,237,.95)'], [0.35, 'rgba(251,191,36,.85)'], [0.7, 'rgba(194,65,12,.6)'], [1, 'rgba(124,45,18,0)']]);
-      for (let k = 0; k < 7; k++) {
-        const r = W * (0.008 + rnd() * 0.01);
-        storm(g, W, H, rnd() * W, H * (0.3 + rnd() * 0.45), r, r * 0.7, [[0, 'rgba(255,255,255,.9)'], [0.6, 'rgba(237,233,254,.5)'], [1, 'rgba(237,233,254,0)']], 1);
       }
     },
   },
@@ -526,111 +314,6 @@ const TYPES = {
           ctx.drawImage(glowDisc(k < 2 ? 'rgba(255,237,180,.95)' : 'rgba(249,115,22,.9)'), px - s, py - s, s * 2, s * 2);
         }
       }
-    },
-    gen(N, w, h) {
-      const elev = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
-      const crack = field(w, h, (u, v) => N.cyl(N.ridged, u + 0.21, v, 6, 5));
-      const fine = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 20, 3));
-      const sulf = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.47, v, 5, 4));
-      const shade = relief(elev, w, h, 26);
-      // cantidad de lava en cada texel (0..1): lagos en las zonas más bajas + fisuras finas
-      const lava = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) {
-        const lake = smooth(0.345, 0.322, elev[i]);
-        const fis = smooth(0.8, 0.845, crack[i]) * smooth(0.36, 0.44, elev[i]);
-        lava[i] = Math.max(lake, fis);
-      }
-      const surface = paint(w, h, (i, u, v) => {
-        const lat = Math.abs(v - 0.5) * 2;
-        const e = elev[i];
-        // roca: basalto oscuro en los valles, tonos más claros y pardos en las mesetas
-        let c = at(PAL.basalt, Math.max(0, Math.min(1, 0.02 + (e - 0.34) * 1.9 + (fine[i] - 0.5) * 0.4)));
-        // depósitos de azufre (ocre) y ceniza clara, sobre todo en latitudes medias
-        c = mix32(c, pack(168, 128, 52), smooth(0.66, 0.78, sulf[i]) * 0.4 * (0.5 + lat * 0.5));
-        c = mix32(c, pack(150, 132, 118), smooth(0.66, 0.8, fine[i]) * smooth(0.5, 0.7, e) * 0.35);
-        // relieve: luz de arriba-izquierda sobre las pendientes
-        const s = shade[i];
-        c = s > 0 ? mix32(c, pack(196, 160, 132), s * 0.38) : mix32(c, pack(6, 3, 2), -s * 0.8);
-        // costra enfriada y ennegrecida alrededor de la lava
-        const halo = Math.max(smooth(0.39, 0.345, e), smooth(0.69, 0.765, crack[i]) * smooth(0.36, 0.44, e));
-        c = mix32(c, pack(14, 6, 4), halo * 0.7);
-        // lava: borde rojo oscuro, cuerpo naranja, núcleo amarillo; en los lagos, placas de
-        // costra que flotan (más oscuras) partidas por la red fina
-        const k = lava[i];
-        if (k > 0) {
-          const plate = smooth(0.55, 0.7, fine[i]) * smooth(0.335, 0.315, e) * 0.85;
-          const heat = k * (1 - plate);
-          c = mix32(c, at(PAL.magma, 0.06 + heat * 0.5 + smooth(0.9, 1, k) * heat * 0.14), Math.min(1, k * 1.15) * (1 - plate * 0.75));
-        }
-        return c;
-      });
-      const lights = paint(w, h, (i) => {
-        const k = lava[i];
-        const g = Math.max(k, Math.max(smooth(0.39, 0.345, elev[i]), smooth(0.69, 0.765, crack[i]) * smooth(0.36, 0.44, elev[i])) * 0.28);
-        const c = at(PAL.magma, 0.2 + k * 0.75);
-        return ((((g * 255) | 0) << 24) | (c & 0xffffff)) >>> 0;
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u + 0.5, v, 6, 5);
-        const a = smooth(0.56, 0.7, c) * 0.38;
-        const col = at(PAL.ash, c);
-        return ((((a * 255) | 0) << 24) | (col & 0xffffff)) >>> 0;
-      });
-      return { surface, lights, clouds };
-    },
-    decorate(g, W, H, rnd) {
-      // Volcanes en escudo: cono con ladera iluminada, sombra al otro lado y caldera
-      // incandescente pequeña en la cima (la luz de la escena viene de arriba-izquierda)
-      for (let k = 0; k < 7; k++) {
-        const r = H * (k < 2 ? 0.05 + rnd() * 0.02 : 0.018 + rnd() * 0.018);
-        const x = rnd() * W;
-        const y = H * (0.22 + rnd() * 0.56);
-        wrapDraw(W, x, (xx) => {
-          const cone = g.createRadialGradient(xx - r * 0.3, y - r * 0.3, 0, xx, y, r);
-          cone.addColorStop(0, 'rgba(150,118,96,.55)');
-          cone.addColorStop(0.55, 'rgba(70,46,34,.45)');
-          cone.addColorStop(1, 'rgba(20,10,6,0)');
-          g.fillStyle = cone;
-          g.beginPath();
-          g.arc(xx, y, r, 0, TAU);
-          g.fill();
-          // flujos de lava que bajan por la ladera
-          g.lineCap = 'round';
-          for (let f = 0; f < 3; f++) {
-            const a = rnd() * TAU;
-            const len = r * (0.6 + rnd() * 0.5);
-            g.strokeStyle = 'rgba(127,29,29,.75)';
-            g.lineWidth = Math.max(1, r * 0.09);
-            g.beginPath();
-            g.moveTo(xx, y);
-            g.quadraticCurveTo(xx + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a + 0.4) * len * 0.5, xx + Math.cos(a) * len, y + Math.sin(a) * len);
-            g.stroke();
-            g.strokeStyle = 'rgba(251,146,60,.85)';
-            g.lineWidth = Math.max(0.6, r * 0.035);
-            g.stroke();
-          }
-          const cal = g.createRadialGradient(xx, y, 0, xx, y, r * 0.22);
-          cal.addColorStop(0, 'rgba(255,240,200,1)');
-          cal.addColorStop(0.45, 'rgba(249,115,22,.95)');
-          cal.addColorStop(1, 'rgba(60,12,6,.9)');
-          g.fillStyle = cal;
-          g.beginPath();
-          g.arc(xx, y, r * 0.22, 0, TAU);
-          g.fill();
-          g.strokeStyle = 'rgba(214,180,150,.45)';
-          g.lineWidth = Math.max(1, r * 0.04);
-          g.beginPath();
-          g.arc(xx, y, r * 0.25, Math.PI * 0.95, Math.PI * 1.7);
-          g.stroke();
-        });
-      }
-      lavaRivers(g, W, H, false);
-      // cráteres viejos medio cubiertos de ceniza
-      craters(g, W, H, rnd, 22, 0.022, 0);
-    },
-    // los mismos ríos brillan en la cara nocturna
-    decorateLights(g, W, H) {
-      lavaRivers(g, W, H, true);
     },
   },
 
@@ -692,28 +375,8 @@ const TYPES = {
       ctx.translate(x, y);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      // barrido de luz sobre el anillito brillante
       const core = inner + (outer - inner) * 0.21;
-      for (let k = 0; k < 2; k++) {
-        const a0 = rt * ringW(core, inner, outer) + k * Math.PI;
-        const front = Math.sin(a0 + 0.2) > 0;
-        ctx.save();
-        if (!front) {
-          ctx.beginPath();
-          ctx.rect(-r * 3, -r * 3, r * 6, r * 6);
-          ctx.arc(0, 0, r * 0.99, 0, TAU, true);
-          ctx.clip();
-        }
-        ctx.scale(1, tilt);
-        ctx.globalAlpha = alpha * (front ? 0.3 : 0.14);
-        ctx.strokeStyle = 'rgba(230,246,255,.7)';
-        ctx.lineWidth = r * (outer - inner) * 0.22;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * core, a0, a0 + 0.5);
-        ctx.stroke();
-        ctx.restore();
-      }
+      sweepRing(ctx, r, body.cfg.ring, rt * ringW(core, inner, outer), inner, inner + (outer - inner) * 0.44, '#e6f6ff', 0.75, alpha);
       // cristales que orbitan y centellean (más en el anillito brillante)
       for (let i = 0; i < 16; i++) {
         const h = hash(i * 2.3 + 9);
@@ -760,105 +423,6 @@ const TYPES = {
       }
       flushRing(ctx, alpha, 'rgb(236,248,255)');
     },
-    gen(N, w, h) {
-      const plates = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
-      const ridges = field(w, h, (u, v) => N.cyl(N.ridged, u, v, 7, 5));
-      const chaos = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.37, v, 14, 3));
-      const tint = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.55, v, 4, 4));
-      const shade = relief(plates, w, h, 24);
-      const surface = paint(w, h, (i, u, v) => {
-        const lat = Math.abs(v - 0.5) * 2;
-        const p = plates[i];
-        let k = 0.12 + (p - 0.35) * 2.1 + lat * 0.16;
-        // cuencas de hielo viejo, liso y denso: más oscuras
-        k -= smooth(0.42, 0.37, p) * 0.18;
-        // terreno caótico (zonas altas): bloques claros y oscuros mezclados
-        const ch = smooth(0.55, 0.6, p);
-        k += (chaos[i] - 0.5) * 0.55 * ch;
-        let c = at(PAL.ice, Math.max(0, Math.min(1, k)));
-        // regiones turquesa (hielo con sales) y azul marino en las cuencas
-        c = mix32(c, pack(92, 200, 214), smooth(0.56, 0.68, tint[i]) * 0.3);
-        c = mix32(c, pack(14, 40, 92), smooth(0.4, 0.36, p) * 0.25);
-        // relieve de las placas: luz de arriba-izquierda
-        const sh = shade[i];
-        c = sh > 0 ? mix32(c, pack(245, 252, 255), sh * 0.4) : mix32(c, pack(8, 26, 64), -sh * 0.55);
-        // crestas dobles: borde blanco a los lados y surco azul profundo en el centro
-        const rg = ridges[i];
-        c = mix32(c, pack(240, 250, 255), smooth(0.79, 0.825, rg) * smooth(0.87, 0.84, rg) * 0.55);
-        c = mix32(c, pack(26, 84, 150), smooth(0.84, 0.87, rg) * 0.5);
-        // casquetes de escarcha
-        if (lat > 0.8) c = mix32(c, pack(250, 253, 255), smooth(0.8, 0.93, lat + (chaos[i] - 0.5) * 0.1));
-        return c;
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u, v, 6, 5);
-        const streak = 0.5 + 0.5 * Math.sin(v * 40 + c * 8);
-        return pack(236, 248, 255, (smooth(0.62, 0.86, c) * streak * 110) | 0);
-      });
-      // depósitos de criovulcanismo en las crestas: brillo cian tenue en la cara nocturna
-      const lights = paint(w, h, (i) => {
-        const k = smooth(0.79, 0.85, ridges[i]) * smooth(0.45, 0.62, chaos[i]);
-        return pack(120, 220, 255, (k * 170) | 0);
-      });
-      return { surface, clouds, lights };
-    },
-    decorate(g, W, H, rnd) {
-      // grietas curvas en arcos encadenados (como las cicloides de Europa): halo azul suave,
-      // borde blanco y surco azul profundo
-      const cracks = [];
-      for (let k = 0; k < 14; k++) {
-        let x = rnd() * W;
-        let y = H * (0.18 + rnd() * 0.64);
-        let a = (rnd() - 0.5) * 2.2 + (rnd() < 0.5 ? 0 : Math.PI);
-        const segs = [];
-        const n = 2 + ((rnd() * 4) | 0);
-        let bend = rnd() < 0.5 ? -1 : 1;
-        for (let i = 0; i < n; i++) {
-          const len = H * (0.11 + rnd() * 0.08);
-          const ex = x + Math.cos(a) * len;
-          const ey = y + Math.sin(a) * len * 0.55;
-          const mx = (x + ex) / 2 - Math.sin(a) * len * 0.22 * bend;
-          const my = (y + ey) / 2 + Math.cos(a) * len * 0.12 * bend;
-          segs.push([x, y, mx, my, ex, ey]);
-          x = ex;
-          y = ey;
-          a += (rnd() - 0.5) * 0.7;
-          bend = -bend; // cúspide: el siguiente arco curva al otro lado
-        }
-        cracks.push([segs, 0.9 + rnd() * 0.8]);
-      }
-      g.lineCap = 'round';
-      for (const [col, wd] of [['rgba(30,90,160,.3)', 0.011], ['rgba(240,250,255,.7)', 0.005], ['rgba(16,62,128,.8)', 0.0021]]) {
-        g.strokeStyle = col;
-        for (const [segs, k] of cracks) {
-          g.lineWidth = Math.max(0.7, H * wd * k);
-          for (const off of [0, W, -W]) {
-            g.beginPath();
-            for (const [x0, y0, mx, my, ex, ey] of segs) {
-              g.moveTo(x0 + off, y0);
-              g.quadraticCurveTo(mx + off, my, ex + off, ey);
-            }
-            g.stroke();
-          }
-        }
-      }
-      // fracturas finas muy tenues
-      lineae(g, W, H, rnd, 8, 'rgba(255,255,255,.22)', 0.0016);
-      craters(g, W, H, rnd, 8, 0.018, 1);
-      // manchas de depósitos cian alrededor de algunas grietas
-      for (let k = 0; k < 7; k++) {
-        const x = rnd() * W;
-        const y = H * (0.25 + rnd() * 0.5);
-        const r = H * (0.02 + rnd() * 0.03);
-        wrapDraw(W, x, (xx) => {
-          const gr = g.createRadialGradient(xx, y, 0, xx, y, r);
-          gr.addColorStop(0, 'rgba(165,243,252,.45)');
-          gr.addColorStop(1, 'rgba(165,243,252,0)');
-          g.fillStyle = gr;
-          g.fillRect(xx - r, y - r, r * 2, r * 2);
-        });
-      }
-    },
   },
 
   // Vex: mundo tóxico con relieve. Continentes de lodo oliva y roca mostaza con sierras
@@ -874,90 +438,6 @@ const TYPES = {
     fx(ctx, x, y, r, rt, seed, alpha) {
       clipDisc(ctx, x, y, r);
       flashes(ctx, x, y, r, rt, seed, alpha, 1.4, 'rgba(217,249,157,.95)', 0.11, 0, 2);
-    },
-    gen(N, w, h) {
-      const SEA = 0.47;
-      const elev = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
-      const ridge = field(w, h, (u, v) => N.cyl(N.ridged, u + 0.13, v, 5, 5));
-      const moss = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.71, v, 7, 4));
-      const fine = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 18, 3));
-      // relieve: suelo + sierras (las crestas solo levantan tierra firme)
-      const height = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) height[i] = elev[i] + smooth(0.7, 0.86, ridge[i]) * 0.05 * smooth(SEA, SEA + 0.03, elev[i]);
-      const shade = relief(height, w, h, 30);
-      const surface = paint(w, h, (i, u, v) => {
-        const e = elev[i];
-        const lat = Math.abs(v - 0.5) * 2;
-        let c;
-        if (e < SEA) {
-          // mar ácido: más oscuro y verdoso cuanto más hondo, lima cerca de la orilla
-          const depth = smooth(SEA, SEA - 0.075, e);
-          c = at(PAL.acidSea, 1 - depth);
-          c = mix32(c, pack(12, 40, 26), smooth(0.5, 0.68, fine[i]) * depth * 0.3);
-        } else {
-          const k = (e - SEA) / 0.14 + (fine[i] - 0.5) * 0.3;
-          c = at(PAL.toxicLand, Math.max(0, Math.min(1, k)));
-          // líquenes y fango oscuros en las tierras bajas y húmedas
-          c = mix32(c, pack(22, 48, 32), smooth(0.48, 0.62, moss[i]) * smooth(SEA + 0.1, SEA + 0.01, e) * 0.75);
-          // sierras de roca clara
-          c = mix32(c, pack(150, 142, 104), smooth(0.72, 0.84, ridge[i]) * 0.45);
-          // costra de azufre en la costa
-          c = mix32(c, pack(214, 204, 96), smooth(SEA + 0.012, SEA, e) * 0.7);
-          const s = shade[i];
-          c = s > 0 ? mix32(c, pack(232, 230, 180), s * 0.45) : mix32(c, pack(4, 8, 4), -s * 0.7);
-        }
-        // bruma polar pálida
-        c = mix32(c, pack(206, 214, 150), smooth(0.8, 0.95, lat) * 0.55);
-        return c;
-      });
-      const lights = paint(w, h, (i) => {
-        const e = elev[i];
-        const sea = smooth(SEA + 0.005, SEA - 0.02, e);
-        const shore = smooth(SEA - 0.02, SEA, e) * smooth(SEA + 0.01, SEA, e);
-        const vents = smooth(0.8, 0.88, ridge[i]) * smooth(SEA, SEA + 0.03, e);
-        const k = Math.min(1, sea * 0.35 + shore * 0.7 + vents * 0.8);
-        return pack(190, 242, 100, (k * 255) | 0);
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u + 0.2, v, 5, 5);
-        const swirl = 0.5 + 0.5 * Math.sin(v * 22 + c * 9);
-        const a = smooth(0.5, 0.63, c) * (0.4 + 0.6 * swirl) * 0.5;
-        return pack(222, 226, 150, (a * 255) | 0);
-      });
-      return { surface, lights, clouds };
-    },
-    decorate(g, W, H, rnd) {
-      // lagos ácidos en cráteres: anillo de roca clara, agua verde con brillo en el centro
-      for (let k = 0; k < 6; k++) {
-        const r = H * (0.012 + rnd() * 0.016);
-        const x = rnd() * W;
-        const y = H * (0.28 + rnd() * 0.44);
-        wrapDraw(W, x, (xx) => {
-          const gr = g.createRadialGradient(xx, y, 0, xx, y, r);
-          gr.addColorStop(0, 'rgba(210,245,120,.9)');
-          gr.addColorStop(0.55, 'rgba(70,140,40,.9)');
-          gr.addColorStop(0.85, 'rgba(24,60,30,.9)');
-          gr.addColorStop(1, 'rgba(24,60,30,0)');
-          g.fillStyle = gr;
-          g.beginPath();
-          g.arc(xx, y, r, 0, TAU);
-          g.fill();
-          g.lineWidth = Math.max(1, r * 0.18);
-          g.strokeStyle = 'rgba(200,190,130,.45)';
-          g.beginPath();
-          g.arc(xx, y, r * 1.05, Math.PI * 0.9, Math.PI * 1.7);
-          g.stroke();
-          g.strokeStyle = 'rgba(0,0,0,.35)';
-          g.beginPath();
-          g.arc(xx, y, r * 1.05, Math.PI * 1.9, Math.PI * 2.7);
-          g.stroke();
-        });
-      }
-      craters(g, W, H, rnd, 14, 0.018, 0);
-    },
-    decorateClouds(g, W, H) {
-      // ciclón tóxico: brazos en espiral alrededor de un ojo oscuro
-      storm(g, W, H, W * 0.62, H * 0.4, W * 0.045, H * 0.06, [[0, 'rgba(40,60,20,.55)'], [0.25, 'rgba(236,240,170,.85)'], [0.6, 'rgba(210,220,130,.5)'], [1, 'rgba(210,220,130,0)']], 3);
     },
   },
 
@@ -981,17 +461,6 @@ const TYPES = {
       ctx.arc(px, py, r * 0.04 + (p / 0.3) * r * 0.12, 0, TAU);
       ctx.stroke();
     },
-    gen(N, w, h) {
-      const surface = paint(w, h, (i, u, v) => {
-        const b = N.cyl(N.fbm, u, v, 4, 7);
-        const maria = smooth(0.46, 0.36, N.cyl(N.fbm, u + 0.2, v, 1.6, 3));
-        return at(PAL.rock, b * (1 - maria * 0.45));
-      });
-      return { surface };
-    },
-    decorate(g, W, H, rnd) {
-      craters(g, W, H, rnd, 130, 0.06, 4);
-    },
   },
 
   // Kora (solo en partida): desierto rojo con dunas, cañones, casquete polar y
@@ -1002,7 +471,7 @@ const TYPES = {
     // caldera, campos de cráteres con eyecta, dunas, un casquete polar con surcos en
     // espiral y bruma de polvo. Animación: tormentas de polvo que avanzan por el lado
     // iluminado, rayos secos dentro de ellas y Fobia, una lunita que lo orbita.
-    atm: '#f5a66a', shadow: 0.9, nightRim: 0.3, spec: 0.06, tilt: 0.3,
+    atm: '#f5a66a', dusk: 60, shadow: 0.9, nightRim: 0.3, spec: 0.06, tilt: 0.3,
     moons: [{ orbit: 1.75, tilt: 0.28, angle: -0.3, period: 30, size: 0.13, col: ['#d6c3b0', '#5b4636'], ph: 0.8 }],
     ext: 1.9,
     fx(ctx, x, y, r, rt, seed, alpha) {
@@ -1021,113 +490,6 @@ const TYPES = {
       flashes(ctx, x, y, r, rt, seed, alpha, 2.6, 'rgba(254,215,170,.9)', 0.07, 1, 2);
       ctx.restore();
     },
-    gen(N, w, h) {
-      const e = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 3, 6));
-      const dark = field(w, h, (u, v) => N.cyl(N.fbm, u + 0.6, v, 5, 5));
-      const can = field(w, h, (u, v) => N.cyl(N.ridged, u + 0.3, v, 5, 5));
-      const fine = field(w, h, (u, v) => N.cyl(N.fbm, u, v, 22, 3));
-      const surface = paint(w, h, (i, u, v) => {
-        const lat = Math.abs(v - 0.5) * 2;
-        // casquete polar con surcos en espiral
-        const cap = 0.86 + (e[i] - 0.5) * 0.08;
-        if (lat > cap) {
-          const sp = 0.5 + 0.5 * Math.sin(u * TAU * 3 + lat * 40);
-          return mix32(pack(250, 240, 232), pack(196, 150, 120), smooth(0.75, 1, sp) * 0.5 * smooth(cap, cap + 0.06, lat));
-        }
-        let k = 0.55 + (e[i] - 0.5) * 2 + (fine[i] - 0.5) * 0.45;
-        // regiones oscuras de basalto (albedo bajo) y llanuras de polvo claras
-        k -= smooth(0.5, 0.6, dark[i]) * 0.38;
-        k += smooth(0.45, 0.36, dark[i]) * 0.14;
-        let c = at(PAL.mars, Math.max(0, Math.min(1, k)));
-        // dunas finas en las zonas oscuras
-        const dunes = 0.5 + 0.5 * Math.sin(u * 220 + v * 70 + e[i] * 50);
-        c = mix32(c, pack(60, 22, 12), dunes * smooth(0.55, 0.65, dark[i]) * 0.2);
-        // cañones: grietas profundas con borde claro
-        c = mix32(c, pack(255, 214, 170), smooth(0.74, 0.8, can[i]) * smooth(0.9, 0.82, can[i]) * 0.25);
-        c = mix32(c, pack(42, 14, 8), smooth(0.82, 0.95, can[i]) * 0.85);
-        // escarcha en latitudes altas
-        c = mix32(c, pack(240, 228, 220), smooth(0.7, 0.86, lat) * smooth(0.55, 0.75, fine[i]) * 0.5);
-        return c;
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u, v, 4, 4);
-        const eq = 1 - Math.abs(v - 0.5) * 2.2;
-        return pack(240, 176, 120, (smooth(0.58, 0.82, c) * Math.max(0, eq) * 120) | 0);
-      });
-      return { surface, clouds };
-    },
-    decorate(g, W, H, rnd) {
-      // gran sistema de cañones (Valles): cauce ancho y oscuro con borde iluminado y
-      // ramales; termina en una zona de caos al este
-      const r2 = rng(77);
-      const pts = [];
-      let x = W * 0.08;
-      let y = H * 0.55;
-      for (let k = 0; k < 34; k++) {
-        pts.push([x, y]);
-        x += W * 0.011;
-        y += (r2() - 0.55) * H * 0.016;
-      }
-      const branches = [];
-      for (let b = 0; b < 5; b++) {
-        const [bx, by] = pts[4 + ((r2() * 26) | 0)];
-        const br = [[bx, by]];
-        let xx = bx;
-        let yy = by;
-        const dir = r2() < 0.5 ? -1 : 1;
-        for (let k = 0; k < 6; k++) {
-          xx += W * 0.006;
-          yy += dir * H * (0.008 + r2() * 0.008);
-          br.push([xx, yy]);
-        }
-        branches.push(br);
-      }
-      g.lineCap = 'round';
-      g.lineJoin = 'round';
-      for (const [col, wd] of [['rgba(255,215,170,.28)', 0.05], ['rgba(70,22,10,.85)', 0.034], ['rgba(26,8,4,.9)', 0.016]]) {
-        g.strokeStyle = col;
-        for (const [line, k] of [[pts, 1], ...branches.map((b) => [b, 0.5])]) {
-          g.lineWidth = H * wd * k;
-          g.beginPath();
-          line.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-          g.stroke();
-        }
-      }
-      // zona de caos al final del cañón
-      const [ex, ey] = pts[pts.length - 1];
-      for (let k = 0; k < 14; k++) {
-        g.fillStyle = k % 2 ? 'rgba(40,12,6,.6)' : 'rgba(230,170,120,.3)';
-        g.beginPath();
-        g.arc(ex + (r2() - 0.3) * H * 0.08, ey + (r2() - 0.5) * H * 0.06, H * (0.004 + r2() * 0.008), 0, TAU);
-        g.fill();
-      }
-      // volcanes en escudo: cono suave con caldera y sombra
-      for (let k = 0; k < 4; k++) {
-        const x = W * (0.55 + rnd() * 0.35);
-        const y = H * (0.32 + rnd() * 0.3);
-        const r = H * (k === 0 ? 0.075 : 0.03 + rnd() * 0.02);
-        wrapDraw(W, x, (xx) => {
-          const gr = g.createRadialGradient(xx - r * 0.25, y - r * 0.25, 0, xx, y, r);
-          gr.addColorStop(0, 'rgba(240,190,140,.55)');
-          gr.addColorStop(0.6, 'rgba(160,80,40,.35)');
-          gr.addColorStop(1, 'rgba(60,20,10,0)');
-          g.fillStyle = gr;
-          g.beginPath();
-          g.arc(xx, y, r, 0, TAU);
-          g.fill();
-          g.fillStyle = 'rgba(40,14,8,.7)';
-          g.beginPath();
-          g.arc(xx, y, r * 0.18, 0, TAU);
-          g.fill();
-          g.strokeStyle = 'rgba(255,220,180,.35)';
-          g.lineWidth = Math.max(1, r * 0.05);
-          g.beginPath();
-          g.arc(xx, y, r * 0.2, Math.PI * 0.9, Math.PI * 1.7);
-          g.stroke();
-        });
-      }
-      craters(g, W, H, rnd, 40, 0.032, 4);
-    },
   },
 
   // Aurelia (solo en partida): gigante de hielo turquesa con bandas suaves, una mancha
@@ -1136,8 +498,7 @@ const TYPES = {
     atm: '#67e8f9', shadow: 0.82, nightRim: 0.4, spec: 0.035, tilt: 0.45,
     // aurora polar turquesa
     fx(ctx, x, y, r, rt, seed, alpha) {
-      // la aurora va a ≤ 0,935 r del centro: dentro del disco, sin recorte
-      aurora(ctx, x, y, r, rt, alpha, -2.4, -1.4, ['rgba(103,232,249,.9)', 'rgba(167,243,208,.8)']);
+      aurora(ctx, x, y, r, rt, alpha, -1.9, 0.75, ['#67e8f9', '#a7f3d0']);
     },
     ring: { inner: 1.5, outer: 2.05, tilt: 0.26, angle: 0.42, pal: 'ringIce', thin: true, shadow: 0.35 },
     // el anillo gira: grumos de hielo que lo recorren (se esconden tras el planeta) y
@@ -1147,29 +508,7 @@ const TYPES = {
       ctx.translate(x, y);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = 'lighter';
-      // barrido de luz que da la vuelta al anillo
-      const sw = rt * RING_W;
-      ctx.lineCap = 'round';
-      for (let k = 0; k < 2; k++) {
-        const a0 = sw + k * Math.PI;
-        const front = Math.sin(a0 + 0.19) > 0;
-        ctx.save();
-        if (!front) {
-          // por detrás: el planeta lo tapa
-          ctx.beginPath();
-          ctx.rect(-r * 3, -r * 3, r * 6, r * 6);
-          ctx.arc(0, 0, r * 0.99, 0, TAU, true);
-          ctx.clip();
-        }
-        ctx.scale(1, tilt);
-        ctx.globalAlpha = alpha * (front ? 0.5 : 0.25);
-        ctx.strokeStyle = 'rgba(224,242,254,.55)';
-        ctx.lineWidth = r * (outer - inner) * 0.55;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * (inner + outer) / 2, a0, a0 + 0.38);
-        ctx.stroke();
-        ctx.restore();
-      }
+      sweepRing(ctx, r, body.cfg.ring, rt * RING_W, inner, outer, '#e0f2fe', 0.6, alpha);
       for (let i = 0; i < 16; i++) {
         const rr = r * (inner + 0.05 + (outer - inner - 0.1) * hash(i * 1.7 + 4));
         const a = rt * ringW(rr / r, inner, outer) + hash(i * 5.3) * TAU; // interior más rápido (Kepler)
@@ -1188,66 +527,13 @@ const TYPES = {
       }
       flushRing(ctx, alpha, 'rgb(214,240,254)');
     },
-    // Atmósfera tipo Neptuno: zonas y cinturones de anchos distintos con festones en sus
-    // bordes, corrientes en chorro con cizalla, vetas finas estiradas por el viento, collar
-    // oscuro en latitudes medias y bruma polar clara. Nubes altas de metano: cirros blancos
-    // largos y finos. Encima, la Gran Mancha Oscura con su nube compañera y óvalos menores.
-    gen(N, w, h) {
-      const surface = paint(w, h, (i, u, v) => {
-        const lat = Math.abs(v - 0.5) * 2;
-        const turb = N.cyl(N.fbm, u, v, 3, 5);
-        const shear = N.cyl(N.fbm, u, v * 2.2, 5, 3);
-        const fine = N.cyl(N.fbm, u, v * 4, 9, 4); // vetas estiradas en longitud
-        // festones: el límite de cada banda ondula con la longitud
-        const vw = v + Math.sin(u * TAU * 7 + v * 31) * 0.006 * (0.5 + turb) + (shear - 0.5) * 0.02;
-        const zones = 0.5 + 0.24 * Math.sin(vw * 15 + turb * 1.8) + 0.15 * Math.sin(vw * 38 + shear * 2.6) + 0.08 * Math.sin(vw * 91 + fine * 4);
-        const collar = smooth(0.08, 0, Math.abs(lat - 0.58)) * 0.18; // collar oscuro
-        const haze = smooth(0.66, 0.95, lat) * 0.3; // bruma polar clara
-        const equ = smooth(0.18, 0, lat) * 0.08; // cinturón ecuatorial algo más claro
-        const k = zones * 0.62 + fine * 0.26 + equ + haze - collar + 0.06;
-        return at(PAL.icegiant, Math.max(0, Math.min(1, k)));
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const lat = (v - 0.5) * 2;
-        const c = N.cyl(N.fbm, u, v * 5, 6, 4); // cirros muy estirados
-        const lane = smooth(0.14, 0, Math.abs(Math.abs(lat) - 0.34)) + smooth(0.08, 0, Math.abs(lat + 0.12)) * 0.6;
-        const a = smooth(0.58, 0.8, c) * Math.min(1, lane) * 0.85;
-        return pack(244, 253, 255, (a * 255) | 0);
-      });
-      return { surface, clouds };
-    },
-    decorate(g, W, H, rnd) {
-      // Gran Mancha Oscura: óvalo azul noche con borde algo más claro
-      storm(g, W, H, W * 0.68, H * 0.62, W * 0.045, H * 0.05, [[0, 'rgba(2,12,34,.92)'], [0.55, 'rgba(6,30,70,.75)'], [0.82, 'rgba(40,120,170,.45)'], [1, 'rgba(40,120,170,0)']], 2);
-      // nube compañera brillante junto a la mancha (orográfica, estirada)
-      wrapDraw(W, W * 0.705, (x) => {
-        g.save();
-        g.translate(x, H * 0.585);
-        g.scale(1, 0.22);
-        const gr = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.04);
-        gr.addColorStop(0, 'rgba(255,255,255,.95)');
-        gr.addColorStop(0.5, 'rgba(225,250,255,.55)');
-        gr.addColorStop(1, 'rgba(225,250,255,0)');
-        g.fillStyle = gr;
-        g.beginPath();
-        g.arc(0, 0, W * 0.04, 0, TAU);
-        g.fill();
-        g.restore();
-      });
-      // mancha oscura menor en el sur y óvalos blancos («scooter»)
-      storm(g, W, H, W * 0.24, H * 0.78, W * 0.022, H * 0.022, [[0, 'rgba(3,18,44,.85)'], [0.7, 'rgba(10,50,90,.4)'], [1, 'rgba(10,50,90,0)']], 1);
-      for (let k = 0; k < 5; k++) {
-        const rx = W * (0.006 + rnd() * 0.008);
-        storm(g, W, H, rnd() * W, H * (0.25 + rnd() * 0.5), rx, rx * 0.5, [[0, 'rgba(255,255,255,.85)'], [0.6, 'rgba(220,248,255,.4)'], [1, 'rgba(220,248,255,0)']], 0);
-      }
-    },
   },
 
   // Zéfira (solo en partida): gigante de tormentas en tonos coral y crema. Bandas
   // anchas, un huracán enorme que gira con el planeta, relámpagos dentro de las nubes y
   // dos lunas pastoreras que lo orbitan (pasan por delante y se esconden detrás).
   tempest: {
-    atm: '#fdba74', shadow: 0.84, nightRim: 0.45, spec: 0.1, tilt: -0.28, ext: 2.1,
+    atm: '#fdba74', dusk: 50, shadow: 0.84, nightRim: 0.45, spec: 0.1, tilt: -0.28, ext: 2.1,
     moons: [
       { orbit: 1.62, tilt: 0.3, angle: -0.28, period: 34, size: 0.12, col: ['#f5f5f4', '#78716c'], ph: 0.4 },
       { orbit: 1.95, tilt: 0.24, angle: -0.22, period: 52, size: 0.08, col: ['#fde68a', '#92400e'], ph: 2.6 },
@@ -1256,30 +542,6 @@ const TYPES = {
       // los relámpagos (0,1 r) nacen a ≤ 0,85 r del centro: nunca salen del disco, no hace
       // falta recortarlos
       flashes(ctx, x, y, r, rt, seed, alpha, 1.3, 'rgba(255,228,196,.95)', 0.1, 1, 3);
-    },
-    gen(N, w, h) {
-      const surface = paint(w, h, (i, u, v) => {
-        const turb = N.cyl(N.fbm, u, v, 4, 5);
-        const fine = N.cyl(N.fbm, u, v, 12, 3);
-        const b1 = 0.5 + 0.5 * Math.sin(v * 24 + turb * 5);
-        const b2 = 0.5 + 0.5 * Math.sin(v * 62 + fine * 4 + turb * 2);
-        const k = (b1 * 0.62 + b2 * 0.22 + fine * 0.16) * (0.55 + 0.45 * Math.sin(v * Math.PI));
-        return at(PAL.tempest, k * 1.05 + 0.05);
-      });
-      const clouds = paint(w, h, (i, u, v) => {
-        const c = N.cyl(N.fbm, u, v, 9, 4);
-        const streak = 0.5 + 0.5 * Math.sin(v * 52 + c * 7);
-        return pack(255, 244, 230, (smooth(0.56, 0.82, c) * streak * 150) | 0);
-      });
-      return { surface, clouds };
-    },
-    decorate(g, W, H, rnd) {
-      // huracán principal: ojo claro, paredes coral y brazos en espiral
-      storm(g, W, H, W * 0.42, H * 0.58, W * 0.06, H * 0.075, [[0, 'rgba(255,250,240,1)'], [0.18, 'rgba(253,230,200,.95)'], [0.45, 'rgba(236,155,122,.85)'], [0.75, 'rgba(194,90,107,.5)'], [1, 'rgba(122,46,79,0)']], 5);
-      for (let k = 0; k < 5; k++) {
-        const r = W * (0.007 + rnd() * 0.009);
-        storm(g, W, H, rnd() * W, H * (0.28 + rnd() * 0.44), r, r * 0.65, [[0, 'rgba(255,247,237,.9)'], [0.6, 'rgba(253,230,200,.45)'], [1, 'rgba(253,230,200,0)']], 1);
-      }
     },
   },
 };
@@ -1363,127 +625,12 @@ const queue = [];
 // =====================================================================================
 //  Generación de texturas
 // =====================================================================================
-// Ruido de valor 3D del emblema de la pantalla de carga (index.html → src-emblem). Es una
-// copia exacta: la Tierra del menú y de la partida sale del mismo mapa que la de la carga.
-function emblemNoise() {
-  const h3 = (x, y, z) => {
-    let n = (x * 374761393 + y * 668265263 + z * 1274126177) | 0;
-    n = ((n ^ (n >>> 13)) * 1274126177) | 0; // igual que el emblema (no Math.imul)
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-  };
-  const sm = (t) => t * t * (3 - 2 * t);
-  const l = (a, b, t) => a + (b - a) * t;
-  const vn = (x, y, z) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const zi = Math.floor(z);
-    const xf = sm(x - xi);
-    const yf = sm(y - yi);
-    const zf = sm(z - zi);
-    return l(
-      l(l(h3(xi, yi, zi), h3(xi + 1, yi, zi), xf), l(h3(xi, yi + 1, zi), h3(xi + 1, yi + 1, zi), xf), yf),
-      l(l(h3(xi, yi, zi + 1), h3(xi + 1, yi, zi + 1), xf), l(h3(xi, yi + 1, zi + 1), h3(xi + 1, yi + 1, zi + 1), xf), yf),
-      zf,
-    );
-  };
-  const fbm = (x, y, z, o) => {
-    let a = 0.5;
-    let s = 0;
-    let f = 1;
-    for (let i = 0; i < o; i++) {
-      s += a * vn(x * f, y * f, z * f);
-      f *= 2.03;
-      a *= 0.5;
-    }
-    return s;
-  };
-  return { fbm };
-}
-
-function field(w, h, fn) {
-  const out = new Float32Array(w * h);
-  for (let y = 0, i = 0; y < h; y++) {
-    const v = (y + 0.5) / h;
-    for (let x = 0; x < w; x++, i++) out[i] = fn((x + 0.5) / w, v);
-  }
-  return out;
-}
-
-// Sombreado de relieve de un campo de altura: + = pendiente que mira a la luz de la escena
-// (arriba-izquierda), − = pendiente en sombra. Sin costura en X; recortado a −1..1.
-function relief(e, w, h, gain) {
-  const out = new Float32Array(w * h);
-  for (let y = 0, i = 0; y < h; y++) {
-    const up = Math.max(0, y - 1) * w;
-    const dn = Math.min(h - 1, y + 1) * w;
-    for (let x = 0; x < w; x++, i++) {
-      const l = x ? x - 1 : w - 1;
-      const r = x < w - 1 ? x + 1 : 0;
-      const s = (e[y * w + r] - e[y * w + l] + e[dn + x] - e[up + x]) * gain;
-      out[i] = s < -1 ? -1 : s > 1 ? 1 : s;
-    }
-  }
-  return out;
-}
-
-function paint(w, h, fn) {
-  const c = canvas(w, h);
-  const g = c.getContext('2d');
-  const img = g.createImageData(w, h);
-  const d = new Uint32Array(img.data.buffer);
-  for (let y = 0, i = 0; y < h; y++) {
-    const v = (y + 0.5) / h;
-    for (let x = 0; x < w; x++, i++) d[i] = fn(i, (x + 0.5) / w, v);
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
-
-// Dibuja algo cerca del borde también al otro lado: la textura queda sin costura.
-function wrapDraw(W, x, fn) {
-  fn(x);
-  if (x < W * 0.25) fn(x + W);
-  if (x > W * 0.75) fn(x - W);
-}
-
-function rng(seed) {
-  let s = seed | 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 // La textura de cada planeta se genera una sola vez por partida (la calidad solo decide su
 // resolución la primera vez): cambiar de calidad nunca obliga a regenerarla.
 function buildTexture(type, seed, quality) {
   const key = `${type}:${seed}`;
   if (!textures.has(key)) textures.set(key, genTexture(type, seed, quality));
   return textures.get(key);
-}
-
-// Generación pura (sin caché ni DOM): la usan el hilo principal y texWorker.js
-export function genTexture(type, seed, quality) {
-  const cfg = TYPES[type];
-  const low = quality === 'low';
-  const gw = low ? 224 : 384; // resolución de generación (ruido)
-  const TW = low ? 640 : 1024; // resolución final de la textura
-  const TH = TW / 2;
-  const layers = cfg.gen(createNoise(seed), gw, gw / 2);
-  const out = { w: TW, h: TH };
-  for (const [name, src] of Object.entries(layers)) {
-    const c = canvas(TW, TH);
-    const g = c.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(src, 0, 0, TW, TH);
-    if (name === 'surface') cfg.decorate?.(g, TW, TH, rng(seed * 31));
-    if (name === 'clouds') cfg.decorateClouds?.(g, TW, TH, rng(seed * 17));
-    if (name === 'lights') cfg.decorateLights?.(g, TW, TH, rng(seed * 13));
-    out[name] = new Uint32Array(g.getImageData(0, 0, TW, TH).data.buffer);
-  }
-  return out;
 }
 
 // ─── Generación en segundo plano ────────────────────────────────────────────────────
@@ -1549,118 +696,119 @@ function closeWorkers() {
 }
 
 // =====================================================================================
-//  Esfera: LUT de proyección + capas de luz pre-renderizadas para un tamaño S (px)
+//  Esfera: la tabla de cada píxel del disco para un tamaño S (px)
 // =====================================================================================
+const blank = (S) => {
+  const c = canvas(S);
+  const g = c.getContext('2d');
+  const img = g.createImageData(S, S);
+  return { c, g, img, out: new Uint32Array(img.data.buffer) };
+};
 function buildSphere(body, S) {
   const { cfg, tex } = body;
-  body.compKey = ''; // el compuesto con alpha se rehace con la nueva esfera
+  body.compKey = ''; // el compuesto se rehace con la nueva esfera
   const R = S / 2;
-  const n0 = S * S;
-  const idx = new Int32Array(n0);
-  const row = new Int32Array(n0);
-  const col = new Int32Array(n0);
+  const max = Math.ceil(Math.PI * (R + 1) ** 2) + S * 4;
+  const idx = new Int32Array(max);
+  const col = new Int32Array(max); // columna del mapa × 256
+  const row = new Int32Array(max); // principio de la fila de arriba
+  const low = new Uint8Array(max); // cuánto toca de la de abajo
+  const lit = new Uint8Array(max); // luz del sol 0..255
+  const dusk = new Uint8Array(max); // franja cálida del amanecer
+  const night = new Uint8Array(max);
+  const sun = new Uint8Array(max); // reflejo del sol (donde la superficie brille)
+  const cov = new Uint8Array(max); // borde suave del disco
   const ct = Math.cos(cfg.tilt);
   const st = Math.sin(cfg.tilt);
-
-  const shadowC = canvas(S);
-  const nightC = canvas(S);
-  const shImg = shadowC.getContext('2d').createImageData(S, S);
-  const ntImg = nightC.getContext('2d').createImageData(S, S);
-  const sh = new Uint32Array(shImg.data.buffer);
-  const nt = new Uint32Array(ntImg.data.buffer);
-
+  // plano del anillo: su sombra sobre el planeta
+  const ring = cfg.ring;
+  let rn = null;
+  if (ring) {
+    const q = -Math.sqrt(1 - ring.tilt * ring.tilt);
+    rn = [-q * Math.sin(ring.angle), q * Math.cos(ring.angle), ring.tilt];
+  }
+  const rl = rn && rn[0] * L[0] + rn[1] * L[1] + rn[2] * L[2];
   let n = 0;
   for (let y = 0; y < S; y++) {
-    const ny = (y + 0.5 - R) / R;
+    const y0 = (y + 0.5 - R) / R;
     for (let x = 0; x < S; x++) {
-      const nx = (x + 0.5 - R) / R;
-      const d2 = nx * nx + ny * ny;
-      if (d2 > 1) continue;
-      const nz = Math.sqrt(1 - d2);
-      // Inclinación del eje: rotamos la normal antes de pasar a longitud/latitud
-      const tx = nx * ct - ny * st;
+      const x0 = (x + 0.5 - R) / R;
+      const d = Math.sqrt(x0 * x0 + y0 * y0);
+      const c = (1 - d) * R + 0.5;
+      if (c <= 0) continue;
+      const q = d > 0.9995 ? 0.9995 / d : 1; // los del filo miran al último punto visible
+      const nx = x0 * q;
+      const ny = y0 * q;
+      const nz = Math.sqrt(1 - nx * nx - ny * ny);
+      // inclinación del eje: se gira la normal antes de pasar a longitud y latitud
       const ty = nx * st + ny * ct;
-      const lon = Math.atan2(tx, nz);
-      const lat = Math.asin(Math.max(-1, Math.min(1, ty)));
-      const p = y * S + x;
-      idx[n] = p;
-      col[n] = Math.min(tex.w - 1, ((lon / TAU + 0.5) * tex.w) | 0);
-      row[n] = Math.min(tex.h - 1, ((lat / Math.PI + 0.5) * tex.h) | 0) * tex.w;
-      n++;
-
+      idx[n] = y * S + x;
+      col[n] = ((Math.atan2(nx * ct - ny * st, nz) / TAU + 0.5) * tex.w - 0.5) * 256;
+      const v = Math.min(tex.h - 1.01, Math.max(0, (Math.asin(ty) / Math.PI + 0.5) * tex.h - 0.5));
+      row[n] = (v | 0) * tex.w;
+      low[n] = (v - (v | 0)) * 256;
       const lam = nx * L[0] + ny * L[1] + nz * L[2];
-      const edge = smooth(0.985, 1, Math.sqrt(d2)); // suaviza el borde del disco
-      const dark = Math.min(0.97, (1 - smooth(-0.18, 0.55, lam)) * cfg.shadow + (1 - nz) ** 2 * 0.16);
-      sh[p] = pack(2, 4, 12, (Math.max(dark, edge * 0.6) * 255) | 0);
-      nt[p] = pack(255, 255, 255, ((1 - smooth(-0.25, 0.12, lam)) * 255) | 0);
+      let day = 1 - Math.min(0.985, (1 - smooth(-0.16, 0.6, lam)) * cfg.shadow + (1 - nz) ** 2 * 0.2);
+      if (ring) {
+        const t = -(rn[0] * nx + rn[1] * ny + rn[2] * nz) / rl;
+        if (t > 0) {
+          const rr = (Math.hypot(nx + L[0] * t, ny + L[1] * t, nz + L[2] * t) - ring.inner) / (ring.outer - ring.inner);
+          day *= 1 - 0.55 * (ring.alpha ?? 1) * smooth(0, 0.08, rr) * smooth(1, 0.9, rr) * (1 - 0.8 * smooth(0.05, 0, Math.abs(rr - 0.62)));
+        }
+      }
+      lit[n] = day * 255;
+      dusk[n] = cfg.dusk ? smooth(-0.2, 0.06, lam) * smooth(0.42, 0.1, lam) * 255 : 0;
+      night[n] = (1 - smooth(-0.12, 0.36, lam)) * 255;
+      const hl = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]);
+      sun[n] = Math.min(1, (hl ** 60 + hl ** 9 * 0.2) * cfg.spec) * 255;
+      cov[n] = Math.min(1, c) * 255;
+      n++;
     }
   }
-  shadowC.getContext('2d').putImageData(shImg, 0, 0);
-  nightC.getContext('2d').putImageData(ntImg, 0, 0);
-
   body.S = S;
-  body.lut = { idx: idx.subarray(0, n), row: row.subarray(0, n), col: col.subarray(0, n), n };
-  // ¿Se nota el salto de un texel? (desplazamiento en el centro del disco, en px). Si es
-  // sub-píxel no hace falta interpolar dos fotogramas: la mitad de repintados y ninguna
-  // mezcla por frame (lo que más pesa en móviles).
+  body.lut = { idx, row, col, low, lit, dusk, night, sun, cov, n };
+  // ¿Se nota el salto de un punto del mapa? Si es menor que un píxel no hace falta fundir dos
+  // fotogramas (mitad de trabajo en el hilo principal)
   body.interp = (S * Math.PI) / tex.w > 1.15;
-  body.shadowC = shadowC;
-  body.nightC = nightC;
   body.glowC = buildGlow(cfg, S);
   // El anillo se dibuja escalado: se reutiliza si ya existe uno de resolución parecida
-  const ringNeed = cfg.ring ? Math.min(900, Math.round(S * cfg.ring.outer)) : 0;
-  body.ringC = !cfg.ring ? null : body.ringC && body.ringC.width >= ringNeed * 0.8 ? body.ringC : buildRing(cfg, S, body.seed);
-  for (const layer of ['surface', 'clouds', 'lights']) {
-    if (!tex[layer]) continue;
-    // Doble búfer: A = posición actual, B = un texel más adelante. Se funden según la
-    // fracción de rotación, así el giro es continuo y no avanza "a saltos" de texel.
-    const frame = () => {
-      const c = canvas(S);
-      const g = c.getContext('2d');
-      const img = g.createImageData(S, S);
-      return { c, g, img, out: new Uint32Array(img.data.buffer), off: -1 };
-    };
-    body[layer] = { a: frame(), b: frame(), frac: 0, mask: layer === 'lights' };
-  }
+  const ringNeed = ring ? Math.min(900, Math.round(S * ring.outer)) : 0;
+  body.ringC = !ring ? null : body.ringC && body.ringC.width >= ringNeed * 0.8 ? body.ringC : buildRing(cfg, S, body.seed);
+  // dos fotogramas (punto k del giro y el siguiente); glow: luces que laten, aparte
+  const frame = () => ({ ...blank(S), glow: lightPulse(body) && tex.lights ? blank(S) : null, off: -1 });
+  body.a = frame();
+  body.b = null;
+  body.frac = 0;
+  body.newFrame = frame;
 }
 
-// Brillo de borde (dispersión atmosférica), especular y halo exterior. Se dibuja con 'lighter'.
+// Brillo de borde (dispersión atmosférica) y halo exterior. Se dibuja con 'lighter'.
 function buildGlow(cfg, S) {
   const G = Math.round(S * GLOW_PAD);
-  const c = canvas(G);
-  const g = c.getContext('2d');
-  const img = g.createImageData(G, G);
-  const d = new Uint32Array(img.data.buffer);
+  const { c, g, img, out } = blank(G);
+  if (!cfg.atm) return c;
   const R = S / 2;
   const C = G / 2;
-  const atm = cfg.atm ? rgbOf(cfg.atm) : null;
-  const halo = GLOW_PAD - 1;
+  const [r, gg, b] = rgbOf(cfg.atm);
+  const nr = cfg.nightRim ?? 0;
   for (let y = 0; y < G; y++) {
     for (let x = 0; x < G; x++) {
       const nx = (x + 0.5 - C) / R;
       const ny = (y + 0.5 - C) / R;
-      const dist = Math.hypot(nx, ny);
-      let r = 0;
-      let gg = 0;
-      let b = 0;
+      const dist = Math.sqrt(nx * nx + ny * ny);
+      if (dist >= GLOW_PAD) continue;
       let a = 0;
-      if (dist <= 1) {
-        const nz = Math.sqrt(1 - dist * dist);
-        const lam = nx * L[0] + ny * L[1] + nz * L[2];
-        const spec = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]) ** 48 * cfg.spec;
-        const rim = atm ? (1 - nz) ** 3 * (smooth(-0.35, 0.6, lam) * 0.95 + (1 - smooth(-0.35, 0.6, lam)) * (cfg.nightRim ?? 0)) : 0;
-        a = Math.min(1, rim + spec);
-        if (a > 0.003) {
-          r = atm ? (atm[0] * rim + 255 * spec) / a : 255;
-          gg = atm ? (atm[1] * rim + 255 * spec) / a : 255;
-          b = atm ? (atm[2] * rim + 250 * spec) / a : 250;
-        }
-      } else if (atm && dist < GLOW_PAD) {
-        const lam = (nx / dist) * L[0] + (ny / dist) * L[1];
-        a = (1 - (dist - 1) / halo) ** 2.4 * 0.55 * (cfg.halo ?? 1) * Math.max(smooth(-0.7, 0.5, lam), (cfg.nightRim ?? 0) * 0.5);
-        [r, gg, b] = atm;
+      const k = Math.min(1, Math.max(0, (1 - dist) * R + 0.5)); // dentro ↔ fuera, sin escalón
+      if (k > 0) {
+        const nz = Math.sqrt(Math.max(0, 1 - dist * dist));
+        const day = smooth(-0.35, 0.6, nx * L[0] + ny * L[1] + nz * L[2]);
+        a = ((1 - nz) ** 3 * 0.8 + (1 - nz) ** 1.3 * 0.12) * (day + (1 - day) * nr) * k;
       }
-      if (a > 0.003) d[y * G + x] = pack(Math.min(255, r) | 0, Math.min(255, gg) | 0, Math.min(255, b) | 0, (a * 255) | 0);
+      if (k < 1) {
+        const day = smooth(-0.7, 0.5, (nx * L[0] + ny * L[1]) / dist);
+        a += (1 - Math.max(0, dist - 1) / (GLOW_PAD - 1)) ** 2.4 * 0.55 * (cfg.halo ?? 1) * Math.max(day, nr * 0.5) * (1 - k);
+      }
+      if (a > 0.003) out[y * G + x] = pack(r, gg, b, (Math.min(1, a) * 255) | 0);
     }
   }
   g.putImageData(img, 0, 0);
@@ -1730,123 +878,128 @@ function buildRing(cfg, S, seed) {
 }
 
 // =====================================================================================
-//  Rotación suave: cada capa guarda dos fotogramas (texel n y n+1) y se interpolan.
-//  Solo se re-pinta un fotograma cuando la rotación cruza un texel entero.
+//  Un fotograma del planeta: todas sus capas en una pasada
 // =====================================================================================
-function paintFrame(body, layer, f, offset) {
-  const src = body.tex[layer];
-  const W = body.tex.w;
-  const { idx, row, col, n } = body.lut;
+const SHADE = 7; // altura de las nubes: cuánto se separa su sombra (puntos del mapa de 1024)
+function shoot(body, f, k) {
+  const { surface, clouds, lights, w: W } = body.tex;
+  const { idx, row, col, low, lit, dusk, night, sun, cov, n } = body.lut;
   const out = f.out;
+  const glow = f.glow?.out;
+  const cs = k * (CLOUD_SPIN / SPIN) + W * 0.3; // las nubes van algo más rápidas que el suelo
+  const cOff = ((cs - Math.floor(cs / W) * W) * 256) | 0;
+  const off = ((((k % W) + W) % W) << 8) + (W << 8); // en 1/256 de punto, siempre positivo
+  const sh = (SHADE * W) / 1024;
+  const shX = Math.round(sh);
+  const shV = Math.round(sh * 0.8) * W;
+  const warm = body.cfg.dusk ?? 0; // color del sol rasante (solo mundos con aire claro)
   for (let i = 0; i < n; i++) {
-    let u = col[i] + offset;
-    if (u >= W) u -= W;
-    out[idx[i]] = src[row[i] + u];
+    // superficie, leída entre cuatro puntos del mapa
+    const u = col[i] + off;
+    const fx = u & 255;
+    let x0 = u >> 8;
+    while (x0 >= W) x0 -= W;
+    const x1 = x0 + 1 === W ? 0 : x0 + 1;
+    const fy = low[i];
+    const r0 = row[i];
+    const r1 = r0 + W;
+    const w3 = (fx * fy) >> 8;
+    const w1 = fx - w3;
+    const w2 = fy - w3;
+    const w0 = 256 - fx - w2;
+    let p = surface[r0 + x0];
+    let q = surface[r0 + x1];
+    let s = surface[r1 + x0];
+    let t = surface[r1 + x1];
+    let r = ((p & 255) * w0 + (q & 255) * w1 + (s & 255) * w2 + (t & 255) * w3) >> 8;
+    let g = (((p >> 8) & 255) * w0 + ((q >> 8) & 255) * w1 + ((s >> 8) & 255) * w2 + ((t >> 8) & 255) * w3) >> 8;
+    let b = (((p >> 16) & 255) * w0 + ((q >> 16) & 255) * w1 + ((s >> 16) & 255) * w2 + ((t >> 16) & 255) * w3) >> 8;
+    let gl = (((p >>> 24) * w0 + (q >>> 24) * w1 + (s >>> 24) * w2 + (t >>> 24) * w3) * sun[i]) >> 16;
+    let veil = 0;
+    if (clouds) {
+      let c = col[i] + 128 + cOff;
+      const cf = c & 255;
+      c >>= 8;
+      if (c >= W) c -= W;
+      const c1 = c + 1 === W ? 0 : c + 1;
+      p = clouds[r0 + c];
+      q = clouds[r0 + c1];
+      s = clouds[r1 + c];
+      t = clouds[r1 + c1];
+      const z3 = (cf * fy) >> 8;
+      const z1 = cf - z3;
+      const z2 = fy - z3;
+      veil = ((p >>> 24) * (256 - cf - z2) + (q >>> 24) * z1 + (s >>> 24) * z2 + (t >>> 24) * z3) >> 8;
+      // sombra: la nube que queda hacia el sol
+      let cx = c - shX;
+      if (cx < 0) cx += W;
+      const cy = r0 > shV ? r0 - shV : 0;
+      const dim = 256 - (((clouds[cy + cx] >>> 24) * 140) >> 8);
+      r = (r * dim) >> 8;
+      g = (g * dim) >> 8;
+      b = (b * dim) >> 8;
+      r += (((p & 255) - r) * veil) >> 8;
+      g += ((((p >> 8) & 255) - g) * veil) >> 8;
+      b += ((((p >> 16) & 255) - b) * veil) >> 8;
+      gl = (gl * (255 - veil)) >> 8;
+    }
+    const l = lit[i];
+    const e = dusk[i];
+    // terminador: el sol rasante tiñe de cálido y enfría la sombra
+    r = (r * l * (256 + ((e * warm) >> 8))) >> 16;
+    g = (g * l) >> 8;
+    b = (b * l * (256 - ((e * warm) >> 9))) >> 16;
+    r += gl + 2;
+    g += ((gl * 244) >> 8) + 3;
+    b += ((gl * 224) >> 8) + 9 - (l >> 5);
+    if (lights) {
+      const m = lights[r0 + x0];
+      const m1 = lights[r1 + x1];
+      const a0 = m >>> 24;
+      const a1 = m1 >>> 24;
+      if (glow) glow[idx[i]] = 0;
+      if (a0 | a1 && night[i]) {
+        const dimm = (night[i] * (256 - ((veil * 180) >> 8)) * cov[i]) >> 16;
+        const ma = (((a0 * (256 - fx) + a1 * fx) >> 8) * dimm) >> 8;
+        const src = a0 >= a1 ? m : m1;
+        if (glow) glow[idx[i]] = ((ma << 24) | (src & 0xffffff)) >>> 0;
+        else {
+          r += ((src & 255) * ma) >> 8;
+          g += (((src >> 8) & 255) * ma) >> 8;
+          b += (((src >> 16) & 255) * ma) >> 8;
+        }
+      }
+    }
+    out[idx[i]] = ((cov[i] << 24) | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r)) >>> 0;
   }
   f.g.putImageData(f.img, 0, 0);
-  if (body[layer].mask) {
-    // Luces: solo en el lado nocturno (o más intensas ahí si son emisivas)
-    f.g.globalCompositeOperation = 'destination-in';
-    f.g.drawImage(body.nightC, 0, 0);
-    f.g.globalCompositeOperation = 'source-over';
-  }
-  f.off = offset;
+  if (glow) f.glow.g.putImageData(f.glow.img, 0, 0);
+  f.off = k;
 }
 
-// Presupuesto de repintados por frame entre todos los planetas: los re-pintados (subir un
-// disco entero a la GPU) se reparten en vez de coincidir en el mismo frame.
-let budget = 0;
-let budgetRt = -1;
-const BUDGET = 3;
-
-function advance(body, layer, pos) {
-  const L2 = body[layer];
-  const W = body.tex.w;
-  const base = Math.floor(pos) % W;
-  const next = (base + 1) % W;
-  if (!body.interp) {
-    // un solo fotograma: se actualiza al cruzar un texel (si queda presupuesto)
-    L2.frac = 0;
-    if (L2.a.off !== base && (budget > 0 || L2.a.off < 0)) {
-      budget--;
-      paintFrame(body, layer, L2.a, base);
+// Giro: a = punto k, b = el siguiente; se funden según la fracción. Sin hilo de planetas, como
+// mucho un fotograma nuevo por fotograma de juego entre todos los planetas.
+let spent = -1;
+function refresh(body, rt, frozen) {
+  const pos = (frozen ? (DEFS[body.id]?.view ?? 0) : rt) * SPIN * body.tex.w;
+  const k = Math.floor(pos);
+  body.frac = 0;
+  if (frozen || !body.interp) {
+    if (body.a.off !== k && (body.a.off < 0 || frozen || spent !== rt)) {
+      spent = rt;
+      shoot(body, body.a, k);
     }
     return;
   }
-  L2.frac = pos - Math.floor(pos);
-  if (L2.a.off === base && L2.b.off === next) return;
-  if (budget <= 0 && L2.a.off >= 0 && L2.b.off >= 0) {
-    L2.frac = 0; // sin presupuesto este frame: se queda quieto un instante
-    return;
+  body.b ??= body.newFrame();
+  if (body.a.off !== k || body.b.off !== k + 1) {
+    if (spent === rt && body.a.off >= 0) return; // sin turno: se queda quieto un instante
+    spent = rt;
+    if (body.b.off === k) [body.a, body.b] = [body.b, body.a];
+    else if (body.a.off !== k) shoot(body, body.a, k);
+    shoot(body, body.b, k + 1);
   }
-  budget -= 1;
-  if (L2.b.off === base) {
-    // Avanzó un texel: B pasa a ser A y solo se pinta el nuevo B
-    const t = L2.a;
-    L2.a = L2.b;
-    L2.b = t;
-  } else if (L2.a.off !== base) {
-    paintFrame(body, layer, L2.a, base);
-  }
-  paintFrame(body, layer, L2.b, next);
-}
-
-function refresh(body, rt, frozen) {
-  if (rt !== budgetRt) {
-    budgetRt = rt;
-    budget = BUDGET;
-  }
-  const W = body.tex.w;
-  const t = frozen ? (DEFS[body.id]?.view ?? 0) : rt;
-  advance(body, 'surface', (t * SPIN * W) % W);
-  if (body.clouds) advance(body, 'clouds', (t * CLOUD_SPIN * W + W * 0.3) % W);
-  if (body.lights) advance(body, 'lights', (t * SPIN * W) % W);
-}
-
-// Dibuja una capa interpolando sus dos fotogramas.
-// Lienzo auxiliar para mezclar los dos fotogramas de una capa
-const MIX = baked(new Map());
-function mixCanvas(S) {
-  let c = MIX.get(S);
-  if (!c) {
-    if (MIX.size > 12) MIX.clear();
-    c = canvas(S);
-    MIX.set(S, c);
-  }
-  return c;
-}
-// Las capas con transparencia (nubes, bruma, ceniza) se mezclan EXACTAS: (1-f)·A + f·B en un
-// lienzo aparte. Pintar B encima de A con alpha f sumaba opacidad y, al saltar de texel,
-// volvía de golpe: ese era el parpadeo de las nubes y brumas.
-function drawLayer(ctx, L2, x, y, d, alpha, additive) {
-  const f = L2.frac;
-  if (f < 0.01) {
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(L2.a.c, x, y, d, d);
-  } else if (additive) {
-    ctx.globalAlpha = alpha * (1 - f);
-    ctx.drawImage(L2.a.c, x, y, d, d);
-    ctx.globalAlpha = alpha * f;
-    ctx.drawImage(L2.b.c, x, y, d, d);
-  } else if (f > 0.99) {
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(L2.b.c, x, y, d, d);
-  } else {
-    const S = L2.a.c.width;
-    const m = mixCanvas(S);
-    const g = m.getContext('2d');
-    g.globalCompositeOperation = 'copy';
-    g.globalAlpha = 1 - f;
-    g.drawImage(L2.a.c, 0, 0);
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = f;
-    g.drawImage(L2.b.c, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(m, x, y, d, d);
-  }
-  ctx.globalAlpha = alpha;
+  body.frac = pos - k;
 }
 
 // =====================================================================================
@@ -1908,7 +1061,7 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
     if (body.compKey !== key || parts.size !== C.width) {
       parts.size = C.width;
       for (const pt of ['base', 'lights', 'front']) {
-        const need = pt === 'base' || (pt === 'lights' ? lightPulse(body) && body.lights : body.ringC);
+        const need = pt === 'base' || (pt === 'lights' ? body.a.glow : body.ringC);
         if (!need) {
           parts[pt] = null;
           continue;
@@ -1946,35 +1099,46 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
 //   'front'  mitad delantera del anillo
 // sin part: el planeta entero girando (PC), como siempre.
 function drawBodyRaw(ctx, body, x, y, r, alpha, rt, frozen = false, part = null) {
-  refresh(body, rt, frozen);
   const d = r * 2;
+  const { a, b, frac } = part === 'front' ? body : (refresh(body, rt, frozen), body);
   ctx.globalAlpha = alpha;
   if (part === 'front') {
     if (body.ringC) drawRing(ctx, body, x, y, r, true);
     ctx.globalAlpha = 1;
     return;
   }
-  if (part === 'lights') {
-    ctx.globalCompositeOperation = 'lighter';
-    if (body.lights) drawLayer(ctx, body.lights, x - r, y - r, d, alpha, true);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    return;
+  // el lienzo llega vacío: planeta, el siguiente fundido encima sin tocar el borde, y detrás
+  // la mitad trasera del anillo
+  if (part !== 'lights') {
+    ctx.drawImage(a.c, x - r, y - r, d, d);
+    if (frac > 0.01) {
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = alpha * frac;
+      ctx.drawImage(b.c, x - r, y - r, d, d);
+      ctx.globalAlpha = alpha;
+    }
+    if (body.ringC) {
+      ctx.globalCompositeOperation = 'destination-over';
+      drawRing(ctx, body, x, y, r, false);
+    }
   }
-  if (body.ringC) drawRing(ctx, body, x, y, r, false);
-  drawLayer(ctx, body.surface, x - r, y - r, d, alpha, false);
-  if (body.clouds) drawLayer(ctx, body.clouds, x - r, y - r, d, alpha, false);
-  ctx.drawImage(body.shadowC, x - r, y - r, d, d);
   ctx.globalCompositeOperation = 'lighter';
-  if (body.lights && !(part === 'base' && lightPulse(body))) drawLayer(ctx, body.lights, x - r, y - r, d, alpha * lightK(body, rt), true);
-  const gr = r * GLOW_PAD;
-  ctx.drawImage(body.glowC, x - gr, y - gr, gr * 2, gr * 2);
-  ctx.globalCompositeOperation = 'source-over';
-  if (part === 'base') {
-    ctx.globalAlpha = 1;
-    return;
+  if (a.glow && part !== 'base') {
+    const k = part ? alpha : alpha * lightK(body, rt);
+    ctx.globalAlpha = k * (1 - frac);
+    ctx.drawImage(a.glow.c, x - r, y - r, d, d);
+    if (frac > 0.01) {
+      ctx.globalAlpha = k * frac;
+      ctx.drawImage(b.glow.c, x - r, y - r, d, d);
+    }
+    ctx.globalAlpha = alpha;
   }
-  liveFx(ctx, body, x, y, r, alpha, rt, () => body.ringC && drawRing(ctx, body, x, y, r, true));
+  if (part !== 'lights') {
+    const gr = r * GLOW_PAD;
+    ctx.drawImage(body.glowC, x - gr, y - gr, gr * 2, gr * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  if (!part) liveFx(ctx, body, x, y, r, alpha, rt, () => body.ringC && drawRing(ctx, body, x, y, r, true));
   ctx.globalAlpha = 1;
 }
 const lightPulse = (body) => !!body.cfg.lights?.pulse;
@@ -2078,6 +1242,7 @@ export function planetReady(id, maxMs = 6000) {
 
 // Arranque: genera la cola de planetas cediendo un frame entre textura y esfera
 export async function drainPlanets(G, onProgress) {
+  queue.sort((a, b) => (b.id === 'home') - (a.id === 'home')); // la carga solo espera a la Tierra: va primera
   const total = queue.length || 1;
   let done = 0;
   const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -2311,8 +1476,7 @@ export function workerBuild(id, S, quality, tex) {
   makeBody(id, S, quality);
   const body = bodies.get(id);
   body.quality = quality;
-  // en el hilo siempre se interpolan dos fotogramas de la textura (giro continuo, sin el
-  // pequeño salto de 1 px al cruzar cada texel que se notaba en los planetas chicos)
+  // en el hilo siempre se funden dos fotogramas (giro continuo también en los chicos)
   body.interp = true;
 }
 export function workerDraw({ id, size, rp, rt, frozen, part = null }) {
@@ -2330,7 +1494,7 @@ export function workerDraw({ id, size, rp, rt, frozen, part = null }) {
   // En el hilo cada planeta tiene su propio presupuesto de repintado: aquí no frena a nadie.
   // (Compartido entre todos los planetas del lote, algunos se quedaban quietos un instante
   // y el giro se veía a tirones)
-  budgetRt = -1;
+  spent = -1;
   drawBodyRaw(g, body, size / 2, size / 2, rp, 1, rt, frozen, part);
   return C.transferToImageBitmap();
 }

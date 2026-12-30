@@ -1,13 +1,13 @@
 // CACHÉ DE TEXTURAS ENTRE VISITAS (IndexedDB).
 // Generar la textura del planeta hogar es lo que más tarda en la pantalla de carga de un
-// celular (ruido + relieve + decorado de 1024×512, 2-3 capas). Se guarda una vez y en las
+// celular (ruido, relieve, nubes y ciudades). Se guarda una vez y en las
 // siguientes visitas se lee ya hecha. Funciona igual en la página y en los Workers.
-// VER: subirlo si cambia el dibujo de los planetas (planets.js) para regenerar las texturas.
+// VER: subirlo si cambia el dibujo de los planetas (planetmaps.js) para regenerar las texturas.
 // Si IndexedDB no está disponible (navegación privada, iframe sin almacenamiento…), no pasa
 // nada: se genera como siempre.
 const DB = 'ds2-tex';
 const STORE = 't';
-const VER = 1;
+const VER = 2;
 let open = null;
 
 function db() {

@@ -60,6 +60,7 @@ import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js'
 import { initPowerFx } from './game/pufx.js';
 import { initPulseWave, updatePulseWave, clearPulseWave, setPulseTint } from './game/pulsewave.js';
 import { drainPlanets, planetReady } from './game/space/planets.js';
+import { initGlide } from './ui/glide.js';
 import { initAbsorb } from './game/absorb.js';
 import { initTangle, clearTangle } from './game/tangle.js';
 import { setJuiceOpts } from './game/juice.js';
@@ -766,6 +767,7 @@ async function start() {
   const plat = initPlatform(); // SDK de la plataforma en paralelo a la carga
   await step(0.6, 's2');
   document.body.classList.toggle('is-touch', isTouch);
+  if (isTouch) initGlide();
   setLang(save.lang || detectLang());
   equip(isUnlocked(getSkin(save.skin), save) ? save.skin : 'recon');
   await step(0.6, 's3');

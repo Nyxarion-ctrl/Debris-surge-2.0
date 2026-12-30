@@ -633,7 +633,7 @@ body.lowfx .wb { box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
   position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto;
   padding: calc(16px + var(--sat)) 16px calc(16px + var(--sab));
   pointer-events: auto; background: radial-gradient(ellipse at center, rgba(40, 4, 12, .45), rgba(3, 5, 14, .86));
-  animation: fade-in .25s var(--ease) both;
+  animation: fade-in .25s var(--ease) backwards;
 }
 body:not(.is-touch) .revive { background: radial-gradient(ellipse at center, rgba(40, 4, 12, .56), rgba(3, 5, 14, .9)); } /* sin desenfoque: ver .upg */
 .revive.is-out { animation: rv-out .24s ease-in both; }
@@ -644,7 +644,7 @@ body:not(.is-touch) .revive { background: radial-gradient(ellipse at center, rgb
   border: 1px solid rgba(244, 63, 94, .45);
   background: linear-gradient(180deg, rgba(30, 10, 26, .96), rgba(6, 10, 28, .97));
   box-shadow: var(--shadow), 0 0 70px -22px rgba(244, 63, 94, .7);
-  animation: rv-in .4s cubic-bezier(.2, 1.3, .4, 1) both;
+  animation: rv-in .4s cubic-bezier(.2, 1.3, .4, 1) backwards;
 }
 @keyframes rv-in { from { opacity: 0; transform: scale(.9) translateY(10px); } }
 .revive__pill { color: #fda4af; }
@@ -695,7 +695,7 @@ body:not(.is-touch) .revive { background: radial-gradient(ellipse at center, rgb
   position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto;
   padding: calc(14px + var(--sat)) 14px calc(14px + var(--sab));
   pointer-events: auto; background: radial-gradient(ellipse at center, rgba(4, 22, 40, .45), rgba(3, 5, 14, .84));
-  animation: fade-in .22s var(--ease) both;
+  animation: fade-in .22s var(--ease) backwards;
 }
 /* sin desenfoque de fondo (también en PC): con el juego quieto detrás no aporta y, con el HUD
    animado debajo, obligaba a recalcularlo en cada fotograma. Un velo algo más denso lo suple. */
@@ -707,7 +707,7 @@ body:not(.is-touch) .upg { background: radial-gradient(ellipse at center, rgba(4
   border: 1px solid rgba(34, 211, 238, .42);
   background: linear-gradient(180deg, rgba(8, 24, 40, .96), rgba(6, 10, 28, .97));
   box-shadow: var(--shadow), 0 0 60px -24px rgba(34, 211, 238, .7);
-  animation: rv-in .36s cubic-bezier(.2, 1.3, .4, 1) both;
+  animation: rv-in .36s cubic-bezier(.2, 1.3, .4, 1) backwards;
 }
 .upg__pill { color: #67e8f9; }
 .upg__title { margin: 0; font: 800 clamp(20px, 5.4vw, 24px)/1.1 var(--font-ui); color: #fff; text-wrap: balance; }

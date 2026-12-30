@@ -2,7 +2,7 @@
 // principal y lo devuelve como buffers transferibles (sin copias).
 // store: clave de la caché entre visitas (texcache.js): el planeta hogar se guarda aquí,
 // fuera del hilo principal, después de enviarlo
-import { genTexture } from './planets.js';
+import { genTexture } from './planetmaps.js';
 import { texPut } from '../../core/texcache.js';
 
 // writes: escrituras en curso; el hilo no se cierra hasta terminarlas (mensaje close)
