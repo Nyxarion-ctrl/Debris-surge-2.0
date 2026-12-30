@@ -13,11 +13,12 @@ const fade = (a, b, x) => {
 const plume = (a, k) => 0.5 + 0.5 * Math.sin(a * 5 + k) * Math.sin(a * 3 - k * 2) + 0.22 * Math.sin(a * 13 + k * 3) + 0.12 * Math.sin(a * 29 + k);
 
 // x, y del disco en fracción de pantalla · r: radio de la imagen en fracción de min(ancho,
-// alto) · top: px CSS que ocupa la interfaz encima (insignia o marcador): el disco va debajo.
-// Siempre entero a la vista; en la partida, más chico, para no tapar lo que entra por ahí
+// alto) · top: px CSS que ocupa la interfaz encima (horizontal, vertical): el disco va debajo.
+// Siempre entero a la vista; en la partida, con menos resplandor, para no tapar lo que entra
+// por ahí
 const PLACE = {
-  menu: { land: [0.05, 0.155, 0.66], port: [0.077, 0.107, 0.58], top: 62 },
-  play: { land: [0.042, 0.205, 0.43], port: [0.078, 0.147, 0.46], top: 72 },
+  menu: { land: [0.05, 0.155, 0.66], port: [0.077, 0.107, 0.58], top: [62, 62] },
+  play: { land: [0.054, 0.215, 0.7], port: [0.088, 0.158, 0.76], top: [72, 84] },
 };
 const DISC = 0.085; // radio del disco respecto al de la imagen
 function sunSprite(kind = 'sun') {
@@ -69,7 +70,7 @@ export const menuScale = (G) => (G.H > G.W ? Math.min(1, G.H / G.W / 1.9) : 1);
 const spot = (G, scene) => {
   const [x, y, r] = PLACE[scene][G.W >= G.H ? 'land' : 'port'];
   const R = r * Math.min(G.W, G.H) * (scene === 'menu' ? menuScale(G) : 1);
-  return [x * G.W, Math.max(y * G.H, PLACE[scene].top + R * DISC), R];
+  return [x * G.W, Math.max(y * G.H, PLACE[scene].top[+(G.H > G.W)] + R * DISC), R];
 };
 // Dirección del Sol vista desde (ox, oy), en px CSS
 export function sunAngle(G, scene, ox, oy) {
