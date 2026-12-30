@@ -99,7 +99,8 @@ export const mixTo = (o, a, b, k) => {
 // Cada piedra (diseño y variante) se calcula una sola vez a tamaño fijo; las clases pequeña, mediana
 // y grande salen de esa misma imagen
 const PX = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 40 : 52; // px por radio
-const masters = baked(new Map());
+export const stoneStore = baked(new Map()); // `id:variante` → original
+const masters = stoneStore;
 let key = '';
 export const named = (id, paint) => (g, rnd, lw, v) => {
   key = `${id}:${v}`;

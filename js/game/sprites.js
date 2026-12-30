@@ -154,9 +154,13 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
 
 const seedOf = (id, v) => [...id].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) + v * 977;
 const hulkSeed = (v) => seedOf('hulk', v);
-// Las piedras de los meteoros (lo más caro de calcular), una por tarea: hechas antes de jugar
-export const reliefs = () => [NORMAL, TOXIC, SATELLITE, MILITARY, HULKS, CORES, SPECIAL, ANCIENT, LEGENDARY].flatMap((A) => Object.values(A).map((f) => f.warm));
-export const STONES = Object.keys(METEOR).flatMap((id) => [0, 1, 2, 3].map((v) => (g) => METEOR[id](g, rng(seedOf(id, v)), 0.1, v)));
+// Todo lo que se calcula por adelantado (game/originals.js), por su clave: relieves por familia, y las
+// cuatro variantes de cada piedra
+const byN = (n, L) => Object.fromEntries(L.map((f, i) => [n + i, f]));
+export const RELIEFS = () => [NORMAL, SATELLITE, TOXIC, MILITARY, byN('core', CORES), byN('hulk', HULKS), SPECIAL, ANCIENT, LEGENDARY];
+export const STONES = Object.fromEntries(Object.keys(METEOR).flatMap((id) => [0, 1, 2, 3].map((v) => [`${id}:${v}`, (g) => METEOR[id](g, rng(seedOf(id, v)), 0.1, v)])));
+// Clave del original de una pieza
+export const originalOf = ({ id }, v) => (id === 'hulk' ? `hulk${v % HULKS.length}` : id === 'hulk_frag' ? `hulk${Math.floor(v / FRAG_N) % HULKS.length}` : id === 'unstable' ? `core${v % CORES.length}` : METEOR[id] ? `${id}:${v}` : id);
 
 // Recorte del sprite a su contenido visible (alfa > ~2 %), centrado para que el giro siga
 // siendo alrededor del centro. El margen del halo (PAD) dejaba hasta 4-5× de píxeles

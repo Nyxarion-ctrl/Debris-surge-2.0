@@ -4,7 +4,7 @@
 // pulido) y aquí se ilumina punto a punto: luz arriba a la izquierda, sombra en los rincones, cantos
 // pelados por los años, hollín, reflejo del horizonte en el metal y, por el canto contrario, un
 // contraluz del color de su familia. Sin contornos dibujados.
-// Se calcula UNA vez por pieza (en el menú, game/ready.js) y en partida es una imagen más.
+// Se calcula UNA vez por pieza (en un hilo aparte, game/workshop.js) y en partida es una imagen más.
 //
 //   relief(id, seed, pintar, { rim, burn }) → función de dibujo para sprites.js
 //   pintar(a): a.add · a.lathe · a.tube … en radios de la pieza (cabe en 1,18)
@@ -734,7 +734,8 @@ function* recast(N, S, seed, paint, look, id) {
   yield* light(N, S, seed, look);
 }
 
-const masters = baked(new Map());
+export const reliefStore = baked(new Map()); // id → original
+const masters = reliefStore;
 let owner = null;
 // look: rim color del contraluz (edge: cuánto) · burn hollín [x, y, radio] · px original más fino
 export function relief(id, seed, paint, look) {
