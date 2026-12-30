@@ -1,8 +1,8 @@
-// Escena de PARTIDA: composición propia, distinta de la del menú (otro sector del
-// espacio). Nada se comparte con el menú salvo el motor de planetas:
-//  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo: planetas que solo
-//    existen aquí, lejanos y en los huecos que deja el HUD.
-//  · Zéfira, gigante de tormentas coral con huracán y relámpagos.
+// Escena de PARTIDA: el mismo Sector 7 del menú, visto desde el puesto del piloto.
+//  · La misma nebulosa (más oscura), las mismas estrellas y el mismo Sol.
+//  · Nyx y la Luna, a lo lejos: se reconocen del menú.
+//  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo, en los huecos que deja
+//    el HUD: solo se ven desde aquí.
 //  · El Sol asomando por la izquierda, bajo el marcador (sun.js).
 //  · Un cinturón de asteroides que cruza el fondo en diagonal: rocas vivas que giran y avanzan.
 //  · La Estación Umbral (station.js): aguja, anillo habitable que gira y una lanzadera.
@@ -13,7 +13,7 @@ import { bakeSun } from './sun.js';
 import { drawStation, lightDot } from './station.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
-import { playNebula, dropPlayNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
+import { skyNebula, nebulaVersion, drawLiveStars, bakeStars, starVersion } from './starfield.js';
 
 const TAU = Math.PI * 2;
 
@@ -22,7 +22,8 @@ const LAYOUT = {
   land: {
     aurelia: { x: 0.12, y: 0.57, r: 0.085, depth: 0.4 }, // anillo entero dentro de la pantalla
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
-    zefira: { x: 0.3, y: 0.165, r: 0.048, depth: 0.22 },
+    nyx: { x: 0.29, y: 0.17, r: 0.052, depth: 0.22 },
+    selene: { x: 0.735, y: 0.15, r: 0.02, depth: 0.3 },
     station: { x: 0.875, y: 0.65, s: 0.041, depth: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
@@ -32,7 +33,8 @@ const LAYOUT = {
     // más pequeña y tenue que antes (r 0,09): en la zona del pulgar competía con las piezas
     aurelia: { x: 0.2, y: 0.865, r: 0.062, depth: 0.4, a: 0.5 },
     kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
-    zefira: { x: 0.13, y: 0.2, r: 0.032, depth: 0.22, a: 0.6 },
+    nyx: { x: 0.18, y: 0.215, r: 0.036, depth: 0.22, a: 0.7 },
+    selene: { x: 0.6, y: 0.165, r: 0.02, depth: 0.3, a: 0.7 },
     station: { x: 0.66, y: 0.83, s: 0.043, depth: 0.5 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
   },
@@ -323,7 +325,7 @@ export function buildPlayScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
-  for (const id of ['aurelia', 'kora', 'zefira']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
+  for (const id of ['aurelia', 'kora', 'nyx', 'selene']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
   // El planeta hogar se ve en el centro del mundo
   wantPlanet('home', G.planetR * G.U * 2 * G.dpr * 1.2);
   base = null;
@@ -331,7 +333,7 @@ export function buildPlayScene(G) {
 
 function buildBase(G) {
   const lay = LAYOUT[orient];
-  const neb = playNebula(G);
+  const neb = skyNebula(G);
   // Cinturón: solo hace falta para hornearlos aquí; después se sueltan
   const belt = buildBelt(G, lay);
   // El fondo horneado se guarda a la resolución EXACTA de la pantalla: cada fotograma se
@@ -360,7 +362,6 @@ function buildBase(G) {
   g.globalAlpha = 1;
   base = c;
   baseVer = nebulaVersion();
-  if (G.ultra) dropPlayNebula(); // en Ultra es casi del tamaño de la pantalla: se suelta
   baseW = w;
   baseH = h;
 }
@@ -405,7 +406,7 @@ export function drawPlayScene(ctx, G, rt, dt, alpha) {
   drawPlayBodies(ctx, G, rt, alpha);
 }
 
-// Planetas exclusivos de la partida (opacos por dentro: sin parpadeo) y la estación
+// Planetas lejanos (opacos por dentro: sin parpadeo) y la estación
 function drawPlayBodies(ctx, G, rt, alpha) {
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
@@ -418,7 +419,7 @@ function drawPlayBodies(ctx, G, rt, alpha) {
   const frozen = G.opt?.bgAnim === false || (G.quality === 'low' && !planetsOffThread());
   const still = frozen || (G.touch && 'still'); // táctil: planetas sin girar, con sus animaciones; la estación sigue animada
   const par = (depth) => [-G.sat.x * m * depth * 0.035, -G.sat.y * m * depth * 0.035];
-  for (const id of ['zefira', 'kora', 'aurelia']) {
+  for (const id of ['nyx', 'selene', 'kora', 'aurelia']) {
     const p = lay[id];
     const [px, py] = par(p.depth);
     drawPlanetBody(ctx, id, (p.x * G.W + px) * d, (p.y * G.H + py) * d, p.r * m * d, a * (p.a ?? 1), rt, still);

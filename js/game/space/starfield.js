@@ -38,7 +38,6 @@ const LAYER_DRIFT = [1.2, 2.4, 4.2]; // px/s de deriva en el menú
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 let nebula = null;
-let nebulaPlay = null;
 const flares = baked(new Map());
 
 // ---------------------------------------------------------------------------------
@@ -200,11 +199,11 @@ function pickTemp() {
 // ---------------------------------------------------------------------------------
 //  Nebulosa horneada (una vez por tamaño de pantalla)
 // ---------------------------------------------------------------------------------
-// play = true: cielo propio de la partida (otro sector): gas azul profundo y verde azulado
-// con polvo ámbar y la banda galáctica en la otra diagonal. El menú usa el violeta/magenta.
-function buildNebula(G, play = false) {
+// Es UNA para todo el juego: el menú y la partida son el mismo Sector 7. La partida la usa con
+// un velo oscuro encima (balance.gfx.dim) para que la acción se lea.
+function buildNebula(G) {
   const low = G.quality === 'low';
-  const N = createNoise(play ? 7331 : 2041);
+  const N = createNoise(2041);
   // 1) Campo de ruido a baja resolución
   const gw = Math.ceil(G.W / (low ? 7 : 5));
   const gh = Math.ceil(G.H / (low ? 7 : 5));
@@ -215,9 +214,9 @@ function buildNebula(G, play = false) {
   const f = 3.2 / Math.max(gw, gh);
   // Banda galáctica: diagonal de abajo-izquierda a arriba-derecha
   const bx0 = 0;
-  const by0 = play ? gh * 0.12 : gh * 0.78;
+  const by0 = gh * 0.78;
   const bx1 = gw;
-  const by1 = play ? gh * 0.9 : gh * 0.18;
+  const by1 = gh * 0.18;
   const blen = Math.hypot(bx1 - bx0, by1 - by0);
   const bnx = -(by1 - by0) / blen;
   const bny = (bx1 - bx0) / blen;
@@ -241,23 +240,9 @@ function buildNebula(G, play = false) {
       const lane = smooth(0.5, 0.7, dust) * 0.55;
       const k = 1 - lane;
       // Fondo profundo + capas de gas coloreado (contenidas: el juego debe leerse encima)
-      let r;
-      let g;
-      let b;
-      if (play) {
-        // azul profundo + verde azulado + polvo ámbar (más apagado: el juego se lee encima)
-        r = 2 + teal * 4 + violet * 10 + magenta * 46 + band * 16;
-        g = 5 + teal * 40 + violet * 26 + magenta * 26 + band * 18;
-        b = 14 + teal * 50 + violet * 78 + magenta * 10 + band * 30;
-      } else {
-        r = 3 + teal * 6 + violet * 44 + magenta * 62 + band * 22;
-        g = 6 + teal * 46 + violet * 12 + magenta * 10 + band * 20;
-        b = 16 + teal * 72 + violet * 92 + magenta * 62 + band * 40;
-      }
-      const n = play ? k * G.gfx.neb : k; // calidad: en partida, gas más vivo en Ultra y más apagado en Ligera
-      r *= n;
-      g *= n;
-      b *= n;
+      const r = (3 + teal * 6 + violet * 44 + magenta * 62 + band * 22) * k;
+      const g = (6 + teal * 46 + violet * 12 + magenta * 10 + band * 20) * k;
+      const b = (16 + teal * 72 + violet * 92 + magenta * 62 + band * 40) * k;
       d[i] = Math.min(255, r);
       d[i + 1] = Math.min(255, g);
       d[i + 2] = Math.min(255, b);
@@ -618,20 +603,11 @@ function getMenuSky(G) {
   return c;
 }
 
-// Cielo de la partida ya generado (para hornearlo con el resto del fondo) y su versión:
+// La nebulosa (la partida la hornea con el resto de su fondo) y su versión:
 // cambia cada vez que se regenera, así quien lo hornea sabe cuándo rehacerlo
 let nebVer = 0;
-export function playNebula(G) {
-  if (!nebulaPlay) {
-    nebulaPlay = buildNebula(G, true);
-    nebVer++;
-  }
-  return nebulaPlay;
-}
+export const skyNebula = (G) => (nebula ??= buildNebula(G));
 export const nebulaVersion = () => nebVer;
-export function dropPlayNebula() {
-  nebulaPlay = null;
-}
 // Partida a pleno: el cielo del menú y su capa de estrellas (pantalla completa cada uno) no se
 // ven. Se sueltan y se vuelven a hornear al regresar al menú
 export function dropMenuSky(gl) {
@@ -683,11 +659,6 @@ export function drawLiveStars(ctx, G, rt, dt, gctx = null) {
   drawMeteors(ctx, G, dt, 0, gctx);
 }
 
-// Genera ya el cielo de la partida (se llama durante la pantalla de carga)
-export function warmStarfield(G) {
-  playNebula(G);
-}
-
 // La nebulosa solo depende del tamaño en px CSS y de la calidad: si solo cambia la
 // resolución interna (gobernador de rendimiento) se reutiliza y no hay tirón.
 let nebKey = '';
@@ -696,13 +667,7 @@ export function buildStarfield(G) {
   if (key !== nebKey || !nebula) {
     nebKey = key;
     nebula = buildNebula(G);
-    // El cielo de la partida se genera después, en un momento libre (no en la carga)
-    nebulaPlay = null;
     nebVer++;
-    const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback : (f) => setTimeout(f, 400);
-    idle(() => {
-      if (nebKey === key) playNebula(G);
-    }, { timeout: 2500 });
   }
   // Las estrellas solo se reparten de nuevo si cambia el tamaño o el detalle: al cambiar
   // únicamente la resolución interna (gobernador) no «saltan» de sitio
@@ -934,9 +899,8 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
   if (DEEP) drawStarLayers(ctx, G, rt, menuMix);
   // (respaldo: si la partida no tenía su fondo listo, su nebulosa sin estrellas)
   if (play > 0.001 && !playDrawn) {
-    playNebula(G);
     ctx.globalAlpha = menuMix > 0.001 ? play : 1;
-    ctx.drawImage(nebulaPlay, -W * 0.03 * dpr, -H * 0.03 * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
+    ctx.drawImage(skyNebula(G), -W * 0.03 * dpr, -H * 0.03 * dpr, W * 1.06 * dpr, H * 1.06 * dpr);
     ctx.globalAlpha = 1;
   }
   drawHeroes(ctx, G, rt, menuMix);
@@ -946,7 +910,7 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
-  nebula = nebulaPlay = ATLAS = menuSky = deep = null;
+  nebula = ATLAS = menuSky = deep = null;
   AT.flare.length = AT.glow.length = AT.dot.length = 0;
   nebKey = starKey = '';
 });

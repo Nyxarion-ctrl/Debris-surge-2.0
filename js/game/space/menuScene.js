@@ -28,6 +28,7 @@ const LAYOUT = {
     nyx: { x: 0.425, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
     ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },
     selene: { x: 0.268, y: 0.062, r: 0.026, depth: 0.32, bob: 0.003 },
+    zefira: { x: 0.968, y: 0.56, r: 0.036, depth: 0.6, bob: 0.006 },
     home: { x: 0.168, y: 0.2, r: 0.115, depth: 0.3, bob: 0.004 },
   },
   // En vertical la consola ocupa desde ~40 % de la altura: todo va en la franja superior
@@ -37,10 +38,11 @@ const LAYOUT = {
     nyx: { x: 0.86, y: 0.2, r: 0.09, depth: 0.35, bob: 0.004 },
     ignis: { x: 0.075, y: 0.282, r: 0.056, depth: 0.5, bob: 0.005 },
     selene: { x: 0.275, y: 0.185, r: 0.024, depth: 0.27, bob: 0.003 },
+    zefira: { x: 0.9, y: 0.112, r: 0.026, depth: 0.6, bob: 0.004 },
     home: { x: 0.13, y: 0.19, r: 0.1, depth: 0.25, bob: 0.004 },
   },
 };
-const ORDER = ['glacia', 'vex', 'nyx', 'ignis', 'selene', 'home']; // de lejos a cerca
+const ORDER = ['zefira', 'glacia', 'vex', 'nyx', 'ignis', 'selene', 'home']; // de lejos a cerca
 const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 
 // Debris que flota en el menú

@@ -456,7 +456,7 @@ const TYPES = {
     },
   },
 
-  // Kora (solo en partida): desierto rojo con dunas, cañones, casquete polar y
+  // Kora: desierto rojo con dunas, cañones, casquete polar y
   // tormentas de polvo que recorren el ecuador
   desert: {
     // Kora: mundo desértico rojo tipo Marte, con relieve real. Regiones oscuras de basalto
@@ -483,7 +483,7 @@ const TYPES = {
     },
   },
 
-  // Aurelia (solo en partida): gigante de hielo turquesa con bandas suaves, una mancha
+  // Aurelia: gigante de hielo turquesa con bandas suaves, una mancha
   // oscura y un anillo fino de hielo
   icegiant: {
     atm: '#67e8f9', shadow: 0.82, nightRim: 0.4, spec: 0.035, tilt: 0.45,
@@ -520,7 +520,7 @@ const TYPES = {
     },
   },
 
-  // Zéfira (solo en partida): gigante de tormentas en tonos coral y crema. Bandas
+  // Zéfira: gigante de tormentas en tonos coral y crema. Bandas
   // anchas, un huracán enorme que gira con el planeta, relámpagos dentro de las nubes.
   tempest: {
     atm: '#fdba74', dusk: 50, shadow: 0.84, nightRim: 0.45, spec: 0.1, tilt: -0.28,
@@ -547,7 +547,7 @@ const DEFS = {
   ignis: { type: 'lava', seed: 23, view: 187 },
   glacia: { type: 'ice', seed: 41, view: 75 },
   vex: { type: 'toxic', seed: 77, view: 112 },
-  // Exclusivos de la partida (no aparecen en el menú)
+  // Aurelia y Kora solo se ven en la partida; Zéfira, en el menú
   aurelia: { type: 'icegiant', seed: 13, view: 37 },
   kora: { type: 'desert', seed: 31, view: 225 },
   zefira: { type: 'tempest', seed: 57, view: 0 },
@@ -1355,9 +1355,15 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
   const size = Math.ceil(ext * 2) + 4;
   const key = `${size}:${Math.round(rp * 4)}:${frozen ? 1 : 0}`;
   body.phase ??= [...body.id].reduce((h, c) => h + c.charCodeAt(0), 0) % 3;
-  const s = (body.rs ??= { bmp: null, busy: false, key: '', gen: 0, size: 0, rp: 1 });
-  const fresh = s.key !== key;
+  const s = (body.rs ??= { bmp: null, busy: false, key: '', gen: 0, size: 0, rp: 1, want: 0, at: -9 });
+  // Durante el fundido menú ↔ partida el mismo planeta se dibuja en las dos escenas con tamaños
+  // distintos: manda el grande y el chico usa su imagen reducida (si no, se pedían dos por
+  // fotograma y se descartaban)
+  const small = s.key !== key && rp < s.want && Math.abs(rt - s.at) < 0.25;
+  const fresh = s.key !== key && !small;
+  if (!small) s.at = rt;
   if (fresh) {
+    s.want = rp;
     s.key = key;
     s.gen++;
     s.busy = false; // lo que llegue del tamaño anterior se descarta
@@ -1388,7 +1394,7 @@ function drawBodyAsync(ctx, body, x, y, r, alpha, rt, frozen) {
     return;
   }
   const every = body.quality === 'low' ? 3 : 2;
-  if (!s.busy && (fresh || compFrame % every === 0)) {
+  if (!small && !s.busy && (fresh || compFrame % every === 0)) {
     s.busy = true;
     request({ id: body.id, size, rp, rt, frozen, gen: s.gen });
   }

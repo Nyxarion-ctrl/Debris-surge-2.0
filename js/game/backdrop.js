@@ -7,7 +7,7 @@
 import { BALANCE as B } from '../config/balance.js';
 import { rgba, mix as mixColor } from './color.js';
 import { TAU } from './physics.js';
-import { buildStarfield, drawStarfield, warmStarfield, dropMenuSky } from './space/starfield.js';
+import { buildStarfield, drawStarfield, dropMenuSky } from './space/starfield.js';
 import { buildPlanets, tickPlanets, drawHomePlanet } from './space/planets.js';
 import { buildMenuScene, drawMenuScene } from './space/menuScene.js';
 import { buildPlayScene, drawPlayScene, drawPlayFast, drawPlayBase, playBackdrop } from './space/playScene.js';
@@ -21,7 +21,6 @@ const secMix = Object.fromEntries(SECTION_SCENES.map((k) => [k, 0]));
 
 // Durante la carga: deja listo lo que la partida necesitará (sin tirones después)
 export function warmBackdrop(G) {
-  warmStarfield(G);
   playBackdrop(G); // el fondo de la partida, con la pantalla de carga delante: «Jugar» no da tirón
 }
 

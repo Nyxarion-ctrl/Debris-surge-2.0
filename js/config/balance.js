@@ -257,12 +257,12 @@ export const BALANCE = Object.freeze({
   },
   // CALIDAD GRÁFICA: lo que cambia A LA VISTA entre niveles (además de la nitidez y las chispas).
   // Casi todo va horneado en el fondo: Ultra se ve más rico sin costar más por fotograma.
-  //   neb    intensidad de la nebulosa · dim  velo oscuro sobre el cielo de la partida
+  //   dim    velo oscuro sobre el cielo de la partida (el mismo del menú)
   //   rays   rayos de la estrella lejana · halo  resplandor de la nave · rocks  asteroides vivos
   gfx: {
-    ultra: { neb: 1.5, dim: 0.12, rays: 0.95, halo: 1.45, rocks: 1, twk: 1 },
-    high: { neb: 1, dim: 0.25, rays: 0.64, halo: 1, rocks: 1, twk: 1 },
-    low: { neb: 0.55, dim: 0.3, rays: 0.25, halo: 0.55, rocks: 0, twk: 0 },
+    ultra: { dim: 0.24, rays: 0.95, halo: 1.45, rocks: 1, twk: 1 },
+    high: { dim: 0.4, rays: 0.64, halo: 1, rocks: 1, twk: 1 },
+    low: { dim: 0.58, rays: 0.25, halo: 0.55, rocks: 0, twk: 0 },
   },
   ambient: 10, // debris decorativo en el menú
 
