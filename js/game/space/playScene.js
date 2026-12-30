@@ -3,12 +3,13 @@
 //  · Aurelia, gigante de hielo con anillo fino, y Kora, desierto rojo: planetas que solo
 //    existen aquí, lejanos y en los huecos que deja el HUD.
 //  · Zéfira, gigante de tormentas coral con huracán y relámpagos.
-//  · Una estrella lejana que asoma por un borde con rayos de luz suaves.
+//  · El Sol asomando por la izquierda, bajo el marcador (sun.js).
 //  · Un cinturón de asteroides que cruza el fondo en diagonal: rocas vivas que giran y avanzan.
 //  · La Estación Umbral (station.js): aguja, anillo habitable que gira y una lanzadera.
 // Todo con parallax leve según la posición del satélite y sin competir con la acción.
 // El planeta hogar no está aquí: pertenece al mundo del juego (renderer → drawHomePlanet).
 import { onRebake } from '../../core/baked.js';
+import { bakeSun } from './sun.js';
 import { drawStation, lightDot } from './station.js';
 import { wantPlanet, drawPlanetBody, planetsOffThread } from './planets.js';
 import { createNoise } from './noise.js';
@@ -23,7 +24,6 @@ const LAYOUT = {
     kora: { x: 0.91, y: 0.33, r: 0.042, depth: 0.28 },
     zefira: { x: 0.3, y: 0.165, r: 0.048, depth: 0.22 },
     station: { x: 0.875, y: 0.65, s: 0.041, depth: 0.5 },
-    sun: { x: 0.985, y: -0.06, s: 0.5 },
     belt: { x0: -0.1, y0: 0.95, x1: 1.1, y1: 0.18 },
   },
   // Vertical: los planetas pequeños fuera del anillo de juego (arriba, entre el HUD y el
@@ -34,7 +34,6 @@ const LAYOUT = {
     kora: { x: 0.85, y: 0.19, r: 0.036, depth: 0.28, a: 0.62 },
     zefira: { x: 0.13, y: 0.2, r: 0.032, depth: 0.22, a: 0.6 },
     station: { x: 0.66, y: 0.83, s: 0.043, depth: 0.5 },
-    sun: { x: 1.04, y: 0.06, s: 0.55 },
     belt: { x0: -0.2, y0: 0.78, x1: 1.2, y1: 0.25 },
   },
 };
@@ -64,6 +63,8 @@ function rockSprite(N, seed, tone) {
   const c = canvas(ROCK_PX, ROCK_PX);
   const g = c.getContext('2d');
   const h = ROCK_PX / 2;
+  g.translate(ROCK_PX, 0); // (dibujada con la luz a la derecha; se refleja hacia el Sol)
+  g.scale(-1, 1);
   const R = h * 0.8;
   // contorno irregular por ruido
   const pts = [];
@@ -274,12 +275,12 @@ function drawRocks(ctx, G, rt, dt, alpha, gc = ctx) {
         const x = (ax + dx * o.t + nx * o.off * width + sx * o.depth) * d;
         const y = (ay + dy * o.t + ny * o.off * width + sy * o.depth) * d;
         const k = pass === 2 ? 0.46 : pass ? 0.5 : 0.84;
-        const ox = pass === 2 ? o.r * d * 0.24 : pass ? -o.r * d * 0.2 : 0; // la luz llega de arriba a la derecha
+        const ox = pass === 2 ? o.r * d * 0.24 : pass ? -o.r * d * 0.2 : 0; // la luz llega de arriba a la izquierda
         for (let i = 0; i < 6; i++) {
           const a = o.rot + (i / 6) * TAU;
           const r = o.r * d * k * (i % 2 ? 0.8 : 1);
-          if (i) ctx.lineTo(x + ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
-          else ctx.moveTo(x + ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
+          if (i) ctx.lineTo(x - ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
+          else ctx.moveTo(x - ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
         }
         ctx.closePath();
       }
@@ -318,38 +319,6 @@ function drawRocks(ctx, G, rt, dt, alpha, gc = ctx) {
   ctx.globalAlpha = 1;
 }
 
-// Rayos de luz de la estrella lejana (cono suave, horneado)
-function buildRays(size) {
-  const c = canvas(size, size);
-  const g = c.getContext('2d');
-  const h = size / 2;
-  g.translate(h, h);
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * TAU + 0.3;
-    const len = h * (0.55 + (i % 3) * 0.15);
-    const w = 0.05 + (i % 2) * 0.03;
-    const gr = g.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
-    gr.addColorStop(0, 'rgba(255,237,200,.22)');
-    gr.addColorStop(1, 'rgba(255,237,200,0)');
-    g.fillStyle = gr;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.arc(0, 0, len, a - w, a + w);
-    g.closePath();
-    g.fill();
-  }
-  const core = g.createRadialGradient(0, 0, 0, 0, 0, h);
-  core.addColorStop(0, 'rgba(255,255,255,.95)');
-  core.addColorStop(0.05, 'rgba(255,244,214,.75)');
-  core.addColorStop(0.2, 'rgba(253,186,116,.22)');
-  core.addColorStop(0.55, 'rgba(251,146,60,.06)');
-  core.addColorStop(1, 'rgba(251,146,60,0)');
-  g.fillStyle = core;
-  g.fillRect(-h, -h, size, size);
-  return c;
-}
-
 export function buildPlayScene(G) {
   orient = G.W >= G.H ? 'land' : 'port';
   const lay = LAYOUT[orient];
@@ -363,9 +332,8 @@ export function buildPlayScene(G) {
 function buildBase(G) {
   const lay = LAYOUT[orient];
   const neb = playNebula(G);
-  // Cinturón y rayos: solo hacen falta para hornearlos aquí; después se sueltan
+  // Cinturón: solo hace falta para hornearlos aquí; después se sueltan
   const belt = buildBelt(G, lay);
-  const rays = buildRays(Math.round(Math.min(G.W, G.H) * lay.sun.s * 2 * G.dpr));
   // El fondo horneado se guarda a la resolución EXACTA de la pantalla: cada fotograma se
   // pega 1:1 en píxeles enteros (una copia directa) en vez de re-escalar una imagen de
   // pantalla completa con filtrado, que era el paso más caro del fondo en celulares.
@@ -388,11 +356,7 @@ function buildBase(G) {
   baseStars = starVersion();
   g.globalAlpha = 0.9;
   g.drawImage(belt, 0, 0, w, h);
-  g.globalAlpha = G.gfx.rays;
-  g.globalCompositeOperation = 'lighter';
-  const S = (rays.width / G.dpr) * sx;
-  g.drawImage(rays, (lay.sun.x * G.W + G.W * 0.04) * sx - S / 2, (lay.sun.y * G.H + G.H * 0.04) * sx - S / 2, S, S);
-  g.globalCompositeOperation = 'source-over';
+  bakeSun(g, G, 'play', G.W * 0.04 * sx, G.H * 0.04 * sx, sx, G.gfx.rays);
   g.globalAlpha = 1;
   base = c;
   baseVer = nebulaVersion();

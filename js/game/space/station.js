@@ -35,7 +35,7 @@ export function lightDot(col, mid) {
 // Unidad = radio del anillo · x derecha, y arriba (la aguja), z hacia el espectador
 const SE = 0.4; // seno de la elevación de la cámara
 const CE = Math.sqrt(1 - SE * SE);
-const LX = 0.62; // la estrella: arriba a la derecha
+const LX = -0.62; // el Sol: arriba a la izquierda
 const LY = 0.58;
 const LZ = 0.53;
 const px = (p) => p[0];

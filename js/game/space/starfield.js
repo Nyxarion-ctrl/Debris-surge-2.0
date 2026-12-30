@@ -18,6 +18,7 @@
 //    difracción, con una respiración muy sutil; algunas son VARIABLES (cambian de brillo
 //    en ciclos lentos de decenas de segundos, como las cefeidas).
 // Antes: 214 órdenes/fotograma y 6,5 ms en el menú del móvil (541 y 6,5 ms en PC).
+import { bakeSun } from './sun.js';
 import { baked, onRebake } from '../../core/baked.js';
 import { createNoise, smooth } from './noise.js';
 import { G as GAME } from '../../core/state.js';
@@ -611,6 +612,7 @@ function getMenuSky(G) {
   g.drawImage(nebula, 0, 0, w, h);
   g.globalCompositeOperation = 'source-over';
   bakeStars(g, G, G.W * 0.03 * d, G.H * 0.03 * d, d);
+  bakeSun(g, G, 'menu', G.W * 0.03 * d, G.H * 0.03 * d, d);
   c.ver = starVer;
   menuSky = c;
   return c;

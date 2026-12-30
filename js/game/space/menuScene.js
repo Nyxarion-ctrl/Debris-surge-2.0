@@ -1,10 +1,12 @@
 // Escena del MENÚ: composición propia, independiente de la partida.
 //  · Planetas colocados para lucirse (no tapados por la interfaz), con flotación suave
 //    y parallax según el puntero.
+//  · El Sol en el borde izquierdo, bajo la insignia del piloto, de donde viene la luz de todos.
 //  · Selene, la luna, queda fija junto a la Tierra.
 //  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
 //    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
 import { wantPlanet, drawPlanetBody } from './planets.js';
+import { drawSunRays } from './sun.js';
 import { debrisSprite, SPRITE_PAD, glowDot } from '../sprites.js';
 import { TYPES } from '../entities.js';
 import { pointer } from './pointer.js';
@@ -21,19 +23,19 @@ const TAU = Math.PI * 2;
 // queda fija a su lado (solo flota levemente), siempre entera a la vista.
 const LAYOUT = {
   land: {
-    glacia: { x: 0.785, y: 0.08, r: 0.04, depth: 0.7, bob: 0.005 },
+    glacia: { x: 0.2, y: 0.83, r: 0.06, depth: 0.7, bob: 0.005 },
     vex: { x: 0.535, y: 0.43, r: 0.042, depth: 0.8, bob: 0.01 },
-    nyx: { x: 0.5, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
+    nyx: { x: 0.425, y: 0.165, r: 0.115, depth: 0.35, bob: 0.005 },
     ignis: { x: 0.53, y: 0.915, r: 0.085, depth: 0.5, bob: 0.006 },
-    selene: { x: 0.205, y: 0.13, r: 0.026, depth: 0.32, bob: 0.003 },
-    home: { x: 0.07, y: 0.19, r: 0.115, depth: 0.3, bob: 0.004 },
+    selene: { x: 0.268, y: 0.062, r: 0.026, depth: 0.32, bob: 0.003 },
+    home: { x: 0.168, y: 0.2, r: 0.115, depth: 0.3, bob: 0.004 },
   },
   // En vertical la consola ocupa desde ~40 % de la altura: todo va en la franja superior
   port: {
-    glacia: { x: 0.3, y: 0.13, r: 0.03, depth: 0.7, bob: 0.006 },
-    vex: { x: 0.925, y: 0.37, r: 0.035, depth: 0.8, bob: 0.006 },
+    glacia: { x: 0.5, y: 0.085, r: 0.036, depth: 0.7, bob: 0.004 },
+    vex: { x: 0.94, y: 0.288, r: 0.032, depth: 0.8, bob: 0.006 },
     nyx: { x: 0.86, y: 0.2, r: 0.09, depth: 0.35, bob: 0.004 },
-    ignis: { x: 0.085, y: 0.335, r: 0.07, depth: 0.5, bob: 0.005 },
+    ignis: { x: 0.075, y: 0.282, r: 0.056, depth: 0.5, bob: 0.005 },
     selene: { x: 0.275, y: 0.185, r: 0.024, depth: 0.27, bob: 0.003 },
     home: { x: 0.13, y: 0.19, r: 0.1, depth: 0.25, bob: 0.004 },
   },
@@ -202,6 +204,9 @@ export function drawMenuScene(ctx, G, rt, dt, alpha) {
     readZones();
     zonesT = 0.5;
   }
+
+  // El Sol va en el cielo horneado (starfield.js); aquí, sus rayos vivos
+  drawSunRays(ctx, G, px * 0.1, py * 0.1, rt, alpha);
 
   // Debris lejano (detrás de los planetas)
   for (const it of items) if (it.depth < 0.8) drawDebrisItem(ctx, it, G, alpha, px, py, dt);

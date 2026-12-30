@@ -250,7 +250,7 @@ const TYPES = {
   // y nubes son idénticos en la carga, el menú y la partida. Estilo limpio: sin auroras ni
   // ciclón dibujado; solo superficie, nubes, luces de ciudades, brillo del sol y atmósfera.
   terra: {
-    atm: '#46aaff', shadow: 0.95, spec: 0.62, tilt: 0.4, dusk: 46,
+    atm: '#46aaff', shadow: 0.84, nightRim: 0.4, spec: 0.62, tilt: 0.4, dusk: 46,
     lights: { color: '#ffd27a', pulse: 0 },
   },
 
