@@ -203,7 +203,7 @@ function knock() {
   if (E.hitT > 0 || E.t < 1) return;
   const R = B.sat.r * G.SS * 1.4;
   for (const d of G.debris) {
-    if (d.dead || !d.type.hazard || d.state === 'expelled' || d.state === 'absorbing') continue;
+    if (d.dead || !d.type.hazard || d.state === 'absorbing') continue;
     const dx = d.x - E.x;
     const dy = d.y - E.y;
     const m = Math.hypot(dx, dy);
@@ -323,7 +323,7 @@ function echoPulse() {
   const force = P.force * ECO.pulse.force * E.skin.stats.pulse * mod(G, 'pulseForce');
   const id = newChain(G);
   for (const d of G.debris) {
-    if (d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
+    if (d.dead || d.state === 'absorbing') continue;
     const dx = d.x - E.x;
     const dy = d.y - E.y;
     const m = Math.hypot(dx, dy);

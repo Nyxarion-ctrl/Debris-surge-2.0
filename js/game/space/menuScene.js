@@ -3,7 +3,7 @@
 //    y parallax según el puntero.
 //  · El Sol a la izquierda, entero, bajo la insignia del piloto, de donde viene la luz de todos.
 //  · Selene, la luna, del lado del Sol: queda fija junto a la Tierra.
-//  · Debris a la deriva en varias profundidades (lejos: pequeño y tenue; cerca: grande,
+//  · Debris a la deriva en varias profundidades (lejos: pequeño y en penumbra; cerca: grande,
 //    rápido y nítido) y, de vez en cuando, un fragmento que cruza muy cerca de la cámara.
 import { wantPlanet, drawPlanetBody } from './planets.js';
 import { drawSunRays, menuScale } from './sun.js';
@@ -51,7 +51,7 @@ const PARALLAX = { x: 22, y: 14 }; // px CSS máximos
 const SCRAP = DESIGNS.filter((d) => d.cat !== 'legendary').map((d) => d.id);
 const FLOAT_TYPES = [...SCRAP, ...SCRAP, ...HAZARD_DESIGNS.map((d) => d.id), 'hulk', 'unstable'];
 const items = [];
-// Zonas de calma: el debris se vuelve casi transparente detrás del título y la consola
+// Zonas de calma: detrás del título y la consola el debris queda en sombra (sólido, pero deja leer)
 const QUIET = ['.title', '.tagline', '.console'];
 const zones = [];
 let zonesT = 0;
@@ -95,8 +95,9 @@ function respawn(it, G, edge) {
   it.vy = -Math.sin(ang) * sp * 0.6 + rand(-3, 3);
   it.rot = rand(0, TAU);
   const spin = it.type.anim?.spin;
+  it.lit = Math.min(1, 0.3 + it.depth * 0.62); // 1 cerca · penumbra lejos
   it.vr = (spin ? rand(spin[0], spin[1]) * 0.6 : rand(0.2, 0.5)) * (Math.random() < 0.5 ? -1 : 1);
-  it.alpha = Math.min(1, 0.3 + it.depth * 0.5);
+  it.shade = null;
   const pad = it.size * 3;
   if (edge) {
     // Entra por el borde derecho (o por arriba/abajo) para no "aparecer" a la vista
@@ -133,27 +134,48 @@ export function buildMenuScene(G) {
   items.sort((a, b) => a.depth - b.depth);
 }
 
+// Todo es sólido: lo lejano y lo que pasa tras el texto se oscurece, no se transparenta. Cada tono se
+// tiñe UNA vez (dos imágenes por pieza como mucho). lit: 1 a plena luz · 0 en sombra
+function toned(it, d, key, lit) {
+  const src = debrisSprite(it.type, it.variant, it.size * d);
+  if (lit >= 1) return src;
+  if (it[key]?.src === src) return it[key];
+  const c = Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = `rgba(7,9,26,${(0.8 * (1 - lit)).toFixed(2)})`;
+  g.fillRect(0, 0, c.width, c.height);
+  c.trim = src.trim;
+  c.src = src;
+  return (it[key] = c);
+}
 function drawDebrisItem(ctx, it, G, alpha, px, py, dt) {
   const d = G.dpr;
   const sx = it.x + px * it.depth;
   const sy = it.y + py * it.depth;
-  const target = 0.12 + 0.88 * quietAt(sx, sy);
+  const target = quietAt(sx, sy);
   it.fade += (target - it.fade) * Math.min(1, dt * 6);
-  const img = debrisSprite(it.type, it.variant, it.size * d);
+  const img = toned(it, d, 'shade', it.lit);
   const hs = it.size * SPRITE_PAD * d;
   const c = Math.cos(it.rot);
   const s = Math.sin(it.rot);
-  ctx.globalAlpha = alpha * it.alpha * it.fade;
   ctx.setTransform(c, s, -s, c, sx * d, sy * d);
   // solo la parte visible del sprite (ver sprites.trimBox)
   const [tx, ty, tw] = img.trim;
   const u = (hs * 2) / img.width;
-  ctx.drawImage(img, tx, ty, tw, tw, -hs + tx * u, -hs + ty * u, tw * u, tw * u);
+  const bright = it.fade > 0.98 ? 1 : it.fade;
+  if (bright < 1) {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(toned(it, d, 'dark', 0), tx, ty, tw, tw, -hs + tx * u, -hs + ty * u, tw * u, tw * u);
+  }
+  ctx.globalAlpha = alpha * bright;
+  if (bright > 0.02) ctx.drawImage(img, tx, ty, tw, tw, -hs + tx * u, -hs + ty * u, tw * u, tw * u);
   if (it.type.anim) {
     // Las animaciones van en unidades de radio de la pieza
     const k = it.size * d;
     ctx.setTransform(c * k, s * k, -s * k, c * k, sx * d, sy * d);
-    drawAnim(ctx, it.type.anim, performance.now() / 1000, it.seed, ctx.globalAlpha);
+    drawAnim(ctx, it.type.anim, performance.now() / 1000, it.seed, ctx.globalAlpha * it.lit);
   }
 }
 
@@ -176,7 +198,7 @@ function updateDebris(G, dt) {
     flyby.vx = -sp;
     flyby.vy = rand(-0.25, 0.25) * sp;
     flyby.vr = rand(-1.6, 1.6);
-    flyby.alpha = 1;
+    flyby.lit = 1;
     flyby.fade = 1;
     flyby.on = true;
   }

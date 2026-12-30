@@ -196,7 +196,7 @@ function interact(G, dt) {
   let danger = false;
 
   for (const d of G.debris) {
-    if (d.dead || d.state === 'expelled') continue;
+    if (d.dead) continue;
 
     if (d.state === 'absorbing') {
       // cada nave lo recoge a su manera, por su propia toma (absorb.js)
@@ -344,7 +344,7 @@ export function firePulse(G, opts = {}) {
   let hits = 0;
   let gifts = 0; // del grupo de bienvenida (coach.js): no cuentan para logros
   for (const d of G.debris) {
-    if (d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
+    if (d.dead || d.state === 'absorbing') continue;
     const dx = d.x - s.x;
     const dy = d.y - s.y;
     const dist = Math.hypot(dx, dy);
@@ -369,7 +369,7 @@ const W = {
   // tamaño de 1 unidad del dibujo de la nave en el mundo (para lanzar desde sus piezas)
   get shipU() { return B.sat.r * W.G.SS * 0.9; },
   // type nulo = pieza ya devuelta al pool (una referencia guardada por la habilidad)
-  active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
+  active: (d) => d.type !== null && !d.dead && d.state !== 'absorbing',
   kill(d) {
     if (d.type.pu) return W.collect(d);
     onDestroy(W.G, d, true);

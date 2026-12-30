@@ -68,7 +68,7 @@ const collectibles = (n, spread = 0.6, a0 = shipAngle()) => {
   for (let i = 0; i < n; i++) putCol(a0 + rand(-spread, spread), rand(RIN() * 1.3, GEO.ringOut * 0.9));
 };
 const mine = (d) => d && d.tutId === tag();
-const alive = (pred) => T.G.debris.filter((d) => !d.dead && d.state !== 'absorbing' && d.state !== 'expelled' && mine(d) && pred(d));
+const alive = (pred) => T.G.debris.filter((d) => !d.dead && d.state !== 'absorbing' && mine(d) && pred(d));
 const isCol = (d) => !!d.type.cat;
 const nearest = (list) => {
   const s = T.G.sat;
@@ -345,7 +345,7 @@ function complete() {
   clearTangle(); // vencida (ya estalló) o paso saltado
   // el peligro ya desviado termina de salir: que no caiga al planeta con el paso completado
   for (const d of T.G.debris) {
-    if (d.dead || !mine(d) || !isHaz(d) || d.state === 'expelled') continue;
+    if (d.dead || !mine(d) || !isHaz(d)) continue;
     const r = Math.hypot(d.x, d.y) || 1;
     d.vx = (d.x / r) * 0.7;
     d.vy = (d.y / r) * 0.7;

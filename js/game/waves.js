@@ -375,7 +375,7 @@ function nextWave(G) {
   emit('wave', { n: w.n, phase: 'calm', boss: w.boss, tangle: w.tangle, theme: w.theme, again });
 }
 
-const inRing = (d) => !d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming');
+const inRing = (d) => !d.dead && !d.past && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming');
 function orbitBusy(G) {
   for (const d of G.debris) if (inRing(d)) return true;
   return false;
@@ -416,6 +416,6 @@ export function waveLeft(G) {
   let n = 0;
   const k = mp(G).cluster ? clusterSize(G) : 1; // un racimo trae varias piezas
   for (let i = w.planI ?? 0; i < (w.plan?.length ?? 0); i++) n += w.plan[i] === 'cluster' ? k : 1;
-  for (const d of G.debris) if (!d.dead && !d.type.pu && (d.state === 'orbit' || d.state === 'incoming')) n++;
+  for (const d of G.debris) if (inRing(d)) n++;
   return n;
 }

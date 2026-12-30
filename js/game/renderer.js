@@ -64,7 +64,7 @@ function tailSprite(col, cls, tl, tw) {
 const ABILITY_VIEW = {
   get sat() { return VIEW_G.sat; },
   get debris() { return VIEW_G.debris; },
-  active: (d) => d.type !== null && !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
+  active: (d) => d.type !== null && !d.dead && d.state !== 'absorbing',
 };
 let VIEW_G = null;
 
@@ -389,7 +389,6 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
       const scale = 1;
       const img = debrisSprite(d.type, d.variant, d.r * DV * kq, d.dmg);
       const hs = SPRITE_PAD * scale;
-      const a = d.state === 'expelled' ? Math.max(0, 1 - (d.dist - GEO.escape) * 2.5) : 1;
       // núcleo en cuenta crítica: tiembla y late cada vez más fuerte antes de estallar
       const crit = d.type.fuse && d.fuse < CRIT.t ? 1 - d.fuse / CRIT.t : 0;
       let px = d.x;
@@ -402,16 +401,16 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
         py += Math.cos(rt * 83 + d.seed * 30) * j;
         sc *= 1 + 0.1 * crit * Math.sin(rt * (12 + 34 * crit));
       }
-      if (G.ultra && a > 0.3) {
+      if (G.ultra) {
         // ULTRA: cada pieza emite un resplandor suave de su color (bloom)
         world();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.3 * a;
+        ctx.globalAlpha = 0.3;
         const R = d.r * 2.8;
         ctx.drawImage(glowDot(d.type.color), px - R, py - R, R * 2, R * 2);
         ctx.globalCompositeOperation = 'source-over';
       }
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = 1;
       place(px, py, d.rot, sc);
       // solo la parte visible del sprite (ver sprites.trimBox): mismo resultado, menos píxeles
       const [tx, ty, tw] = img.trim;
@@ -422,9 +421,9 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
       const heat = d.bornT ? Math.max(0.3, 1 - (G.t - d.bornT) / 6) : 1;
       // calidad Ligera: el debris recolectable no anima sus luces (es decorativo); peligros,
       // pesados y mejoras sí, porque su animación avisa de algo
-      if (an && (!lowFx || d.type.hazard || d.type.heavy || d.type.pu || d.type.fuse)) drawAnim(ctx, an, rt, d.seed, a * heat, sc * k);
+      if (an && (!lowFx || d.type.hazard || d.type.heavy || d.type.pu || d.type.fuse)) drawAnim(ctx, an, rt, d.seed, heat, sc * k);
       // casco agrietado: chispas en las grietas (y humo en la etapa 2)
-      if (d.dmg) drawAnim(ctx, damageAnim(d.variant % HULKS.length, d.dmg), rt, d.seed, a);
+      if (d.dmg) drawAnim(ctx, damageAnim(d.variant % HULKS.length, d.dmg), rt, d.seed, 1);
       if (crit || d.joltK) drawCritical(ctx, d, rt, crit, lw, false, part);
     }
     ctx.globalAlpha = 1;

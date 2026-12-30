@@ -502,7 +502,7 @@ export function drawHazardMarks(g, view, rt, lw) {
   // 1) urgencia de cada peligro visible
   list.length = 0;
   for (const d of G.debris) {
-    if (d.dead || d.state === 'expelled' || d.state === 'absorbing') continue;
+    if (d.dead || d.past || d.state === 'absorbing') continue;
     const kind = threatOf(d);
     if (!kind) continue;
     if (d.mkSeed !== d.seed) {

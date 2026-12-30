@@ -36,7 +36,7 @@ export function drawPowerupMarks(g, view, rt, lw) {
   g.lineCap = 'round';
   for (const d of G.debris) {
     const col = d.type.pu && d.type.color;
-    if (!col || d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
+    if (!col || d.dead || d.state === 'absorbing') continue;
     if (d.pmSeed !== d.seed) {
       d.pmSeed = d.seed;
       d.pmT = rt;

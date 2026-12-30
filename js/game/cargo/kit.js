@@ -23,7 +23,7 @@ export const REACH = {
   titan: { shot: 0.28, hop: 0.14, guns: 0.24 },
   seraph: { shot: 0.38, hop: 0.18 },
 };
-export const alive = (d) => d && d.type && !d.dead && d.state !== 'absorbing' && d.state !== 'expelled';
+export const alive = (d) => d && d.type && !d.dead && d.state !== 'absorbing';
 export const shipU = () => B.sat.r * K.G.SS * 0.9 * (MODELS[K.G.skin.model]?.scale ?? 1);
 export function shipPoint(px, py) {
   const u = shipU();

@@ -15,7 +15,7 @@ export function pickTarget(G, x, y, ang, { range = 0.9, cone = 0.38, prefer = nu
   let best = null;
   let bs = Infinity;
   for (const d of list) {
-    if (!d || !d.type || d.dead || d.state === 'absorbing' || d.state === 'expelled') continue;
+    if (!d || !d.type || d.dead || d.state === 'absorbing' || d.past) continue;
     const dx = d.x - x;
     const dy = d.y - y;
     const dist = Math.hypot(dx, dy);

@@ -29,7 +29,7 @@ export function createDemo(canvas) {
     debris,
     shipU: B.sat.r * 0.9 * 1.35,
     timeScale: 1,
-    active: (d) => !d.dead && d.state !== 'expelled' && d.state !== 'absorbing',
+    active: (d) => !d.dead && d.state !== 'absorbing',
     kill(d) {
       d.dead = true;
       spark(d.x, d.y, d.type.color, 8);

@@ -119,7 +119,7 @@ function reset(d) {
   d.gift = d.mine = d.lit = false;
   d.crit = d.tickT = d.joltK = d.iceT = d.mudT = d.radT = d.pelHits = 0;
   d.shattered = d.exploded = false;
-  d.ballistic = d.held = d.noScore = d.dead = d.frozen = false;
+  d.ballistic = d.past = d.held = d.noScore = d.dead = d.frozen = false;
   d.traj = '';
   d.spit = 0; // trozo escupido por La Maraña: 1 hacia el planeta · 2 devuelto (tangle.js)
   return d;
@@ -219,7 +219,7 @@ export function spawn(G, type, inRing = false, force = false) {
 // Cuántas piezas de cada categoría hay ahora mismo en juego (para los topes).
 function countByCat(G) {
   const c = {};
-  for (const d of G.debris) if (!d.dead && d.type.cat && d.state !== 'expelled') c[d.type.cat] = (c[d.type.cat] ?? 0) + 1;
+  for (const d of G.debris) if (!d.dead && d.type.cat) c[d.type.cat] = (c[d.type.cat] ?? 0) + 1;
   return c;
 }
 

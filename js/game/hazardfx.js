@@ -373,7 +373,7 @@ function updateHazardFx0(dt) {
       if (d.cls === 'small' && Math.random() < dt * 3 * fx) burst(d.x, d.y, '#fde68a', 1, 0.02, d.r * 0.2, 0.25, -d.vx * 0.4, -d.vy * 0.4);
     }
     // tóxicos: fugas de gas periódicas mientras vuelan (más si están dañados)
-    if (d.type.group === 'toxic' && d.state !== 'expelled' && (d.leakT -= dt * (d.awake ? 2.5 : 1)) <= 0) {
+    if (d.type.group === 'toxic' && (d.leakT -= dt * (d.awake ? 2.5 : 1)) <= 0) {
       d.leakT = rand(0.7, 1.4) * (G.quality === 'low' ? 2 : 1);
       const a = d.rot + rand(0, TAU);
       cloud(d.x + Math.cos(a) * d.r * 0.6, d.y + Math.sin(a) * d.r * 0.6, Math.cos(a) * 0.012 + d.vx * 0.4, Math.sin(a) * 0.012 + d.vy * 0.4, d.r * 0.2, d.r * 1.3, TOXIC[d.type.id]?.gas ?? '#84cc16', 1, 0.16);
@@ -1516,14 +1516,13 @@ export function drawHazardFx(ctx, rt, lw) {
   ctx.globalCompositeOperation = 'lighter';
   for (const d of G.debris) {
     if (d.dead || d.state === 'absorbing' || !d.type) continue;
-    const a = d.state === 'expelled' ? 0.5 : 1;
     // destello de impacto (cualquier pieza)
     if (d.flash > 0) {
       ctx.globalAlpha = Math.min(1, d.flash * 7) * 0.8;
       ctx.drawImage(glowDot('#fff7ed'), d.x - d.r * 1.4, d.y - d.r * 1.4, d.r * 2.8, d.r * 2.8);
     }
-    if (d.cls) drawMeteorFx(ctx, d, rt, lw, a);
-    else if (d.type.group === 'toxic') drawToxicFx(ctx, d, rt, lw, a);
+    if (d.cls) drawMeteorFx(ctx, d, rt, lw, 1);
+    else if (d.type.group === 'toxic') drawToxicFx(ctx, d, rt, lw, 1);
   }
   if (PENDING.length) drawPending(ctx, rt);
   if (ZONES.length || GLOBS.length || G.sat?.frz > 0) drawToxicHazards(ctx, rt, lw);

@@ -3,9 +3,13 @@
 // Estados del debris:
 //   incoming  → viene de fuera de pantalla hacia el radio de escape
 //   orbit     → atrapado por el anillo: gira y cae lentamente hacia el planeta
-//   expelled  → cruzó el radio de escape hacia fuera: puntos y se destruye en ese borde
-//               (sin puntos —p. ej. en la sobrecarga— sigue volando hasta salir de pantalla)
 //   absorbing → lo está recogiendo el satélite (lo maneja player.js)
+//
+// EL BORDE (radio de escape). Toda pieza que se ve es sólida y se puede tocar; al cruzarlo:
+//   la echó el jugador        → puntos y se rompe ahí
+//   la barre el juego         → se rompe ahí, sin puntos (sobrecarga, llegada del jefe: d.noScore)
+//   nadie la echó             → el borde la frena y la devuelve al anillo (un peligro se rompe, sin puntos)
+//   meteoro que pasa de largo → sigue entero (d.past) y se puede empujar hasta que sale de pantalla
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
 import { radialImpulse, resolveCollision, damp } from './physics.js';
@@ -19,6 +23,7 @@ import { react } from './chemistry.js';
 const O = B.orbit;
 const TIME_FLOOR = 0.35;
 const HZ_OUT_V = 0.1; // velocidad de salida mínima (u/s) para que un peligro se rompa al expulsarlo
+const BACK = 0.06; // velocidad (u/s) con la que el borde devuelve lo que nadie echó
 const GEO = B.geo;
 
 export function updateOrbits(G, dt) {
@@ -48,10 +53,6 @@ export function updateOrbits(G, dt) {
       if (r < GEO.escape) d.state = 'orbit';
       continue;
     }
-    if (d.state === 'expelled') {
-      if (r > G.viewR + 0.12) d.dead = true;
-      continue;
-    }
     if (r < G.planetR + d.r * 0.5) {
       impact(G, d);
       continue;
@@ -72,20 +73,29 @@ export function updateOrbits(G, dt) {
       continue;
     }
     if (r > GEO.escape && d.x * d.vx + d.y * d.vy > 0 && d.ballistic) {
-      // trayectoria recta que nadie tocó (meteoro rasante o cruzado): sigue de largo, sin
-      // puntos ni efecto (no es una expulsión del jugador)
-      d.state = 'expelled';
-      d.noScore = true;
+      // trayectoria recta que nadie tocó (meteoro rasante o cruzado): sigue de largo; ya no
+      // cuenta como amenaza de la oleada
+      if (!d.spit) d.past = true;
+      if (r > G.viewR + 0.12) d.dead = true;
       continue;
     }
     // Un meteoro o un tóxico solo se rompe al salir si lo echaron con FUERZA: con un empujón
     // flojo cruza el borde despacio, la gravedad lo frena y vuelve al anillo entero
     if (r > GEO.escape && d.x * d.vx + d.y * d.vy > (d.type.hazard ? HZ_OUT_V * r : 0)) {
-      d.state = 'expelled';
-      if (onExpel(G, d)) {
+      if (d.noScore || (d.type.hazard && !d.mine)) {
+        d.dead = true;
+        emit('edge', { x: d.x, y: d.y, vx: d.vx, vy: d.vy, r: d.r, rot: d.rot, kind: kindOf(d.type), id: d.type.id, cls: d.cls, color: d.type.color, d });
+      } else if (onExpel(G, d)) {
         d.dead = true;
         // lo pesado no "desaparece": el casco se parte y el núcleo estalla en el borde
         if (d.type.fuse) explode(G, d);
+      } else {
+        const ux = d.x / r;
+        const uy = d.y / r;
+        const vn = d.vx * ux + d.vy * uy;
+        const dv = (-BACK - vn) * (1 - Math.exp(-14 * dt));
+        d.vx += ux * dv;
+        d.vy += uy * dv;
       }
       continue;
     }
@@ -159,7 +169,7 @@ export function launch(d, chain, by = 'carom') {
   d.hitNew = true;
   d.pushT = O.pushFree;
   d.chain = chain;
-  d.ballistic = false;
+  d.ballistic = d.past = false;
   if (d.spit) d.spit = 2; // desviado: ya no amenaza al planeta
   if (d.state === 'incoming') d.state = 'orbit';
 }

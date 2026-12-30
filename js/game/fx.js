@@ -56,6 +56,12 @@ export function initFx() {
     if (e.kind === 'toxic' && e.d) return;
     shatter(e);
   });
+  // Barrida por el propio juego (sobrecarga, llegada del jefe): se rompe en el borde sin soltar nada
+  on('edge', (e) => {
+    if (e.kind === 'pu') return;
+    breakApart(e);
+    at(e.kind === 'hulk' || e.kind === 'unstable' ? 'ash' : blastOf(e.d.type, e.kind), e, { color: hotOf(e) ?? e.color });
+  });
   // Choca contra el planeta: la pieza se rompe EN la superficie; la reacción (destello, onda,
   // chorros, humo y huella) la dibuja planethit.js
   on('impact', (e) => {
