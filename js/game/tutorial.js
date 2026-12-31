@@ -394,6 +394,7 @@ export function initTutorial(G, callbacks) {
   // chip de la lección (cuando la tarjeta se ha ocultado): la vuelve a abrir
   T.chip = document.querySelector('[data-tut-chip]');
   T.chip?.addEventListener('click', () => show(T.A, !T.stage[T.A].done));
+  q('[data-tut-go]').addEventListener('click', () => { if (!T.busy) activate(LESSONS.indexOf(T.cb.next())); });
   q('[data-tut-play]').addEventListener('click', () => T.cb.play());
   q('[data-tut-menu]').addEventListener('click', () => T.cb.menu());
 }
@@ -577,6 +578,7 @@ function render() {
   const el = T.el;
   const q = (s) => el.querySelector(s);
   const last = T.V >= STEPS.length;
+  const left = last ? T.cb.left() : 0; // lecciones que faltan (se puede llegar aquí entrando directo a la última)
   const S = STEPS[T.V];
   const st = T.stage[T.V];
   const review = !last && T.V < T.A;
@@ -588,8 +590,8 @@ function render() {
   const id = S?.id;
   const res = done && !review && st.res;
   const model = T.G.skin.model;
-  q('[data-tut-title]').textContent = last ? t('aca.end.t') : note ? t('tut.retry.t') : res ? t('aca.res.t', { n: res.n }) : t(`aca.${id}.t`);
-  q('[data-tut-text]').textContent = last ? t('aca.end.d')
+  q('[data-tut-title]').textContent = last ? t(left ? 'aca.part.t' : 'aca.end.t') : note ? t('tut.retry.t') : res ? t('aca.res.t', { n: res.n }) : t(`aca.${id}.t`);
+  q('[data-tut-text]').textContent = last ? t(left ? 'aca.part.d' : 'aca.end.d', { n: left })
     : note ? txt(note)
     : res ? `${t(`aca.medal.${medalOf(res.n)}`)} ${t(res.isNew ? 'aca.res.new' : 'aca.res.best', { n: res.best })}`
     : done && !review ? t(`aca.${id}.ok`)
@@ -603,6 +605,8 @@ function render() {
   q('[data-tut-prev]').hidden = last || T.V === 0 || !T.stage[T.V - 1].done;
   q('[data-tut-pass]').hidden = last || done || S.long || T.time <= SKIP_AFTER;
   q('[data-tut-redo]').hidden = !res;
+  q('[data-tut-go]').hidden = !left;
+  q('[data-tut-play]').hidden = !!left;
   const next = q('[data-tut-next]');
   next.hidden = last || !done;
   next.textContent = review ? t('tut.back', { n: T.A + 1 }) : T.A + 1 >= STEPS.length ? t('tut.finish') : t('tut.continue');

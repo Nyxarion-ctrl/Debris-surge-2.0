@@ -362,7 +362,6 @@ export function createScreens(cb, G) {
     howtoDone: () => { cb.howtoDone(); actions.back(); },
     tutorial: () => cb.startTutorial(nextLesson(cb.getSave())),
     lesson: (b) => cb.startTutorial(b.dataset.lesson),
-    practice: () => cb.startTutorial('tangle'),
     pick: (b) => hangar.select(b.dataset.id),
     hview: (b) => hangar.view(b.dataset.view),
     equip: () => hangar.equip(),

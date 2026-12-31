@@ -68,6 +68,9 @@ export default {
   "aca.pieces": "{n} piezas",
   "aca.scrap": "chatarra",
   "aca.now": "¡Lanza el pulso!",
+  "aca.part.t": "¡Lección superada!",
+  "aca.part.d": "Lecciones que te faltan: {n}.",
+  "aca.next": "Siguiente lección",
   "aca.end.t": "¡Academia terminada!",
   "aca.end.d": "Ya tienes todo lo necesario. Vuelve a la gran cadena cuando quieras superar tu marca.",
   "aca.res.t": "¡{n} piezas!",
@@ -176,7 +179,6 @@ export default {
   'ht.tan.shade.d': "Desde su segunda aparición saca una copia oscura de tu nave que repite tu camino un instante después. No te quedes quieto ni cruces tu rastro; un pulso cercano la deshace.",
   "ht.tan.win": "Cuándo sale",
   'ht.tan.win.d': 'En las oleadas 10, 30, 50… y una tras otra en La Cacería. Cada vez que vuelve aguanta y ataca más, y con otro aspecto. Vencerla repara tu nave.',
-  'ht.tan.practice': 'Practicar contra La Maraña',
   "tut.retry.t": "Inténtalo otra vez",
 
   'hud.score': 'Puntaje',

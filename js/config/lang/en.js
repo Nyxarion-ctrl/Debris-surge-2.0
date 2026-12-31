@@ -68,6 +68,9 @@ export default {
   "aca.pieces": "{n} pieces",
   "aca.scrap": "scrap",
   "aca.now": "Fire your pulse!",
+  "aca.part.t": "Lesson complete!",
+  "aca.part.d": "{n} to go to finish the Academy.",
+  "aca.next": "Next lesson",
   "aca.end.t": "Academy complete!",
   "aca.end.d": "You have everything you need. Come back to the big chain whenever you want to beat your best.",
   "aca.res.t": "{n} pieces!",
@@ -176,7 +179,6 @@ export default {
   'ht.tan.shade.d': "From its second appearance it casts a dark copy of your ship that repeats your path a moment later. Don't sit still or cross your own trail; a nearby pulse breaks it.",
   "ht.tan.win": "When it appears",
   'ht.tan.win.d': 'On waves 10, 30, 50… and back to back in The Hunt. Each time it returns it takes and deals more, with a new look. Beating it repairs your ship.',
-  'ht.tan.practice': 'Practice against the Tangle',
   "tut.retry.t": "Try again",
 
   'hud.score': 'Score',

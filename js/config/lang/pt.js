@@ -68,6 +68,9 @@ export default {
   "aca.pieces": "{n} peças",
   "aca.scrap": "sucata",
   "aca.now": "Lance o pulso!",
+  "aca.part.t": "Lição concluída!",
+  "aca.part.d": "Lições que faltam: {n}.",
+  "aca.next": "Próxima lição",
   "aca.end.t": "Academia concluída!",
   "aca.end.d": "Você tem tudo o que precisa. Volte à grande cadeia quando quiser superar sua marca.",
   "aca.res.t": "{n} peças!",
@@ -176,7 +179,6 @@ export default {
   'ht.tan.shade.d': "A partir da segunda aparição, lança uma cópia escura da sua nave que repete seu caminho um instante depois. Não fique parado nem cruze seu rastro; um pulso próximo a desfaz.",
   "ht.tan.win": "Quando aparece",
   'ht.tan.win.d': 'Nas ondas 10, 30, 50… e um após o outro em A Caçada. A cada volta aguenta e ataca mais, com outra aparência. Vencê-lo repara sua nave.',
-  'ht.tan.practice': 'Treinar contra o Emaranhado',
   "tut.retry.t": "Tente de novo",
 
   'hud.score': 'Pontos',

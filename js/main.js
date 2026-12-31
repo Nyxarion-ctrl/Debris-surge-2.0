@@ -10,7 +10,8 @@ import { warmBackdrop } from './game/backdrop.js';
 import { initReady, readyMenu } from './game/ready.js';
 import { runPrep } from './core/prep.js';
 import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
-import { courseOf, initTutorial, setCourse, startTutorial, stopTutorial, tutPace, updateTutorial } from './game/tutorial.js';
+import { nextLesson } from './ui/academy.js';
+import { LESSONS, courseOf, initTutorial, setCourse, startTutorial, stopTutorial, tutPace, updateTutorial } from './game/tutorial.js';
 import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
 import { detectTier } from './core/device.js';
 import { watchGPU } from './core/gpuwatch.js';
@@ -827,6 +828,8 @@ async function start() {
   initTutorial(G, {
     play: () => { stopTutorial(); startRun('normal'); },
     menu: () => toAcademy(),
+    left: () => LESSONS.filter((id) => !save.academy.done.includes(id)).length,
+    next: () => nextLesson(save),
     // lección aprendida: chatarra la primera vez, y un extra al completarlas todas
     learned: (id, all) => {
       const { done } = save.academy;
