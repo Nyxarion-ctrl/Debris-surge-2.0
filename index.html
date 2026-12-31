@@ -775,9 +775,9 @@
         x.strokeStyle = rad(x, R * 0.74, r, [0, 'rgba(165,243,252,0)'], [0.6, 'rgba(165,243,252,.22)'], [1, 'rgba(236,254,255,.8)']); x.lineWidth = 0.42; x.stroke();
         arc(x, r - 0.5, 0, TAU, 'rgba(165,243,252,.45)', 0.7); arc(x, r - 0.5, 3.4, 4.5, 'rgba(236,254,255,.95)', 1.1); // reflejo del lado del sol
       });
-      // textura (512 × 208, sin costura): mares, tierra, hielo, nubes con sombra y ciudades. Se
+      // textura (512 × 208, sin costura): mares, tierra, hielo y nubes con sombra. Se
       // calcula por franjas, unas pocas por fotograma, y la Tierra aparece cuando está lista
-      const lat3 = new Float32Array(32768).map(rnd), tex = new Uint32Array(TW * TH), hot = new Uint8Array(TW * TH);
+      const lat3 = new Float32Array(32768).map(rnd), tex = new Uint32Array(TW * TH);
       const noise = (x, y, z, o) => {
         let s = 0, a = 0.5;
         for (; o--; a *= 0.5, x *= 2.03, y *= 2.03, z *= 2.03) {
@@ -807,17 +807,13 @@
             const h = Math.max(0, Math.min(1, e < 0.5 ? (e - 0.25) * 2.12 : 0.53 + (e - 0.5) * 1.9)), ice = Math.max(0, Math.min(1, (Math.abs(y) / 2.2 + (e - 0.5) * 0.5 - 0.85) * 9));
             const c = cloudRow[x] * 0.9, sh = 1 - cloudRow[(x + 5) & (TW - 1)] * 0.4, q = RAMP[(h * 255) | 0], f = (v, w) => ((v + (w - v) * ice) * sh * (1 - c) + 250 * c) | 0;
             tex[i] = f(q[0], 236) | (f(q[1], 246) << 8) | (f(q[2], 255) << 16);
-            hot[i] = e > 0.5 && ice < 0.2 && c < 0.4 && lat3[(x * 7 + row * 131) & 32767] > 0.9 && noise(X * 3 + 5, y * 3, Z * 3, 2) > 0.36 ? 1 : 0; // ciudades
           }
         }
       };
-      const CITY = layer(), cg = CITY.getContext('2d'), ci = cg.createImageData(N, N), co = new Uint32Array(ci.data.buffer);
-      const night = []; for (let i = 0; i < M; i++) { const o = P[i], nx = ((o % N) + 0.5 - PR) / PR, ny = (((o / N) | 0) + 0.5 - PR) / PR; if (nx * lz[0] + ny * lz[1] + Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * lz[2] < 0.02) night.push(i); }
       const turn = (r) => {
         const off = Math.floor(r * TW) + TW * 4;
         for (let i = 0; i < M; i++) out[P[i]] = tex[V[i] + ((U[i] + off) & (TW - 1))] | A[i];
-        for (const i of night) co[P[i]] = hot[V[i] + ((U[i] + off) & (TW - 1))] ? (i % 5 ? 0xff7ad0ff : 0xfffff2a8) : 0; // ámbar y cian
-        pg.putImageData(img, 0, 0); cg.putImageData(ci, 0, 0);
+        pg.putImageData(img, 0, 0);
       };
 
       // ── fotograma ──
@@ -853,7 +849,6 @@
         }
         g.beginPath(); g.arc(0, 0, R - 0.5, 0, TAU); g.fillStyle = '#071233'; g.fill();
         g.globalAlpha = born; put(EARTH); g.globalAlpha = 1; put(LIGHT);
-        if (born) { g.globalAlpha = born * 0.9; put(CITY); }
         g.globalAlpha = 0.5 + 0.22 * Math.sin(t * 1.7); put(SHIELD); g.globalAlpha = 1;
         half(BELT, BT, -t * 0.11, true); half(PATH, TILT, sa, true);
         if (front) sat();

@@ -387,7 +387,7 @@ function giant(w, h, H, { bands, wind = 1, storms }) {
 const MAPS = {
   // Tierra de 2189: los mismos continentes que la pantalla de carga. Mar con plataforma y
   // brillo de sol propio, biomas por latitud y humedad, sierras con nieve, banquisa
-  // agrietada, nubes con frentes que se enroscan y ciudades ámbar y cian unidas por líneas
+  // agrietada y nubes con frentes que se enroscan
   terra(w, h) {
     const ball = { r: 2.2, o: [7, 11, 3] };
     const SEA = 0.53;
@@ -432,62 +432,7 @@ const MAPS = {
       const k = smooth(0.49, 0.72, c + Math.cos((v - 0.5) * TAU * 3) * 0.012);
       return pack(250, 252, 255, k ** 0.8 * 0.95);
     });
-    // ciudades: focos donde hay costa y tierra baja, racimos alrededor y líneas de tránsito
-    const L = new Float32Array(w * h * 2); // ámbar, cian
-    const rnd = rng(2189);
-    const land = (x, y) => e[((y | 0) * w) + ((((x | 0) % w) + w) % w)];
-    const z = w / 1024;
-    const dot = (x, y, r, a, cy) => {
-      for (let yy = Math.floor(y - r); yy <= y + r; yy++) {
-        if (yy < 0 || yy >= h) continue;
-        for (let xx = Math.floor(x - r); xx <= x + r; xx++) {
-          const t = Math.hypot(xx + 0.5 - x, yy + 0.5 - y) / r;
-          if (t < 1) L[(yy * w + (((xx % w) + w) % w)) * 2 + cy] += a * (1 - t) ** 2;
-        }
-      }
-    };
-    const hubs = [];
-    for (let tries = 0; tries < 9000 && hubs.length < 230; tries++) {
-      const x = rnd() * w;
-      const y = h * (0.14 + rnd() * 0.72);
-      const q = land(x, y);
-      if (q <= SEA + 0.002 || q > SEA + 0.1 || rnd() > smooth(SEA + 0.1, SEA, q) + 0.12) continue;
-      if (Math.abs(Math.sin((y / h - 0.5) * Math.PI)) > 0.78) continue;
-      const big = rnd() ** 2.2;
-      const cy = rnd() < 0.3 ? 1 : 0;
-      hubs.push([x, y, big]);
-      dot(x, y, (5 + big * 11) * z, 0.16 + big * 0.3, cy);
-      dot(x, y, (1.6 + big * 1.8) * z, 1.5, cy);
-      const n = 14 + big * 60;
-      for (let k = 0; k < n; k++) {
-        const a = rnd() * TAU;
-        const d = rnd() ** 1.7 * (7 + big * 20) * z;
-        const px = x + Math.cos(a) * d;
-        const py = y + Math.sin(a) * d;
-        if (py > 1 && py < h - 2 && land(px, py) > SEA) dot(px, py, (0.9 + rnd() * 0.7) * z, 0.5 + rnd() * 0.7, rnd() < 0.16 ? 1 - cy : cy);
-      }
-    }
-    for (const [x, y, big] of hubs) {
-      // cada ciudad se une a sus dos vecinas (también por mar: cables de luz tenues)
-      const near = hubs.map(([a, b]) => [Math.hypot(a - x, b - y), a, b]).sort((p, q) => p[0] - q[0]);
-      for (let k = 1; k <= (big > 0.4 ? 3 : 2); k++) {
-        const [d, a, b] = near[k] ?? [1e9];
-        if (d > 90 * z) continue;
-        for (let t = 0; t < d; t += 0.8) dot(x + ((a - x) * t) / d, y + ((b - y) * t) / d, 1.05 * z, land(x + ((a - x) * t) / d, y + ((b - y) * t) / d) > SEA ? 0.2 : 0.07, 1);
-      }
-    }
-    const lights = paint(w, h, (i) => {
-      const a = L[i * 2];
-      const c = L[i * 2 + 1];
-      const t = a + c;
-      if (t < 0.02) return 0;
-      const hot = smooth(0.9, 1.8, t) * 0.7;
-      const k = c / t;
-      rgb(255 - 170 * k, 190 + 32 * k, 96 + 159 * k);
-      mixTo(255, 250, 238, hot);
-      return out(Math.min(1, t * 1.15) * 255);
-    });
-    return { surface, clouds, lights };
+    return { surface, clouds };
   },
 
   // Nyx: bandas violeta arrastradas por el viento, una gran tormenta dorada y óvalos blancos

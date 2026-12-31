@@ -4,7 +4,7 @@
 //  2. Para el tamaño en pantalla se calcula una tabla: qué punto del mapa ve cada píxel del
 //     disco y cuánta luz, noche, brillo de sol y borde le tocan. Eso no cambia al girar.
 //  3. Un fotograma del planeta es UNA pasada: superficie + sombra de las nubes en el suelo +
-//     nubes + sombra del anillo + terminador + reflejo del sol en el mar + ciudades. Sale UNA
+//     nubes + sombra del anillo + terminador + reflejo del sol en el mar. Sale UNA
 //     imagen (antes eran seis capas que había que pegar cada vez). Solo se rehace cuando el
 //     giro avanza un punto del mapa (unas 3 veces por segundo); entre uno y otro se funden.
 //
@@ -243,15 +243,14 @@ function sweepRing(ctx, r, ring, a0, r0, r1, col, k, alpha) {
 //  Tipos de planeta: atmósfera, luz, anillo y animaciones (los mapas: planetmaps.js)
 // =====================================================================================
 const TYPES = {
-  // Planeta hogar: océanos, continentes con desiertos y montañas, casquetes, nubes con un
-  // ciclón y luces de ciudades en el lado nocturno
+  // Planeta hogar: océanos, continentes con desiertos y montañas, casquetes y nubes con un
+  // ciclón. Sin luces de ciudades: al girar aparecían y desaparecían
   // Tierra: el MISMO planeta que el emblema de la pantalla de carga (index.html → src-emblem):
   // mismo ruido, mismas coordenadas y misma paleta, así los continentes, océanos, casquetes
   // y nubes son idénticos en la carga, el menú y la partida. Estilo limpio: sin auroras ni
-  // ciclón dibujado; solo superficie, nubes, luces de ciudades, brillo del sol y atmósfera.
+  // ciclón dibujado; solo superficie, nubes, brillo del sol y atmósfera.
   terra: {
     atm: '#46aaff', shadow: 0.84, nightRim: 0.4, spec: 0.62, tilt: 0.4, dusk: 46,
-    lights: { color: '#ffd27a', pulse: 0 },
   },
 
   // Nyx: gigante gaseoso con bandas finas y turbulentas, festones, una gran tormenta,
@@ -1031,7 +1030,7 @@ function drawBody(ctx, body, x, y, r, alpha, rt, frozen = false) {
 // part (planeta QUIETO): las capas fijas se componen UNA vez y lo animado se dibuja vivo
 // encima (liveFx), en el orden de siempre:
 //   'base'   anillo trasero, superficie, nubes, sombra, luces sin pulso y halo
-//   'lights' luces de ciudad/lava que laten (su pulso se aplica al pegarlas)
+//   'lights' luces de lava o cristal que laten (su pulso se aplica al pegarlas)
 //   'front'  mitad delantera del anillo
 // sin part: el planeta entero girando (PC), como siempre.
 function drawBodyRaw(ctx, body, x, y, r, alpha, rt, frozen = false, part = null) {
