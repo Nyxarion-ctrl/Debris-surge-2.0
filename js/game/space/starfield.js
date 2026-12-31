@@ -316,7 +316,7 @@ const TWINKLE = { touch: { low: [2, 8], high: [4, 18], ultra: [5, 24] }, pc: { l
 const TW = 7; // x, y, tamaño (px CSS) · brillo · color · fase · frecuencia
 let twList = new Float32Array(0);
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const SF = 6; // x, y (px CSS) · tamaño (px CSS) · brillo · color · capa (0 lejana, 1 cercana)
+const SF = 6; // x, y (px CSS) · tamaño (px CSS) · brillo · color · capa (0 lejana, 1 cercana viva en PC, 2 titila, 3 cercana del fondo)
 let starList = null;
 let heroes = []; // estrellas brillantes vivas
 let starVer = 0;
@@ -349,6 +349,7 @@ function buildStars(G) {
   const T = mulberry32(hash(Math.round(G.W), Math.round(G.H), 0x7a11));
   twList = new Float32Array(nTw * TW);
   let tw = 0;
+  let live = 0;
   for (let i = 0; i < nFar + nNear; i++) {
     const o = i * SF;
     const near = i >= nFar;
@@ -358,7 +359,7 @@ function buildStars(G) {
     starList[o + 2] = near ? 1.8 + m * 2.9 : 0.95 + m * 1.7;
     starList[o + 3] = m;
     starList[o + 4] = pick();
-    starList[o + 5] = near ? 1 : 0;
+    starList[o + 5] = !near ? 0 : DEEP && (m < LIVE.m || live++ >= LIVE.max) ? 3 : 1;
     // cercana elegida para titilar (no las de picos, que ya son las brillantes vivas del fondo)
     if (near && tw < nTw && m < 0.8 && T() < (nTw - tw) / (nFar + nNear - i)) {
       starList[o + 5] = 2;
@@ -416,7 +417,7 @@ function bakeOne(g, A, x, y, s, m, ci, near) {
 
 // Hornea las estrellas en un lienzo `g`: (ox, oy) = dónde cae el px CSS (0, 0); k = px del
 // lienzo por px CSS. Una vez por fondo; en el juego no cuestan nada.
-// En PC solo las lejanas: las cercanas van en su capa con paralaje (drawStarLayers).
+// En PC, todas menos las brillantes, que van vivas con su paralaje (drawStarLayers).
 export function bakeStars(g, G, ox, oy, k) {
   if (!starList) return;
   const A = atlas();
@@ -424,114 +425,50 @@ export function bakeStars(g, G, ox, oy, k) {
   g.globalCompositeOperation = 'lighter';
   for (let o = 0; o < starList.length; o += SF) {
     if (starList[o + 5] === 2) continue; // titila: se dibuja viva (drawTwinkles)
-    if (DEEP && starList[o + 5] === 1) continue; // PC: las cercanas van en su capa con paralaje
-    bakeOne(g, A, ox + starList[o] * k, oy + starList[o + 1] * k, starList[o + 2] * k, starList[o + 3], starList[o + 4], starList[o + 5] === 1);
+    if (DEEP && starList[o + 5] === 1) continue; // PC: las brillantes van vivas, con paralaje
+    bakeOne(g, A, ox + starList[o] * k, oy + starList[o + 1] * k, starList[o + 2] * k, starList[o + 3], starList[o + 4], starList[o + 5] !== 0);
   }
   g.restore();
 }
 
 // ─── PC: PROFUNDIDAD ──────────────────────────────────────────────────────────────────
-// En PC las estrellas CERCANAS vuelven a ir en su propia capa, que deriva y se desplaza con
-// su paralaje (las lejanas, casi quietas por la distancia, siguen en el fondo y las
-// brillantes vivas van más rápido): el cielo tiene profundidad, como el diseño original. La
-// capa es UN lienzo de mosaico del tamaño de la pantalla que se pega en 4 trozos al
-// desplazarse (una pantalla de relleno: para la GPU de un PC es muy poco).
+// En PC las estrellas CERCANAS más brillantes van vivas: derivan y se desplazan con su
+// paralaje (las lejanas y las tenues, casi quietas, siguen en el fondo; las de delante van más
+// rápido). Cada una es UNA imagen de pocos píxeles con su punto, halo y picos ya sumados.
+// Antes era un mosaico de pantalla completa con mezcla de luz en cada fotograma: en un PC con
+// gráfica integrada costaba más que todo lo demás junto.
 // En celular y tableta todas siguen horneadas en el fondo (cero órdenes por fotograma).
 const DEEP = !TOUCH;
+const LIVE = { m: 0.72, max: 120 }; // desde qué brillo va viva, y cuántas como mucho
 let deep = null;
 const wrapMod = (v, m) => ((v % m) + m) % m;
 function starLayers(G) {
   const d = G.dpr;
-  const w = Math.ceil(G.W * d);
-  const h = Math.ceil(G.H * d);
-  if (deep && deep.ver === starVer && deep.w === w && deep.h === h) return deep;
+  if (deep && deep.ver === starVer && deep.d === d) return deep;
   const A = atlas();
-  deep?.bmp?.close?.();
-  const L = [null, canvas(w, h)];
-  {
-    const g = L[1].getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, w, h);
-    g.globalCompositeOperation = 'lighter';
-  }
-  const M = 18 * d; // margen: las que tocan un borde se repiten en el opuesto (mosaico sin cortes)
-  for (let o = 0; o < starList.length; o += SF) {
-    const f = starList[o + 5];
-    if (f !== 1) continue; // solo las cercanas (las lejanas, en el fondo; las que titilan, vivas)
-    const g = L[1].getContext('2d');
-    const x = wrapMod(starList[o], G.W) * d;
-    const y = wrapMod(starList[o + 1], G.H) * d;
-    const sz = starList[o + 2] * d;
-    const m = starList[o + 3];
-    const ci = starList[o + 4];
-    const near = f === 1;
-    const wx = x < M ? w : x > w - M ? -w : 0;
-    const wy = y < M ? h : y > h - M ? -h : 0;
-    bakeOne(g, A, x, y, sz, m, ci, near);
-    if (wx) bakeOne(g, A, x + wx, y, sz, m, ci, near);
-    if (wy) bakeOne(g, A, x, y + wy, sz, m, ci, near);
-    if (wx && wy) bakeOne(g, A, x + wx, y + wy, sz, m, ci, near);
-  }
-  L[1].getContext('2d').globalAlpha = 1;
-  deep = { c: L, ver: starVer, w, h, bmp: null };
-  // Se pega como ImageBitmap: con el lote WebGL activo, pegar un lienzo obligaba al
-  // navegador a copiarlo entero en cada fotograma (medido: +11 ms); la imagen no
-  const me = deep;
-  if (typeof createImageBitmap === 'function') {
-    createImageBitmap(L[1]).then((b) => {
-      if (deep !== me) return b.close?.();
-      me.bmp = b;
-      L[1].width = L[1].height = 0; // ya está en la imagen: el lienzo se suelta
-    }, () => {});
-  }
-  return deep;
+  const at = [];
+  for (let o = 0; o < starList.length; o += SF) if (starList[o + 5] === 1) at.push(o);
+  const s = Math.ceil(26 * d);
+  const c = canvas(s * Math.max(1, at.length), s);
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'lighter';
+  at.forEach((o, i) => bakeOne(g, A, (i + 0.5) * s, s / 2, starList[o + 2] * d, starList[o + 3], starList[o + 4], true));
+  return (deep = { c, at, s, d, ver: starVer });
 }
-// Pega una capa de mosaico desplazada (ox, oy en px reales)
-// Posición con decimales (sin redondear): la capa avanza fracciones de píxel por fotograma
-// y el desplazamiento se ve continuo. Redondeada, a la velocidad lenta de la deriva, daba un
-// salto de 1 px cada medio segundo o más (se veía a tirones).
-function tile(ctx, c, ox, oy, w, h) {
-  const x = wrapMod(ox, w);
-  const y = wrapMod(oy, h);
-  ctx.drawImage(c, x - w, y - h);
-  ctx.drawImage(c, x, y - h);
-  ctx.drawImage(c, x - w, y);
-  ctx.drawImage(c, x, y);
-}
-// gctx: lote WebGL de la partida (PC con WebGL). Allí cada estrella cercana va como su propio
-// quad (un millar cabe en el mismo lote, una sola llamada a la GPU): pegar la capa entera
-// en el lienzo 2D mientras el lote está abierto costaba +11 ms por fotograma (medido).
-// Sin lote (menú, o PC sin WebGL): la capa de mosaico, 4 copias.
+// gctx: lote WebGL de la partida, si está activo
 function drawStarLayers(ctx, G, rt, menuMix, gctx = null) {
   if (!starList) return;
   const d = G.dpr;
   layerShift(G, rt, 1, menuMix, P);
-  if (gctx) {
-    ctx = gctx;
-    ctx.globalCompositeOperation = 'lighter';
-    const A = atlas();
-    const W = G.W;
-    const H = G.H;
-    const M = 18;
-    for (let o = 0; o < starList.length; o += SF) {
-      if (starList[o + 5] !== 1) continue;
-      const x = wrapMod(starList[o] + P.x, W);
-      const y = wrapMod(starList[o + 1] + P.y, H);
-      const sz = starList[o + 2] * d;
-      const m = starList[o + 3];
-      const ci = starList[o + 4];
-      bakeOne(ctx, A, x * d, y * d, sz, m, ci, true);
-      const wx = x < M ? W : x > W - M ? -W : 0;
-      const wy = y < M ? H : y > H - M ? -H : 0;
-      if (wx) bakeOne(ctx, A, (x + wx) * d, y * d, sz, m, ci, true);
-      if (wy) bakeOne(ctx, A, x * d, (y + wy) * d, sz, m, ci, true);
-    }
-  } else {
-    const S = starLayers(G);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 1 - (1 - menuMix) * (G.dark ?? 0); // el eclipse las apaga
-    tile(ctx, S.bmp || S.c[1], P.x * d, P.y * d, S.w, S.h);
+  ctx = gctx || ctx;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 1 - (1 - menuMix) * (G.dark ?? 0); // el eclipse las apaga
+  const { c, at, s } = starLayers(G);
+  const M = 13; // se dan la vuelta fuera de la pantalla: nunca aparecen de golpe
+  for (let i = 0; i < at.length; i++) {
+    const x = wrapMod(starList[at[i]] + P.x + M, G.W + M * 2) - M;
+    const y = wrapMod(starList[at[i] + 1] + P.y + M, G.H + M * 2) - M;
+    ctx.drawImage(c, i * s, 0, s, s, x * d - s / 2, y * d - s / 2, s, s);
   }
   // las que titilan van con la capa cercana
   if (twList.length) {
@@ -608,14 +545,10 @@ function getMenuSky(G) {
 let nebVer = 0;
 export const skyNebula = (G) => (nebula ??= buildNebula(G));
 export const nebulaVersion = () => nebVer;
-// Partida a pleno: el cielo del menú y su capa de estrellas (pantalla completa cada uno) no se
-// ven. Se sueltan y se vuelven a hornear al regresar al menú
-export function dropMenuSky(gl) {
+// Partida a pleno: el cielo del menú (pantalla completa) no se ve. Se suelta y se vuelve a
+// hornear al regresar al menú
+export function dropMenuSky() {
   menuSky = null;
-  if (gl && deep) {
-    deep.bmp?.close?.();
-    deep = null;
-  }
 }
 
 // Partida: solo las estrellas brillantes vivas, el polvo (Ultra) y las fugaces; el fondo
@@ -895,7 +828,7 @@ export function drawStarfield(ctx, G, rt, dt, menuMix = 1, playDrawn = false) {
   }
   // transición: las que titilan del fondo de la partida, que va debajo
   if (!DEEP && playDrawn && play > 0.001) playTwinkles(ctx, G, rt, play);
-  // PC: las capas de estrellas con su deriva y paralaje (menú, partida y transición)
+  // PC: las estrellas cercanas vivas con su deriva y paralaje (menú, partida y transición)
   if (DEEP && !(G.dark > 0.98 && menuMix < 0.01)) drawStarLayers(ctx, G, rt, menuMix);
   // (respaldo: si la partida no tenía su fondo listo, su nebulosa sin estrellas)
   if (play > 0.001 && !playDrawn) {

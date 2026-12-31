@@ -45,7 +45,7 @@ export function drawSky(ctx, G, rt, dt, gl = null) {
   menuMix += (target - menuMix) * (1 - Math.exp(-4 * dt));
   if (menuMix !== target && Math.abs(target - menuMix) < 0.003) {
     menuMix = target;
-    if (!target) dropMenuSky(!!gl);
+    if (!target) dropMenuSky();
   }
   const screen = G.phase === 'menu' ? document.body.dataset.screen : '';
   let cover = 0; // cuánto tapa el fondo de sección (1 = opaco)
