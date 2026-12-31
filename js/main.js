@@ -46,7 +46,8 @@ import { runScrap, payRanks, applyShop, trailOf, pulseOf, trialCost, modLevel } 
 import { RUN_SCRAP } from './config/economy.js';
 import { RUN_XP } from './config/missions.js';
 import { MOD_RUNS } from './config/modules.js';
-import { initCoach, startCoach, stopCoach, tickCoach } from './game/coach.js';
+import { initCoach, startCoach, tickCoach } from './game/coach.js';
+import { initFirstRun, lessonOn, startFirstRun, stopFirstRun, tickFirstRun } from './game/firstRun.js';
 import { initKessler, tickKessler } from './game/kessler.js';
 import { initClip, tickClip, resetClip, bestClip, holdClip } from './game/clip.js';
 import { initRevive } from './game/revive.js';
@@ -312,14 +313,14 @@ function startRun(mode) {
   resetRarity();
   resetJuice();
   resetTrail(G.sat.x, G.sat.y);
-  // primera partida de la vida del jugador: avisos cortos y el grupo de chatarra del «¡wow!»
+  // primera partida de la vida del jugador: lecciones cortas con el mundo quieto (game/firstRun.js)
   G.firstRun = mode === 'normal' && !sig && !trial && save.stats.games === 0;
   // mejoras permanentes del taller: en todos los modos menos la Señal del día (igual para
   // todos) y el tutorial
   if (!sig && mode !== 'tutorial') applyShop(G, save);
   G.modLv = sig || trial || mode === 'tutorial' ? 0 : modLevel(save, G.skin.id);
-  if (G.firstRun) startCoach();
-  else stopCoach();
+  startCoach();
+  stopFirstRun();
   resetCargo();
   resetEcho();
   resetRadio();
@@ -344,6 +345,7 @@ function startRun(mode) {
   playMusic(MUSIC[mode] ?? 'normal');
   if (save.engine) startEngine(G.skin);
   if (mode === 'tutorial') startTutorial();
+  if (G.firstRun) startFirstRun();
   if (sig) emit('dailyStart', sig);
   startMode(G);
   gameplay(true);
@@ -417,6 +419,7 @@ function toMenu() {
   dropDraft();
   gameplay(false);
   stopTutorial();
+  stopFirstRun();
   stopAbility(G);
   stopEngine();
   G.death = null;
@@ -658,21 +661,25 @@ function update(rawDt) {
   const dt = rawDt * timeScale(); // hit-stop: la simulación casi se congela un instante
   const inp = poll();
   if (G.phase === 'playing') {
-    G.t += dt;
-    tickMods(G, dt);
-    tickPower(G, dt);
+    // primera partida: el mundo va a su ritmo (0 = quieto mientras se lee); la nave, siempre al suyo
+    const w = dt * tickFirstRun(rawDt);
     updatePlayer(G, inp, dt);
-    updateCargo(dt);
-    updateHazardFx(dt);
-    if (G.modeCfg.tutorial) updateTutorial(G, dt);
-    else updateWaves(G, dt);
-    tickRepair(G, dt);
-    tickEcho(dt);
-    updateOrbits(G, dt);
-    tickScoring(G, dt);
+    if (w > 1e-5) {
+      G.t += w;
+      tickMods(G, w);
+      tickPower(G, w);
+      updateCargo(w);
+      updateHazardFx(w);
+      if (G.modeCfg.tutorial) updateTutorial(G, w);
+      else if (!lessonOn()) updateWaves(G, w);
+      tickRepair(G, w);
+      tickEcho(w);
+      updateOrbits(G, w);
+      tickScoring(G, w);
+    }
     tickCoach(rawDt);
     tickKessler(rawDt);
-    tickRadio(rawDt);
+    if (!G.firstRun) tickRadio(rawDt); // la historia espera a la segunda partida: un texto a la vez
   } else if (G.phase === 'over') {
     updateOrbits(G, dt); // el campo sigue moviéndose detrás del informe final
   }
@@ -821,6 +828,7 @@ async function start() {
   initMilestones(document.getElementById('hud'));
   initCombo(document.getElementById('hud'));
   initCoach(G, document.getElementById('hud'), save, () => store.save());
+  initFirstRun(G, document.getElementById('hud'));
   initKessler(G, document.getElementById('hud'));
   initClip(G, canvas);
   initRevive(G, document.getElementById('hud'), { rewarded, canRewarded, gameplay, best: () => save.best[G.mode] ?? 0 });

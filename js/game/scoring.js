@@ -162,6 +162,12 @@ export function damage(G, x, y, planet = false, src = '') {
   if (G.phase !== 'playing') return false;
   const s = G.sat;
   if (!planet && (s.invuln > 0 || hasMod(G, 'invuln'))) return false;
+  // lecciones de la primera partida: el golpe se ve y se explica, pero no cuesta nada
+  if (G.lesson) {
+    s.invuln = Math.max(s.invuln, 1);
+    emit('hit', { x, y, planet, dmg: 0 });
+    return true;
+  }
   // Escudo planetario: el planeta aguanta el próximo impacto (no la sobrecarga del anillo)
   if (planet && src !== 'overload' && spendShield(G, 'pshield', 'planetShield', x, y)) return true;
   // PRIMERA PARTIDA de la vida del jugador: el primer meteoro que golpea el planeta no quita

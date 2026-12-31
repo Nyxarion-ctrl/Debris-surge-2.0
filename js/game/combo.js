@@ -265,12 +265,14 @@ export function drawCombo(ctx, G) {
   const d = G.dpr;
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
-  if (S.on) {
+  if (G.lesson || G.told) { // hay una tarjeta en su sitio (firstRun.js)
+    if (h) drawChain(ctx, t, d);
+  } else if (S.on) {
     drawPlate(ctx, G, t, d);
     if (S.tier !== S.ready) prepTier((S.ready = S.tier) + 2, d);
   } else if (b) drawBroken(ctx, t, d);
-  if (h) drawChain(ctx, t, d);
-  if (m) drawMilestone(ctx, G, t, d);
+  if (h && !G.lesson && !G.told) drawChain(ctx, t, d);
+  if (m && !G.lesson) drawMilestone(ctx, G, t, d);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }

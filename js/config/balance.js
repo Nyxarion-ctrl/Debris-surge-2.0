@@ -35,7 +35,11 @@ export const BALANCE = Object.freeze({
     // ARRASTRE INTELIGENTE (ajuste, activado): con el dedo despacio, el mismo recorrido de
     // siempre (precisión); de v0 a v1 px/s la nave recorre hasta `max` veces más, para cruzar
     // el anillo sin levantar el dedo
-    flick: { v0: 260, v1: 950, max: 1.6 }, invuln: 1.6, edge: 0.03 },
+    flick: { v0: 260, v1: 950, max: 1.6 }, invuln: 1.6, edge: 0.03,
+    // PULSO AL SOLTAR EL DEDO (ajuste): sale solo si el dedo iba a media velocidad o más justo al
+    // levantarlo. v: px/s mínimos (en un celular; en tablet, más, por el tamaño) · span: ms en los que se
+    // mide · recent: ms que vale esa velocidad (parado más de eso, ya no cuenta) · min: px recorridos
+    release: { v: 420, span: 35, recent: 110, min: 28 } },
   field: { r: 0.1, pull: 1.8 },
   // pulso: la fuerza depende de la carga al disparar, de la velocidad de la nave y de la masa
   // del objeto (player.firePulse). Recarga algo más lenta (0,26 → 0,21/s) para que haya que

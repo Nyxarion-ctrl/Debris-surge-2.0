@@ -108,6 +108,7 @@ function reset(d) {
   d.crit = d.tickT = d.joltK = d.iceT = d.mudT = d.radT = d.pelHits = 0;
   d.shattered = d.exploded = false;
   d.ballistic = d.past = d.held = d.noScore = d.dead = d.frozen = false;
+  d.frId = 0; // lección a la que pertenece (firstRun.js)
   d.traj = '';
   d.spit = 0; // trozo escupido por La Maraña: 1 hacia el planeta · 2 devuelto (tangle.js)
   return d;

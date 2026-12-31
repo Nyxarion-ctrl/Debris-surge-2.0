@@ -6,6 +6,7 @@
 //   Táctil arrastre relativo para mover · toque = pulso · botones en pantalla.
 // La simulación lee una instantánea por frame con poll().
 import { emit } from './events.js';
+import { BALANCE as B } from '../config/balance.js';
 
 const TAP_MS = 220;
 const TAP_PX = 12;
@@ -37,7 +38,7 @@ function down(e) {
     return;
   }
   state.mode = 'touch';
-  touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 });
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, x0: e.clientX, y0: e.clientY, path: [[e.timeStamp, 0]] });
   if (primary === null) primary = e.pointerId;
 }
 
@@ -66,17 +67,37 @@ function move(e) {
   t.x = e.clientX;
   t.y = e.clientY;
   t.moved += Math.abs(dx) + Math.abs(dy);
+  // rastro de los últimos 160 ms (y un punto anterior, para saber desde cuándo estaba quieto)
+  t.len = (t.len ?? 0) + Math.hypot(dx, dy); // recorrido, no línea recta: un zigzag rápido también es ir rápido
+  t.path.push([e.timeStamp, t.len]);
+  while (t.path.length > 2 && e.timeStamp - t.path[1][0] > 160) t.path.shift();
   if (e.pointerId === primary) {
     state.dragX += dx;
     state.dragY += dy;
   }
 }
 
-// relPulse: al soltar el dedo que movía la nave (tras arrastrar) sale el pulso solo:
-// se juega con un solo pulgar (mover, soltar = disparar)
+// relPulse: al soltar el dedo que movía la nave A MEDIA O MÁXIMA VELOCIDAD sale el pulso solo: se
+// juega con un solo pulgar (lanzarse, soltar = disparar). Colocarla despacio, moverla un poco o
+// pararla antes de levantar el dedo no dispara
 const opts = { relPulse: false };
 export function setInputOpts(o) {
   Object.assign(opts, o);
+}
+
+// ¿Iba rápido el dedo al levantarlo? Se mira su mejor tramo de los últimos `recent` ms (al despegarse
+// siempre frena un poco), con la hora de cada evento: un fotograma lento no lo falsea
+function flung({ path }, now) {
+  const R = B.sat.release;
+  const need = R.v * Math.min(1.6, Math.max(1, Math.min(innerWidth, innerHeight) / 390));
+  for (let i = path.length - 1; i > 0 && now - path[i][0] <= R.recent; i--) {
+    const [t, len] = path[i];
+    if (len - path[0][1] < R.min) continue;
+    let j = i - 1;
+    while (j > 0 && t - path[j][0] < R.span) j--;
+    if ((len - path[j][1]) / Math.max(R.span, t - path[j][0]) >= need / 1000) return true;
+  }
+  return false;
 }
 
 function up(e) {
@@ -86,8 +107,11 @@ function up(e) {
   }
   const t = touches.get(e.pointerId);
   if (!t) return;
-  if (performance.now() - t.t < TAP_MS && t.moved < TAP_PX) state.pulse = true;
-  else if (opts.relPulse && e.pointerId === primary && e.type === 'pointerup' && t.moved >= TAP_PX) state.pulse = true;
+  // con el pulso al soltar activado, un toque es un toque: un empujoncito corto ya no cuenta como tal.
+  // (los navegadores se callan los primeros ~15 px del dedo: se mira también dónde acabó)
+  const far = opts.relPulse ? Math.max(t.moved, Math.hypot(e.clientX - t.x0, e.clientY - t.y0)) * 1.5 : t.moved;
+  if (performance.now() - t.t < TAP_MS && far < TAP_PX) state.pulse = true;
+  else if (opts.relPulse && e.pointerId === primary && e.type === 'pointerup' && flung(t, e.timeStamp)) state.pulse = true;
   touches.delete(e.pointerId);
   if (e.pointerId === primary) primary = touches.size ? touches.keys().next().value : null;
 }

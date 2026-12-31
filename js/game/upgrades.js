@@ -81,7 +81,7 @@ export function initUpgrades(G, hud, { hold }) {
           <span class="upg__lv mono"><span>${Array.from({ length: u.max }, (_, k) => `<i${k < level(u) ? ' class="is-on"' : k === level(u) ? ' class="is-new"' : ''}></i>`).join('')}</span><kbd>${i + 1}</kbd></span>
         </button>`).join('')}
       </div>
-      <div class="upg__time mono"><i><b data-upg-bar></b></i><span data-upg-left></span></div>
+      <div class="upg__time mono"${G.firstRun ? ' hidden' : ''}><i><b data-upg-bar></b></i><span data-upg-left></span></div>
       <small class="upg__note mono">${t('upg.note')}</small>
     </div>`;
     el.querySelectorAll('[data-upg]').forEach((b) => b.addEventListener('click', () => performance.now() - openAt > GUARD_MS && choose(+b.dataset.upg)));
@@ -109,7 +109,7 @@ export function initUpgrades(G, hud, { hold }) {
     let shown = -1;
     const tick = () => {
       const now = performance.now();
-      if (!document.hidden) left -= Math.min(400, now - last);
+      if (!document.hidden && !G.firstRun) left -= Math.min(400, now - last); // primera partida: sin reloj
       last = now;
       const s = Math.max(0, Math.ceil(left / 1000));
       if (s !== shown) {
