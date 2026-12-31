@@ -19,8 +19,12 @@
 // por encima de lo que da tiempo a esquivar), más trozos, sectores más anchos y rápidos. En celular
 // va un ataque cada vez y los márgenes son mayores.
 //
-// Coste: solo mientras ataca. Cada cable son 4–5 trazos de una misma línea (así se mueve de verdad);
-// lo demás son imágenes horneadas: marcas, sector y escudo.
+// ASPECTO: brazos de vértebras de acero con una ranura de energía, que se desenroscan de la masa. El
+// latigazo muerde con una garra; el barrido lleva una guadaña y marca su sector como una esfera de
+// reloj; los trozos vuelan sujetos por garfios de energía hacia una diana que se cierra.
+//
+// Coste: solo mientras ataca. Todo son imágenes pequeñas horneadas y repetidas (ningún trazado); en
+// celular, el mismo dibujo con menos vértebras, cuñas y flechas.
 import { baked } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
@@ -167,14 +171,19 @@ function tickSpit(g, K, act) {
     emit('tangleShot', { x: K.x, y: K.y });
   }
 }
-function fly(g, K, s, ts) {
-  const { d } = s;
-  const u = (s.u = Math.min(1, s.u + ts / s.T));
+// por dónde pasa un trozo: u 0 al salir … 1 al caer
+const W2 = [0, 0];
+function pathAt(g, s, u) {
   const top = Math.min(B.geo.ringOut, g.halfW - 0.05); // sin salirse de la pantalla
   const r = Math.min(top, s.r + (g.planetR - s.r) * u ** 2.2 + 0.06 * Math.sin(Math.PI * u));
   const a = s.a + s.turn * u;
-  const x = Math.cos(a) * r;
-  const y = Math.sin(a) * r;
+  W2[0] = Math.cos(a) * r;
+  W2[1] = Math.sin(a) * r;
+}
+function fly(g, K, s, ts) {
+  const { d } = s;
+  pathAt(g, s, (s.u = Math.min(1, s.u + ts / s.T)));
+  const [x, y] = W2;
   if (ts > 0) {
     d.vx = (x - d.x) / ts;
     d.vy = (y - d.y) / ts;
@@ -463,340 +472,696 @@ function begin(g, K, act) {
 export const coilOf = (K) => K.at.acts.reduce((m, a) => Math.max(m, a.t < a.warn ? smooth(a.t / a.warn) : 0), 0);
 
 // ─── dibujo ───
+// Todo son imágenes pequeñas horneadas una vez y repetidas: la gráfica las pinta juntas. Ningún
+// trazado ni recorte por fotograma (los cables de antes eran 4–5 líneas largas que tenía que
+// recalcular entera cada vez).
 const IMG = baked(new Map());
 function image(key, w, h, draw) {
   let c = IMG.get(key);
   if (c) return c;
   c = Object.assign(document.createElement('canvas'), { width: w, height: h });
   draw(c.getContext('2d'));
-  if (IMG.size > 12) IMG.clear();
+  if (IMG.size > 40) IMG.clear();
   IMG.set(key, c);
   return c;
 }
-// franja del aviso: hacia dónde va
-const strip = () => image('strip', 256, 48, (g) => {
-  const gr = g.createLinearGradient(0, 0, 256, 0);
-  gr.addColorStop(0, 'rgba(255,46,126,.22)');
-  gr.addColorStop(1, 'rgba(255,46,126,.6)');
-  g.fillStyle = gr;
-  g.fillRect(0, 8, 256, 32);
-  g.fillStyle = '#ff8ab8';
-  g.fillRect(0, 6, 256, 3);
-  g.fillRect(0, 39, 256, 3);
-  g.fillStyle = 'rgba(255,255,255,.55)';
-  for (let x = 14; x < 250; x += 30) {
+const poly = (g, p) => {
+  g.beginPath();
+  for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+  g.closePath();
+};
+// acero visto como un tubo: claro en el lomo, oscuro en los bordes
+const steel = (g, h) => {
+  const q = g.createLinearGradient(0, -h, 0, h);
+  for (const [k, c] of [[0, '#0b1020'], [0.16, '#3b4660'], [0.38, '#8b9ab3'], [0.5, '#e8eef7'], [0.62, '#7f8ea8'], [0.84, '#2c3550'], [1, '#080c18']]) q.addColorStop(k, c);
+  return q;
+};
+const EDGE = '#14030c';
+
+// vértebra del brazo (mira hacia +x, alto 2): placa de acero en punta de flecha, ranura de energía y
+// remache del segundo color. Solapadas forman el tentáculo
+const bone = (wire) => image(`bone${wire}`, 72, 64, (g) => {
+  g.setTransform(30, 0, 0, 30, 36, 32);
+  g.lineJoin = 'round';
+  const body = [-1, -0.42, -0.5, -0.66, 0.42, -0.8, 1.05, -0.3, 1.05, 0.3, 0.42, 0.8, -0.5, 0.66, -1, 0.42];
+  g.shadowColor = HOT;
+  g.shadowBlur = 7;
+  poly(g, body);
+  g.fillStyle = EDGE;
+  g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = steel(g, 0.8);
+  g.fill();
+  g.strokeStyle = EDGE;
+  g.lineWidth = 0.12;
+  g.stroke();
+  for (const s of [-1, 1]) { // espolón de cada lado y su remache
+    poly(g, [0.1, s * 0.62, 0.42, s * 0.8, -0.35, s * 1.02, -0.3, s * 0.68]);
+    g.fillStyle = s < 0 ? '#aab7cb' : '#56637d';
+    g.fill();
+    g.stroke();
+    g.fillStyle = wire;
     g.beginPath();
-    g.moveTo(x, 15);
-    g.lineTo(x + 11, 24);
-    g.lineTo(x, 33);
-    g.lineTo(x + 4, 24);
+    g.arc(-0.42, s * 0.42, 0.11, 0, TAU);
+    g.fill();
+  }
+  poly(g, [-1, -0.17, 0.5, -0.17, 0.82, 0, 0.5, 0.17, -1, 0.17]); // ranura
+  g.fillStyle = EDGE;
+  g.fill();
+  poly(g, [-1, -0.1, 0.46, -0.1, 0.7, 0, 0.46, 0.1, -1, 0.1]);
+  g.fillStyle = HOT;
+  g.fill();
+  g.fillStyle = '#ffe4ef';
+  g.fillRect(-1, -0.035, 1.5, 0.07);
+});
+// garra: muñeca y un dedo (el otro es su reflejo). Mira hacia +x
+const wrist = (wire) => image(`wrist${wire}`, 96, 96, (g) => {
+  g.setTransform(46, 0, 0, 46, 48, 48);
+  g.lineJoin = 'round';
+  g.globalAlpha = 0.8;
+  g.drawImage(glowDot(HOT), -1, -1, 2, 2);
+  g.globalAlpha = 1;
+  poly(g, [-0.72, -0.24, -0.2, -0.42, 0.16, -0.34, 0.34, 0, 0.16, 0.34, -0.2, 0.42, -0.72, 0.24]);
+  g.fillStyle = steel(g, 0.42);
+  g.fill();
+  g.strokeStyle = EDGE;
+  g.lineWidth = 0.07;
+  g.stroke();
+  for (const [r, c] of [[0.25, EDGE], [0.2, wire], [0.15, EDGE], [0.12, HOT], [0.06, '#ffffff']]) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(-0.08, 0, r, 0, TAU);
     g.fill();
   }
 });
-// sector del barrido (radio 1, centrado en el ángulo 0, girando hacia +): bordes, tramo de salida y flechas
-const fan = (half) => image(`fan${half.toFixed(2)}`, 400, 400, (g) => {
-  g.setTransform(198, 0, 0, 198, 200, 200);
-  const slice = (a0, a1, r0 = 0.12) => {
+const talon = () => image('talon', 80, 56, (g) => { // articulado en (0,0), curvado hacia +y
+  g.setTransform(46, 0, 0, 46, 14, 14);
+  g.lineJoin = 'round';
+  const shape = () => {
     g.beginPath();
-    g.arc(0, 0, 0.99, a0, a1);
-    g.arc(0, 0, r0, a1, a0, true);
+    g.moveTo(-0.12, 0.1);
+    g.quadraticCurveTo(-0.16, -0.18, 0.16, -0.2);
+    g.quadraticCurveTo(0.92, -0.22, 1.24, 0.56);
+    g.quadraticCurveTo(0.82, 0.1, 0.4, 0.12);
+    g.quadraticCurveTo(0.12, 0.14, -0.12, 0.1);
     g.closePath();
   };
-  for (let i = 0; i < 16; i++) { // más intenso donde empieza
-    slice(-half + (i / 16) * 2 * half, -half + ((i + 1.03) / 16) * 2 * half);
-    g.fillStyle = `rgba(255,46,126,${0.34 - i * 0.014})`;
-    g.fill();
-  }
-  g.strokeStyle = '#ff8ab8';
-  g.lineWidth = 0.012;
-  slice(-half, half);
-  g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,.75)';
-  g.lineWidth = 0.02;
-  g.lineCap = g.lineJoin = 'round';
-  const n = Math.max(3, Math.round(half * 4));
-  for (const r of [0.5, 0.8]) for (let i = 0; i < n; i++) {
-    const a = -half + ((i + 0.6) / n) * 2 * half;
-    const k = 0.035 / r;
-    g.beginPath();
-    g.moveTo(Math.cos(a - k) * (r - 0.045), Math.sin(a - k) * (r - 0.045));
-    g.lineTo(Math.cos(a + k) * r, Math.sin(a + k) * r);
-    g.lineTo(Math.cos(a - k) * (r + 0.045), Math.sin(a - k) * (r + 0.045));
-    g.stroke();
-  }
-});
-// estela del barrido: se apaga hacia atrás
-const wake = () => image('wake', 260, 260, (g) => {
-  g.setTransform(258, 0, 0, 258, 1, 1);
-  for (let i = 0; i < 18; i++) {
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.arc(0, 0, 0.99, (i / 18) * 0.62, ((i + 1.1) / 18) * 0.62);
-    g.closePath();
-    g.fillStyle = `rgba(255,46,126,${0.42 * (1 - i / 18) ** 2})`;
-    g.fill();
-  }
-});
-// dónde va a caer un trozo: diana con cuatro puntas hacia dentro
-const mark = () => image('mark', 128, 128, (g) => {
-  g.setTransform(62, 0, 0, 62, 64, 64);
-  g.drawImage(glowDot(HOT), -0.9, -0.9, 1.8, 1.8);
-  for (const [w, c] of [[0.17, 'rgba(26,4,16,.9)'], [0.085, '#ff8ab8']]) {
-    g.strokeStyle = c;
-    g.lineWidth = w;
-    g.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU;
-      g.moveTo(Math.cos(a + 0.25) * 0.72, Math.sin(a + 0.25) * 0.72);
-      g.arc(0, 0, 0.72, a + 0.25, a + TAU / 4 - 0.25);
-      g.moveTo(Math.cos(a) * 0.95, Math.sin(a) * 0.95);
-      g.lineTo(Math.cos(a) * 0.5, Math.sin(a) * 0.5);
-    }
-    g.stroke();
-  }
-});
-// garra de la punta (mira hacia +x)
-const claw = (wire) => image(`claw${wire}`, 96, 96, (g) => {
-  g.setTransform(46, 0, 0, 46, 48, 48);
-  g.lineCap = g.lineJoin = 'round';
-  g.drawImage(glowDot(HOT), -1, -1, 2, 2);
-  for (const [w, c] of [[0.32, '#1a0410'], [0.18, '#94a3b8'], [0.06, '#f8fafc']]) {
-    g.strokeStyle = c;
-    g.lineWidth = w;
-    g.beginPath();
-    g.moveTo(-0.45, 0);
-    g.lineTo(0.55, 0);
-    for (const s of [-1, 1]) {
-      g.moveTo(-0.3, 0);
-      g.bezierCurveTo(-0.15, s * 0.75, 0.35, s * 0.85, 0.72, s * 0.36);
-    }
-    g.stroke();
-  }
-  g.fillStyle = wire;
-  g.beginPath();
-  g.arc(-0.42, 0, 0.2, 0, TAU);
+  g.shadowColor = HOT;
+  g.shadowBlur = 6;
+  shape();
+  const q = g.createLinearGradient(0, -0.2, 0.25, 0.4);
+  q.addColorStop(0, '#f1f5fb');
+  q.addColorStop(0.4, '#94a3ba');
+  q.addColorStop(1, '#1d2438');
+  g.fillStyle = q;
   g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = EDGE;
+  g.lineWidth = 0.055;
+  g.stroke();
+  g.beginPath(); // filo encendido por dentro
+  g.moveTo(1.2, 0.5);
+  g.quadraticCurveTo(0.8, 0.1, 0.4, 0.1);
+  g.strokeStyle = HOT;
+  g.lineWidth = 0.07;
+  g.stroke();
+  g.strokeStyle = '#ffd9e7';
+  g.lineWidth = 0.025;
+  g.stroke();
+});
+// guadaña del barrido: la hoja sale del extremo del brazo y se curva hacia atrás (−y); corta por +y
+const scythe = () => image('scythe', 168, 96, (g) => {
+  g.setTransform(150, 0, 0, 150, 8, 72);
+  g.lineJoin = 'round';
+  const blade = () => {
+    g.beginPath();
+    g.moveTo(0, -0.07);
+    g.quadraticCurveTo(0.5, -0.1, 1, -0.42);
+    g.quadraticCurveTo(0.72, 0.08, 0.1, 0.09);
+    g.quadraticCurveTo(0, 0.08, 0, -0.07);
+    g.closePath();
+  };
+  g.shadowColor = HOT;
+  g.shadowBlur = 9;
+  blade();
+  const q = g.createLinearGradient(0.45, -0.18, 0.6, 0.06);
+  for (const [k, c] of [[0, '#0b1020'], [0.35, '#3b4660'], [0.7, '#aebbd0'], [1, '#ffffff']]) q.addColorStop(k, c);
+  g.fillStyle = q;
+  g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = EDGE;
+  g.lineWidth = 0.018;
+  g.stroke();
+  g.beginPath(); // filo
+  g.moveTo(0.1, 0.085);
+  g.quadraticCurveTo(0.72, 0.075, 0.985, -0.4);
+  g.strokeStyle = HOT;
+  g.lineWidth = 0.034;
+  g.stroke();
+  g.strokeStyle = '#fff0f6';
+  g.lineWidth = 0.012;
+  g.stroke();
+  for (const x of [0.2, 0.36, 0.52]) { // muescas de reloj en el lomo
+    g.fillStyle = HOT;
+    g.fillRect(x, -0.045 - x * 0.06, 0.018, 0.07);
+  }
 });
 
-// Cable vivo: una línea de n puntos (P: k 0–1 → escribe en Q) con funda, alma, hebra y brillo
-const Q = [0, 0];
-function rope(ctx, g, P, n, wire, a = 1, k1 = 1) {
-  const w = 0.0046 * g.ES;
-  ctx.beginPath();
-  for (let i = 0; i <= n; i++) {
-    P((i / n) * k1);
-    i ? ctx.lineTo(Q[0], Q[1]) : ctx.moveTo(Q[0], Q[1]);
+// GUÍA del latigazo: raíl con puntas de flecha que corren hacia la nave (se desliza la ventana)
+const RAIL = 40; // px entre flecha y flecha
+const rail = () => image('rail', RAIL * 10, 48, (g) => {
+  const W = RAIL * 10;
+  const q = g.createLinearGradient(0, 4, 0, 44);
+  for (const [k, a] of [[0, 0.5], [0.22, 0.16], [0.5, 0.3], [0.78, 0.16], [1, 0.5]]) q.addColorStop(k, `rgba(255,46,126,${a})`);
+  g.fillStyle = q;
+  g.fillRect(0, 4, W, 40);
+  g.fillStyle = '#ff8ab8';
+  g.fillRect(0, 3, W, 2.5);
+  g.fillRect(0, 42.5, W, 2.5);
+  for (let x = 0; x < W; x += RAIL) {
+    g.fillStyle = '#ffffff';
+    poly(g, [x + 10, 13, x + 17, 13, x + 27, 24, x + 17, 35, x + 10, 35, x + 20, 24]);
+    g.globalAlpha = 0.85;
+    g.fill();
+    g.globalAlpha = 1;
+    g.fillRect(x, 5, 2, 5); // marcas de minuto
+    g.fillRect(x, 38, 2, 5);
   }
-  const pen = (c, lw, al) => {
-    ctx.strokeStyle = c;
-    ctx.lineWidth = lw;
-    ctx.globalAlpha = al * a;
-    ctx.stroke();
+});
+// SECTOR del barrido: una cuña de esfera de reloj (radio 1 hacia +x). Se encienden en orden
+const WEDGE = 0.17; // medio alto de la imagen por unidad de radio
+const slice = (half) => image(`slice${half.toFixed(3)}`, 220, 76, (g) => {
+  g.setTransform(216, 0, 0, 216, 1, 38);
+  const cut = (r0, r1, k = 1) => {
+    g.beginPath();
+    g.arc(0, 0, r1, -half * k, half * k);
+    g.arc(0, 0, r0, half * k, -half * k, true);
+    g.closePath();
   };
-  if (!g.touch) pen(HOT, w * 4.6, 0.2);
-  pen('#1a0410', w * 2.5, 0.95);
-  pen(HOT, w * 1.5, 1);
-  ctx.setLineDash([w * 1.1, w * 1.5]); // la trenza: hebra de su segundo color, fina, y el alma clara
-  pen(wire, w * 0.8, 0.9);
-  ctx.setLineDash([]);
-  pen('#ffe4ef', w * 0.32, 0.8);
+  const q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  q.addColorStop(0.1, 'rgba(255,46,126,.1)');
+  q.addColorStop(0.75, 'rgba(255,46,126,.34)');
+  q.addColorStop(1, 'rgba(255,46,126,.6)');
+  g.fillStyle = q;
+  cut(0.1, 0.99, 1.02);
+  g.fill();
+  g.fillStyle = '#ff8ab8'; // aro y marcas de minuto
+  cut(0.972, 0.99, 1.02);
+  g.fill();
+  cut(0.6, 0.606, 1.02);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.fillRect(0.88, -0.006, 0.085, 0.012);
+  g.globalAlpha = 0.8;
+  for (const r of [0.5, 0.76]) { // hacia dónde gira (+y)
+    poly(g, [r - 0.036, -0.02, r, 0.024, r + 0.036, -0.02, r + 0.036, -0.002, r, 0.044, r - 0.036, -0.002]);
+    g.fill();
+  }
+});
+// estela de la guadaña: arcos finos que nacen en la curva del brazo y se apagan hacia atrás
+const wake = () => image('wake', 340, 340, (g) => {
+  g.setTransform(338, 0, 0, 338, 1, 1);
+  const N0 = 40;
+  for (let r = 0.2; r < 0.985; r += 0.0195) {
+    const long = 0.72 * (0.3 + 0.7 * Math.abs(Math.sin(r * 71))); // unos más largos que otros
+    const a0 = A.sweep.bend * r * r;
+    for (let i = 0; i < N0; i++) {
+      const u = i / N0;
+      g.strokeStyle = HOT;
+      g.globalAlpha = (1 - u) ** 2 * (0.1 + 0.62 * r * r);
+      g.lineWidth = 0.0165 * (1 - 0.7 * u);
+      g.beginPath();
+      g.arc(0, 0, r, a0 + u * long, a0 + (u + 1 / N0) * long);
+      g.stroke();
+    }
+  }
+});
+// CAÍDA de un trozo: diana de reloj y, aparte, las cuatro mordazas que se cierran al acercarse
+const mark = () => image('mark', 128, 128, (g) => {
+  g.setTransform(62, 0, 0, 62, 64, 64);
+  g.globalAlpha = 0.75;
+  g.drawImage(glowDot(HOT), -0.8, -0.8, 1.6, 1.6);
+  g.globalAlpha = 1;
+  for (const [w, c] of [[0.13, EDGE], [0.06, '#ff8ab8']]) {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(0, 0, 0.56, 0, TAU);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      const r = i % 3 ? 0.47 : 0.36;
+      g.moveTo(Math.cos(a) * 0.56, Math.sin(a) * 0.56);
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.stroke();
+  }
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(0, 0, 0.09, 0, TAU);
+  g.fill();
+});
+const jaws = () => image('jaws', 128, 128, (g) => {
+  g.setTransform(62, 0, 0, 62, 64, 64);
+  g.lineJoin = 'round';
+  for (let i = 0; i < 4; i++) {
+    g.save();
+    g.rotate((i / 4) * TAU);
+    poly(g, [0.6, 0, 0.8, -0.13, 0.98, -0.1, 0.98, 0.1, 0.8, 0.13]);
+    g.fillStyle = '#ffe4ef';
+    g.strokeStyle = EDGE;
+    g.lineWidth = 0.08;
+    g.stroke();
+    g.fill();
+    g.rotate(TAU / 8);
+    for (const [w, c] of [[0.12, EDGE], [0.06, HOT]]) {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      g.arc(0, 0, 0.86, -0.42, 0.42);
+      g.stroke();
+    }
+    g.restore();
+  }
+});
+// PROYECTIL: tres garfios de energía alrededor del trozo, y su cola
+const cage = () => image('cage', 128, 128, (g) => {
+  g.setTransform(62, 0, 0, 62, 64, 64);
+  g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    g.save();
+    g.rotate((i / 3) * TAU);
+    for (const [w, c] of [[0.17, EDGE], [0.1, HOT], [0.035, '#ffffff']]) {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      g.arc(0, 0, 0.72, 0, 1.45);
+      g.lineTo(Math.cos(1.62) * 0.9, Math.sin(1.62) * 0.9);
+      g.stroke();
+    }
+    g.restore();
+  }
+});
+const flame = () => image('flame', 128, 48, (g) => { // cabeza a la derecha
+  const q = g.createLinearGradient(0, 0, 128, 0);
+  q.addColorStop(0, 'rgba(255,46,126,0)');
+  q.addColorStop(0.7, 'rgba(255,46,126,.75)');
+  q.addColorStop(1, '#ffd9e7');
+  for (const [h, a] of [[22, 0.3], [14, 0.5], [6, 1]]) {
+    g.globalAlpha = a;
+    g.fillStyle = q;
+    g.beginPath();
+    g.moveTo(0, 24);
+    g.quadraticCurveTo(80, 24 - h, 106, 24 - h);
+    g.arc(106, 24, h, -TAU / 4, TAU / 4);
+    g.quadraticCurveTo(80, 24 + h, 0, 24);
+    g.fill();
+  }
+});
+// flecha pequeña: por dónde va a pasar algo
+const step = () => image('step', 40, 40, (g) => {
+  g.setTransform(18, 0, 0, 18, 20, 20);
+  g.shadowColor = HOT;
+  g.shadowBlur = 5;
+  poly(g, [-0.6, -0.62, -0.1, -0.62, 0.7, 0, -0.1, 0.62, -0.6, 0.62, 0.1, 0]);
+  g.fillStyle = '#ff8ab8';
+  g.fill();
+});
+// GRIETA por la que sale tu sombra
+const rift = () => image('rift', 160, 160, (g) => {
+  g.setTransform(78, 0, 0, 78, 80, 80);
+  g.drawImage(glowDot(HOT), -1, -1, 2, 2);
+  const q = g.createRadialGradient(0, 0, 0.1, 0, 0, 0.62);
+  q.addColorStop(0, '#0a0108');
+  q.addColorStop(0.75, 'rgba(18,2,12,.95)');
+  q.addColorStop(1, 'rgba(18,2,12,0)');
+  g.fillStyle = q;
+  g.fillRect(-1, -1, 2, 2);
+  g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) { // jirones que giran hacia dentro
+    const a = (i / 9) * TAU;
+    g.beginPath();
+    for (let k = 0; k <= 10; k++) {
+      const r = 0.86 - k * 0.055;
+      g.lineTo(Math.cos(a + k * 0.13) * r, Math.sin(a + k * 0.13) * r);
+    }
+    g.strokeStyle = i % 3 ? HOT : '#ffd9e7';
+    g.globalAlpha = i % 3 ? 0.75 : 0.9;
+    g.lineWidth = i % 3 ? 0.05 : 0.025;
+    g.stroke();
+  }
+});
+
+// Pegar una imagen en el mundo: centro o punto de apoyo (x, y), giro (c, s) y escala k
+let MT = null; // transformación del mundo mientras se dibujan los ataques
+function place(ctx, x, y, c, s, k = 1, flip = 1) {
+  const a = c * k;
+  const b = s * k;
+  ctx.setTransform(MT.a * a + MT.c * b, MT.b * a + MT.d * b, (MT.c * a - MT.a * b) * flip, (MT.d * a - MT.b * b) * flip, MT.a * x + MT.c * y + MT.e, MT.b * x + MT.d * y + MT.f);
 }
-function tip(ctx, g, wire, x, y, a, s, al = 1) {
-  const h = 0.026 * g.ES * s;
-  const c = Math.cos(a) * h;
-  const n = Math.sin(a) * h;
-  const M = ctx.getTransform();
-  ctx.globalAlpha = al;
-  ctx.transform(c, n, -n, c, x, y);
-  ctx.drawImage(claw(wire), -1, -1, 2, 2);
-  ctx.setTransform(M);
+function stamp(ctx, img, x, y, a, k, al) { // imagen cuadrada de media caja k
+  if (al <= 0.01) return;
+  ctx.globalAlpha = Math.min(1, al);
+  place(ctx, x, y, Math.cos(a), Math.sin(a), k);
+  ctx.drawImage(img, -1.03, -1.03, 2.06, 2.06);
 }
-// el cable enrollado alrededor de la masa mientras se carga (p 0–1), listo para salir por el ángulo a
+function light(ctx, x, y, r, col, al) {
+  ctx.globalAlpha = Math.min(1, al);
+  place(ctx, x, y, 1, 0);
+  ctx.drawImage(glowDot(col), -r, -r, r * 2, r * 2);
+}
+
+// BRAZO: P(k) escribe en Q el punto k (0 la raíz, 1 la punta). Las vértebras se cuentan desde la punta:
+// al salir, el brazo se desenrolla de la masa en vez de estirarse. from: dónde asoma · f: hasta dónde
+// llega · len: su largo entero
+const Q = [0, 0];
+function limb(ctx, g, P, { len, from = 0, f = 1, wire, al = 1, w = 1, dir = 0 }) {
+  const pitch = (g.touch ? 0.026 : 0.021) * g.ES;
+  const dk = pitch / Math.max(pitch, len);
+  const n = Math.min(44, Math.ceil((f - from) / dk));
+  const img = bone(wire);
+  P(f);
+  let x = Q[0];
+  let y = Q[1];
+  let ang = dir;
+  for (let i = 1; i <= n; i++) {
+    const k = f - i * dk;
+    P(Math.max(from, k));
+    const dx = x - Q[0];
+    const dy = y - Q[1];
+    const d = Math.hypot(dx, dy);
+    if (d > 1e-5) {
+      const c = dx / d;
+      const s = dy / d;
+      if (i === 1) ang = Math.atan2(dy, dx);
+      // más fino hacia la punta, y las que asoman de la masa van apareciendo
+      const h = (0.0098 + 0.0062 * Math.min(1, (i * pitch) / 0.42)) * g.ES * w;
+      ctx.globalAlpha = al * Math.min(1, (k - from) / dk + 1);
+      place(ctx, (x + Q[0]) / 2, (y + Q[1]) / 2, c, s);
+      const q = d * 0.5 + pitch * 0.34;
+      ctx.drawImage(img, -q, -h * 1.07, q * 2, h * 2.14);
+    }
+    x = Q[0];
+    y = Q[1];
+  }
+  return ang; // hacia dónde mira la punta
+}
+// pulsos de energía que recorren el brazo de la masa a la punta
+function pulses(ctx, g, P, f, rt, n, al) {
+  for (let i = 0; i < n; i++) {
+    const k = (rt + i / n) % 1;
+    P(k * f);
+    light(ctx, Q[0], Q[1], 0.021 * g.ES, '#ffd9e7', al * Math.sin(k * Math.PI));
+  }
+}
+// garra: open 0 cerrada … 1 abierta del todo
+function claw(ctx, g, wire, x, y, a, s, open, al = 1) {
+  if (al <= 0.01) return;
+  const h = 0.024 * g.ES * s;
+  ctx.globalAlpha = Math.min(1, al);
+  const j = talon();
+  for (const q of [-1, 1]) {
+    const o = a + q * (0.18 + 0.62 * open);
+    place(ctx, x + Math.cos(a + q * 1.35) * h * 0.24, y + Math.sin(a + q * 1.35) * h * 0.24, Math.cos(o), Math.sin(o), h, -q);
+    ctx.drawImage(j, -14 / 46, -14 / 46, 80 / 46, 56 / 46);
+  }
+  place(ctx, x, y, Math.cos(a), Math.sin(a), h);
+  ctx.drawImage(wrist(wire), -1.04, -1.04, 2.08, 2.08);
+}
+// brazo enrollado en la masa mientras se carga (p 0–1), con la cabeza asomada hacia el ángulo a:
+// primero se enrosca y al final echa la cabeza atrás, como una cobra
+const COIL = { x: 0, y: 0, R: 0, a: 0, side: 1, len: 0, lift: 0, shake: 0 };
+function coilPose(g, K, a, side, p, rt) {
+  COIL.x = K.x;
+  COIL.y = K.y;
+  COIL.R = K.R + 0.012 * g.ES;
+  COIL.a = a;
+  COIL.side = side;
+  COIL.len = 1.75 * Math.PI * smooth(p * 1.5);
+  COIL.lift = 0.034 * g.ES * smooth(p * 2) - 0.03 * g.ES * smooth((p - 0.72) / 0.28);
+  COIL.shake = p > 0.72 ? Math.sin(rt * 70) * 0.0015 * g.ES : 0;
+}
+function coilAt(k) {
+  const C = COIL;
+  const q = C.a - C.side * C.len * (1 - k);
+  const r = C.R * (0.86 + 0.14 * smooth(k * 2)) + C.lift * smooth((k - 0.72) / 0.28) + C.shake;
+  Q[0] = C.x + Math.cos(q) * r;
+  Q[1] = C.y + Math.sin(q) * r;
+}
 function coiled(ctx, g, K, a, side, p, rt) {
-  const R = K.R * 1.02 + 0.012 * g.ES;
-  const len = 1.7 * Math.PI * smooth(p * 1.5);
-  const shake = p > 0.7 ? Math.sin(rt * 70) * 0.0016 * g.ES : 0;
-  const P = (k) => { // acaba en la punta, un poco fuera
-    const q = a - side * len * (1 - k);
-    const r = R * (0.82 + 0.18 * smooth(k * 2)) + 0.02 * g.ES * smooth((k - 0.8) / 0.2) - 0.012 * g.ES * smooth((p - 0.75) * 4) + shake;
-    Q[0] = K.x + Math.cos(q) * r;
-    Q[1] = K.y + Math.sin(q) * r;
-  };
-  rope(ctx, g, P, 26, K.look.wire, smooth(p * 3));
-  P(1);
-  const s = 0.03 * g.ES * (0.6 + p) * (0.85 + 0.15 * Math.sin(rt * (10 + p * 30)));
-  ctx.globalAlpha = p;
-  ctx.drawImage(glowDot(p > 0.8 ? '#ffffff' : HOT), Q[0] - s, Q[1] - s, s * 2, s * 2);
-  tip(ctx, g, K.look.wire, Q[0], Q[1], a, 0.8 + 0.3 * p, smooth(p * 3));
+  coilPose(g, K, a, side, p, rt);
+  const al = smooth(p * 4);
+  limb(ctx, g, coilAt, { len: Math.max(0.01, COIL.len * COIL.R), wire: K.look.wire, al });
+  pulses(ctx, g, coilAt, 1, rt * (0.8 + p), g.touch ? 1 : 2, 0.9 * p); // la carga corre hacia la cabeza
+  coilAt(1);
+  light(ctx, Q[0], Q[1], 0.034 * g.ES * (0.5 + p) * (0.85 + 0.15 * Math.sin(rt * (10 + p * 30))), p > 0.8 ? '#ffffff' : HOT, p * 0.9);
 }
+
 function drawLash(ctx, g, K, act, rt) {
   const { ES } = g;
+  const wire = K.look.wire;
   const p = cl(act.t / act.warn);
-  const x0 = K.R * 0.7;
+  const c = Math.cos(act.a);
+  const s = Math.sin(act.a);
+  const L = act.L;
   if (p < 1) {
-    // la franja se extiende hasta su alcance y late más deprisa al final
-    const L = Math.max(0.01, (act.L - x0) * (1 - (1 - cl(p * 1.6)) ** 3));
-    const w = (A.w + 0.004) * ES;
-    ctx.save();
-    ctx.translate(K.x, K.y);
-    ctx.rotate(act.a);
-    ctx.globalAlpha = 0.5 + 0.35 * p * (0.6 + 0.4 * Math.sin(rt * (12 + 20 * p)));
-    ctx.drawImage(strip(), x0, -w, L, w * 2);
-    ctx.restore();
+    // la guía se extiende hasta su alcance; sus flechas corren cada vez más rápido
+    const x0 = K.R * 0.8;
+    const full = Math.max(0.01, L - x0);
+    const now = full * (1 - (1 - cl(p * 1.6)) ** 3);
+    const w = (A.w + 0.003) * ES;
+    const px = 40 / (w * 2); // px de la imagen por unidad: las flechas no se deforman
+    act.run = ((act.run ?? 0) + (0.35 + 1.5 * p * p) * 2.2) % RAIL;
+    const span = Math.min(RAIL * 9, now * px);
+    const beat = 0.6 + 0.4 * Math.sin(rt * (12 + 20 * p));
+    ctx.globalAlpha = 0.45 + 0.45 * p * beat;
+    place(ctx, K.x + c * x0, K.y + s * x0, c, s);
+    ctx.drawImage(rail(), RAIL - act.run, 0, span, 48, 0, -w * 1.2, now, w * 2.4);
+    stamp(ctx, jaws(), K.x + c * (x0 + now), K.y + s * (x0 + now), rt * 1.5, 0.036 * ES * (1.9 - 0.9 * p), smooth(p * 3) * 0.95); // dónde va a morder
     coiled(ctx, g, K, act.a, act.side, p, rt);
+    claw(ctx, g, wire, Q[0], Q[1], act.a, 0.95 + 0.35 * p, smooth(p * 1.3), smooth(p * 3));
     return;
   }
-  // fuera: la onda corre hacia la punta; tenso, vibra; al recogerse, se afloja
+  // fuera: sale disparado del ovillo con una onda que corre hacia la punta; al llegar muerde y queda
+  // tenso, vibrando; luego se afloja y se recoge
   const S = A.lash;
   const t = act.t - act.warn;
-  const f = lashOut(act);
+  const f = Math.max(0.02, lashOut(act));
   const out = cl(t / S.out);
   const held = cl((t - S.out) / act.hold);
   const back = cl((t - S.out - act.hold) / S.back);
   const amp = ES * (t < S.out ? 0.05 * (1 - out * 0.75) : 0.0085 * (1 - held) ** 2 + 0.034 * back);
-  const c = Math.cos(act.a);
-  const s = Math.sin(act.a);
-  const L = act.L;
+  const mix = 1 - smooth(t / 0.13); // del ovillo a la línea, sin salto
+  if (mix > 0) coilPose(g, K, act.a, act.side, 1, rt);
   const P = (k) => {
     const d = k * L;
     const env = Math.sin(Math.min(1, k / Math.max(0.05, f)) * Math.PI) ** 0.7; // quieto en los dos extremos
-    const o = t < S.out + act.hold
-      ? Math.sin(d * 34 - t * (t < S.out ? 46 : 95)) * amp * env * act.side
-      : Math.sin(d * 17 + t * 9) * amp * env * act.side;
-    Q[0] = K.x + c * d - s * o;
-    Q[1] = K.y + s * d + c * o;
+    const o = (back > 0 ? Math.sin(d * 17 + t * 9) : Math.sin(d * 34 - t * (t < S.out ? 46 : 95))) * amp * env * act.side;
+    let x = K.x + c * d - s * o;
+    let y = K.y + s * d + c * o;
+    if (mix > 0) {
+      coilAt(k / f);
+      x += (Q[0] - x) * mix;
+      y += (Q[1] - y) * mix;
+    }
+    Q[0] = x;
+    Q[1] = y;
   };
-  rope(ctx, g, P, g.touch ? 22 : 34, K.look.wire, 1, Math.max(0.02, f));
-  if (held > 0 && held < 1) { // tenso: una chispa lo recorre
-    P((rt * 2.4) % 1);
-    const z = 0.024 * ES;
-    ctx.globalAlpha = 0.9;
-    ctx.drawImage(glowDot('#ffffff'), Q[0] - z, Q[1] - z, z * 2, z * 2);
+  if (t >= S.out && held < 1) { // tenso: la línea entera arde un instante y sigue encendida (es una barrera)
+    const w = 0.03 * ES * (1 + 1.6 * (1 - cl((t - S.out) / 0.16)));
+    ctx.globalAlpha = 0.4 + 0.55 * (1 - cl((t - S.out) / 0.2)) + 0.12 * Math.sin(rt * 60);
+    place(ctx, K.x, K.y, c, s);
+    ctx.drawImage(glowDot(HOT), -L * 0.12, -w, L * 1.24, w * 2);
   }
-  P(Math.max(0.02, f));
-  tip(ctx, g, K.look.wire, Q[0], Q[1], act.a, 1.15 + 0.5 * (1 - out));
+  const cur = L + ((COIL.len * COIL.R) / f - L) * mix; // mientras se desenrosca, su largo aún es el del ovillo
+  limb(ctx, g, P, { len: cur, from: mix > 0 ? 0 : Math.min(f * 0.9, (K.R * 0.62) / L), f, wire });
+  if (back <= 0) pulses(ctx, g, P, f, rt * 2.6, g.touch ? 2 : 3, 0.95);
+  P(f);
+  const bite = t < S.out ? 1 : t < S.out + 0.07 ? 1 - (t - S.out) / 0.07 : 0.55 * back; // abierta al salir, muerde de golpe
+  claw(ctx, g, wire, Q[0], Q[1], act.a, 1.3 + 0.35 * (1 - out) + 0.3 * (1 - cl(Math.abs(t - S.out) / 0.12)), bite);
 }
+
 function drawSweep(ctx, g, K, act, rt) {
+  const wire = K.look.wire;
   const p = cl(act.t / act.warn);
   if (p < 1) {
-    ctx.save();
-    // la Tierra y su sombra quedan sin pintar: ahí no llega
-    const D = Math.hypot(K.x, K.y);
-    const f = Math.atan2(-K.y, -K.x);
-    const b = Math.asin(Math.min(1, g.planetR / D));
-    const e = Math.sqrt(Math.max(0, D * D - g.planetR ** 2));
-    ctx.beginPath();
-    ctx.rect(-2, -2, 4, 4);
-    for (const [r, a] of [[e, f - b], [3, f - b], [3, f + b], [e, f + b]]) ctx[r === e && a < f ? 'moveTo' : 'lineTo'](K.x + Math.cos(a) * r, K.y + Math.sin(a) * r);
-    ctx.closePath();
-    ctx.clip('evenodd');
-    ctx.beginPath();
-    ctx.rect(-2, -2, 4, 4);
-    ctx.arc(0, 0, g.planetR, 0, TAU);
-    ctx.clip('evenodd');
-    ctx.translate(K.x, K.y);
-    ctx.rotate(act.mid);
-    ctx.scale(act.L * smooth(p * 3), act.L * smooth(p * 3) * act.dir);
-    ctx.globalAlpha = 0.45 + 0.3 * p * (0.6 + 0.4 * Math.sin(rt * (10 + 18 * p)));
-    ctx.drawImage(fan(act.half), -1.01, -1.01, 2.02, 2.02);
-    ctx.restore();
-    coiled(ctx, g, K, act.mid - act.dir * act.half, -act.dir, p, rt);
+    // esfera de reloj: las cuñas se encienden una a una en el sentido del giro y la cuenta acaba justo
+    // cuando sale la guadaña. Cada cuña llega hasta la Tierra: detrás queda el hueco a salvo
+    const n = g.touch ? 10 : 16;
+    const h = act.half / n;
+    const img = slice(h);
+    const L = act.L * smooth(p * 4);
+    for (let i = 0; i < n; i++) {
+      const a = act.mid + act.dir * (-act.half + (i * 2 + 1) * h);
+      const r = Math.min(L, reachTo(g, K, a, act.L));
+      const lit = cl((p * 1.12 - i / n) * n * 0.6); // 0 apagada · 1 encendida
+      const flash = lit > 0 && lit < 1 ? Math.sin(lit * Math.PI) : 0;
+      ctx.globalAlpha = Math.min(1, 0.32 + 0.4 * lit + 0.5 * flash + (p > 0.86 ? 0.16 * Math.sin(rt * 40) : 0));
+      place(ctx, K.x, K.y, Math.cos(a), Math.sin(a), act.L, act.dir);
+      const k = r / act.L;
+      if (k >= 0.999) ctx.drawImage(img, 0, -WEDGE, 1.0185, WEDGE * 2 * 1.035);
+      else ctx.drawImage(img, 0, 0, Math.max(1, 216 * k), 76, 0, -WEDGE, k, WEDGE * 2 * 1.035);
+    }
+    const a0 = act.mid - act.dir * act.half;
+    coiled(ctx, g, K, a0, -act.dir, p, rt);
+    const x = Q[0];
+    const y = Q[1];
+    hook(ctx, g, x, y, a0 + act.dir * (0.9 - 0.9 * smooth(p * 1.2)), act.dir, 0.5 + 0.5 * p, smooth(p * 3));
+    claw(ctx, g, wire, x, y, a0, 0.95, 0.1, smooth(p * 3));
     return;
   }
   const T0 = (act.half * 2) / act.sp;
   const t = act.t - act.warn;
-  const f = Math.min(smooth(t / 0.22), 1 - smooth((t - T0) / 0.35)); // sale y se recoge
+  const f = Math.max(0.02, Math.min(smooth(t / 0.22), 1 - smooth((t - T0) / 0.35))); // sale y se recoge
   const L = Math.min(act.L, reachTo(g, K, act.a, act.L));
+  const cut = L < act.L - 0.01; // la Tierra lo detiene
+  const arm = cut ? L : L * 0.84; // el resto del alcance lo cubre la hoja
   const P = (k) => {
-    const d = k * L;
-    const a = bent(act, d / act.L) + Math.sin(d * 26 - t * 30) * 0.018 * k;
+    const d = k * arm;
+    const a = bent(act, d / act.L) + Math.sin(d * 26 - t * 30) * 0.014 * k;
     Q[0] = K.x + Math.cos(a) * d;
     Q[1] = K.y + Math.sin(a) * d;
   };
   if (t < T0) {
-    const M = ctx.getTransform();
-    const c = Math.cos(act.a) * L * f;
-    const n = Math.sin(act.a) * L * f;
-    ctx.globalAlpha = 0.85;
-    ctx.transform(c, n, n * act.dir, -c * act.dir, K.x, K.y); // detrás del cable
+    ctx.globalAlpha = 0.95 * smooth(t / 0.15) * (1 - smooth((t - T0 + 0.12) / 0.12));
+    const a = act.a + act.dir * A.sweep.bend * (1 - (L / act.L) ** 2);
+    place(ctx, K.x, K.y, Math.cos(a), Math.sin(a), L * f, -act.dir);
     ctx.drawImage(wake(), 0, 0, 1, 1);
-    ctx.setTransform(M);
   }
-  rope(ctx, g, P, g.touch ? 20 : 30, K.look.wire, 1, Math.max(0.02, f));
-  P(Math.max(0.02, f));
-  tip(ctx, g, K.look.wire, Q[0], Q[1], act.a - act.dir * 0.5, 1.35);
+  const ang = limb(ctx, g, P, { len: arm, from: Math.min(f * 0.9, (K.R * 0.62) / arm), f, wire, w: 1.12, dir: act.a });
+  pulses(ctx, g, P, f, rt * 2, g.touch ? 1 : 3, 0.9);
+  P(f);
+  const x = Q[0];
+  const y = Q[1];
+  if (cut) light(ctx, x, y, 0.05 * g.ES * (0.8 + 0.4 * Math.sin(rt * 55)), '#ffffff', 0.9); // rasca la atmósfera
+  hook(ctx, g, x, y, ang, act.dir, 1, f);
+  claw(ctx, g, wire, x, y, ang, 1.25, 0.1);
 }
+// la hoja, sujeta a la punta del brazo
+function hook(ctx, g, x, y, a, dir, k, al) {
+  const h = 0.105 * g.ES * k;
+  ctx.globalAlpha = Math.min(1, al);
+  place(ctx, x, y, Math.cos(a), Math.sin(a), h, dir);
+  ctx.drawImage(scythe(), -8 / 150, -72 / 150, 168 / 150, 96 / 150);
+}
+
 function drawSpit(ctx, g, K, act, rt) {
-  // dónde caerán las que faltan por salir, y la boca encendida
+  // dónde caerán las que faltan por salir, y la carga: la energía se junta en el ojo y sale de golpe
   const rp = g.planetR * 0.98;
   const p = cl(act.t / act.warn);
-  for (let i = act.i; i < act.n; i++) target(ctx, g, landing(K, act.turns[i]), rp, smooth(p * 3), 1.5 - 0.5 * p, rt);
+  for (let i = act.i; i < act.n; i++) target(ctx, g, landing(K, act.turns[i]), rp, smooth(p * 3 - i * 0.35), 0, rt);
   if (act.i >= act.n) return;
-  const z = K.R * (0.7 + 0.8 * p) * (0.9 + 0.1 * Math.sin(rt * 30));
-  ctx.globalAlpha = 0.75 * p;
-  ctx.drawImage(glowDot(HOT), K.x - z, K.y - z, z * 2, z * 2);
+  const next = cl((act.t - (act.warn + (act.i - 1) * A.spit.every)) / A.spit.every); // 0 recién disparado
+  const q = act.i ? next : p;
+  const n = g.touch ? 4 : 7;
+  for (let i = 0; i < n; i++) { // chispas que caen en espiral hacia el ojo
+    const u = (rt * 1.7 + i / n) % 1;
+    const a = i * 2.4 + u * 2.6;
+    const r = K.R * (1.5 - 1.4 * u);
+    light(ctx, K.x + Math.cos(a) * r, K.y + Math.sin(a) * r, 0.011 * g.ES * (1.4 - u * 0.6), '#ff8ab8', q * Math.sin(u * Math.PI));
+  }
+  const z = K.R * (0.45 + 0.5 * q) * (0.92 + 0.08 * Math.sin(rt * 30));
+  light(ctx, K.x, K.y, z, HOT, 0.85 * q);
+  light(ctx, K.x, K.y, z * 0.5, '#ffffff', q ** 3);
 }
-function target(ctx, g, a, rp, al, s, rt) {
-  const h = 0.046 * g.ES * s;
-  const c = Math.cos(rt * 1.6) * h;
-  const n = Math.sin(rt * 1.6) * h;
-  const M = ctx.getTransform();
-  ctx.globalAlpha = al;
-  ctx.transform(c, n, -n, c, Math.cos(a) * rp, Math.sin(a) * rp);
-  ctx.drawImage(mark(), -1.03, -1.03, 2.06, 2.06);
-  ctx.setTransform(M);
+// u: 0 acaba de marcarse … 1 cae ya (las mordazas se cierran sobre la diana)
+function target(ctx, g, a, rp, al, u, rt) {
+  const h = 0.042 * g.ES;
+  const x = Math.cos(a) * rp;
+  const y = Math.sin(a) * rp;
+  const beat = u > 0.6 ? 0.08 * Math.sin(rt * 34) : 0;
+  stamp(ctx, mark(), x, y, -rt * 0.6, h * (1 + beat), al);
+  if (u > 0) stamp(ctx, jaws(), x, y, a + (1 - u) * 2.4, h * (1.5 - 0.55 * u), al * smooth(u * 5) * (0.5 + 0.5 * u)); // ya viene
 }
 function drawShots(ctx, g, K, rt) {
   const rp = g.planetR * 0.98;
+  const dots = g.touch ? 3 : 5;
   for (const s of K.at.shots) {
     const { d } = s;
     if (d.dead || d.spit !== 1) continue;
-    target(ctx, g, s.a + s.turn, rp, 1, 0.8 + 0.35 * (1 - s.u) + 0.1 * Math.sin(rt * (8 + 14 * s.u)), rt);
-    // halo con cola, en el sentido contrario a su marcha
-    const v = Math.atan2(d.vy, d.vx);
-    const h = d.r * 1.9 + 0.006;
-    const M = ctx.getTransform();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.95;
-    ctx.transform(Math.cos(v), Math.sin(v), -Math.sin(v), Math.cos(v), d.x, d.y);
-    ctx.drawImage(glowDot(HOT), -h * 2.4, -h, h * 3.6, h * 2);
-    ctx.setTransform(M);
-    ctx.globalCompositeOperation = 'source-over';
+    target(ctx, g, s.a + s.turn, rp, 1, s.u, rt);
+    // por dónde va a pasar: flechas que corren delante de él
+    const run = (rt * 1.6) % 1;
+    for (let i = 0; i < dots; i++) {
+      const u = s.u + 0.05 + (i + run) * 0.042;
+      if (u > 0.97) break;
+      pathAt(g, s, u + 0.01);
+      const x1 = W2[0];
+      const y1 = W2[1];
+      pathAt(g, s, u);
+      stamp(ctx, step(), W2[0], W2[1], Math.atan2(y1 - W2[1], x1 - W2[0]), 0.0105 * g.ES, 0.85 * Math.sin(((i + run + 0.3) / (dots + 0.6)) * Math.PI));
+    }
+    // cometa: la cola sigue la curva que trae, y tres garfios de energía lo llevan sujeto
+    const h = d.r * 1.55 + 0.008;
+    pathAt(g, s, Math.max(0, s.u - 0.045));
+    const v = Math.atan2(d.y - W2[1], d.x - W2[0]);
+    ctx.globalAlpha = 0.95 * smooth(s.u * 14);
+    place(ctx, d.x, d.y, Math.cos(v), Math.sin(v), h * (1 + 0.06 * Math.sin(rt * 47)));
+    ctx.drawImage(flame(), -4.7, -0.95, 4.6, 1.9);
+    stamp(ctx, cage(), d.x, d.y, rt * 7, h * (1.5 - 0.5 * smooth(s.u * 10)), 1);
   }
 }
+
 let shield = null; // escudo horneado (mira hacia +x)
 function bakeShield(g, H, px, wire) {
-  const half = H.R + 0.05 * g.ES;
+  const half = H.R + 0.055 * g.ES;
   const n = Math.ceil(half * 2 * px);
   shield ??= document.createElement('canvas');
   shield.width = shield.height = n;
   const c = shield.getContext('2d');
   c.setTransform(px, 0, 0, px, n / 2, n / 2);
-  c.lineCap = c.lineJoin = 'round';
   const s = spanOf(H) * (H.items.length / H.n) ** 0.5;
-  for (const r of [H.R - 0.01 * g.ES, H.R + 0.012 * g.ES]) rope(c, { ES: g.ES * 0.62, touch: true }, (k) => { const a = -s + 2 * s * k; Q[0] = Math.cos(a) * r; Q[1] = Math.sin(a) * r; }, 16, wire);
+  const { R } = H;
+  const w = 0.03 * g.ES;
+  // campo de energía entre los dos brazos, con sus celdas
+  const q = c.createRadialGradient(0, 0, R - w, 0, 0, R + w);
+  for (const [k, a] of [[0, 0], [0.35, 0.28], [0.8, 0.5], [1, 0.05]]) q.addColorStop(k, `rgba(255,46,126,${a})`);
+  c.fillStyle = q;
+  c.beginPath();
+  c.arc(0, 0, R + w, -s, s);
+  c.arc(0, 0, R - w, s, -s, true);
+  c.fill();
+  c.strokeStyle = 'rgba(255,217,231,.5)';
+  c.lineWidth = 0.0016 * g.ES;
+  c.beginPath();
+  for (let a = -s, i = 0; a < s; a += 0.085, i++) {
+    const [r0, r1] = i % 2 ? [R - w * 0.8, R + w * 0.75] : [R + w * 0.75, R - w * 0.8];
+    c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+    c.lineTo(Math.cos(a + 0.085) * r1, Math.sin(a + 0.085) * r1);
+  }
+  c.stroke();
+  // los dos brazos que lo sostienen, del centro a cada punta
+  const keep = MT;
+  MT = { a: px, b: 0, c: 0, d: px, e: n / 2, f: n / 2 };
+  for (const o of [-1, 1]) {
+    const P = (k) => { const a = o * s * k; Q[0] = Math.cos(a) * (R + w * 0.9); Q[1] = Math.sin(a) * (R + w * 0.9); };
+    const a = limb(c, { ES: g.ES * 0.62, touch: g.touch }, P, { len: s * R, wire });
+    P(1);
+    claw(c, g, wire, Q[0], Q[1], a + o * 0.6, 0.7, 0.25);
+  }
+  MT = keep;
+  c.setTransform(px, 0, 0, px, n / 2, n / 2);
   c.globalAlpha = 1;
   H.items.forEach((p, i) => {
     const a = slot(H, i);
-    const q = p.r * DV * SPRITE_PAD * 1.1;
+    const z = p.r * DV * SPRITE_PAD * 1.1;
     c.save();
-    c.translate(Math.cos(a) * H.R, Math.sin(a) * H.R);
+    c.translate(Math.cos(a) * R, Math.sin(a) * R);
     c.rotate(p.rot);
-    c.drawImage(debrisSprite(p.type, p.variant, p.r * DV * 1.1 * px), -q, -q, q * 2, q * 2);
+    c.drawImage(debrisSprite(p.type, p.variant, p.r * DV * 1.1 * px), -z, -z, z * 2, z * 2);
     c.restore();
   });
   H.half = half;
   H.px = px;
   H.stale = false;
 }
-function drawHook(ctx, g, K) {
+function drawHook(ctx, g, K, rt) {
   const H = K.at.hook;
   if (!H) return;
   const S = A.hook;
-  const px = g.S * g.dpr;
+  const px = MT.a;
   const wire = K.look.wire;
   if (H.t < S.out + S.in) {
-    // el gancho sale hacia el montón y vuelve con él
+    // el brazo sale con la garra abierta hacia el montón, lo atrapa y vuelve con él
     const go = H.t < S.out;
     const k = go ? smooth(H.t / S.out) : 1 - smooth((H.t - S.out) / S.in);
     const o = H.items[0].d ?? { x: H.items[0].sx, y: H.items[0].sy };
@@ -806,31 +1171,35 @@ function drawHook(ctx, g, K) {
     const ey = (o.y - K.y) * k + (go ? 0 : sy * (1 - k));
     const L = Math.hypot(ex, ey) || 1e-6;
     const P = (q) => {
-      const w = Math.sin(q * Math.PI) * Math.sin(q * 9 - H.t * 22) * 0.02 * g.ES;
+      const w = Math.sin(q * Math.PI) * Math.sin(q * 7 - H.t * 16) * 0.024 * g.ES;
       Q[0] = K.x + ex * q - (ey / L) * w;
       Q[1] = K.y + ey * q + (ex / L) * w;
     };
-    rope(ctx, g, P, 16, wire);
+    const a = limb(ctx, g, P, { len: L, from: Math.min(0.9, (K.R * 0.6) / L), wire, dir: Math.atan2(ey, ex) });
     if (!go) for (const [i, p] of H.items.entries()) {
-      const a = H.a + slot(H, i);
-      const x = p.sx * k + (K.x + Math.cos(a) * H.R) * (1 - k);
-      const y = p.sy * k + (K.y + Math.sin(a) * H.R) * (1 - k);
+      const b = H.a + slot(H, i);
+      const x = p.sx * k + (K.x + Math.cos(b) * H.R) * (1 - k);
+      const y = p.sy * k + (K.y + Math.sin(b) * H.R) * (1 - k);
       const q = p.r * DV * SPRITE_PAD;
+      light(ctx, x, y, q * 1.1, HOT, 0.6);
       ctx.globalAlpha = 1;
-      ctx.drawImage(debrisSprite(p.type, p.variant, p.r * DV * px), x - q, y - q, q * 2, q * 2);
+      ctx.drawImage(debrisSprite(p.type, p.variant, p.r * DV * px), -q, -q, q * 2, q * 2);
     }
-    tip(ctx, g, wire, K.x + ex, K.y + ey, Math.atan2(ey, ex), 1.2);
+    claw(ctx, g, wire, K.x + ex, K.y + ey, a, 1.5, go ? smooth((H.t / S.out) * 2) : 0.12);
     return;
   }
   if (H.stale || H.px !== px) bakeShield(g, H, px, wire);
-  const k = H.half * (1 + 0.05 * H.hit);
-  const M = ctx.getTransform();
-  // parpadea al final de su tiempo
-  const left = S.out + S.in + S.life - H.t;
-  ctx.globalAlpha = left < 1.2 ? 0.6 + 0.4 * Math.sin(left * 22) : 1;
-  ctx.transform(Math.cos(H.a), Math.sin(H.a), -Math.sin(H.a), Math.cos(H.a), K.x, K.y);
+  // se despliega con un golpe, respira, se hincha al recibir y parpadea al final de su tiempo
+  const t = H.t - S.out - S.in;
+  const pop = cl(t / 0.22);
+  const left = S.life - t;
+  const k = H.half * (0.72 + 0.28 * pop + 0.1 * Math.sin(pop * Math.PI) + 0.05 * H.hit + 0.008 * Math.sin(rt * 5));
+  ctx.globalAlpha = left < 1.2 ? 0.6 + 0.4 * Math.sin(left * 22) : 0.3 + 0.7 * pop;
+  place(ctx, K.x, K.y, Math.cos(H.a), Math.sin(H.a));
   ctx.drawImage(shield, -k, -k, k * 2, k * 2);
-  ctx.setTransform(M);
+  // un reflejo recorre el campo; con un golpe, se enciende entero
+  const a = H.a + spanOf(H) * 0.8 * Math.sin(rt * 2.4);
+  light(ctx, K.x + Math.cos(a) * H.R, K.y + Math.sin(a) * H.R, 0.035 * g.ES * (1 + 1.6 * H.hit), H.hit > 0.3 ? '#ffffff' : '#ff8ab8', 0.5 + 0.5 * H.hit);
 }
 
 // Copia oscura de la nave con el borde encendido, horneada una vez por aspecto
@@ -849,44 +1218,58 @@ function shadeOf(g) {
 }
 function drawShade(ctx, g, K, act, rt) {
   const I = shadeOf(g);
-  const M = ctx.getTransform();
   const k = smooth(act.t / act.warn);
-  const out = act.gone ? 1 - cl((act.t - act.gone) / 0.3) : cl((act.warn + A.shade.life - act.t) / 0.4);
-  const h = I.half * (0.5 + 0.5 * k) * (act.gone ? 1.6 - 0.6 * out : 1);
-  // por dónde va a pasar: puntos entre ella y tú
-  if (!act.gone) for (let i = 1; i < 6; i++) {
-    const [x, y] = past(act.back * (1 - i / 6));
-    const z = 0.012 * g.ES;
-    ctx.globalAlpha = 0.75 * k * out * (0.55 + 0.45 * Math.sin(rt * 9 - i * 1.3));
-    ctx.drawImage(glowDot(HOT), x - z, y - z, z * 2, z * 2);
-  }
-  for (let i = g.touch ? 1 : 2; i >= 0; i--) { // estela de sí misma
-    const p = past(act.back + i * 0.09);
-    const x = i ? K.x + (p[0] - K.x) * k : act.x;
-    const y = i ? K.y + (p[1] - K.y) * k : act.y;
-    ctx.translate(x, y);
-    if (!i) {
-      ctx.globalAlpha = 0.8 * out * k;
-      ctx.drawImage(glowDot(HOT), -h * 1.1, -h * 1.1, h * 2.2, h * 2.2);
+  const gone = act.gone ? cl((act.t - act.gone) / 0.3) : 0;
+  const out = act.gone ? 1 - gone : cl((act.warn + A.shade.life - act.t) / 0.4);
+  const h = I.half * (0.45 + 0.55 * k) * (1 + 0.5 * gone);
+  // la grieta se abre en la masa, la escupe y se cierra
+  const w = cl(act.t / act.warn);
+  if (w < 1) stamp(ctx, rift(), K.x, K.y, -rt * 3, I.half * 1.5 * Math.sin(Math.min(1, w * 1.15) * Math.PI) ** 0.6, 0.95);
+  // tu rastro: flechas que van de ella hacia ti, por donde va a pasar
+  if (!act.gone) {
+    const n = g.touch ? 6 : 9;
+    const run = (rt * 1.3) % 1;
+    for (let i = 0; i < n; i++) {
+      const u = (i + run) / n;
+      const [x, y] = past(act.back * (1 - u));
+      const [x1, y1] = past(act.back * (1 - u) - 0.05);
+      if (Math.abs(x1 - x) + Math.abs(y1 - y) < 0.002) continue; // quieto: no hay hacia dónde
+      stamp(ctx, step(), x, y, Math.atan2(y1 - y, x1 - x), 0.013 * g.ES, 0.9 * k * out * Math.sin(u * Math.PI) ** 0.5);
     }
-    ctx.rotate(p[2]);
-    ctx.globalAlpha = (i ? 0.4 / i : 1) * out * (k < 1 ? 0.5 + 0.4 * Math.sin(rt * 40) : 1);
-    ctx.drawImage(I.c, -h, -h, h * 2, h * 2);
-    ctx.setTransform(M);
   }
+  const put = (x, y, a, z, al) => {
+    ctx.globalAlpha = Math.min(1, al);
+    place(ctx, x, y, Math.cos(a), Math.sin(a));
+    ctx.drawImage(I.c, -z, -z, z * 2, z * 2);
+  };
+  for (let i = g.touch ? 1 : 3; i > 0; i--) { // ecos de sí misma
+    const [x, y, a] = past(act.back + i * 0.08);
+    if (k === 1 && Math.hypot(x - act.x, y - act.y) > 0.16) continue; // la nave saltó de sitio
+    put(K.x + (x - K.x) * k, K.y + (y - K.y) * k, a, h * (1 - i * 0.05), (0.42 / i) * out * k);
+  }
+  const a = past(act.back)[2];
+  light(ctx, act.x, act.y, h * 1.1, HOT, 0.85 * out * k);
+  // interferencia: de vez en cuando se parte en dos copias desplazadas
+  const g1 = !act.gone && Math.sin(rt * 7) * Math.sin(rt * 23) > 0.55 ? 0.1 * h : 0;
+  const o = (g1 + h * 0.5 * gone);
+  if (o > 0) put(act.x + o * Math.cos(a), act.y + o * Math.sin(a), a, h, 0.55 * out);
+  put(act.x - o * Math.cos(a), act.y - o * Math.sin(a), a, h, out * (k < 1 ? 0.5 + 0.4 * Math.sin(rt * 40) : 1));
 }
 
 const DRAW = { lash: drawLash, sweep: drawSweep, spit: drawSpit, shade: drawShade };
 export function drawAtk(ctx, g, K, rt) {
   const S = K.at;
   if (!S.acts.length && !S.shots.length && !S.hook) return;
-  ctx.lineCap = ctx.lineJoin = 'round';
-  drawHook(ctx, g, K);
+  MT = ctx.getTransform();
+  drawHook(ctx, g, K, rt);
   for (const act of S.acts) DRAW[act.id](ctx, g, K, act, rt);
   drawShots(ctx, g, K, rt);
+  ctx.setTransform(MT);
   ctx.globalAlpha = 1;
-  ctx.lineCap = 'butt';
 }
 // Lo que se puede hornear antes de que aparezca
-export const PREP = [strip, wake, mark];
-export const prepClaw = (wire) => claw(wire);
+export const PREP = [rail, wake, mark, jaws, scythe, talon, cage, flame, step, rift];
+export const prepClaw = (wire) => {
+  bone(wire);
+  wrist(wire);
+};
