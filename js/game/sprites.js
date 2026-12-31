@@ -33,8 +33,8 @@ const cache = baked(new Map());
 
 const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-// El último sprite de cada pieza queda como reserva (ver debrisSprite): así no se regeneran
-// decenas de golpe en un fotograma.
+// Al cambiar de resolución se vacía la caché, pero el último sprite de cada pieza queda
+// como reserva (ver debrisSprite): así no se regeneran decenas de golpe en un fotograma.
 const last = baked(new Map()); // tipo:variante → último sprite generado (cualquier tamaño)
 let budget = 0;
 let budgetAt = 0;
@@ -61,9 +61,9 @@ function trimCache() {
   }
 }
 // screen: píxeles del lienzo (a más resolución, sprites más grandes)
-// Ya no se vacía al cambiar de resolución: cada dibujo lleva su tamaño en la clave, así que los que
-// sirven se siguen usando y el resto se suelta solo (trimCache). Vaciarla rehacía todo de golpe
-export function sizeSpriteCache(screen = 0) {
+export function clearSpriteCache(screen = 0) {
+  cache.clear();
+  px = 0;
   maxPx = Math.max(3.6e6, screen * 1.6); // ≥ 14 MB
 }
 
