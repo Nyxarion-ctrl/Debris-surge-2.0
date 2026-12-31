@@ -98,7 +98,7 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const p = { tex, x: GAP, y: GAP, row: 0 };
+    const p = { tex, x: GAP, y: GAP, row: 0, gen: 0, uses: 0, was: 0 };
     pages.push(p);
     return p;
   };
@@ -126,6 +126,7 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
   function region(img) {
     let r = regions.get(img);
     const ver = img.glv ?? 0;
+    if (r && pages[r.page].gen !== r.gen) r = undefined; // su página se vació
     if (r && r.ver === ver && r.iw === img.width) return r;
     // los sprites de piezas guardan su caja visible: el resto es margen transparente
     const t = img.trim;
@@ -141,13 +142,15 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
         at = place(w, h);
       }
       if (!at) {
-        // atlas lleno: se dibuja lo encolado, se vacía y se vuelve a llenar con lo que se
-        // use desde ahora
+        // atlas lleno: se dibuja lo encolado y se vacía SOLO la página que menos se está usando
+        // (vaciarlo entero obligaba a subir todo de nuevo en un mismo fotograma: un tirón)
         flush();
-        reset();
+        let k = 0;
+        for (let i = 1; i < pages.length; i++) if (pages[i].was + pages[i].uses < pages[k].was + pages[k].uses) k = i;
+        empty(pages[k]);
         at = place(w, h);
       }
-      r = { page: at.page, x: at.x, y: at.y, w, h, ox, oy, iw: img.width, ver: -1 };
+      r = { page: at.page, x: at.x, y: at.y, w, h, ox, oy, iw: img.width, ver: -1, gen: pages[at.page].gen };
       regions.set(img, r);
     }
     let src = img;
@@ -171,7 +174,7 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
   let whiteImg = null;
   let whiteReg = null;
   function white() {
-    if (whiteReg && regions.get(whiteImg) === whiteReg) return whiteReg;
+    if (whiteReg && regions.get(whiteImg) === whiteReg && pages[whiteReg.page].gen === whiteReg.gen) return whiteReg;
     if (!whiteImg) {
       whiteImg = document.createElement('canvas');
       whiteImg.width = whiteImg.height = 8;
@@ -187,14 +190,15 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
     return r;
   }
 
+  function empty(p) {
+    p.x = p.y = GAP;
+    p.row = p.uses = p.was = 0;
+    p.gen++;
+  }
   function reset() {
     regions = new WeakMap();
     whiteReg = null;
-    for (const p of pages) {
-      p.x = GAP;
-      p.y = GAP;
-      p.row = 0;
-    }
+    for (const p of pages) empty(p);
   }
 
   // ── Lote ───────────────────────────────────────────────────────────────────────────
@@ -272,6 +276,7 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
       if (n && (r.page !== page || this._add !== add)) flush();
       if (n >= MAX_QUADS) flush();
       page = r.page;
+      pages[page].uses++;
       add = this._add;
       // uv con medio texel hacia dentro (sin filtrar del vecino)
       const qx = r.x + sx - r.ox;
@@ -360,6 +365,10 @@ export function createGLBatch(canvas, { maxPages = 4 } = {}) {
         W = canvas.width;
         H = canvas.height;
         gl.viewport(0, 0, W, H);
+      }
+      for (const p of pages) {
+        p.was = p.uses;
+        p.uses = 0;
       }
       gl.useProgram(prog);
       gl.uniform2f(uR, W, H);

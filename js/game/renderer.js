@@ -5,7 +5,7 @@ import { setViewport, updateCamera, DV } from '../core/state.js';
 import { buildBackdrop, drawSky, drawOrbitZone, drawPlanet } from './backdrop.js';
 import { drawTangle } from './tangle.js';
 import { drawEcho } from './echo.js';
-import { debrisSprite, clearSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
+import { debrisSprite, sizeSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
 import { drawCombo } from './combo.js';
@@ -97,7 +97,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
   // Elección automática: cada GPU/navegador es distinto, así que en la primera partida de
   // este dispositivo se miden ambos caminos alternándolos (se ven idénticos, el jugador no
   // nota el cambio) y se queda el más rápido. La elección se guarda; ?gl=1 la repite.
-  const PICK = 'ds2:render:v3'; // v3: se repite la prueba (estelas y partículas vuelven a 2D)
+  const PICK = 'ds2:render:v4'; // v4: se repite la prueba (piezas nuevas, con su vida en tiras)
   let pick = null;
   try {
     pick = /[?&]gl=1\b/.test(location.search) ? null : localStorage.getItem(PICK);
@@ -177,12 +177,11 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     if (gb) {
       glCanvas.width = canvas.width;
       glCanvas.height = canvas.height;
-      gb.reset(); // los sprites se regeneran a la nueva resolución
     }
     setViewport(w, h, dpr);
     updateCamera(0);
-    clearSpriteCache(canvas.width * canvas.height);
-    forgetPrep();
+    sizeSpriteCache(canvas.width * canvas.height);
+    forgetPrep(true);
     buildBackdrop(G);
   }
 

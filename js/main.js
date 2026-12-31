@@ -215,13 +215,19 @@ const DEV = detectTier();
 G.tier = DEV.tier;
 G.gpu = DEV.gpu;
 G.hz = 60;
+const LV = DEV.touch ? 'perfLv3' : 'perfPc';
 const gov = createGovernor({
-  level: save.perfLv3 >= 0 ? save.perfLv3 : startLevel(DEV),
+  level: save[LV] >= 0 ? save[LV] : startLevel(DEV),
   // ULTRA automático solo en PC de gama alta: en celulares la nitidez extra cuesta casi el
   // triple de píxeles y la batería; quien lo quiera lo elige a mano en Ajustes
-  allowUltra: DEV.tier === 'high' && !DEV.touch,
-  onChange: (lv) => {
-    store.set('perfLv3', lv);
+  // y solo con tarjeta gráfica potente (no basta con muchos núcleos): ULTRA pinta 2,25 veces más
+  // píxeles. Si una vez no lo sostuvo, no se vuelve a intentar solo: cada intento era un tirón
+  allowUltra: DEV.strong && !DEV.touch && !save.noUltra,
+  // subir de nivel rehace los fondos: se espera al menú o al descanso entre oleadas
+  calm: () => G.phase !== 'playing' || G.wave.phase === 'rest',
+  onChange: (lv, _, from) => {
+    if (from === 0) store.set('noUltra', true);
+    store.set(LV, lv);
     if (save.quality === 'auto') applyQuality();
   },
   onHz: (hz) => { G.hz = hz; },
@@ -719,7 +725,7 @@ function render(dt) {
     ui.tick(rt);
   }
   // lo que está por verse se pinta en el tiempo que sobra (core/prep.js)
-  runPrep(performance.now() - r0, G.phase !== 'playing');
+  runPrep(performance.now() - r0, G.phase !== 'playing', 1000 / G.hz);
   // El medidor sigue vivo con el mundo congelado: así se ve que no se está dibujando
   if (save.fps || BENCH) {
     benchFrame(frozen ? null : renderer.glStats);

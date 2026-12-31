@@ -36,5 +36,5 @@ export function detectTier() {
   if (!touch) score += 1; // un PC suele ir sobrado para este juego
   if (/apple gpu/i.test(gpu) && cores >= 6) score += 1; // iPhone/iPad recientes
   const tier = score <= -2 ? 'low' : score >= 2 ? 'high' : 'mid';
-  return { tier, gpu, touch, small };
+  return { tier, gpu, touch, small, strong: HIGH_GPU.test(gpu) };
 }

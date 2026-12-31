@@ -37,7 +37,7 @@ const snapHz = (ms) => HZ.reduce((b, h) => (Math.abs(1000 / h - ms) < Math.abs(1
 const FLOOR_MS = 18.4; // ~54 FPS sostenidos: por debajo se baja resolución
 const GOOD_MS = 17.1; // ~58 FPS: por encima (más rápido) se puede subir
 
-export function createGovernor({ level = 1, allowUltra = false, onChange, onHz }) {
+export function createGovernor({ level = 1, allowUltra = false, calm = () => true, onChange, onHz }) {
   let L = Math.max(allowUltra ? 0 : 1, Math.min(PERF_LEVELS.length - 1, level));
   let ema = 16.7;
   let last = 0;
@@ -52,10 +52,12 @@ export function createGovernor({ level = 1, allowUltra = false, onChange, onHz }
   let now = 0;
 
   const set = (n) => {
+    const from = L;
+    if (from === 0) allowUltra = false;
     L = n;
     slow = good = 0;
     grace = 2.5; // el cambio de resolución provoca un pico: no se mide unos segundos
-    onChange(L, PERF_LEVELS[L]);
+    onChange(L, PERF_LEVELS[L], from);
   };
 
   return {
@@ -128,7 +130,7 @@ export function createGovernor({ level = 1, allowUltra = false, onChange, onHz }
         const allowed = up > 0 || allowUltra;
         if (L > 0 && allowed && ema < okMs && (banned.get(up) ?? 0) < now) {
           // subir resolución: 10 s estable; pasar a ULTRA: 15 s
-          if ((good += dt) > (up === 0 ? 15 : 10)) set(up);
+          if ((good += dt) > (up === 0 ? 15 : 10) && calm()) set(up);
         } else good = 0;
       }
     },

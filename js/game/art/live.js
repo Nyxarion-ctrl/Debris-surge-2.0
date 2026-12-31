@@ -35,12 +35,13 @@ function strip(id) {
   const w = Math.ceil((L.box[2] - L.box[0]) * PPU);
   const h = Math.ceil((L.box[3] - L.box[1]) * PPU);
   const cv = Object.assign(document.createElement('canvas'), { width: w * COLS, height: h * (N / COLS) });
-  S = { cv, w, h, at: now, done: new Uint8Array(N) };
+  S = { cv, w, h, at: now, done: new Uint8Array(N), left: N };
   strips.set(id, S);
   return S;
 }
 function bake(S, id, f) {
   S.done[f] = 1;
+  S.left--;
   const { box: [x0, y0], draw } = LIFE[id];
   const g = S.cv.getContext('2d');
   g.save();
@@ -65,6 +66,9 @@ export function drawLive(ctx, id, t, seed, alpha, at, turn = 0) {
   const L = LIFE[id];
   const S = strip(id);
   const f = Math.floor((((t / L.T + seed * 7.3) % 1) + 1) * N) % N;
+  // WebGL (PC): la tira se copia al atlas UNA vez, así que solo se dibuja ya completa. Copiarla a
+  // medias dejaba para siempre dibujos vacíos y la vida de la pieza se veía a saltos
+  if (S.left && ctx.quad) return bake(S, id, S.done.indexOf(0));
   if (!S.done[f]) bake(S, id, f);
   ctx.globalAlpha = alpha;
   if (at) ctx.translate(at[0], at[1]);

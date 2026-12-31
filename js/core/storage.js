@@ -9,6 +9,8 @@ const DEFAULTS = {
   quality: 'auto',
   perfLevel: -1, // (escala antigua de 4 niveles; ya no se usa)
   perfLv2: -1, // (nivel medido con el motor anterior; ya no se usa)
+  perfPc: -1, // lo mismo en PC (clave propia: se vuelve a medir)
+  noUltra: false, // este PC no sostuvo ULTRA en «Automática»
   perfLv3: -1, // nivel elegido por el gobernador de rendimiento (-1 = aún sin medir; perf.js).
   //           Nueva clave: con el motor aligerado cada equipo se vuelve a medir desde cero
   tutorial: false,

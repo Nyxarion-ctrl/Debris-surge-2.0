@@ -19,16 +19,19 @@ export function prep(key, fn, now = false) {
 }
 export const prepUi = (fn) => ui.push(fn);
 // Al cambiar de resolución los dibujos tienen otro tamaño: se vuelven a pedir
-export function forgetPrep() {
-  soon.length = later.length = 0;
+// keep: lo que aún no se hizo sigue en la cola (casi nada depende del tamaño). Tirarlo dejaba, tras
+// ajustar la ventana o la calidad, humos y roturas sin preparar hasta el primer choque
+export function forgetPrep(keep = false) {
+  if (!keep) soon.length = later.length = 0;
   done.clear();
 }
 // used: ms que ya gastó este fotograma · calm: menú (hay tiempo de sobra)
 let skip = 0;
-export function runPrep(used, calm = false) {
+// frame: ms de un fotograma en esta pantalla (6,9 a 144 Hz: ahí se avanza en trozos más cortos)
+export function runPrep(used, calm = false, frame = 16.7) {
   if (!ui.length && !soon.length && !later.length) return;
   // en partida, un fotograma cargado no prepara nada (pero nunca más de 6 seguidos sin avanzar)
-  const room = calm ? 7 : Math.min(3, 7 - used);
+  const room = calm ? 7 : Math.min(3, frame * 0.2, 7 - used);
   if (room < 0.8 && ++skip < 6) return;
   skip = 0;
   const end = performance.now() + room;
@@ -40,4 +43,4 @@ export function runPrep(used, calm = false) {
     }
   } while ((ui.length || soon.length || later.length) && performance.now() < end);
 }
-onRebake(forgetPrep);
+onRebake(() => forgetPrep());
