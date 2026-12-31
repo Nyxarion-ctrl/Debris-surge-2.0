@@ -4,6 +4,7 @@
 //   playScene.js  planetas lejanos de la partida
 //   + aquí: zona orbital del juego (anillo de saturación y radio de escape)
 // Menú y partida no comparten posiciones ni cámara: al cambiar de fase se funden.
+import { onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { rgba, mix as mixColor } from './color.js';
 import { TAU } from './physics.js';
@@ -70,6 +71,22 @@ export function drawSky(ctx, G, rt, dt, gl = null) {
   for (const id of SECTION_SCENES) if (secMix[id] > 0) drawSection(ctx, G, rt, id, secMix[id]);
 }
 
+const ZONE = 384;
+let band = null;
+onRebake(() => { band = null; });
+function zoneBand(col, k) {
+  if (band?.col === col && Math.abs(band.k - k) < 0.002) return band;
+  band = Object.assign(document.createElement('canvas'), { width: ZONE, height: ZONE, col, k });
+  const g = band.getContext('2d');
+  const r = ZONE / 2 - 1;
+  g.fillStyle = col;
+  g.beginPath();
+  g.arc(ZONE / 2, ZONE / 2, r, 0, TAU);
+  g.arc(ZONE / 2, ZONE / 2, r * k, 0, TAU, true);
+  g.fill();
+  return band;
+}
+
 // Coordenadas de mundo (la transformación de cámara ya está aplicada).
 export function drawOrbitZone(ctx, G, rt) {
   const lw = 1 / G.S;
@@ -77,12 +94,13 @@ export function drawOrbitZone(ctx, G, rt) {
   const col = sat < 0.6 ? mixColor('#22d3ee', '#fbbf24', sat / 0.6) : mixColor('#fbbf24', '#f43f5e', (sat - 0.6) / 0.4);
   const alarm = G.overload > 0 ? 0.5 + 0.5 * Math.sin(rt * 14) : 0;
 
-  ctx.beginPath();
-  ctx.arc(0, 0, GEO.ringOut, 0, TAU);
-  ctx.arc(0, 0, G.ringIn ?? GEO.ringIn, 0, TAU, true);
-  ctx.fillStyle = rgba(col, 0.035 + sat * 0.07 + alarm * 0.08);
-  ctx.fill();
-
+  // la banda es de un solo color muy tenue: una imagen pequeña estirada (sus bordes quedan bajo las dos
+  // líneas). Como trazado, la gráfica tenía que recortar un aro del tamaño de la pantalla cada fotograma
+  const rIn = G.ringIn ?? GEO.ringIn;
+  const Z = GEO.ringOut * (ZONE / (ZONE - 2));
+  ctx.globalAlpha = 0.035 + sat * 0.07 + alarm * 0.08;
+  ctx.drawImage(zoneBand(col, rIn / GEO.ringOut), -Z, -Z, Z * 2, Z * 2);
+  ctx.globalAlpha = 1;
   ctx.lineWidth = lw * 1.2;
   ctx.strokeStyle = rgba(col, 0.32 + alarm * 0.4);
   ctx.beginPath();
@@ -90,7 +108,7 @@ export function drawOrbitZone(ctx, G, rt) {
   ctx.stroke();
   ctx.strokeStyle = rgba(col, 0.14);
   ctx.beginPath();
-  ctx.arc(0, 0, G.ringIn ?? GEO.ringIn, 0, TAU);
+  ctx.arc(0, 0, rIn, 0, TAU);
   ctx.stroke();
 
   // (el anillo punteado del radio de escape se quitó: no aportaba al diseño)

@@ -35,7 +35,8 @@ function strip(id) {
   const L = LIFE[id];
   const w = Math.ceil((L.box[2] - L.box[0]) * PPU);
   const h = Math.ceil((L.box[3] - L.box[1]) * PPU);
-  const cv = Object.assign(document.createElement('canvas'), { width: w * COLS, height: h * (N / COLS) });
+  // una lámina por fila: hornear un dibujo no obliga a mandar otra vez a la gráfica los otros 29
+  const cv = Array.from({ length: N / COLS }, () => Object.assign(document.createElement('canvas'), { width: w * COLS, height: h }));
   S = { cv, w, h, at: now, done: new Uint8Array(N), left: N };
   strips.set(id, S);
   return S;
@@ -44,9 +45,9 @@ function bake(S, id, f) {
   S.done[f] = 1;
   S.left--;
   const { box: [x0, y0], draw } = LIFE[id];
-  const g = S.cv.getContext('2d');
+  const g = S.cv[(f / COLS) | 0].getContext('2d');
   g.save();
-  g.setTransform(PPU, 0, 0, PPU, (f % COLS) * S.w - x0 * PPU, ((f / COLS) | 0) * S.h - y0 * PPU);
+  g.setTransform(PPU, 0, 0, PPU, (f % COLS) * S.w - x0 * PPU, -y0 * PPU);
   g.beginPath();
   g.rect(x0, y0, S.w / PPU, S.h / PPU);
   g.clip();
@@ -74,7 +75,7 @@ export function drawLive(ctx, id, t, seed, alpha, at, turn = 0) {
   ctx.globalAlpha = alpha;
   if (at) ctx.translate(at[0], at[1]);
   if (turn) ctx.rotate(turn);
-  ctx.drawImage(S.cv, (f % COLS) * S.w, ((f / COLS) | 0) * S.h, S.w, S.h, L.box[0], L.box[1], S.w / PPU, S.h / PPU);
+  ctx.drawImage(S.cv[(f / COLS) | 0], (f % COLS) * S.w, 0, S.w, S.h, L.box[0], L.box[1], S.w / PPU, S.h / PPU);
   if (turn) ctx.rotate(-turn);
   if (at) ctx.translate(-at[0], -at[1]);
 }

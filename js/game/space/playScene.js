@@ -221,82 +221,73 @@ function buildRocks(G, lay, N) {
     sand[i + 1] = (Math.random() + Math.random() - 1) / 1.2;
     sand[i + 2] = Math.random();
   }
-  rocks = { sprites, items, sand, ax, ay, dx, dy, nx, ny, width };
+  // las diminutas (menos de 1,7 px) van horneadas con la arena
+  rocks = { sprites, items: items.filter((o) => o.r >= 1.7), dust: items.filter((o) => o.r < 1.7), sand, ax, ay, dx, dy, nx, ny, width, d: 0, lanes: null };
 }
+const LANES = 3;
+function buildLanes({ sand, dust, dx, dy, width }, d, pebbles) {
+  const L = Math.ceil(Math.hypot(dx, dy) * d);
+  const half = width * d; // la banda va de -1 a 1 anchos
+  const h = Math.ceil((half * 2) / LANES) + 6;
+  return Array.from({ length: LANES }, (_, k) => {
+    const cv = canvas(L, h);
+    const g = cv.getContext('2d');
+    const y = Math.round(-half + (k * half * 2) / LANES) - 3;
+    const grain = (t, off, z) => {
+      if (Math.min(LANES - 1, Math.max(0, Math.floor(((off + 1) / 2) * LANES))) !== k) return;
+      g.fillRect(t * L - z / 2, off * half - y - z / 2, z, z);
+    };
+    g.fillStyle = '#cbd5e1';
+    for (let i = 0; i < sand.length; i += 3) {
+      const lv = sand[i + 2];
+      g.globalAlpha = 0.14 + ((lv * 3) | 0) * 0.1;
+      grain(sand[i], sand[i + 1], (0.5 + lv * 0.8) * d);
+    }
+    g.fillStyle = '#a8977f';
+    g.globalAlpha = 0.55;
+    if (pebbles) for (const o of dust) grain(o.t, o.off, o.r * 1.3 * d);
+    return { cv, y, off: ((k + 0.5) / LANES) * 2 - 1 };
+  });
+}
+onRebake(() => { if (rocks) rocks.d = 0; });
 
 // gc: lote WebGL (PC). Las rocas son solo imágenes: van en él con las estrellas, 60 órdenes menos
 function drawRocks(ctx, G, rt, dt, alpha, gc = ctx) {
   if (!rocks) return;
-  const { sprites, items, sand, ax, ay, dx, dy, nx, ny, width } = rocks;
+  const { sprites, items, ax, ay, dx, dy, nx, ny, width } = rocks;
   const m = Math.min(G.W, G.H);
   const d = G.dpr;
   const sx = -G.sat.x * m * 0.035;
   const sy = -G.sat.y * m * 0.035;
   const step = Math.min(dt, 0.1);
-  // arena fina y guijarros: en lotes (3 trazados por fotograma, no cientos de llamadas)
-  ctx.fillStyle = '#cbd5e1';
-  for (let bucket = 0; bucket < 3; bucket++) {
-    ctx.beginPath();
-    for (let i = 0; i < sand.length; i += 3) {
-      const lv = sand[i + 2];
-      if (((lv * 3) | 0) !== bucket) continue;
-      let t = sand[i] + rt * 0.004 * (1 + sand[i + 1] * 0.35);
-      t -= Math.floor(t);
-      const x = ax + dx * t + nx * sand[i + 1] * width + sx * 0.15;
-      const y = ay + dy * t + ny * sand[i + 1] * width + sy * 0.15;
-      const z = (0.5 + lv * 0.8) * d;
-      ctx.rect(x * d, y * d, z, z);
-    }
-    ctx.globalAlpha = alpha * (0.14 + bucket * 0.1);
-    ctx.fill();
+  // Arena fina y guijarros: tres franjas horneadas que se deslizan (la de dentro, más rápido). Como
+  // trazado, la gráfica no sabe pintar una forma así: el procesador le preparaba una plantilla del
+  // tamaño de la pantalla en cada fotograma, y era lo más caro del juego
+  if (rocks.d !== d) {
+    rocks.d = d;
+    rocks.lanes = buildLanes(rocks, d, G.gfx.rocks);
   }
+  const Lb = Math.hypot(dx, dy);
+  const cb = dx / Lb;
+  const sb = dy / Lb;
+  ctx.globalAlpha = alpha;
+  for (const l of rocks.lanes) {
+    const q = rt * 0.004 * (1 + l.off * 0.35);
+    const q1 = q - Math.floor(q);
+    for (const w of [q1, q1 - 1]) {
+      ctx.setTransform(cb, sb, -sb, cb, (ax + dx * w + sx * 0.2) * d, (ay + dy * w + sy * 0.2) * d);
+      ctx.drawImage(l.cv, 0, l.y);
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!G.gfx.rocks) {
     ctx.globalAlpha = 1; // Ligera: solo la banda de polvo y arena
     return;
   }
-  // rocas: las diminutas como puntos cálidos en lote; las visibles, como sprite que gira
-  ctx.beginPath();
+  // rocas: cada una es un sprite que gira
   for (const o of items) {
     o.t += o.v * step;
     if (o.t > 1) o.t -= 1;
-    if (o.r >= 1.7) continue;
-    const x = ax + dx * o.t + nx * o.off * width + sx * o.depth;
-    const y = ay + dy * o.t + ny * o.off * width + sy * o.depth;
-    const z = o.r * 1.3 * d;
-    ctx.rect(x * d - z / 2, y * d - z / 2, z, z);
-  }
-  ctx.fillStyle = '#a8977f';
-  ctx.globalAlpha = alpha * 0.55;
-  ctx.fill();
-  // celular: las que miden 3–5 px se facetan en dos trazados (cuerpo y cara iluminada), cada una
-  // con su giro; las grandes siguen con su imagen. ~12 órdenes menos en todos los fotogramas
-  const small = G.touch ? 3.5 : 0;
-  if (small) {
-    for (let pass = 0; pass < 3; pass++) { // cuerpo, sombra de abajo y cara iluminada
-      ctx.beginPath();
-      for (const o of items) {
-        if (o.r < 1.7 || o.r >= small) continue;
-        if (!pass) o.rot += o.spin * step;
-        if (o.t < 0.04 || o.t > 0.96) continue; // extremos de la banda: fuera de la pantalla
-        const x = (ax + dx * o.t + nx * o.off * width + sx * o.depth) * d;
-        const y = (ay + dy * o.t + ny * o.off * width + sy * o.depth) * d;
-        const k = pass === 2 ? 0.46 : pass ? 0.5 : 0.84;
-        const ox = pass === 2 ? o.r * d * 0.24 : pass ? -o.r * d * 0.2 : 0; // la luz llega de arriba a la izquierda
-        for (let i = 0; i < 6; i++) {
-          const a = o.rot + (i / 6) * TAU;
-          const r = o.r * d * k * (i % 2 ? 0.8 : 1);
-          if (i) ctx.lineTo(x - ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
-          else ctx.moveTo(x - ox + Math.cos(a) * r, y - ox + Math.sin(a) * r);
-        }
-        ctx.closePath();
-      }
-      ctx.fillStyle = pass === 2 ? '#cfc5b6' : pass ? '#2f2a25' : '#6f665b';
-      ctx.globalAlpha = alpha * (pass === 2 ? 0.5 : pass ? 0.4 : 0.66);
-      ctx.fill();
-    }
-  }
-  for (const o of items) {
-    if (o.r < 1.7 || o.r < small) continue;
     o.rot += o.spin * step;
     // aparecen y se van suavemente en los extremos de la banda
     const edge = Math.min(1, o.t * 12, (1 - o.t) * 12);

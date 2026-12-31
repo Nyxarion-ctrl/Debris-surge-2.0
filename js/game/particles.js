@@ -7,7 +7,7 @@ import { t } from '../core/i18n.js';
 import { G, DV } from '../core/state.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { rand, TAU } from './physics.js';
-import { mix } from './color.js';
+import { mix, rgba } from './color.js';
 import { blast, blastCount, updateBlasts, drawBlasts, clearBlasts } from './blasts.js';
 
 const parts = [];
@@ -135,22 +135,23 @@ function burstStrip(color, n, q, life) {
     return S;
   }
   if (strips.size >= 16) strips.delete(strips.keys().next().value);
-  const cv = Object.assign(document.createElement('canvas'), { width: BZ * 7, height: BZ * 2 });
   const L = [];
   for (let i = 0; i < N; i++) L.push(rand(0, TAU), rand(0.3, 1), rand(0.6, 1), rand(0.6, 1.4) * 2 ** (qi / 2));
   // media caja: el alcance y el radio de la chispa más grande
   const box = 1 + 1.4 * 2 ** (qi / 2);
-  S = { cv, L, lc, done: 0, box, wide: box * box > 3 * N * 4 ** (qi / 2) };
+  S = { fr: new Array(BF), L, lc, box, wide: box * box > 3 * N * 4 ** (qi / 2) };
   strips.set(key, S);
   return S;
 }
 function bakeBurst(S, f, color) {
-  S.done |= 1 << f;
-  const g = S.cv.getContext('2d');
+  // cada momento en su lienzo: retocar una lámina que ya se está mostrando obliga a mandarla entera
+  // otra vez a la gráfica
+  const cv = (S.fr[f] = Object.assign(document.createElement('canvas'), { width: BZ, height: BZ }));
+  const g = cv.getContext('2d');
   const k = BZ / 2 / S.box;
   const u = (f + 0.5) / BF;
   const e = reach(u * S.lc) / reach(S.lc);
-  g.setTransform(k, 0, 0, k, (f % 7) * BZ + BZ / 2, (f > 6 ? BZ : 0) + BZ / 2);
+  g.setTransform(k, 0, 0, k, BZ / 2, BZ / 2);
   g.globalCompositeOperation = 'lighter';
   const img = glowDot(color);
   for (let i = 0; i < S.L.length; i += 4) {
@@ -161,31 +162,33 @@ function bakeBurst(S, f, color) {
     g.drawImage(img, Math.cos(S.L[i]) * S.L[i + 1] * e - s, Math.sin(S.L[i]) * S.L[i + 1] * e - s, s * 2, s * 2);
   }
 }
-// radio y brillo de cada capa
-const SOFT4 = [1.05, 0.13, 0.8, 0.2, 0.55, 0.32, 0.28, 0.75];
-const SOFT2 = [0.72, 0.36, 0.34, 0.95];
-function sparkPath(ctx, b, S, u, E, M) {
+// chispa suelta: núcleo casi blanco y halo de su color
+const dots = baked(new Map());
+function sparkDot(color) {
+  let c = dots.get(color);
+  if (c) return c;
+  c = Object.assign(document.createElement('canvas'), { width: 48, height: 48 });
+  const g = c.getContext('2d');
+  const q = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  const hot = mix(color, '#ffffff', 0.35);
+  for (const [k, col, a] of [[0, hot, 1], [0.22, hot, 0.95], [0.34, color, 0.6], [0.55, color, 0.36], [0.8, color, 0.14], [1, color, 0]]) q.addColorStop(k, rgba(col, a));
+  g.fillStyle = q;
+  g.fillRect(0, 0, 48, 48);
+  dots.set(color, c);
+  return c;
+}
+function sparks(ctx, b, S, u, E, M) {
   ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
-  ctx.fillStyle = b.color;
-  const e = reach(u * S.lc) / reach(S.lc);
-  // chispa grande: 4 capas (difumina como el destello original); pequeña: 2, no se distinguen más
-  const T = S.L[3] * E * G.S * G.dpr > 7 ? SOFT4 : SOFT2;
-  for (let p = 0; p < T.length; p += 2) {
-    ctx.beginPath();
-    for (let i = 0; i < S.L.length; i += 4) {
-      const a = 1 - u / S.L[i + 2];
-      if (a < 0.05) continue;
-      const X = Math.cos(S.L[i]) * S.L[i + 1] * e * E * b.m;
-      const Y = Math.sin(S.L[i]) * S.L[i + 1] * e * E;
-      const x = b.x + X * b.c - Y * b.s;
-      const y = b.y + X * b.s + Y * b.c;
-      const r = S.L[i + 3] * E * (0.4 + a * 0.6) * T[p] * (0.6 + 0.4 * a);
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, TAU);
-    }
-    if (p === T.length - 2) ctx.fillStyle = mix(b.color, '#ffffff', 0.35);
-    ctx.globalAlpha = T[p + 1] * Math.min(1, (1 - u) * 1.8);
-    ctx.fill();
+  const img = sparkDot(b.color);
+  ctx.globalAlpha = Math.min(1, (1 - u) * 1.8);
+  const e = (reach(u * S.lc) / reach(S.lc)) * E;
+  for (let i = 0; i < S.L.length; i += 4) {
+    const a = 1 - u / S.L[i + 2];
+    if (a < 0.05) continue;
+    const X = Math.cos(S.L[i]) * S.L[i + 1] * e * b.m;
+    const Y = Math.sin(S.L[i]) * S.L[i + 1] * e;
+    const r = S.L[i + 3] * E * (0.4 + a * 0.6) * (0.6 + 0.4 * a) * 1.05;
+    ctx.drawImage(img, b.x + X * b.c - Y * b.s - r, b.y + X * b.s + Y * b.c - r, r * 2, r * 2);
   }
 }
 function drawBursts(ctx, out) {
@@ -200,20 +203,20 @@ function drawBursts(ctx, out) {
     const z = reach(u * S.lc) / reach(((f + 0.5) / BF) * S.lc);
     const R = E * Math.max(0.75, Math.min(1.25, z)) * S.box;
     if (out(b, R)) continue;
-    // Una ráfaga ancha de chispas pequeñas es casi toda vacío: pegarla como imagen haría mezclar
-    // cientos de miles de píxeles transparentes. Esas van en 2–4 rellenos (halo y núcleo de
-    // todas sus chispas); la imagen queda para las compactas, donde casi todo el cuadro es luz.
+    // Una ráfaga ancha de chispas pequeñas es casi toda vacío: pegarla como una imagen haría mezclar
+    // cientos de miles de píxeles transparentes. Esas van chispa a chispa (la misma imagen: la
+    // gráfica las pinta juntas); la tira queda para las compactas, donde casi todo el cuadro es luz.
     if (S.wide && R * G.S * G.dpr > BZ * 0.36) {
-      sparkPath(ctx, b, S, u, E, M);
+      sparks(ctx, b, S, u, E, M);
       continue;
     }
-    if (!(S.done & (1 << f))) bakeBurst(S, f, b.color);
+    if (!S.fr[f]) bakeBurst(S, f, b.color);
     const c = b.c * R;
     const s = b.s * R;
     const m = b.m;
     ctx.globalAlpha = 1;
     ctx.setTransform(M.a * c * m + M.c * s * m, M.b * c * m + M.d * s * m, -M.a * s + M.c * c, -M.b * s + M.d * c, M.a * b.x + M.c * b.y + M.e, M.b * b.x + M.d * b.y + M.f);
-    ctx.drawImage(S.cv, (f % 7) * BZ, f > 6 ? BZ : 0, BZ, BZ, -1, -1, 2, 2);
+    ctx.drawImage(S.fr[f], -1, -1, 2, 2);
   }
   ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
 }
@@ -221,7 +224,7 @@ function drawBursts(ctx, out) {
 // Deja hecha la ráfaga que se va a ver (mismos datos que burst)
 export function prepBurst(color, n, speed, size, life) {
   const S = burstStrip(color, Math.round(n * fxMul), (size * (1 + (fxSize - 1) * 0.5)) / (speed * reach(life)), life);
-  if (!S.wide) for (let f = 0; f < BF; f++) if (!(S.done & (1 << f))) bakeBurst(S, f, color);
+  if (!S.wide) for (let f = 0; f < BF; f++) if (!S.fr[f]) bakeBurst(S, f, color);
 }
 export function burst(x, y, color, n, speed = 0.25, size = 0.012, life = 0.6, dirX = 0, dirY = 0) {
   const cr = crowd();
@@ -264,8 +267,7 @@ export function ring(x, y, color, r0, vr, life, w = 0.006) {
 }
 
 // NÚMEROS Y RÓTULOS FLOTANTES: el texto (contorno oscuro, relleno con luz arriba) se pinta una vez al
-// nacer en un hueco de una lámina compartida; después es una imagen que entra con rebote y sube
-let popPage = null;
+// nacer en su propio lienzo (se reutilizan); después es una imagen que entra con rebote y sube
 let POPH = 0;
 const POPN = 20;
 const popFree = [];
@@ -275,26 +277,25 @@ export function popup(x, y, text, color, size = 14, tag = '') {
   if (pops.length >= POPN || !G) return;
   size = Math.round(size * B.size.popup[+G.touch]);
   const h = Math.ceil(30 * G.dpr);
-  if (!popPage || h !== POPH) {
+  if (h !== POPH) {
     if (pops.length) return; // cambió la resolución con rótulos en pantalla: espera al siguiente
     POPH = h;
-    popPage = Object.assign(document.createElement('canvas'), { width: Math.ceil(300 * G.dpr) * 2, height: (h * POPN) / 2 });
     popFree.length = 0;
-    for (let i = 0; i < POPN; i++) popFree.push({ x: (i & 1) * (popPage.width / 2), y: (i >> 1) * h, w: 0 });
+    for (let i = 0; i < POPN; i++) popFree.push({ cv: Object.assign(document.createElement('canvas'), { width: Math.ceil(300 * G.dpr), height: h }), w: 0 });
   }
-  const s = popFree.pop();
+  const s = popFree.shift(); // el que lleva más rato libre
   if (!s) return;
-  const W = popPage.width / 2;
-  const g = popPage.getContext('2d');
+  const W = s.cv.width;
+  const g = s.cv.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(s.x, s.y, W, h);
+  g.clearRect(0, 0, W, h);
   g.font = FONTS[size * G.dpr] ??= `800 ${size * G.dpr}px "JetBrains Mono", monospace`;
   g.textBaseline = 'middle';
   g.textAlign = 'center';
   g.lineJoin = 'round';
   s.w = Math.min(W, Math.ceil(g.measureText(text).width + 12 * G.dpr));
-  const cx = s.x + s.w / 2;
-  const cy = s.y + h / 2;
+  const cx = s.w / 2;
+  const cy = h / 2;
   const max = s.w - 8 * G.dpr;
   g.strokeStyle = 'rgba(3,7,18,.8)';
   g.lineWidth = 4 * G.dpr;
@@ -334,7 +335,7 @@ export function updateParticles(dt) {
   for (let i = chunks.length - 1; i >= 0; i--) {
     const c = chunks[i];
     if ((c.life -= dt) <= 0) {
-      freeTex.push(c.tex);
+      freeChunk(c.tex);
       swapRemove(chunks, i);
       continue;
     }
@@ -360,11 +361,11 @@ export function updateParticles(dt) {
 // mitad en sombra (o con brillo) y su borde se dibuja UNA vez por figura y color, y cada
 // esquirla se pega con su matriz: 2 llamadas (setTransform + drawImage). Misma geometría.
 const SK = BZ > 96 ? 34 : 22; // px del dibujo por unidad de la figura (las esquirlas miden 4–20 px)
-// Todas las figuras van en un lienzo compartido (páginas de 1024 px): crear un lienzo por figura
+// Todas las figuras van en un lienzo compartido (páginas de 16): crear un lienzo por figura
 // en plena explosión daba tirones, y con una sola imagen de origen la GPU las pinta juntas
-const PAGE = 1024;
 const SLOT = BZ > 96 ? 112 : 78;
-const PER = Math.floor(PAGE / SLOT);
+const PER = 4;
+const PAGE = SLOT * PER; // pequeñas: al añadir una figura hay que volver a mandar la página a la gráfica
 let page = null;
 let slot = 0;
 const shardTex = baked(new Map());
@@ -509,6 +510,7 @@ export function chunkify(e, o = {}) {
   const vx0 = (e.vx ?? 0) * (o.inherit ?? 0.35);
   const vy0 = (e.vy ?? 0) * (o.inherit ?? 0.35);
   const sp = o.speed ?? 0.16;
+  const sheet = takeSheet();
   for (let i = 0; i < n && chunks.length < max; i++) {
     const A = lines[i];
     const B = lines[(i + 1) % n];
@@ -530,7 +532,7 @@ export function chunkify(e, o = {}) {
     // bordes de rotura visibles: solo los tramos interiores de las dos líneas (el contorno
     // exterior es el del propio dibujo)
     const cut = [A.slice(0, 6), B.slice(0, 6)];
-    const tex = bake(img, poly, cut, pxU, o.hot);
+    const tex = bake(sheet, i, img, poly, cut, pxU, o.hot);
     if (!tex) continue;
     bakeN++;
     chunks.push({
@@ -544,13 +546,18 @@ export function chunkify(e, o = {}) {
   }
 }
 
-// Cada trozo se hornea UNA vez en su propio lienzo pequeño (recorte + bordes de rotura):
-// por fotograma solo cuesta un drawImage, sin recortes. Los lienzos se reutilizan.
-const freeTex = [];
+// Cada trozo se hornea UNA vez (recorte + bordes de rotura): por fotograma solo cuesta un drawImage.
+// Los trozos de una misma rotura van juntos en una lámina pequeña, que se reutiliza cuando ya se
+// apagaron todos. Con una sola lámina para todas las roturas, cada una obligaba a mandar de nuevo a la
+// gráfica 1,2 MB que se estaban mostrando: era un tirón por explosión.
 const TEX = 64; // px de cada hueco
-let sheet = null;
-let texN = 0;
-function bake(img, poly, cut, pxU, hot) {
+const CUTS = 5; // trozos por rotura, como mucho
+const freeSheets = [];
+const takeSheet = () => freeSheets.shift() ?? { cv: Object.assign(document.createElement('canvas'), { width: TEX * CUTS, height: TEX }), used: 0 };
+function freeChunk(t) {
+  if (--t.sheet.used <= 0) freeSheets.push(t.sheet);
+}
+function bake(sheet, slot, img, poly, cut, pxU, hot) {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -565,20 +572,13 @@ function bake(img, poly, cut, pxU, hot) {
   // resolución (se ve igual: el trozo se encoge y se aleja enseguida)
   const u = Math.min(pxU, (TEX - 2) / Math.max(x1 - x0, y1 - y0));
   if (!(u > 0)) return null;
-  // un hueco de 64 px en un lienzo COMPARTIDO por todos los trozos (8 × 10 huecos): antes cada
-  // trozo tenía su propio lienzo, y crear o repintar decenas a la vez frenaba el fotograma
-  let c = freeTex.pop();
-  if (!c) {
-    if (texN >= 80) return null;
-    if (!sheet) sheet = Object.assign(document.createElement('canvas'), { width: TEX * 8, height: TEX * 10 });
-    c = { img: sheet, sx: (texN % 8) * TEX, sy: Math.floor(texN / 8) * TEX };
-    texN++;
-  }
-  const g = sheet.getContext('2d');
+  sheet.used++;
+  const c = { sheet, img: sheet.cv, sx: slot * TEX };
+  const g = sheet.cv.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(c.sx, c.sy, TEX, TEX);
+  g.clearRect(c.sx, 0, TEX, TEX);
   g.globalCompositeOperation = 'source-over';
-  g.setTransform(u, 0, 0, u, c.sx - x0 * u + 1, c.sy - y0 * u + 1);
+  g.setTransform(u, 0, 0, u, c.sx - x0 * u + 1, 1 - y0 * u);
   g.beginPath();
   for (let i = 0; i < poly.length; i += 2) g.lineTo(poly[i], poly[i + 1]);
   g.closePath();
@@ -605,34 +605,47 @@ function bake(img, poly, cut, pxU, hot) {
   return c;
 }
 
-let hotN = 1; // marca del fotograma: qué trozos ya dejaron su rastro
+// Rastro de un trozo al rojo: una estela horneada por color, de la punta (derecha) a la cola
+const tails = baked(new Map());
+function tail(color) {
+  let c = tails.get(color);
+  if (c) return c;
+  c = Object.assign(document.createElement('canvas'), { width: 64, height: 16 });
+  const g = c.getContext('2d');
+  const q = g.createLinearGradient(0, 0, 64, 0);
+  q.addColorStop(0, rgba(color, 0));
+  q.addColorStop(0.85, color);
+  q.addColorStop(1, color);
+  g.strokeStyle = q;
+  g.lineCap = 'round';
+  for (const [w, a] of [[14, 0.3], [10, 0.5], [6, 1]]) {
+    g.globalAlpha = a;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(8, 8);
+    g.lineTo(56, 8);
+    g.stroke();
+  }
+  tails.set(color, c);
+  return c;
+}
 function drawChunks(ctx) {
-  // rastro incandescente: los trozos del mismo color, en un solo trazo por nivel de brillo
+  const M = MT;
   if (fxMul >= 1) {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    for (let done = 0, col = null; ; col = null) {
-      let lw = 0;
-      ctx.beginPath();
-      for (let i = 0; i < chunks.length; i++) {
-        const c = chunks[i];
-        if (!c.hot || c.lit === hotN || c.life / c.max < 0.3) continue;
-        if (col && c.hot !== col) continue;
-        col = c.hot;
-        c.lit = hotN;
-        const k = 0.16 * (c.life / c.max);
-        ctx.moveTo(c.x, c.y);
-        ctx.lineTo(c.x - c.vx * k, c.y - c.vy * k);
-        lw = Math.max(lw, c.r * 0.5);
-      }
-      if (!col || ++done > 4) break;
-      ctx.globalAlpha = 0.4;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.stroke();
+    for (const c of chunks) {
+      const f = c.life / c.max;
+      if (!c.hot || f < 0.3) continue;
+      const v = Math.hypot(c.vx, c.vy);
+      const L = 0.16 * f * v; // largo
+      const w = c.r * 0.29; // semiancho
+      if (L < w * 0.4) continue; // casi parado: lo tapa el propio trozo
+      const a = c.vx / v;
+      const b = c.vy / v;
+      ctx.globalAlpha = 0.45;
+      ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, -M.a * b + M.c * a, -M.b * b + M.d * a, M.a * c.x + M.c * c.y + M.e, M.b * c.x + M.d * c.y + M.f);
+      ctx.drawImage(tail(c.hot), -L - w, -w, L + w * 2, w * 2);
     }
-    hotN++;
-    ctx.lineCap = 'butt';
     ctx.globalCompositeOperation = 'source-over';
   }
   for (const c of chunks) {
@@ -641,11 +654,10 @@ function drawChunks(ctx) {
     const t = c.tex;
     ctx.globalAlpha = Math.min(1, k * 2.5);
     // trasladar · girar · escalar en una sola matriz (2 llamadas en vez de 6)
-    const M = MT;
     const a = Math.cos(c.rot) * sc;
     const b = Math.sin(c.rot) * sc;
     ctx.setTransform(M.a * a + M.c * b, M.b * a + M.d * b, -M.a * b + M.c * a, -M.b * b + M.d * a, M.a * c.x + M.c * c.y + M.e, M.b * c.x + M.d * c.y + M.f);
-    ctx.drawImage(t.img, t.sx, t.sy, TEX, TEX, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
+    ctx.drawImage(t.img, t.sx, 0, TEX, TEX, t.ox - c.cx - 1 / t.u, t.oy - c.cy - 1 / t.u, TEX / t.u, TEX / t.u);
   }
   ctx.setTransform(MT.a, MT.b, MT.c, MT.d, MT.e, MT.f);
 }
@@ -653,7 +665,7 @@ function drawChunks(ctx) {
 export function clearParticles() {
   clearBlasts();
   shoves.length = 0;
-  for (const c of chunks) freeTex.push(c.tex);
+  for (const c of chunks) freeChunk(c.tex);
   chunks.length = 0;
   for (const [list, pool] of [[parts, partPool], [bursts, burstPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
@@ -754,7 +766,7 @@ export function drawParticles(ctx, G) {
       // siempre entero dentro de la pantalla
       const X = Math.max(w / 2, Math.min(G.W * G.dpr - w / 2, (G.ox + p.x * G.S) * G.dpr));
       const Y = Math.max(h / 2, Math.min(G.H * G.dpr - h / 2, (G.oy + p.y * G.S) * G.dpr));
-      ctx.drawImage(popPage, p.tex.x, p.tex.y, p.tex.w, POPH, X - w / 2, Y - h / 2, w, h);
+      ctx.drawImage(p.tex.cv, 0, 0, p.tex.w, POPH, X - w / 2, Y - h / 2, w, h);
     }
   }
   ctx.globalAlpha = 1;
@@ -803,12 +815,10 @@ export function initParticles() {
 
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
-  popPage = null;
+  POPH = 0;
   pops.length = 0;
   page = null;
   slot = 0;
-  sheet = null;
-  freeTex.length = 0;
-  texN = 0;
+  freeSheets.length = 0;
   chunks.length = 0;
 });
