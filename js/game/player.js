@@ -108,7 +108,7 @@ function move(G, inp, dt) {
 
   // El satélite no puede atravesar el planeta.
   const r = Math.hypot(s.x, s.y);
-  const min = G.planetR + S.r * G.SS * 1.6;
+  const min = G.planetR + S.r * G.SB * 1.6;
   if (r < min) {
     const k = min / (r || 1e-6);
     s.x = r ? s.x * k : 0;

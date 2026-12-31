@@ -9,7 +9,15 @@ export const BALANCE = Object.freeze({
   // blast = explosiones (blasts.js)
   // ship = la nave aparte (state.js · G.SS): es una sola y es donde se luce el detalle, así que se
   // DIBUJA mayor que las piezas; el choque con peligros sigue usando G.ES (un roce de ala no cuesta vida)
-  size: { phone: 0.85, touch: 0.9, desk: 0.9, ship: { phone: 0.95, touch: 0.97, desk: 1 }, popup: [0.9, 0.85], blast: [2, 1.6] }, // [PC, táctil]
+  size: { phone: 0.85, touch: 0.9, desk: 0.9, ship: { phone: 0.95, touch: 0.97, desk: 1 }, 
+    // hull = cada nave, por lo que ES (× ship): un explorador ligero, un caza, una estación que se
+    // habita, la nodriza de un enjambre, un acorazado… Solo el dibujo y todo lo que sale de él
+    // (toberas, cañones, escudo, estela); el contacto con los peligros es el mismo en todas.
+    // small: cuánto de esa diferencia se aplica en pantallas pequeñas, para no tapar el anillo
+    hull: { recon: 1.08, volt: 1.18, phantom: 1.2, seraph: 1.16, quantum: 1.24, aurora: 1.34, nova: 1.34, chrono: 1.42, warden: 1.45, titan: 1.62 }, small: 0.6,
+    // planet = el planeta frente a su medida de siempre. El borde interior del anillo se aparta lo mismo
+    planet: { phone: 1.07, touch: 1.1, desk: 1.13 },
+    popup: [0.9, 0.85], blast: [2, 1.6] }, // [PC, táctil]
 
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 
@@ -218,8 +226,8 @@ export const BALANCE = Object.freeze({
   //    más lentos, gotas más grandes, contacto más permisivo)
   touch: {
     // meteoros bastante más lentos con el dedo: hay que llegar, colocarse y desviarlos
-    speed: { meteor: 0.72, toxic: 0.85, unstable: 0.9, hulk: 0.92, other: 0.95 },
-    reach: { meteor: 4.2, other: 3.2 },
+    speed: { meteor: 0.66, toxic: 0.8, unstable: 0.9, hulk: 0.92, other: 0.95 },
+    reach: { meteor: 4.7, other: 3.5 }, // (el planeta es mayor: algo más de tiempo para llegar)
     big: 0.88, // los meteoros grandes van aún algo más lentos (pesan más: cuesta desviarlos)
     pulseSpeed: 1.4, // el impulso extra por moverse al pulsar se alcanza antes con el dedo
     esMin: 1.02,
@@ -229,7 +237,7 @@ export const BALANCE = Object.freeze({
     // anillo en una pantalla chica) y algo más lentas para verlas venir
     hazard: { acid: 0.85, wave: 0.14, waveR: 0.1, hit: 0.85, size: 1.25, gv: { acid: 1.45, sludge: 1.08 }, fan: 1.45, reach: 1.3 }, // fan/reach: gotas más repartidas y con más alcance
   },
-  desk: { reach: { meteor: 2.8, other: 2.4 } },
+  desk: { reach: { meteor: 3, other: 2.55 } },
 
   // PROYECTILES QUE DAÑAN AL ROMPERSE un meteoro (hazardfx.js): perdigones de la condrita,
   // cristales de la palasita, lava del magma y esquirlas de la METRALLA. La cantidad no

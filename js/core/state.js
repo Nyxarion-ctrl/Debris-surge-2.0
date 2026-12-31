@@ -13,7 +13,7 @@ export const G = {
 
   // Vista (px CSS) y mundo (u)
   touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, // pantalla táctil
-  W: 0, H: 0, U: 1, ES: 1, SS: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
+  W: 0, H: 0, U: 1, ES: 1, SB: 1, dpr: 1, cx: 0, cy: 0, halfW: 1, halfH: 1, viewR: 1,
   planetR: B.geo.planetR, // radio del planeta hogar en u (se adapta al dispositivo)
   ringIn: B.geo.ringIn, // borde interior del anillo en u (se aparta del planeta: setViewport)
   // Cámara: origen del mundo en pantalla (ox, oy en px CSS) y escala S (px por u)
@@ -79,6 +79,11 @@ const ringPush = (w, h) => (planetExtra(w, h) - 10) / 2;
 export let DV = 1.15;
 const PHONE_ZOOM = 1.02;
 const phoneU = (w, h, z) => Math.min(w * z, h * 0.62);
+// Talla propia de una nave (B.size.hull) en esta pantalla
+let hullPart = 1;
+export const hullK = (skin) => 1 + ((B.size.hull[skin?.model] ?? 1) - 1) * hullPart;
+// G.SS: la nave en juego, con su talla. La usa todo lo que se dibuja a su medida
+Object.defineProperty(G, 'SS', { get: () => G.SB * hullK(G.skin) });
 export function setViewport(w, h, dpr) {
   G.W = w;
   G.H = h;
@@ -104,9 +109,11 @@ export function setViewport(w, h, dpr) {
   // Tablets: pantalla grande pero se juega con el dedo; las piezas no bajan de aquí
   if (G.touch) G.ES = Math.max(G.ES, B.touch.esMin);
   const kind = phonePortrait ? 'phone' : G.touch ? 'touch' : 'desk';
-  G.SS = (G.ES * Z.ship[kind]) / Z[kind]; // la nave, algo mayor que las piezas
-  G.planetR = planetRadius(w, h, G.U, G.ES);
-  G.ringIn = B.geo.ringIn + ringPush(w, h) / G.U; // borde interior del anillo (ver arriba)
+  G.SB = (G.ES * Z.ship[kind]) / Z[kind]; // la nave, algo mayor que las piezas (sin su talla propia)
+  hullPart = kind === 'desk' ? 1 : Z.small;
+  const pr = planetRadius(w, h, G.U, G.ES);
+  G.planetR = pr * Z.planet[kind];
+  G.ringIn = B.geo.ringIn + ringPush(w, h) / G.U + G.planetR - pr; // borde interior del anillo (ver arriba)
   G.cx = w / 2;
   G.cy = h / 2;
   G.halfW = w / 2 / G.U;

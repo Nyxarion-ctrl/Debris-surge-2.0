@@ -193,7 +193,8 @@ export function spawn(G, type, inRing = false, force = false) {
       // Trayectoria recta: directa al planeta (hay que desviarla), rasante o cruzada (pasa
       // de largo si nadie la toca). El desvío es el punto al que apunta, de lado al planeta
       const [lo, hi] = TJ.off[type.ballistic ? traj || 'direct' : 'direct'];
-      const off = rand(lo, hi) * (Math.random() < 0.5 ? -1 : 1);
+      // el rasante pasa rozando el planeta, sin tocarlo
+      const off = rand(traj === 'graze' ? Math.max(lo, G.planetR + d.r * 0.5 + 0.012) : lo, hi) * (Math.random() < 0.5 ? -1 : 1);
       d.traj = traj || 'direct';
       const dx = -sa * off - d.x;
       const dy = ca * off - d.y;
