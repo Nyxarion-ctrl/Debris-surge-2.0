@@ -13,7 +13,7 @@ import { cargoAdd, cargoRelease, cargoWeight } from './cargo.js';
 import { absorbStart, absorbStep, absorbReach } from './absorb.js';
 import { proxOf, strike } from './tangle.js';
 import { tangleShip } from '../config/tangleShips.js';
-import { fieldShape, fieldMaxK, noseOf } from './field.js';
+import { fieldShape, fieldMaxK, noseOf, WIDE_OPEN } from './field.js';
 import { ramHeavy, hitHulk } from './heavyhit.js';
 import { pulseColor } from './pulsewave.js';
 
@@ -188,7 +188,6 @@ function interact(G, dt) {
   // el diseño del campo de cada nave (el cono de Recon, las puertas de Warden…) y a la vez
   // cubre parte de su punto ciego. La apertura entra y sale suave (0,12 s) para que no dé
   // un salto al recogerlo ni al caducar.
-  const WIDE_OPEN = 0.5;
   // (solo el power-up y las habilidades abren la forma: la mejora agranda el campo, no lo abre)
   const wTarget = WIDE_OPEN * Math.min(1, Math.max(0, (mod(G, 'field') / (G.upg?.field ?? 1) - 1) / 0.8));
   const wide = (G.fieldWide = (G.fieldWide ?? 0) + (wTarget - (G.fieldWide ?? 0)) * (1 - Math.exp(-dt / 0.12)));

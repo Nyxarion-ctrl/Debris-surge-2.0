@@ -10,9 +10,9 @@ const RELIEF = Object.assign({}, ...RELIEFS());
 
 // En el orden en que hacen falta: lo de las primeras oleadas, primero
 export const KEYS = (() => {
-  const [normal, sat, toxic, military, cores, hulks, special, ancient, legendary] = RELIEFS().map(Object.keys);
+  const [normal, sat, toxic, military, cores, hulks, special, ancient, legendary, power] = RELIEFS().map(Object.keys);
   const rocks = Object.keys(STONES);
-  return [...normal, ...sat, ...rocks.filter((k) => k.endsWith(':0')), ...toxic, ...cores, ...military, ...hulks, ...rocks.filter((k) => !k.endsWith(':0')), ...special, ...ancient, ...legendary];
+  return [...normal, ...sat, ...rocks.filter((k) => k.endsWith(':0')), ...power, ...toxic, ...cores, ...military, ...hulks, ...rocks.filter((k) => !k.endsWith(':0')), ...special, ...ancient, ...legendary];
 })();
 const storeOf = (k) => (RELIEF[k] ? reliefStore : stoneStore);
 export const ready = (k) => storeOf(k).has(k);

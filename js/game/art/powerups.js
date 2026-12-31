@@ -1,285 +1,200 @@
-// MEJORAS (power-ups): 6 módulos tecnológicos, cada uno con su silueta propia para que se
-// reconozca de un vistazo y no se confunda con el debris ni con los peligros:
-//   · siempre derechos (no giran como la chatarra) y con un núcleo emisor de su color
-//   · carcasa metálica oscura y limpia (sin roturas, remaches de chatarra ni quemaduras)
-//   · un símbolo blanco grande y legible en el centro
-// Coordenadas en radios (la pieza cabe en r = 1). Lo animado (pulso, luces, reflejos) va en
-// entities.js → anim y se dibuja encima con drawImage 'lighter' (barato en móvil).
-import { TAU, poly, rr, circle, radial, halo, stroke, metal, gloss } from './kit.js';
+// MEJORAS (power-ups) · seis módulos de 2189, nuevos y encendidos
+//
+// Mismo relieve que las piezas (relief.js), pero impecables: titanio oscuro, cerámica blanca y un
+// emisor de su color. Siempre derechos, cada uno con su silueta:
+//   campo   bobina toroidal · escudo  blasón blindado · pulso  célula de energía
+//   tiempo  cronómetro · ×2  ficha de oro doble · planeta  la Tierra en su jaula emisora
+// Lo que se mueve va en su tira (POWER_LIFE, live.js): una sola imagen por fotograma.
+import { TAU, circle, halo, poly } from './kit.js';
+import { relief, P, E, B, holed, ring } from './relief.js';
+import { sin, fr, hash, glow, disc, wire, clipTo } from './lifekit.js';
 
-const CASE = ['#1e293b', '#cbd5e1', '#020617']; // carcasa: base, luz, sombra
-const hex = (r, rot = Math.PI / 6) => {
-  const p = [];
-  for (let i = 0; i < 6; i++) p.push(Math.cos(rot + (i * TAU) / 6) * r, Math.sin(rot + (i * TAU) / 6) * r);
-  return p;
+export const PU_COL = { field: '#22d3ee', shield: '#34d399', overcharge: '#fde047', slow: '#c084fc', double: '#f59e0b', planet: '#60a5fa' };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lit = (h) => rgb(h).join(',');
+const TI = '#4b5563';
+const DARK = '#262d38';
+const WHITE = '#e8ecf1';
+const GOLD = '#d59a32';
+const CREST = [0, -1.02, 0.44, -0.86, 0.86, -0.8, 0.84, 0.02, 0.62, 0.52, 0, 1.06, -0.62, 0.52, -0.84, 0.02, -0.86, -0.8, -0.44, -0.86];
+const k = (p, q, y = 0) => p.map((v, i) => (i % 2 ? (v - y) * q + y : v * q));
+const BOLT = [0.14, -0.52, -0.27, 0.08, -0.03, 0.08, -0.14, 0.54, 0.28, -0.1, 0.04, -0.1];
+const GLASS = [-0.34, -0.46, 0.34, -0.46, 0.05, 0, 0.34, 0.46, -0.34, 0.46, -0.05, 0]; // reloj de arena
+const CHIP = ring(0, 0, 0.8, 6, 1, Math.PI / 6);
+const TWO = (g) => { // ×2
+  g.beginPath();
+  g.moveTo(-0.5, -0.1); g.lineTo(-0.22, 0.2);
+  g.moveTo(-0.22, -0.1); g.lineTo(-0.5, 0.2);
+  g.moveTo(0.05, -0.12); g.quadraticCurveTo(0.09, -0.32, 0.26, -0.31); g.quadraticCurveTo(0.45, -0.28, 0.4, -0.08);
+  g.quadraticCurveTo(0.34, 0.08, 0.06, 0.24); g.lineTo(0.44, 0.24);
 };
+const blob = (L) => (g) => { // contorno suave por unos puntos
+  g.beginPath();
+  for (let i = 0; i <= L.length; i += 2) {
+    const [x, y, X, Y] = [0, 1, 2, 3].map((j) => L[(i + j) % L.length]);
+    g.quadraticCurveTo(x, y, (x + X) / 2, (y + Y) / 2);
+  }
+};
+const LAND = [[-0.52, -0.2, -0.28, -0.46, 0.02, -0.4, 0.06, -0.18, -0.12, -0.06, -0.16, 0.16, -0.4, 0.06], [0.1, 0.1, 0.34, -0.02, 0.54, 0.12, 0.42, 0.42, 0.18, 0.4], [-0.16, 0.34, 0.02, 0.3, 0.02, 0.5, -0.14, 0.52]];
 
-// Núcleo emisor: disco oscuro con anillo de luz del color y brillo interior
-function core(g, col, r = 0.5) {
-  circle(g, 0, 0, r);
-  g.fillStyle = radial(g, 0, 0, r, [[0, col], [0.55, `${col}99`], [1, '#020617']]);
-  g.fill();
-  circle(g, 0, 0, r);
-  stroke(g, col, 0.06);
-  circle(g, 0, 0, r * 0.82);
-  stroke(g, 'rgba(255,255,255,.18)', 0.025);
-}
-
-// Símbolo blanco con contorno oscuro (se lee sobre el núcleo de color)
-function glyph(g, draw, w = 0.11) {
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  g.strokeStyle = 'rgba(2,6,23,.7)';
-  g.fillStyle = 'rgba(2,6,23,.7)';
-  g.lineWidth = w * 2;
-  draw(g, true);
-  g.strokeStyle = '#ffffff';
-  g.fillStyle = '#ffffff';
-  g.lineWidth = w;
-  draw(g, false);
-}
-
-export const PU_ART = {
-  // Campo amplio · emisor toroidal con 4 bobinas en cruz que proyectan el campo
-  field(g, col) {
-    halo(g, col, 0.5, 1.6);
-    for (let i = 0; i < 4; i++) {
-      g.save();
-      g.rotate((i * TAU) / 4);
-      rr(g, 0.6, -0.16, 0.38, 0.32, 0.08);
-      g.fillStyle = metal(g, ...CASE, 0.6, -0.16, 0.98, 0.16);
-      g.fill();
-      for (let k = 0; k < 3; k++) {
-        g.fillStyle = k % 2 ? '#0e7490' : col;
-        g.fillRect(0.66 + k * 0.1, -0.13, 0.05, 0.26);
+const ART = {
+  pu_field(a, c) {
+    a.add(holed(ring(0, 0, 0.9, 44), ring(0, 0, 0.6, 44)), { h: 0.55, c: TI, b: 0.09, s: 0.7 });
+    for (let i = 0; i < 8; i++) a.at(0, 0, (i / 8) * TAU, () => { // devanados de cobre entre zapatas de cerámica
+      if (i % 2) for (let j = -3; j <= 3; j++) a.tube([j * 0.062, -0.97, j * 0.05, -0.54], 0.052, { c: j % 2 ? '#c9793a' : '#e09a55', h: 0.8, lo: 0.4, s: 0.8, sh: 0.3 });
+      else {
+        a.add(P(-0.17, -1.06, 0.17, -1.06, 0.2, -0.74, 0.11, -0.5, -0.11, -0.5, -0.2, -0.74), { h: 0.92, c: WHITE, b: 0.05, m: 0.15, s: 0.75 });
+        a.lamp(B(-0.09, -0.92, 0.18, 0.07, 0.03), c, 1);
+        a.cut([-0.15, -0.76, 0.15, -0.76], 0.02);
+        a.tube([0, -0.52, 0, -0.26], 0.09, { c: DARK, h: 0.5 });
       }
-      stroke(g, 'rgba(2,6,23,.7)', 0.03);
-      g.restore();
+    });
+    a.add(E(0, 0, 0.34), { h: 0.7, c: DARK, b: 0.07, s: 0.7 });
+    a.pit(E(0, 0, 0.24));
+    a.lamp(E(0, 0, 0.21), c, 0.9);
+    a.glow(0, 0, 0.5, lit(PU_COL.field), 0.7);
+  },
+  pu_shield(a, c) {
+    a.add(P(...CREST), { h: 0.5, c: TI, b: 0.09, s: 0.65 });
+    a.add(P(...k(CREST, 0.86)), { h: 0.78, c: WHITE, b: 0.05, m: 0.15, s: 0.7 });
+    a.add(P(...k(CREST, 0.6, 0.02)), { h: 0.62, c: DARK, b: 0.06, s: 0.7 });
+    for (const s of [-1, 1]) { // costillas de la coraza
+      a.cut([s * 0.5, -0.34, s * 0.73, -0.42], 0.022);
+      a.cut([s * 0.42, 0.3, s * 0.62, 0.36], 0.022);
+      a.bolt(s * 0.66, -0.64, 0.045);
     }
-    circle(g, 0, 0, 0.74);
-    g.fillStyle = metal(g, ...CASE);
-    g.fill();
-    stroke(g, col, 0.05);
-    core(g, col, 0.56);
-    glyph(g, (c) => {
-      c.beginPath();
-      c.arc(0, 0, 0.12, 0, TAU);
-      c.fill();
-      for (const r of [0.26, 0.4]) {
-        c.beginPath();
-        c.arc(0, 0, r, -0.9, 0.9);
-        c.moveTo(-Math.cos(0.9) * r, Math.sin(0.9) * r);
-        c.arc(0, 0, r, Math.PI - 0.9, Math.PI + 0.9);
-        c.stroke();
-      }
-    }, 0.08);
-    gloss(g, -0.7, -0.7, 0.2, 0.2, 0.25);
+    for (const [y, q] of [[-0.3, 1], [0, 0.75], [0.27, 0.5]]) a.lamp(P(0, y + 0.2 * q, 0.38 * q, y - 0.06 * q, 0.38 * q, y - 0.2 * q, 0, y + 0.03 * q, -0.38 * q, y - 0.2 * q, -0.38 * q, y - 0.06 * q), c, 1);
+    a.glow(0, -0.1, 0.6, lit(PU_COL.shield), 0.5);
   },
-
-  // Escudo · placa hexagonal blindada con bisel y blasón
-  shield(g, col) {
-    halo(g, col, 0.5, 1.6);
-    poly(g, hex(0.98));
-    g.fillStyle = metal(g, ...CASE);
-    g.fill();
-    stroke(g, 'rgba(2,6,23,.8)', 0.04);
-    poly(g, hex(0.84));
-    g.fillStyle = radial(g, -0.2, -0.3, 1, [[0, '#065f46'], [0.7, '#022c22'], [1, '#020617']]);
-    g.fill();
-    stroke(g, col, 0.07);
-    // blasón
-    const crest = (c) => {
-      c.beginPath();
-      c.moveTo(0, -0.56);
-      c.lineTo(0.42, -0.38);
-      c.quadraticCurveTo(0.42, 0.26, 0, 0.58);
-      c.quadraticCurveTo(-0.42, 0.26, -0.42, -0.38);
-      c.closePath();
-    };
-    crest(g);
-    g.fillStyle = radial(g, 0, -0.1, 0.6, [[0, col], [1, '#064e3b']]);
-    g.fill();
-    glyph(g, (c) => {
-      crest(c);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-0.17, 0.0);
-      c.lineTo(-0.03, 0.15);
-      c.lineTo(0.2, -0.14);
-      c.stroke();
-    }, 0.08);
-    gloss(g, -0.8, -0.8, 0.1, 0.1, 0.25);
-  },
-
-  // Pulso infinito · celda de energía vertical con bornes y rayo
-  overcharge(g, col) {
-    halo(g, col, 0.5, 1.6);
-    rr(g, -0.5, -0.9, 1.0, 1.8, 0.2);
-    g.fillStyle = metal(g, ...CASE);
-    g.fill();
-    stroke(g, 'rgba(2,6,23,.8)', 0.04);
-    // bornes
-    for (const y of [-1.02, 0.9]) {
-      rr(g, -0.2, y, 0.4, 0.12, 0.04);
-      g.fillStyle = metal(g, '#57534e', '#f5f5f4', '#1c1917', -0.2, y, 0.2, y + 0.12);
-      g.fill();
+  pu_over(a, c) {
+    a.lathe(0, -0.72, 0.72, 0.5, { c: DARK, h: 0.7 });
+    a.pit(B(-0.37, -0.64, 0.74, 1.28, 0.12));
+    a.lamp(B(-0.34, -0.61, 0.68, 1.22, 0.1), '#8a5a06', 0.75);
+    a.glow(0, 0, 0.7, lit(PU_COL.overcharge), 0.75);
+    a.lamp(P(...BOLT), '#fffbe0', 1);
+    for (const x of [-0.5, 0.5]) a.tube([x, -0.8, x, 0.8], 0.15, { c: WHITE, h: 0.9, lo: 0.3, m: 0.15, s: 0.7 });
+    for (const s of [-1, 1]) {
+      a.lathe(0, s > 0 ? 0.62 : -0.94, s > 0 ? 0.94 : -0.62, 0.62, { c: TI, h: 0.85, s: 0.7 });
+      for (const x of [-0.4, -0.2, 0, 0.2, 0.4]) a.cut([x, s * 0.66, x, s * 0.9], 0.03);
+      a.lathe(0, s > 0 ? 0.94 : -1.1, s > 0 ? 1.1 : -0.94, 0.24, { c: GOLD, h: 0.8, s: 0.85 });
     }
-    // ventana de carga
-    rr(g, -0.36, -0.74, 0.72, 1.48, 0.12);
-    g.fillStyle = radial(g, 0, 0, 0.9, [[0, col], [0.6, '#a16207'], [1, '#1c1917']]);
-    g.fill();
-    stroke(g, col, 0.06);
-    // marcas de nivel
-    g.fillStyle = 'rgba(2,6,23,.35)';
-    for (let k = 1; k < 4; k++) g.fillRect(-0.36, -0.74 + k * 0.37, 0.72, 0.03);
-    glyph(g, (c) => {
-      poly(c, [0.1, -0.52, -0.26, 0.06, -0.02, 0.06, -0.12, 0.52, 0.26, -0.08, 0.02, -0.08]);
-      c.fill();
-    }, 0.05);
-    gloss(g, -0.5, -0.9, -0.05, 0.9, 0.25);
+    a.lamp(B(-0.3, -0.83, 0.6, 0.05, 0.02), c, 1);
   },
+  pu_slow(a, c) {
+    for (const s of [-1, 1]) a.add(B(-0.2, s > 0 ? 0.82 : -1.12, 0.4, 0.3, 0.06), { h: 0.6, c: TI, b: 0.05 });
+    a.add(E(0, 0, 0.96), { h: 0.62, c: TI, b: 0.09, s: 0.7 });
+    a.add(holed(ring(0, 0, 0.88, 44), ring(0, 0, 0.66, 44)), { h: 0.85, c: WHITE, b: 0.05, m: 0.15, s: 0.7 });
+    for (let i = 0; i < 12; i++) a.at(0, 0, (i / 12) * TAU, () => (i % 3 ? a.cut([0, -0.84, 0, -0.75], 0.03, 0.5, 0.8) : a.lamp(B(-0.045, -0.86, 0.09, 0.16, 0.02), c, 1)));
+    a.pit(E(0, 0, 0.64), '#0d0817');
+    a.add(P(...GLASS.map((v) => v * 1.18)), { h: 0.6, c: DARK, b: 0.05, s: 0.8 });
+    a.lamp(P(...GLASS.map((v) => v * 0.86)), c, 0.55);
+    a.lamp(P(-0.2, 0.37, 0.2, 0.37, 0, 0.14), '#ffffff', 1);
+    a.lamp(P(-0.17, -0.27, 0.17, -0.27, 0, -0.05), '#ffffff', 1);
+    for (const y of [-0.55, 0.49]) a.add(B(-0.42, y, 0.84, 0.07, 0.03), { h: 0.9, c: GOLD, b: 0.02, s: 0.85 });
+    a.glow(0, 0, 0.6, lit(PU_COL.slow), 0.45);
+  },
+  pu_double(a) {
+    for (const [x, y, h] of [[0.2, -0.2, 0.45], [-0.12, 0.13, 0.85]]) a.at(x, y, 0, () => { // dos fichas, una sobre otra
+      a.add(P(...CHIP), { h: h * 0.75, c: '#8a5a17', b: 0.06, s: 0.8 });
+      a.add(P(...k(CHIP, 0.9)), { h, c: GOLD, b: 0.05, m: 0.95, s: 0.85 });
+      a.add(P(...k(CHIP, 0.7)), { h: h * 0.8, c: '#5c3a0e', b: 0.04, s: 0.7 });
+      for (let i = 0; i < 6; i++) a.at(0, 0, (i / 6) * TAU, () => a.lamp(B(-0.07, -0.66, 0.14, 0.045, 0.02), '#ffd27a', 0.9));
+    });
+    a.at(-0.12, 0.15, 0, () => {
+      a.tube(TWO, 0.13, { c: '#fff3cf', h: 1, lo: 0.6, s: 0.8, cap: 'round' });
+      a.raw((h, u, l) => { TWO(l); l.globalCompositeOperation = 'lighter'; l.strokeStyle = 'rgba(255,214,130,.75)'; l.lineWidth = 0.09; l.stroke(); });
+    });
+    a.glow(-0.12, 0.13, 0.7, lit(PU_COL.double), 0.4);
+  },
+  pu_planet(a, c) {
+    const orbit = (from, to) => (g) => { g.beginPath(); g.ellipse(0, 0.06, 1.04, 0.34, -0.32, from, to); };
+    a.tube(orbit(Math.PI, TAU), 0.12, { c: TI, h: 0.5 });
+    a.ball(0, 0, 0.7, { c: '#1f5fd0', h: 0.95, lo: 0.25, m: 0.1, s: 0.8, sh: 0 });
+    a.clip(E(0, 0, 0.7), () => {
+      for (const L of LAND) a.dye(blob(L), '#4c9a50', 1);
+      a.dye(E(0, -0.66, 0.34, 0.12), '#f4f8fb', 0.95);
+      for (const [x, y, w, q] of [[-0.2, -0.02, 0.32, 0.2], [0.24, 0.5, 0.26, -0.2], [0.26, -0.36, 0.24, 0.3]]) a.dye(E(x, y, w, 0.045, q), '#ffffff', 0.65);
+    });
+    for (let i = 0; i < 5; i++) a.at(0, 0, -Math.PI / 2 + (i - 2) * 0.62 + Math.PI / 2, () => { // jaula: cinco emisores en arco
+      a.add(P(-0.1, -0.98, 0.1, -0.98, 0.14, -0.8, -0.14, -0.8), { h: 0.92, c: WHITE, b: 0.04, m: 0.15, s: 0.7 });
+      a.lamp(B(-0.05, -0.85, 0.1, 0.06, 0.02), c, 1);
+    });
+    a.raw((h, u, l) => { l.globalCompositeOperation = 'lighter'; for (const [w, o] of [[0.1, 0.35], [0.035, 1]]) { l.beginPath(); l.arc(0, 0, 0.79, Math.PI * 1.04, Math.PI * 1.96); l.strokeStyle = `rgba(150,205,255,${o})`; l.lineWidth = w; l.stroke(); } });
+    a.tube(orbit(0, Math.PI), 0.13, { c: WHITE, h: 0.95, lo: 0.4, m: 0.15, s: 0.7 });
+    a.raw((h, u, l) => { orbit(0.25, Math.PI - 0.25)(l); l.globalCompositeOperation = 'lighter'; l.strokeStyle = c; l.lineWidth = 0.04; l.stroke(); });
+  },
+};
+export const POWER = Object.fromEntries(Object.entries(ART).map(([id, paint], i) => {
+  const col = PU_COL[id === 'pu_over' ? 'overcharge' : id.slice(3)];
+  const f = relief(id, 911 + i * 13, (a) => paint(a, col), { rim: rgb(col), edge: 0.5 });
+  const draw = (g) => {
+    halo(g, col, 0.4, 1.7);
+    f(g);
+  };
+  draw.warm = f.warm;
+  return [id, draw];
+}));
 
-  // Crono-lento · esfera de reloj con bisel de 12 marcas y reloj de arena
-  slow(g, col) {
-    halo(g, col, 0.5, 1.6);
-    circle(g, 0, 0, 0.98);
-    g.fillStyle = metal(g, ...CASE);
-    g.fill();
-    stroke(g, 'rgba(2,6,23,.8)', 0.04);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      const r0 = i % 3 ? 0.84 : 0.78;
-      g.beginPath();
-      g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
-      g.lineTo(Math.cos(a) * 0.93, Math.sin(a) * 0.93);
-      stroke(g, i % 3 ? 'rgba(226,232,240,.55)' : col, i % 3 ? 0.04 : 0.07);
+// ─── Lo que se mueve ───
+export const POWER_LIFE = {
+  // ondas que salen del emisor y corriente que recorre la bobina
+  pu_field: { box: [-1.15, -1.15, 1.15, 1.15], T: 1.6, draw(g, u) {
+    const c = PU_COL.field;
+    glow(g, c, 0, 0, 0.55, 0.45 + 0.25 * sin(u, 2));
+    for (const o of [0, 0.5]) {
+      const p = fr(u + o);
+      circle(g, 0, 0, 0.22 + p * 0.36);
+      wire(g, '#d8fbff', 0.045 * (1 - p) + 0.01, Math.sin(p * Math.PI));
     }
-    core(g, col, 0.66);
-    glyph(g, (c) => {
-      poly(c, [-0.24, -0.4, 0.24, -0.4, 0.02, -0.02, 0.24, 0.4, -0.24, 0.4, -0.02, -0.02]);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-0.3, -0.42);
-      c.lineTo(0.3, -0.42);
-      c.moveTo(-0.3, 0.42);
-      c.lineTo(0.3, 0.42);
-      c.stroke();
-      // arena cayendo abajo
-      poly(c, [-0.14, 0.36, 0.14, 0.36, 0, 0.2]);
-      c.fill();
-    }, 0.07);
-    gloss(g, -0.8, -0.8, 0.1, 0.1, 0.25);
-  },
-
-  // ×2 puntos · medalla dorada con canto estriado y ×2 grabado
-  double(g, col) {
-    halo(g, col, 0.5, 1.6);
-    circle(g, 0, 0, 0.98);
-    g.fillStyle = metal(g, '#92400e', '#fef3c7', '#451a03');
-    g.fill();
-    // canto estriado
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * TAU;
-      g.beginPath();
-      g.moveTo(Math.cos(a) * 0.86, Math.sin(a) * 0.86);
-      g.lineTo(Math.cos(a) * 0.97, Math.sin(a) * 0.97);
-      stroke(g, 'rgba(69,26,3,.55)', 0.03);
-    }
-    circle(g, 0, 0, 0.8);
-    g.fillStyle = radial(g, -0.25, -0.3, 1, [[0, '#fde68a'], [0.5, col], [1, '#78350f']]);
-    g.fill();
-    stroke(g, 'rgba(69,26,3,.6)', 0.04);
-    circle(g, 0, 0, 0.66);
-    stroke(g, 'rgba(255,251,235,.45)', 0.025);
-    // ×2 grabado (en relieve: sombra y luz)
-    const mark = (c) => {
-      c.beginPath();
-      c.moveTo(-0.46, -0.18);
-      c.lineTo(-0.16, 0.12);
-      c.moveTo(-0.16, -0.18);
-      c.lineTo(-0.46, 0.12);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(0.02, -0.16);
-      c.quadraticCurveTo(0.16, -0.36, 0.32, -0.18);
-      c.quadraticCurveTo(0.42, -0.04, 0.02, 0.24);
-      c.lineTo(0.42, 0.24);
-      c.stroke();
-    };
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    g.save();
-    g.translate(0.03, 0.04);
-    g.strokeStyle = 'rgba(69,26,3,.75)';
-    g.lineWidth = 0.14;
-    mark(g);
-    g.restore();
-    g.strokeStyle = '#fffbeb';
-    g.lineWidth = 0.11;
-    mark(g);
-    gloss(g, -0.8, -0.8, 0.1, 0.1, 0.35);
-  },
-
-  // Escudo planetario · pequeño globo con una cúpula de energía y su anillo emisor
-  planet(g, col) {
-    halo(g, col, 0.5, 1.6);
-    // anillo emisor (detrás)
-    g.save();
-    g.scale(1, 0.32);
-    circle(g, 0, 0, 0.98);
-    stroke(g, 'rgba(148,163,184,.85)', 0.16);
-    g.restore();
-    circle(g, 0, 0, 0.72);
-    g.fillStyle = metal(g, ...CASE);
-    g.fill();
-    // globo: océano y continentes simples (la Tierra del juego)
-    circle(g, 0, 0, 0.6);
-    g.fillStyle = radial(g, -0.2, -0.25, 0.75, [[0, '#7dd3fc'], [0.5, '#1d4ed8'], [1, '#0b1a45']]);
-    g.fill();
-    g.save();
-    circle(g, 0, 0, 0.6);
-    g.clip();
-    // continentes de bordes suaves (curvas entre los puntos medios)
-    const land = (pts) => {
-      const n = pts.length / 2;
-      g.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const j = (i % n) * 2;
-        const k = ((i + 1) % n) * 2;
-        const mx = (pts[j] + pts[k]) / 2;
-        const my = (pts[j + 1] + pts[k + 1]) / 2;
-        if (i === 0) g.moveTo(mx, my);
-        else g.quadraticCurveTo(pts[j], pts[j + 1], mx, my);
-      }
-      g.closePath();
-      g.fill();
-    };
-    g.fillStyle = '#22a35a';
-    land([-0.55, -0.12, -0.3, -0.42, 0.02, -0.34, 0.08, -0.12, -0.12, 0.08, -0.38, 0.12]);
-    land([0.12, 0.12, 0.38, 0.0, 0.56, 0.22, 0.42, 0.48, 0.16, 0.44]);
-    g.fillStyle = 'rgba(255,255,255,.55)'; // casquete polar
-    g.beginPath();
-    g.ellipse(0, -0.56, 0.22, 0.07, 0, 0, TAU);
-    g.fill();
-    // terminador: lado nocturno
-    circle(g, 0, 0, 0.6);
-    g.fillStyle = radial(g, -0.25, -0.3, 0.95, [[0.55, 'rgba(2,6,23,0)'], [1, 'rgba(2,6,23,.6)']]);
-    g.fill();
-    g.restore();
-    // cúpula de energía sobre el globo
-    g.beginPath();
-    g.arc(0, 0.06, 0.82, Math.PI * 1.02, Math.PI * 1.98);
-    stroke(g, col, 0.1);
-    g.beginPath();
-    g.arc(0, 0.06, 0.82, Math.PI * 1.15, Math.PI * 1.85);
-    stroke(g, '#ffffff', 0.04);
-    // anillo emisor (delante)
-    g.save();
-    g.scale(1, 0.32);
-    g.beginPath();
-    g.arc(0, 0, 0.98, 0.05, Math.PI - 0.05);
-    stroke(g, col, 0.16);
-    g.restore();
-    gloss(g, -0.6, -0.6, 0.1, 0.1, 0.3);
-  },
+    for (let i = 0; i < 3; i++) { const a = (u + i / 3) * TAU; glow(g, '#ffffff', Math.cos(a) * 0.75, Math.sin(a) * 0.75, 0.24, 0.9); }
+  } },
+  // los galones se encienden en cascada
+  pu_shield: { box: [-0.9, -1.08, 0.9, 1.1], T: 1.5, draw(g, u) {
+    [[-0.3, 1], [0, 0.75], [0.27, 0.5]].forEach(([y, q], i) => glow(g, '#b7ffe1', 0, y, 0.5 * q, 0.75 * Math.max(0, Math.sin((u - i * 0.13) * TAU)) ** 3));
+    clipTo(g, (h) => poly(h, k(CREST, 0.86)), () => { // reflejo que barre la cerámica
+      g.rotate(0.45);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.34;
+      g.fillStyle = '#ffffff';
+      g.fillRect(-1.7 + u * 3.4, -1.6, 0.2, 3.2);
+    });
+  } },
+  // la carga sube por el tubo y salta
+  pu_over: { box: [-0.7, -1.1, 0.7, 1.1], T: 1, draw(g, u) {
+    clipTo(g, B(-0.35, -0.62, 0.7, 1.24, 0.1), () => {
+      for (let i = 0; i < 9; i++) { const p = fr(u + hash(i, 2)); glow(g, '#fff3a0', -0.28 + hash(i, 5) * 0.56, 0.62 - p * 1.24, 0.13, 0.9 * Math.sin(p * Math.PI)); }
+    });
+    glow(g, PU_COL.overcharge, 0, 0, 0.62, 0.35 + 0.3 * (hash(Math.floor(u * 10), 7) > 0.5));
+    poly(g, BOLT);
+    wire(g, '#ffffff', 0.035, 0.5 + 0.5 * (hash(Math.floor(u * 10), 9) > 0.4));
+  } },
+  // cae la arena y la aguja da su vuelta
+  pu_slow: { box: [-0.95, -0.95, 0.95, 0.95], T: 3, draw(g, u) {
+    glow(g, PU_COL.slow, 0, 0, 0.6, 0.35 + 0.15 * sin(u));
+    for (let i = 0; i < 4; i++) disc(g, '#ffffff', 0, -0.04 + fr(u * 3 + i / 4) * 0.3, 0.026);
+    const a = u * TAU - Math.PI / 2;
+    for (let i = 0; i < 6; i++) glow(g, '#efdcff', Math.cos(a - i * 0.11) * 0.77, Math.sin(a - i * 0.11) * 0.77, 0.16 - i * 0.015, 1 - i / 6);
+  } },
+  // un brillo cruza el oro
+  pu_double: { box: [-0.95, -0.95, 1.05, 1], T: 2, draw(g, u) {
+    glow(g, PU_COL.double, -0.12, 0.13, 0.7, 0.3 + 0.2 * sin(u));
+    g.translate(-0.12, 0.13);
+    clipTo(g, (h) => poly(h, k(CHIP, 0.94)), () => {
+      g.rotate(0.5);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.55;
+      g.fillStyle = '#fff4c8';
+      g.fillRect(-1.9 + u * 3.8, -1.4, 0.16, 2.8);
+      g.fillRect(-1.6 + u * 3.8, -1.4, 0.05, 2.8);
+    });
+  } },
+  // el pulso recorre la cúpula y un satélite sigue la órbita
+  pu_planet: { box: [-1.2, -1.02, 1.2, 0.75], T: 2.4, draw(g, u) {
+    const a = Math.PI * (1.04 + 0.92 * u);
+    glow(g, '#dcefff', Math.cos(a) * 0.79, Math.sin(a) * 0.79, 0.3, Math.sin(u * Math.PI));
+    glow(g, PU_COL.planet, 0, -0.1, 0.95, 0.22 + 0.12 * sin(u));
+    const q = u * Math.PI;
+    const [x, y] = [Math.cos(q) * 1.04, 0.06 + Math.sin(q) * 0.34];
+    glow(g, '#ffffff', x * Math.cos(-0.32) - (y - 0.06) * Math.sin(-0.32), 0.06 + x * Math.sin(-0.32) + (y - 0.06) * Math.cos(-0.32), 0.18, Math.sin(u * Math.PI));
+  } },
 };

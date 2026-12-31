@@ -22,10 +22,10 @@ import { TOXIC } from './art/toxic.js';
 import { METEOR } from './art/meteor.js';
 import { HULKS } from './art/heavy.js';
 import { CORES } from './art/cores.js';
-import { PU_ART } from './art/powerups.js';
+import { POWER } from './art/powerups.js';
 import { drawDamaged, drawFragment, FRAG_N } from './art/hulkfrag.js';
 
-const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...ODDITY, ...TOXIC, ...METEOR };
+const ART = { ...NORMAL, ...SATELLITE, ...MILITARY, ...SPECIAL, ...ANCIENT, ...LEGENDARY, ...ODDITY, ...TOXIC, ...METEOR, ...POWER };
 
 const PAD = 1.9; // margen alrededor del radio para el glow
 const glows = baked(new Map());
@@ -138,8 +138,7 @@ export function debrisSprite(type, variant, pxR, dmg = 0, exact = false) {
     const v = Math.floor(variant / FRAG_N) % HULKS.length;
     drawFragment(g, v, variant % FRAG_N, lw, (gg, L) => HULKS[v](gg, rng(hulkSeed(v)), L));
   } else if (type.id === 'hulk' && dmg > 0) drawDamaged(g, variant % HULKS.length, dmg, lw, (gg, L) => art(gg, rng(seed), L));
-  else if (art) art(g, rng(seed), lw, variant);
-  else PU_ART[type.pu](g, type.color); // mejoras
+  else art(g, rng(seed), lw, variant);
   c.trim = known ? trimOf(known, size) : trimBox(c);
   if (!known) TRIM.set(lk, c.trim[2] / size);
   c.use = ++tick;
@@ -157,7 +156,7 @@ const hulkSeed = (v) => seedOf('hulk', v);
 // Todo lo que se calcula por adelantado (game/originals.js), por su clave: relieves por familia, y las
 // cuatro variantes de cada piedra
 const byN = (n, L) => Object.fromEntries(L.map((f, i) => [n + i, f]));
-export const RELIEFS = () => [NORMAL, SATELLITE, TOXIC, MILITARY, byN('core', CORES), byN('hulk', HULKS), SPECIAL, ANCIENT, LEGENDARY];
+export const RELIEFS = () => [NORMAL, SATELLITE, TOXIC, MILITARY, byN('core', CORES), byN('hulk', HULKS), SPECIAL, ANCIENT, LEGENDARY, POWER];
 export const STONES = Object.fromEntries(Object.keys(METEOR).flatMap((id) => [0, 1, 2, 3].map((v) => [`${id}:${v}`, (g) => METEOR[id](g, rng(seedOf(id, v)), 0.1, v)])));
 // Clave del original de una pieza
 export const originalOf = ({ id }, v) => (id === 'hulk' ? `hulk${v % HULKS.length}` : id === 'hulk_frag' ? `hulk${Math.floor(v / FRAG_N) % HULKS.length}` : id === 'unstable' ? `core${v % CORES.length}` : METEOR[id] ? `${id}:${v}` : id);

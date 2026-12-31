@@ -14,9 +14,10 @@ import { HULK_LIFE } from './heavy.js';
 import { SAT_LIFE } from './satellite.js';
 import { MIL_LIFE } from './military.js';
 import { RARE_LIFE } from './relics.js';
+import { POWER_LIFE } from './powerups.js';
 
 const TAU = Math.PI * 2;
-export const LIFE = { ...TOX_LIFE, ...CORE_LIFE, ...METEOR_LIFE, ...HULK_LIFE, ...SAT_LIFE, ...MIL_LIFE, ...RARE_LIFE };
+export const LIFE = { ...TOX_LIFE, ...CORE_LIFE, ...METEOR_LIFE, ...HULK_LIFE, ...SAT_LIFE, ...MIL_LIFE, ...RARE_LIFE, ...POWER_LIFE };
 const PPU = 34; // px por radio de pieza
 const COLS = 6;
 const N = 30; // dibujos por ciclo

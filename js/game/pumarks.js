@@ -47,7 +47,7 @@ export function drawPowerupMarks(g, view, rt, lw) {
       continue;
     }
     const near = Math.max(0, Math.min(1, 1 - Math.hypot(d.x - sx, d.y - sy) / reach));
-    const R = Math.min(d.r * 1.45 + 0.004, 0.034);
+    const R = Math.min(d.r * 1.4 + 0.004, 0.046);
     const ph = (rt + d.seed * PING) / PING;
 
     // 1) pulso de sonar: un anillo que se expande y se apaga (aditivo, sin contorno)

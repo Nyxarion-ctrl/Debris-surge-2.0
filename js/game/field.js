@@ -135,17 +135,16 @@ export function fieldMaxK(id, w = 0) {
 }
 
 // Dirección de la proa en el mundo (el modelo apunta a −y)
+// Hasta dónde se abre la forma con el Campo amplio (se sigue reconociendo la de cada nave)
+export const WIDE_OPEN = 0.5;
 export const noseOf = (s) => s.rot - Math.PI / 2;
 
 // ─── DIBUJO ───────────────────────────────────────────────────────────────────
 // Las naves de 2189 llevan el campo HORNEADO: su forma exacta con el relleno, el filo y la trama
 // propia es UNA imagen que gira con la proa, y encima va una sola pieza viva (2 o 3 órdenes en
 // total, antes 4 y un trazado de 48 puntos por fotograma).
-const STEPS = 48;
-// Celular: el Campo amplio lleva el MISMO dibujo con menos órdenes (el borde de energía
-// reutiliza el trazado del campo, menos motas y contornos secundarios con menos puntos)
 
-function shapePath(ctx, id, nose, r, t, k = 1, w = 0, steps = STEPS) {
+function shapePath(ctx, id, nose, r, t, k = 1, w = 0, steps = 48) {
   ctx.beginPath();
   for (let i = 0; i <= steps; i++) {
     const a = (i / steps) * TAU;
@@ -162,7 +161,7 @@ function shapePath(ctx, id, nose, r, t, k = 1, w = 0, steps = STEPS) {
 // ─── Campo horneado ───
 // Trama de cada nave, recortada a su forma (radio 1 = radio del campo · proa hacia +x)
 const at = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
-const WEAVE = {
+export const WEAVE = { // (también la usa el escudo de cada nave: art/powerfx.js)
   // sectores del sensor, con su regla
   recon(g, col, mx, e) {
     for (let r = 0.35; r < mx; r += 0.3) {
@@ -267,7 +266,7 @@ function fieldImg(id, col, danger, wide, px) {
   g.setTransform(P, 0, 0, P, h * P, h * P);
   g.lineJoin = 'round';
   const e = 1 / P; // un píxel
-  const D = danger ? 1.4 : 1;
+  const D = danger ? 1.4 : wide ? 1.35 : 1; // con el Campo amplio, más denso y encendido
   const fd = g.createRadialGradient(0, 0, mx * 0.15, 0, 0, mx);
   fd.addColorStop(0, rgba(col, 0));
   fd.addColorStop(0.55, rgba(col, 0.05 * D));
@@ -304,6 +303,13 @@ function fieldImg(id, col, danger, wide, px) {
   g.strokeStyle = rgba(col, Math.min(1, 0.72 * D));
   g.lineWidth = e * 1.9;
   g.stroke();
+  if (wide) { // reforzado: un segundo filo por dentro
+    shapePath(g, id, 0, 1, 0, 0.965, wide, 96);
+    g.lineDashOffset = RIM[id][0] / 2;
+    g.strokeStyle = rgba(col, 0.55);
+    g.lineWidth = e * 1.2;
+    g.stroke();
+  }
   F = { cv, h };
   if (FIELDS.size > 14) FIELDS.clear();
   FIELDS.set(key, F);
@@ -366,13 +372,13 @@ const DC = { a: '', b: '' };
 function bakedField(ctx, G, rt, col, lw, id, r, w) {
   const M = ctx.getTransform();
   const nose = noseOf(G.sat);
-  const b = FIELD[id].breathe ? 1 + FIELD[id].breathe[1] * Math.sin(rt * TAU * FIELD[id].breathe[0]) : 1;
   const px = scaleOf(M) * r;
-  // Campo amplio: la forma cerrada y la abierta se funden mientras se despliega
-  for (const [q, a] of [[0, 1 - w], [1, w]]) {
+  // Una sola forma. Solo al desplegarse el Campo amplio se funden un instante la de siempre y la suya
+  const u = Math.min(1, w / WIDE_OPEN);
+  for (const [q, a] of [[0, 1 - u], [WIDE_OPEN, u]]) {
     if (a <= 0.01) continue;
     const F = fieldImg(id, col, G.danger, q, px);
-    const R = r * (q ? 1 : b);
+    const R = r * (FIELD[id].breathe ? fieldShape(id, 0, rt, q) / fieldShape(id, 0, 0, q) : 1); // el Quantum respira
     ctx.globalAlpha = a;
     const co = Math.cos(nose) * R;
     const si = Math.sin(nose) * R;
@@ -386,6 +392,9 @@ function bakedField(ctx, G, rt, col, lw, id, r, w) {
   ctx.globalCompositeOperation = op;
   ctx.globalAlpha = 1;
 }
+
+// El campo ampliado, antes de que se recoja la mejora (pufx.js). k: cuánto crece
+export const prepField = (G, k) => fieldImg(G.skin.id, G.skin.colors.a, false, WIDE_OPEN, G.fieldR * k * G.S * G.dpr);
 
 // ctx ya está trasladado al centro de la nave y en coordenadas de mundo.
 export function drawField(ctx, G, rt, col, lw) {

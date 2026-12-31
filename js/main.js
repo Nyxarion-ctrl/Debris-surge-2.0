@@ -57,7 +57,7 @@ import { migrateModes, openModes, modeOpen } from './config/unlocks.js';
 import { setVolumes } from './audio/engine.js';
 import { initCargo, resetCargo, updateCargo } from './game/cargo.js';
 import { initHazardFx, updateHazardFx, clearHazardFx } from './game/hazardfx.js';
-import { initPowerFx } from './game/pufx.js';
+import { initPowerFx, prepShip } from './game/pufx.js';
 import { initPulseWave, updatePulseWave, clearPulseWave, setPulseTint } from './game/pulsewave.js';
 import { drainPlanets, planetReady } from './game/space/planets.js';
 import { initGlide } from './ui/glide.js';
@@ -339,6 +339,7 @@ function startRun(mode) {
   loop.setPaused(false);
   resetMusicState();
   resetPower();
+  prepShip();
   muffleMusic(false);
   playMusic(MUSIC[mode] ?? 'normal');
   if (save.engine) startEngine(G.skin);
