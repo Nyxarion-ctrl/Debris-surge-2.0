@@ -443,6 +443,7 @@ export default {
   'upg.ab.seraph.d': 'The star ring grows 12% and lasts 15% longer',
   "news.planet": "Meteor heading for the planet! Deflect it with a pulse: if it hits, you lose a life.",
   "news.planetHit": "A meteor hit the planet! It was free this time, but every impact costs a life: deflect them with the pulse.",
+  "news.planetHit2": "You lost a life to a different hit, not to this meteor: this one didn't count. The next ones to hit Earth will cost one, so deflect them with your pulse.",
   "fr.skip": "Skip guide",
   "fr.next": "Tap to continue",
   "fr.start": "Tap to start",

@@ -20,7 +20,7 @@
 // PLAN de un jefe: muchos más cascos pesados y núcleos inestables, lanzados por tramos: piezas y peligros, un pesado, más piezas, otro pesado…
 import { BALANCE as B } from '../config/balance.js';
 import { emit } from '../core/events.js';
-import { spawn, spawnCluster, pickType, pickOf, directShare } from './entities.js';
+import { spawn, spawnCluster, spawnPile, pickType, pickOf, directShare } from './entities.js';
 import { onClean } from './scoring.js';
 import { hash, withSeed } from '../core/rng.js';
 import { afk } from '../core/state.js';
@@ -41,6 +41,9 @@ const restOf = (n, s, min) => Math.max(Math.min(s, min), s / (1 + TN.rest * tens
 // PRIMERA PARTIDA: sus primeras oleadas llegan con menos piezas, menos peligros, sin pesados y más
 // espaciadas; cada una se parece un poco más a las de siempre
 const GENTLE = [null, { count: 0.6, haz: 0.45, heavy: false, pace: 1.6 }, { count: 0.7, haz: 0.6, heavy: false, pace: 1.45 }, { count: 0.8, haz: 0.75, heavy: false, pace: 1.3 }, { count: 0.9, haz: 0.9, heavy: false, pace: 1.15 }];
+// … y cada una de las 3 primeras empieza con un montón apretado, como el de la guía: que la gran
+// cadena se repita jugando. Son piezas de más, sin peligros, y no saturan el anillo
+const PILE = [0, 12, 12, 12];
 const mp = (G) => (G.firstRun && GENTLE[G.wave.n]) || (G.modeCfg.plan ?? {});
 // Señal del día: semilla de cada decisión de la oleada (plan, cada aparición, cada goteo).
 // 0 en los demás modos → withSeed no cambia nada.
@@ -64,6 +67,10 @@ export function updateWaves(G, dt) {
   if (G.modeCfg.kess) return tickKesslerMode(G, dt);
   w.t -= dt;
   w.spawnT -= dt;
+  if (G.firstRun && PILE[w.n] && w.piled !== w.n) {
+    w.piled = w.n;
+    spawnPile(G, PILE[w.n]);
+  }
 
   if (w.phase === 'rest') {
     // RECUPERACIÓN: reposo total. Ni goteo, ni plan, ni temporizadores de aparición

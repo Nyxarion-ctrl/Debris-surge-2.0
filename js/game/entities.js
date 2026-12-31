@@ -294,6 +294,23 @@ export function spawnCluster(G, n) {
   return first;
 }
 
+// MONTÓN apretado de n piezas (primera partida, waves.js): entra junto por el lado contrario a la nave,
+// derecho al anillo, y ahí se queda girando. No satura el anillo (gift)
+export function spawnPile(G, n) {
+  const a = (G.sat.x > 0 ? Math.PI : 0) + rand(-0.45, 0.45);
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const R = Math.min(G.halfW / Math.abs(ca), G.halfH / Math.abs(sa) || 9) + 0.1; // justo fuera de la pantalla
+  const g = 0.036 * G.ES;
+  for (let i = 0; i < n; i++) { // en espiral: sin huecos ni solapes
+    const d = spawn(G, pickOf(G, 'collect'), true, true);
+    if (!d) return;
+    const k = g * 0.62 * Math.sqrt(i * 1.35);
+    const q = i * 2.4;
+    Object.assign(d, { x: ca * R + Math.cos(q) * k, y: sa * R + Math.sin(q) * k, vx: -ca * 0.31, vy: -sa * 0.31, state: 'incoming', gift: true });
+  }
+}
+
 export function resetRarity() {
   for (const k in lastRare) delete lastRare[k];
   for (const k in lastDesign) delete lastDesign[k];

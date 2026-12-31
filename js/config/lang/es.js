@@ -443,6 +443,7 @@ export default {
   'upg.ab.seraph.d': 'El anillo de estrellas crece +12 % y dura +15 %',
   "news.planet": "¡Meteoro hacia el planeta! Desvíalo con un pulso: si choca, pierdes una vida.",
   "news.planetHit": "¡Un meteoro golpeó el planeta! Esta vez no costó vida, pero cada impacto cuesta una: desvíalos con el pulso.",
+  "news.planetHit2": "Perdiste una vida por otro golpe, no por este meteoro: este no contó. Los próximos que caigan en la Tierra costarán una, así que desvíalos con el pulso.",
   "fr.skip": "Saltar guía",
   "fr.next": "Toca para seguir",
   "fr.start": "Toca para empezar",

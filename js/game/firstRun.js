@@ -16,7 +16,7 @@ import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { TAU } from './physics.js';
 import { spawn, pickOf } from './entities.js';
-import { setSpecial } from './hazardfx.js';
+import { clearHazardFx, setSpecial } from './hazardfx.js';
 import { launch } from './orbital.js';
 import { burst } from './particles.js';
 
@@ -63,6 +63,7 @@ const tidy = (all) => {
   }
 };
 function meteor() {
+  clearHazardFx();
   F.G.spawnTraj = 'direct';
   const m = spawn(F.G, pickOf(F.G, 'meteor'), false, true);
   F.G.spawnTraj = null;
@@ -71,9 +72,11 @@ function meteor() {
   // por un lado de la pantalla (a lo alto quedaría bajo el texto), más despacio que en partida
   const a = (F.round ? 0 : Math.PI) + (Math.random() - 0.5) * 0.5;
   const r = edge(a) + 0.06;
-  const v = F.round ? 0.1 : 0.17;
+  const v = 0.1;
   Object.assign(m, { x: Math.cos(a) * r, y: Math.sin(a) * r, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v, frId: F.uid });
 }
+// De la luz al peligro. El pulso llega a 0,21 y pierde fuerza con la distancia: desde aquí, uno solo basta
+const SPOT = 0.115;
 const pushedOut = (d) => d.hitBy === 'pulse' && d.x * d.vx + d.y * d.vy > 0;
 
 // ─── lecciones ───
@@ -117,11 +120,12 @@ const LESSONS = [
       return !F.round && this.seen() && this.m().hitBy !== 'pulse';
     },
     seen() { const m = this.m(); return !!m && Math.hypot(m.x, m.y) < edge(Math.atan2(m.y, m.x)) - 0.025; },
-    spot() { const m = this.m(); return this.seen() && m.hitBy !== 'pulse' ? inside(m, 0.16) : null; },
+    spot() { const m = this.m(); return this.seen() && m.hitBy !== 'pulse' ? inside(m, SPOT) : null; },
     target() { const m = this.m(); return this.seen() && m.hitBy !== 'pulse' ? m : null; },
     tick(dt) {
       const m = this.m();
-      if (!F.round) F.G.sat.invuln = Math.max(F.G.sat.invuln, 0.2); // el primero no puede chocar con la nave
+      // el primero no puede chocar con la nave; ni al segundo, hasta que se ve, lo que soltó el anterior
+      if (!F.round || !this.seen()) F.G.sat.invuln = Math.max(F.G.sat.invuln, 0.2);
       if (F.wait > 0) {
         if ((F.wait -= dt) <= 0) meteor();
         return false;
@@ -143,7 +147,7 @@ const LESSONS = [
     start() { F.push = 0; const d = inRing(pickOf(F.G, 'toxic'), Math.cos(ang()) > 0 ? 0.85 : Math.PI - 0.85, mid() + 0.03); if (d) d.gift = false; },
     m: () => things()[0],
     frozen() { const m = this.m(); return !!m && m.hitBy !== 'pulse'; },
-    spot() { const m = this.m(); return m && m.hitBy !== 'pulse' ? inside(m, 0.13) : null; },
+    spot() { const m = this.m(); return m && m.hitBy !== 'pulse' ? inside(m, SPOT) : null; },
     target() { const m = this.m(); return m && m.hitBy !== 'pulse' ? m : null; },
     tick(dt) {
       if (F.wait > 0) {
@@ -202,7 +206,7 @@ export function initFirstRun(G, root) {
   on('pulse', (e) => { if (now() && F.i === 2 && e.hits >= 5) F.n++; });
   on('ability', () => { if (now() && F.i === 5) F.n++; });
   on('hit', (e) => {
-    if (!now() || !LESSONS[F.i].miss) return;
+    if (!now() || !LESSONS[F.i].miss || F.wait > 0) return; // entre un intento y otro no hay nada que fallar
     F.note = e.planet ? 'fr.miss.planet' : 'fr.miss.ship';
     LESSONS[F.i].miss();
   });

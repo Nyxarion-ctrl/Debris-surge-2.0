@@ -15,7 +15,7 @@ import { lessonOn, onLessonsDone, pauseToTell } from './firstRun.js';
 import { radioOn } from '../ui/radio.js';
 
 const GEO = B.geo;
-const C = { G: null, grace: false, urgT: 0, shown: 0, el: null, save: null, persist: null, newsT: 0, news: null, life: 6, chainT: Infinity, outT: 0, gap: 0, what: null };
+const C = { G: null, grace: false, urgT: 0, shown: 0, el: null, save: null, persist: null, newsT: 0, news: null, life: 6, chainT: Infinity, outT: 0, gap: 0, what: null, hurtT: -99 };
 
 // CELULAR: cada aviso dura lo que se tarda en leerlo (por caracteres, vale también para
 // japonés) y no más: 2,6 s los cortos, 5,5 s los largos. En PC se mantienen los tiempos de
@@ -39,7 +39,8 @@ const NEWS = [
   // lo que más vidas cuesta al empezar: meteoros que van al planeta. Se avisa a tiempo de
   // desviarlo (impacto en < 3,5 s) y, si golpea en la primera partida, se explica sin costar vida
   { id: 'planet', urgent: true, when: () => C.G.debris.some((d) => !d.dead && d.type.hazard && toPlanet(d) < 3.5) },
-  { id: 'planetHit', urgent: true, when: () => C.grace },
+  // (si otro golpe acaba de quitar una vida, el aviso lo aclara: si no, «no costó vida» parece mentira)
+  { id: 'planetHit', urgent: true, when: () => C.grace, key: () => (C.G.t - C.hurtT < 5 ? 'news.planetHit2' : 'news.planetHit') },
   // los dos modos con reglas propias: qué cambia, la primera vez que se juegan
   { id: 'kessler', when: () => C.G.mode === 'kessler' && C.G.t > 1.5 },
   { id: 'hunt', when: () => C.G.mode === 'hunt' && C.G.wave.bosses > 0 && !C.G.tangle },
@@ -72,6 +73,7 @@ export function initCoach(G, root, save, persist) {
   on('gameover', hide);
   on('carom', () => { if (!C.G.modeCfg?.tutorial) C.chainT = C.G.t; });
   on('planetGrace', () => { C.grace = true; });
+  on('hit', () => { C.hurtT = C.G.t; }); // cualquier golpe que sí quitó una vida
   // lo que ya enseñaron las lecciones no se repite
   onLessonsDone(() => {
     for (const id of ['planet', 'toxic', 'chain']) if (!save.seen.includes(id)) save.seen.push(id);
@@ -83,6 +85,7 @@ const AIM = ['pu', 'oddity', 'special', 'hulk', 'core']; // novedades que señal
 const CALM = 9; // s de juego seguido, como poco, entre una novedad y otra en la primera partida
 
 export function startCoach() {
+  C.hurtT = -99;
   C.grace = false;
   C.gap = 0;
   C.news = null;
@@ -125,7 +128,7 @@ function showNews(n) {
   C.shown = 0;
   if (C.G.firstRun) { // sin prisa: el mundo espera
     C.life = Infinity;
-    return pauseToTell(t(`news.${n.id}`, { g: t(`pw.${C.G.skin.model}`) }), hide, AIM.includes(n.id) ? C.what : null);
+    return pauseToTell(t(n.key?.() ?? `news.${n.id}`, { g: t(`pw.${C.G.skin.model}`) }), hide, AIM.includes(n.id) ? C.what : null);
   }
   C.el.dataset.step = `news-${n.id}`;
   card(`news.${n.id}`);
