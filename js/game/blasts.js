@@ -10,12 +10,12 @@ import { swapRemove } from '../core/pool.js';
 import { prep } from '../core/prep.js';
 import { G } from '../core/state.js';
 import { TAU } from './physics.js';
-import { recipe, hasBlast, boxAt } from './art/blasts.js';
+import { recipe, hasBlast, boxAt, frameBox, paintFrame, POW } from './art/blasts.js';
+import { order, studioUp } from './studio.js';
 
 const LIVE = [];
 const FREE = [];
 let clock = 0; // s de juego, para saber qué tira lleva más tiempo sin usarse
-const POW = 1.5; // los primeros instantes llevan más dibujos: es cuando todo va rápido
 const sheets = baked(new Map());
 let held = 0; // píxeles pintados
 const MAX_LIVE = () => (G?.touch ? 44 : 72);
@@ -37,28 +37,25 @@ function sheetOf(r) {
   if (s) drop(s);
   s = { r, w, n: 0, at: clock, fr: new Array(r.f).fill(null), px: 0 };
   sheets.set(r.key, s);
+  // celular: los pinta el estudio
+  const me = s;
+  order({ kind: 'blast', key: r.id, color: r.color, w, n: r.f }, (f, bmp) => {
+    if (sheets.get(r.key) !== me || me.fr[f]) return bmp.close();
+    keep(me, f, bmp);
+  }, () => {});
   return s;
 }
 function drop(s) {
   held -= s.px;
-  for (const c of s.fr) if (c) c.width = c.height = 0;
+  for (const c of s.fr) if (c?.img.close) c.img.close(); else if (c) c.img.width = c.img.height = 0;
   sheets.delete(s.r.key);
 }
-const uOf = (f, n) => ((f + 0.5) / n) ** POW;
 // Cada momento va en su propio lienzo, del tamaño justo: se pinta una vez y no se vuelve a tocar
 // (retocar una lámina que ya se está mostrando obliga a la gráfica a copiarla entera)
-function bake(s, f) {
-  const { r } = s;
-  const u = uOf(f, r.f);
-  const b = r.ext(u);
-  const w = Math.ceil(s.w * b);
-  const cv = Object.assign(document.createElement('canvas'), { width: w, height: w });
-  const g = cv.getContext('2d');
-  const k = (w / 2 - 1) / b;
-  g.setTransform(k, 0, 0, k, w / 2, w / 2);
-  r.paint(g, u);
-  cv.b = b / boxAt(u); // qué parte de la caja ocupa
-  s.fr[f] = cv;
+const bake = (s, f) => keep(s, f, paintFrame(s.r, s.w, f));
+function keep(s, f, img) {
+  const w = img.width;
+  const c = (s.fr[f] = { img, b: frameBox(s.r, f) });
   s.n++;
   s.px += w * w;
   held += w * w;
@@ -66,7 +63,7 @@ function bake(s, f) {
     if (o === s || held <= MAX_PX()) break;
     if (clock - o.at > 2) drop(o);
   }
-  return cv;
+  return c;
 }
 
 // Suelta una destrucción. o: { r radio de la pieza · R radio directo · color · rot giro fijo (las
@@ -112,6 +109,7 @@ export const blastOf = (type, kind) => {
 export function prepBlast(id, color) {
   const r = recipe(id, color);
   if (!r) return;
+  if (studioUp()) return void (held <= MAX_PX() * 0.92 && sheetOf(r)); // con pedirla basta
   for (let f = 0; f < r.f; f++) prep(`b${r.key}${f}`, () => {
     if (held > MAX_PX() * 0.92) return;
     const s = sheetOf(r);
@@ -141,15 +139,15 @@ export function clearBlasts() {
 let made = 0; // dibujos nuevos en este fotograma: uno como mucho; si falta otro, se usa el más cercano
 function frameOf(s, f) {
   if (s.fr[f]) return s.fr[f];
-  if (made < 1) {
+  let c = null;
+  let i = 1;
+  for (; i < s.fr.length && !c; i++) c = s.fr[f - i] ?? s.fr[f + i];
+  // celular: si viene en camino y hay uno parecido, vale ese; si no, se pinta aquí
+  if (made < 1 && !(studioUp() && c && i <= 4)) {
     made++;
     return bake(s, f);
   }
-  for (let i = 1; i < s.fr.length; i++) {
-    const c = s.fr[f - i] ?? s.fr[f + i];
-    if (c) return c;
-  }
-  return null;
+  return c ?? null;
 }
 export function drawBlasts(ctx, M, out) {
   made = 0;
@@ -167,7 +165,7 @@ export function drawBlasts(ctx, M, out) {
     ctx.globalAlpha = b.a;
     // +x: hacia donde apunta · reflejo en y
     ctx.setTransform(M.a * c + M.c * n, M.b * c + M.d * n, (M.c * c - M.a * n) * m, (M.d * c - M.b * n) * m, M.a * b.x + M.c * b.y + M.e, M.b * b.x + M.d * b.y + M.f);
-    ctx.drawImage(img, -img.b, -img.b, img.b * 2, img.b * 2);
+    ctx.drawImage(img.img, -img.b, -img.b, img.b * 2, img.b * 2);
   }
   ctx.setTransform(M.a, M.b, M.c, M.d, M.e, M.f);
 }

@@ -170,18 +170,20 @@ function trimOf(k, n) {
   const half = Math.min(n / 2, Math.ceil((n * k) / 2) + 2);
   return [n / 2 - half, n / 2 - half, half * 2];
 }
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function trimBox(c) {
   const n = c.width;
   try {
     const d = c.getContext('2d').getImageData(0, 0, n, n).data;
     const h = n / 2;
     let m = 0;
-    for (let y = 0; y < n; y += 2) {
-      for (let x = 0; x < n; x += 2) {
+    const e = COARSE ? 4 : 2; // celular: mira uno de cada 16 px y deja 2 px más de margen
+    for (let y = 0; y < n; y += e) {
+      for (let x = 0; x < n; x += e) {
         if (d[(y * n + x) * 4 + 3] > 5) m = Math.max(m, Math.abs(x + 0.5 - h), Math.abs(y + 0.5 - h));
       }
     }
-    const half = Math.min(h, Math.ceil(m + 3));
+    const half = Math.min(h, Math.ceil(m + 1 + e));
     return [h - half, h - half, half * 2];
   } catch {
     return [0, 0, n];

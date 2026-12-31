@@ -739,7 +739,7 @@ export function recipe(id, color) {
   R = rnd(h + 1);
   const P = D.of.map(([k, o]) => L[k](o));
   r = {
-    key, R: D.R, t: D.t, f: D.f ?? 16, own: !!D.own, ext: (u) => extent(D.of, u),
+    key, id, color, R: D.R, t: D.t, f: D.f ?? 16, own: !!D.own, ext: (u) => extent(D.of, u),
     paint(g, u) {
       g.lineCap = g.lineJoin = 'round';
       for (const p of P) p(g, u);
@@ -747,6 +747,22 @@ export function recipe(id, color) {
   };
   built.set(key, r);
   return r;
+}
+// Dibujo f de una receta en un lienzo a su medida (w: px de la caja entera)
+export const POW = 1.5; // los primeros instantes llevan más dibujos: es cuando todo va rápido
+const uOf = (r, f) => ((f + 0.5) / r.f) ** POW;
+// qué parte de la caja ocupa
+export const frameBox = (r, f) => r.ext(uOf(r, f)) / boxAt(uOf(r, f));
+export function paintFrame(r, w0, f) {
+  const u = uOf(r, f);
+  const b = r.ext(u);
+  const w = Math.ceil(w0 * b);
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: w });
+  const g = cv.getContext('2d');
+  const k = (w / 2 - 1) / b;
+  g.setTransform(k, 0, 0, k, w / 2, w / 2);
+  r.paint(g, u);
+  return cv;
 }
 export const hasBlast = (id) => id in BLAST;
 export const BLAST_IDS = Object.keys(BLAST);

@@ -7,6 +7,7 @@
 //   u va de 0 a 1 y vuelve: todo lo que se mueva debe usar vueltas enteras de u
 import { baked, onRebake } from '../../core/baked.js';
 import { prep } from '../../core/prep.js';
+import { order } from '../studio.js';
 import { TOX_LIFE } from './toxic.js';
 import { CORE_LIFE } from './cores.js';
 import { METEOR_LIFE } from './meteor.js';
@@ -22,6 +23,7 @@ const PPU = 34; // px por radio de pieza
 const COLS = 6;
 const N = 30; // dibujos por ciclo
 const strips = baked(new Map());
+const S0 = { studio: false }; // hubo encargos al estudio (celular)
 
 function strip(id) {
   let S = strips.get(id);
@@ -31,10 +33,20 @@ function strip(id) {
     return S;
   }
   // con muchas a la vez se sueltan las que ya nadie usa (nunca una que esté en pantalla)
-  if (strips.size >= 12) for (const [k, o] of strips) if (now - o.at > 4000) strips.delete(k);
+  if (strips.size >= (S0.studio ? 24 : 12)) for (const [k, o] of strips) if (now - o.at > 4000) strips.delete(k);
   const L = LIFE[id];
   const w = Math.ceil((L.box[2] - L.box[0]) * PPU);
   const h = Math.ceil((L.box[3] - L.box[1]) * PPU);
+  // celular: la pinta el estudio, fila a fila; mientras llega, la pieza se ve quieta
+  const T = { cv: [], w, h, at: now, done: new Uint8Array(N).fill(1), left: 0, wait: N / COLS, on: 0 };
+  if (order({ kind: 'life', key: id, n: N / COLS }, (r, bmp) => {
+    T.cv[r] = bmp;
+    if (!--T.wait) T.on = performance.now();
+  }, () => { if (T.wait && strips.get(id) === T) strips.delete(id); })) {
+    S0.studio = true;
+    strips.set(id, T);
+    return T;
+  }
   // una lámina por fila: hornear un dibujo no obliga a mandar otra vez a la gráfica los otros 29
   const cv = Array.from({ length: N / COLS }, () => Object.assign(document.createElement('canvas'), { width: w * COLS, height: h }));
   S = { cv, w, h, at: now, done: new Uint8Array(N), left: N };
@@ -55,7 +67,18 @@ function bake(S, id, f) {
   draw(g, f / N);
   g.restore();
 }
+// El estudio: una fila entera
+export function paintRow(id, r) {
+  const { box } = LIFE[id];
+  const w = Math.ceil((box[2] - box[0]) * PPU);
+  const h = Math.ceil((box[3] - box[1]) * PPU);
+  const cv = Object.assign(document.createElement('canvas'), { width: w * COLS, height: h });
+  const S = { cv: { [r]: cv }, w, h, done: [], left: N };
+  for (let f = r * COLS; f < (r + 1) * COLS; f++) bake(S, id, f);
+  return cv;
+}
 export function prepLive(id) {
+  if (strip(id).wait !== undefined) return; // encargada
   for (let n = 0; n < N; n += 3) prep(`v${id}:${n}`, () => {
     if (n && !strips.has(id)) return;
     const S = strip(id);
@@ -71,6 +94,8 @@ export function drawLive(ctx, id, t, seed, alpha, at, turn = 0) {
   // WebGL (PC): la tira se copia al atlas UNA vez, así que solo se dibuja ya completa. Copiarla a
   // medias dejaba para siempre dibujos vacíos y la vida de la pieza se veía a saltos
   if (S.left && ctx.quad) return bake(S, id, S.done.indexOf(0));
+  if (S.wait) return; // aún la están pintando
+  if (S.on) alpha *= Math.min(1, (S.at - S.on) / 250); // aparece sin salto
   if (!S.done[f]) bake(S, id, f);
   ctx.globalAlpha = alpha;
   if (at) ctx.translate(at[0], at[1]);
@@ -86,7 +111,15 @@ export function alive(g, type, variant, r, t, a = 1) {
   if (!id) return;
   g.save();
   g.scale(r, r);
-  drawLive(g, id, t, 0, a);
+  if (strip(id).wait) { // en las pantallas no se espera: se pinta directo
+    const L = LIFE[id];
+    g.beginPath();
+    g.rect(L.box[0], L.box[1], L.box[2] - L.box[0], L.box[3] - L.box[1]);
+    g.clip();
+    g.globalAlpha = a;
+    g.lineCap = g.lineJoin = 'round';
+    L.draw(g, (((t / L.T) % 1) + 1) % 1);
+  } else drawLive(g, id, t, 0, a);
   g.restore();
 }
 

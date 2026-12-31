@@ -20,6 +20,7 @@ import { baked } from '../core/baked.js';
 import { on } from '../core/events.js';
 import { burst, prepBurst } from './particles.js';
 import { prep } from '../core/prep.js';
+import { order, studioUp } from './studio.js';
 import { glowDot } from './sprites.js';
 import { TAU } from './physics.js';
 import { rgba, mix } from './color.js';
@@ -753,6 +754,21 @@ function sheetOf(L, sk, px) {
   }
   const w = Math.ceil(W * 2 * px);
   const h = Math.ceil((H0 + H1) * px);
+  const T = { fr: new Array(N), w, h, px, n: 0, done: new Uint8Array(N) };
+  if (order({ kind: 'hit', key: L.id, sk, px, n: N }, (f, bmp) => {
+    if (sheets.get(key) !== T) return bmp.close();
+    T.fr[f] = bmp;
+    T.done[f] = 1;
+    T.n++;
+  }, () => { if (sheets.get(key) === T) sheets.delete(key); })) {
+    for (const [k, o] of sheets) {
+      if (sheets.size < SHEETS) break;
+      sheets.delete(k);
+      if (o.fr) for (const c of o.fr) c?.close();
+    }
+    sheets.set(key, T);
+    return T;
+  }
   const cv = sheets.size >= SHEETS ? sheets.get(sheets.keys().next().value).cv : document.createElement('canvas');
   if (sheets.size >= SHEETS) sheets.delete(sheets.keys().next().value);
   cv.width = w * COLS; // (dar tamaño también lo limpia)
@@ -762,6 +778,19 @@ function sheetOf(L, sk, px) {
   return S;
 }
 let made = 0;
+// El estudio (celular): cada dibujo en su propia imagen
+export const HIT_IDS = [...new Set([...Object.values(LOOK), ROCK, LAVA].map((l) => l.id))];
+const byId = (id) => [...Object.values(LOOK), ROCK, LAVA].find((l) => l.id === id);
+export function paintCell(id, sk, px, f) {
+  const L = byId(id);
+  const w = Math.ceil(W * 2 * px);
+  const h = Math.ceil((H0 + H1) * px);
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = cv.getContext('2d');
+  g.setTransform(px, 0, 0, px, w / 2, H0 * px);
+  boom(g, L, castOf(L, 0), 1 / sk, L.dur * ((f + 0.5) / N) ** P);
+  return cv;
+}
 function bakeCell(S, L, sk, f) {
   const x = (f % COLS) * S.w;
   const y = ((f / COLS) | 0) * S.h;
@@ -778,6 +807,13 @@ function bakeCell(S, L, sk, f) {
   g.restore();
 }
 function cell(ctx, S, L, sk, f, a) {
+  if (S.fr) {
+    if (!S.n) return; // recién encargado
+    for (let i = 0; !S.done[f] && i < N; i++) { if (S.done[f - i]) f -= i; else if (S.done[f + i]) f += i; }
+    ctx.globalAlpha = a;
+    ctx.drawImage(S.fr[f], -W, -H0, W * 2, H0 + H1);
+    return;
+  }
   if (!S.done[f]) {
     // uno nuevo por fotograma; si falta otro, el más cercano ya hecho
     if (made++ && S.n) for (let i = 1; i < N; i++) {
@@ -873,6 +909,7 @@ export function prepHit(d) {
   const key = `h${L.id}:${sk}`;
   prep(`${key}s`, () => L.scar && scarOf(L, sk, scarPx(PX, sk)));
   if (L.fire > 0.3) prep(`${key}b`, () => prepBurst(L.hot, Math.round(4 + sk * 5), 0.24 + sk * 0.1, 0.007 * sk, 0.5));
+  if (studioUp()) return void prep(`${key}w`, () => sheetOf(L, sk, sheetPx(PX, sk)));
   for (let f = 0; f < N; f += 2) prep(`${key}${f}`, () => {
     const px = sheetPx(PX, sk);
     if (sheets.size >= SHEETS && !sheets.has(`${L.id}:${sk}:${px}`)) return; // sin sitio: al golpear

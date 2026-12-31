@@ -4,7 +4,7 @@
 //   playScene.js  planetas lejanos de la partida
 //   + aquí: zona orbital del juego (anillo de saturación y radio de escape)
 // Menú y partida no comparten posiciones ni cámara: al cambiar de fase se funden.
-import { onRebake } from '../core/baked.js';
+import { baked, onRebake } from '../core/baked.js';
 import { BALANCE as B } from '../config/balance.js';
 import { rgba, mix as mixColor } from './color.js';
 import { TAU } from './physics.js';
@@ -73,10 +73,14 @@ export function drawSky(ctx, G, rt, dt, gl = null) {
 
 const ZONE = 384;
 let band = null;
+const bands = baked(new Map()); // celular: se guardan todos los tonos (crear uno por cambio daba un respingo)
 onRebake(() => { band = null; });
-function zoneBand(col, k) {
+function zoneBand(col, k, touch) {
   if (band?.col === col && Math.abs(band.k - k) < 0.002) return band;
+  const old = touch && bands.get(col);
+  if (old && Math.abs(old.k - k) < 0.002) return (band = old);
   band = Object.assign(document.createElement('canvas'), { width: ZONE, height: ZONE, col, k });
+  if (touch) bands.set(col, band);
   const g = band.getContext('2d');
   const r = ZONE / 2 - 1;
   g.fillStyle = col;
@@ -99,7 +103,7 @@ export function drawOrbitZone(ctx, G, rt) {
   const rIn = G.ringIn ?? GEO.ringIn;
   const Z = GEO.ringOut * (ZONE / (ZONE - 2));
   ctx.globalAlpha = 0.035 + sat * 0.07 + alarm * 0.08;
-  ctx.drawImage(zoneBand(col, rIn / GEO.ringOut), -Z, -Z, Z * 2, Z * 2);
+  ctx.drawImage(zoneBand(col, rIn / GEO.ringOut, G.touch), -Z, -Z, Z * 2, Z * 2);
   ctx.globalAlpha = 1;
   ctx.lineWidth = lw * 1.2;
   ctx.strokeStyle = rgba(col, 0.32 + alarm * 0.4);
