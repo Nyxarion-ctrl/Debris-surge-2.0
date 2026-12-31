@@ -24,6 +24,12 @@ onmessage = async ({ data: m }) => {
   queue = m.keys;
   // el dibujo solo pide al documento lienzos nuevos
   self.document = { createElement: () => new OffscreenCanvas(1, 1) };
+  // todo en memoria, nada en la tarjeta gráfica: son 125 dibujos seguidos con lecturas, justo mientras
+  // la página carga, y no debe competir con ella por la gráfica
+  const get = OffscreenCanvas.prototype.getContext;
+  OffscreenCanvas.prototype.getContext = function (type, o) {
+    return get.call(this, type, { ...o, willReadFrequently: true });
+  };
   self.matchMedia = () => ({ matches: m.touch });
   try {
     ({ make } = await import('./originals.js'));

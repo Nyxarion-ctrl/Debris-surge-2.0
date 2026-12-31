@@ -834,7 +834,8 @@
       const send = (m, tr) => (worker ? worker.postMessage(m, tr) : take(m));
       let worker = null, take = null;
       const HOST = `let ENV; const take = (m) => {
-        if (m.t === 'init') { ENV = Object.assign(m, { on: true, mk: MK, alive: () => ENV.on, raf: RAF }); SKY(m.cvs[0], ENV); EMBLEM(m.cvs[1], ENV); }
+        if (m.t === 'init') { const E = (ENV = { ...m, on: true, mk: MK, alive: () => E.on, raf: RAF }); SKY(m.cvs[0], E); EMBLEM(m.cvs[1], E); }
+        else if (m.t === 'again') { ENV.on = false; take({ ...ENV, t: 'init' }); } // la gráfica se reinició: sus imágenes se borraron
         else if (m.t === 'size') { ENV.W = m.W; ENV.H = m.H; ENV.onResize(); }
         else if (m.t === 'ptr') ENV.onPointer(m.x, m.y);
         else ENV.on = false;
@@ -855,8 +856,11 @@
       const onPtr = (e) => send({ t: 'ptr', x: e.clientX / innerWidth - 0.5, y: e.clientY / innerHeight - 0.5 });
       addEventListener('resize', onSize);
       addEventListener('pointermove', onPtr);
+      let again = 0;
+      window.__bootFxAgain = () => { clearTimeout(again); again = setTimeout(() => send({ t: 'again' }), 900); };
       // la carga terminó y se fue: se suelta todo
       window.__bootFxEnd = () => {
+        clearTimeout(again); window.__bootFxAgain = null;
         removeEventListener('resize', onSize);
         removeEventListener('pointermove', onPtr);
         if (worker) worker.terminate();

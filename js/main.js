@@ -646,6 +646,7 @@ const gpu = watchGPU(canvas, {
     rebake();
     renderer.resize();
     ui.repaint();
+    window.__bootFxAgain?.(); // la pantalla de carga, si sigue a la vista
     for (let i = 0; i < 24; i++) setTimeout(() => { redraw = true; }, i * 90);
   },
 });

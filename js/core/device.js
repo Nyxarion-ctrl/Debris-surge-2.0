@@ -8,7 +8,24 @@
 const LOW_GPU = /swiftshader|llvmpipe|software|mali-(4|t[0-9])|adreno \(tm\) [2-5]\d\d|powervr|sgx|intel.*hd graphics [2-5]\d{2,3}\b|intel.*(gma|hd graphics$)/i;
 const HIGH_GPU = /rtx|gtx (9[6-9]0|1[0-9]{3})|radeon rx|rx [5-9]\d{2,3}|radeon pro|apple m\d|adreno \(tm\) (6[4-9]\d|7\d\d|8\d\d)|mali-g(7[6-9]|[89]\d\d?|71[05]|72\d)|immortalis|xclipse|iris xe|arc /i;
 
+// El nombre se guarda: preguntarlo abre y cierra un contexto WebGL, y una vez por equipo basta
+const KEY = 'ds2:gpu';
 function gpuName() {
+  try {
+    const known = localStorage.getItem(KEY);
+    if (known !== null) return known;
+  } catch {
+    // sin almacenamiento: se pregunta
+  }
+  const name = askGPU();
+  try {
+    localStorage.setItem(KEY, name);
+  } catch {
+    // sin almacenamiento
+  }
+  return name;
+}
+function askGPU() {
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl', { powerPreference: 'low-power', failIfMajorPerformanceCaveat: false });

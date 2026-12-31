@@ -80,82 +80,26 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
   // se dibujan por lotes desde un atlas en un lienzo WebGL fuera de la página, que se pega
   // en #game justo en su lugar del orden de dibujo. Así todo lo que va encima (trazos,
   // nave, partículas, brillos aditivos) se sigue mezclando sobre las piezas como antes.
-  // Sin WebGL (o con ?gl=0, o si el navegador pierde el contexto) se dibuja como siempre.
   let gb = null;
   let glCanvas = null;
-  // MÓVILES Y TABLETS: siempre 2D (salvo ?gl=1 para comparar). Medido en un móvil real: con
-  // WebGL la CPU iba sobrada (6–8 ms por fotograma) y aun así 23–32 FPS, porque cada vez que
-  // la capa WebGL se pega en #game la GPU tiene que terminar, copiar un búfer de pantalla
-  // completa y sincronizar dos contextos; en GPUs de móvil (por teselas) eso pesa como pintar
-  // la pantalla varias veces. El camino 2D no copia nada entre contextos.
-  const forceGL = /[?&]gl=1\b/.test(location.search);
-  if (gl && !/[?&]gl=0\b/.test(location.search) && (!G.touch || forceGL)) {
+  // SOLO con ?gl=1 (para comparar). Antes en PC se medía cuál iba mejor y se elegía; ahora todos
+  // dibujan en 2D, el mismo camino que el celular: con las piezas en una sola imagen (y su vida en
+  // otra) WebGL ya no ahorraba nada, copiaba la pantalla entera dos veces por fotograma y era un
+  // contexto más que se podía perder si el navegador reiniciaba la gráfica.
+  if (gl && /[?&]gl=1\b/.test(location.search)) {
     glCanvas = document.createElement('canvas');
     gb = createGLBatch(glCanvas);
     if (!gb) glCanvas = null;
-  }
-  // Elección automática: cada GPU/navegador es distinto, así que en la primera partida de
-  // este dispositivo se miden ambos caminos alternándolos (se ven idénticos, el jugador no
-  // nota el cambio) y se queda el más rápido. La elección se guarda; ?gl=1 la repite.
-  const PICK = 'ds2:render:v4'; // v4: se repite la prueba (piezas nuevas, con su vida en tiras)
-  let pick = null;
-  try {
-    pick = /[?&]gl=1\b/.test(location.search) ? null : localStorage.getItem(PICK);
-  } catch {
-    pick = null;
   }
   let useGL = !!gb;
   // Fondo por lotes WebGL. ?bgl=0 lo apaga (para comparar contra el dibujo de antes).
   const BG_GL = !/[?&]bgl=0\b/.test(location.search);
   let bgDraws = 0;
-  if (gb && pick === '2d') dropGL();
   G.renderer = gb ? 'webgl' : '2d';
   function dropGL() {
     gb = glCanvas = null;
     useGL = false;
     G.renderer = '2d';
-  }
-  function setGL(on) {
-    useGL = on;
-  }
-  // Prueba: 120 fotogramas de calentamiento y luego 6 tramos de 40 alternando WebGL / 2D
-  const T = { last: 0, f: 0, s: [[], []] };
-  const WARM = 120;
-  const WIN = 40;
-  function trial() {
-    if (G.phase !== 'playing') {
-      T.last = 0;
-      return;
-    }
-    const now = performance.now();
-    const dt = T.last ? now - T.last : 0;
-    T.last = now;
-    if (!dt || dt > 100) return; // pestaña oculta, carga, pausa: no cuenta
-    const k = T.f++ - WARM;
-    if (k < 0) return;
-    const w = Math.floor(k / WIN);
-    if (w >= 6) {
-      const avg = (a) => {
-        a.sort((x, y) => x - y);
-        a.length = Math.ceil(a.length * 0.95);
-        return a.reduce((x, y) => x + y, 0) / a.length;
-      };
-      const gms = avg(T.s[0]);
-      const cms = avg(T.s[1]);
-      pick = cms < gms * 0.92 ? '2d' : 'webgl';
-      try {
-        localStorage.setItem(PICK, pick);
-      } catch {
-        // sin almacenamiento: se repetirá la prueba la próxima vez
-      }
-      console.info(`[render] WebGL ${gms.toFixed(1)} ms · Canvas 2D ${cms.toFixed(1)} ms → ${pick}`);
-      if (pick === '2d') dropGL();
-      else setGL(true);
-      return;
-    }
-    const mode = w % 2; // 0 = WebGL, 1 = Canvas 2D
-    if (k % WIN === 0) setGL(mode === 0);
-    else if (k % WIN > 3) T.s[mode].push(dt); // tras cambiar de camino, 3 fotogramas de margen
   }
 
   function resize() {
@@ -219,7 +163,6 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
       dropGL();
       onGLLost?.();
     }
-    if (gb && !pick) trial();
     const ctx = base;
     cx = base;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
