@@ -109,7 +109,8 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     const sys = window.devicePixelRatio || 1;
     const cap = G.quality === 'low' ? B.view.dprLow : G.ultra ? B.view.dprUltra : B.view.dprHigh;
     // Ligera en PC: 0,8× (en un monitor normal Alta y Ligera tenían la misma nitidez)
-    const want = G.ultra ? Math.max(1.5, sys * 1.5) : G.quality === 'low' && !G.touch ? sys * B.view.pcLow : sys;
+    // Con todo en memoria (modo prudente 2) pinta el procesador: ahí Ultra no lleva supermuestreo
+    const want = G.ultra && window.__gpuLv !== 2 ? Math.max(1.5, sys * 1.5) : G.quality === 'low' && !G.touch ? sys * B.view.pcLow : sys;
     const w = window.innerWidth;
     const h = window.innerHeight;
     // Tope de píxeles (PC: 4K · táctil: la nitidez propia de una tableta grande): sin él, Ultra

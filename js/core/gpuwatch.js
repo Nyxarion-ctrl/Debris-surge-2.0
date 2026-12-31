@@ -8,9 +8,10 @@ let probe = null;
 let fell = null;
 // Caída durante la carga en PC (los celulares sueltan la gráfica al cambiar de app: eso no cuenta): la
 // próxima vez se carga en modo prudente, un paso más (index.html · __gpuLv)
-const LV = 'ds2:gpuLv';
+const LV = 'ds2:gpuMode';
 function note() {
-  if (performance.now() > 60000 || document.hidden || matchMedia('(pointer: coarse)').matches) return;
+  // en el modo mixto la gráfica sigue trabajando en la partida: se vigila más rato
+  if (performance.now() > (window.__gpuLv === 1 ? 300000 : 60000) || document.hidden || matchMedia('(pointer: coarse)').matches) return;
   try {
     const n = Math.min(3, (window.__gpuLv || 0) + 1);
     if (+localStorage.getItem(LV) >= 3) return;

@@ -17,21 +17,26 @@
   <script>
     // MODO PRUDENTE: hay equipos donde Chrome reinicia la tarjeta gráfica al cargar (pantalla en blanco
     // un instante). Si pasó (js/core/gpuwatch.js lo anota), la siguiente carga le quita trabajo:
-    //   0 todo en la gráfica · 1 carga y planetas en memoria · 2 todos los lienzos en memoria
+    //   0 todo en la gráfica
+    //   1 mixto: las imágenes se fabrican en memoria y la gráfica solo las pega en la pantalla (rápido)
+    //   2 todo en memoria (lo pinta el procesador: más lento)
     //   3 ni así: la causa no son los lienzos y se vuelve al 0. ?gpulv=N lo fija para probar
     window.__gpuLv = (function () {
       var n = 0;
       try {
-        var q = /[?&]gpulv=(\d)/.exec(location.search);
-        n = q ? +q[1] : +localStorage.getItem('ds2:gpuLv') || 0;
+        var q = /[?&]gpulv=(\d)/.exec(location.search), L = localStorage;
+        // quien venía del modo antiguo (todo en memoria) prueba primero el mixto
+        if (+L.getItem('ds2:gpuLv')) { L.setItem('ds2:gpuMode', 1); L.removeItem('ds2:gpuLv'); }
+        n = q ? +q[1] : +L.getItem('ds2:gpuMode') || 0;
       } catch (e) { /* sin almacenamiento */ }
       return n > 2 ? 0 : n;
     })();
-    window.__cpuCanvas = function (P) {
+    // but: id del lienzo que sí se queda en la gráfica
+    window.__cpuCanvas = function (P, but) {
       var get = P.getContext;
-      P.getContext = function (t, o) { return get.call(this, t, t === '2d' && !(o && o.gpu) ? Object.assign({}, o, { willReadFrequently: true }) : o); };
+      P.getContext = function (t, o) { return get.call(this, t, t === '2d' && !(o && o.gpu) && !(but && this.id === but) ? Object.assign({}, o, { willReadFrequently: true }) : o); };
     };
-    if (window.__gpuLv === 2) window.__cpuCanvas(HTMLCanvasElement.prototype);
+    if (window.__gpuLv) window.__cpuCanvas(HTMLCanvasElement.prototype, window.__gpuLv === 1 ? 'game' : '');
     // ARRANQUE SEGURO. Si la carga del juego falla (un módulo que no llegó, o una versión
     // mezclada justo después de subir archivos: un módulo nuevo junto a otro aún en caché) o se
     // queda colgada, la página se recarga sola (como hacía el jugador a mano), como mucho 2
