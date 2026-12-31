@@ -919,7 +919,7 @@ export default {
   "ht.o.haz": "Peligro (trayectoria)",
   "ht.crash": "Choques y destrucción",
   "ht.crash.s": "todo choca · cada peligro se rompe a su manera",
-  "ht.crash.d": "Todas las piezas chocan entre sí y cambian de dirección; el anillo vuelve a encauzarlas. Una pieza que lanzas con el pulso empuja a las que golpea (reacción en cadena). Solo puntúa lo que provocas tú: si dos piezas chocan solas, no suma nada. Cada pieza se rompe en trozos de su propio material, y los peligros además hacen algo al destruirse:",
+  "ht.crash.d": "Todas las piezas chocan entre sí y cambian de dirección; el anillo vuelve a encauzarlas. Una pieza que lanzas con el pulso empuja a las que golpea (reacción en cadena). Solo puntúa lo que provocas tú: si dos piezas chocan solas, no suma nada. Cada pieza se rompe en trozos de su propio material, que también golpean y empujan lo que encuentran (cuanto más grande la pieza, más pesan), y los peligros además hacen algo al destruirse:",
   "ht.crash.tox": "Tóxicos: al destruirse, tras un aviso breve, sueltan su peligro",
   "ht.crash.met": "Meteoros: al romperse empujan las piezas; algunos también te dañan o te empujan",
   "ht.crash.chem": "Química: cuando dos peligros chocan o lo que sueltan toca otra cosa",

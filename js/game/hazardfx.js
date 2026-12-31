@@ -23,13 +23,13 @@ import { emit, on } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { blast } from './blasts.js';
 import { aura, fog, front, ice, ZB } from './art/zones.js';
-import { burst, ring, cloud, chunkify, setFxSize, hzVis, popup } from './particles.js';
+import { burst, ring, cloud, chunkify, chunks, setFxSize, hzVis, popup } from './particles.js';
 import { glowDot, debrisSprite, SPRITE_PAD } from './sprites.js';
 import { projBody, projStreak, placeImg, setProjRes, warmProj, BODY_R } from './projfx.js';
 import { rand, TAU, radialImpulse } from './physics.js';
 import { launch } from './orbital.js';
 import { damage, newChain } from './scoring.js';
-import { spawn, TYPES, kindOf, rockOf } from './entities.js';
+import { spawn, TYPES, kindOf, rockOf, sizeIn } from './entities.js';
 import { seams, seamTurn } from './art/meteor.js';
 import { breakPiece } from './chemistry.js';
 import { hitHulk, jolt, CRIT } from './heavyhit.js';
@@ -48,7 +48,7 @@ const SOOT = []; // nubes de hollín del meteoro carbonáceo: frenan las piezas 
 const CLASSES = {
   small: { r: 0.72, mass: 0.45, speed: 1.35, spin: 1.8, wob: [0.012, 2.6] },
   medium: { r: 1, mass: 1, speed: 1, spin: 1, wob: [0.006, 1.6] },
-  large: { r: 1.42, mass: 2.4, speed: 0.74, spin: 0.55, wob: [0.002, 0.9] },
+  large: { r: 1.32, mass: 2.4, speed: 0.74, spin: 0.55, wob: [0.002, 0.9] },
 };
 const SPECIALS = [['volatile', 1], ['shrapnel', 0.8], ['splitter', 1], ['energy', 0.9]];
 // Qué especiales encajan con cada meteoro (por su materia): antes se elegían al azar entre
@@ -216,6 +216,83 @@ function strikeHazard(o, x, y, player, chain, power = 1) {
   return false;
 }
 
+// ─── CHOQUE DE LO SUELTO CONTRA LAS PIEZAS ────────────────────────────────────────────
+// Una sola fórmula para todo lo que salta de algo roto (trozos, perdigones, púas, lóbulos, gotas):
+// choque de dos cuerpos con su masa m y su velocidad, en la dirección en que se tocan. La pieza
+// sale empujada tanto como pese el que le da y lo rápido que venga, y él rebota o se frena.
+//   m: masa de lo suelto (una pieza común pesa ≈ 1) · e: rebote · chain: cadena del jugador (0: de nadie)
+// Devuelve la velocidad que gana la pieza
+const LOOSE_M = { pebble: 0.55, crystal: 0.5, lava: 0.8, lobe: 1.6, spike: 0.55, acid: 0.2, sludge: 0.45 };
+const solid = (o) => !o.dead && (o.state === 'orbit' || o.state === 'incoming') && !o.frozen;
+// se tocan cuando se tocan los DIBUJOS (la pieza se ve algo mayor que su radio)
+const touching = (o, x, y, r) => {
+  const dx = o.x - x;
+  const dy = o.y - y;
+  const R = o.r * Math.min(DV, 1.15) * 0.95 + r;
+  return dx * dx + dy * dy < R * R;
+};
+function knock(o, p, m, e, chain, by) {
+  const L = Math.hypot(o.x - p.x, o.y - p.y) || 1e-6;
+  const v = Math.hypot(p.vx, p.vy) || 1e-6;
+  // dirección del golpe: entre los centros, cargada hacia donde iba (son piezas irregulares)
+  let nx = (o.x - p.x) / L + (p.vx / v) * 0.6;
+  let ny = (o.y - p.y) / L + (p.vy / v) * 0.6;
+  const n = Math.hypot(nx, ny) || 1;
+  nx /= n;
+  ny /= n;
+  const rel = (p.vx - o.vx) * nx + (p.vy - o.vy) * ny;
+  if (rel <= 0) return 0; // ya se alejan
+  const J = ((1 + e) * rel) / (1 / m + 1 / o.mass);
+  const dv = J / o.mass;
+  // lo que viene lanzado contra el planeta solo pierde su rumbo si el golpe es de verdad fuerte
+  const steady = o.type.id === 'hulk' || (o.ballistic && dv < 0.35 * Math.hypot(o.vx, o.vy));
+  o.vx += nx * dv;
+  o.vy += ny * dv;
+  p.vx -= (nx * J) / m;
+  p.vy -= (ny * J) / m;
+  if (chain) launch(o, chain, by);
+  else if (!steady && dv > 0.03 && !(o.pushT > 0 && o.mine)) launch(o, 0, by); // (la que lanzó el jugador sigue siendo suya)
+  return dv;
+}
+
+// Trozos de lo que se rompe (particles.chunkify): empujan y rebotan, pero no perforan nada ni
+// dañan a la nave, que los aparta. Pierden fuerza en cada golpe y al tercero se deshacen
+function updateChunks() {
+  const s = G.sat;
+  const sr = B.sat.r * G.ES;
+  for (const c of chunks) {
+    if (c.life < c.max * 0.2 || c.hits > 2) continue;
+    if (c.x * c.x + c.y * c.y < G.planetR * G.planetR) {
+      c.life = Math.min(c.life, 0.08);
+      blast('dust', c.x, c.y, { k: 0.5 });
+      continue;
+    }
+    if (G.phase === 'playing' && c.max - c.life > 0.08) {
+      const dx = c.x - s.x;
+      const dy = c.y - s.y;
+      const L = Math.hypot(dx, dy) || 1e-6;
+      const vn = ((c.vx - s.vx) * dx + (c.vy - s.vy) * dy) / L;
+      if (L < sr + c.rad && vn < 0) {
+        c.vx -= (1.5 * vn * dx) / L;
+        c.vy -= (1.5 * vn * dy) / L;
+      }
+    }
+    for (const o of G.debris) {
+      if (o === c.last || o.type.pu || !solid(o) || !touching(o, c.x, c.y, c.rad)) continue;
+      const dv = knock(o, c, c.m, 0.55, 0, 'meteor');
+      if (!dv) continue;
+      c.last = o; // no lo repite mientras se separan
+      c.vr = -c.vr * 0.8;
+      if (++c.hits > 2) c.life = Math.min(c.life, 0.25);
+      if (dv > 0.02) {
+        blast('dust', (c.x + o.x) / 2, (c.y + o.y) / 2, { k: 0.45 });
+        emit('clank', { x: c.x, y: c.y });
+      }
+      break;
+    }
+  }
+}
+
 function barCharge() {
   const b = bar();
   if (!b) return;
@@ -314,8 +391,8 @@ export function initHazard(game, d, inRing) {
   }
   if (d.type.group !== 'meteor' || d.fragment) return;
   const roll = Math.random();
-  const big = d.type.r >= 0.024; // bólidos y binarios ya son grandes por diseño
-  d.cls = d.type.r <= 0.014 ? 'small' : big ? (roll < 0.5 ? 'large' : 'medium') : roll < 0.3 ? 'small' : roll < 0.78 ? 'medium' : 'large';
+  const big = d.type.big; // bólidos y binarios ya son grandes por diseño
+  d.cls = big ? (roll < 0.5 ? 'large' : 'medium') : roll < 0.3 ? 'small' : roll < 0.78 ? 'medium' : 'large';
   const c = CLASSES[d.cls];
   // en pantallas pequeñas el meteoro grande crece menos (ya viene aumentado por G.ES)
   d.r *= d.cls === 'large' && G.ES > 1.2 ? B.touch.bigMax : c.r;
@@ -381,6 +458,7 @@ function updateHazardFx0(dt) {
     // volátil armado: cuenta atrás y estalla donde esté
     if (d.armT > 0 && !d.frozen && !(d.caught > t) && (d.armT -= dt) <= 0 && !d.dead && d.state !== 'absorbing') detonate(d);
   }
+  updateChunks();
   updateToxic(dt);
   updateMeteorFx(dt);
   // esquirlas peligrosas
@@ -398,17 +476,9 @@ function updateHazardFx0(dt) {
     if (intoPlanet(p, 'spike')) continue;
     if (p.t0 - p.life > 0.06) {
       for (const o of G.debris) {
-        if (o.dead || o.state !== 'orbit') continue;
-        const ox = o.x - p.x;
-        const oy = o.y - p.y;
-        if (ox * ox + oy * oy > (o.r + 0.004) ** 2) continue;
+        if (!solid(o) || !touching(o, p.x, p.y, 0.004 * SH().size * (p.sc ?? 1))) continue;
         if (!strikeHazard(o, p.x, p.y, !!p.defl, p.defl)) {
-          const L = Math.hypot(p.vx, p.vy) || 1;
-          const k = (p.defl ? 0.16 : 0.09) / o.mass;
-          o.vx += (p.vx / L) * k;
-          o.vy += (p.vy / L) * k;
-          if (p.defl) launch(o, p.defl, 'meteor');
-          else o.mine = false;
+          knock(o, p, LOOSE_M.spike * (p.sc ?? 1) ** 2 * (p.defl ? 1.6 : 1), 0.3, p.defl, 'meteor'); // se clava: casi no rebota
           emit('clank', { x: p.x, y: p.y });
         }
         impactFx(p.x, p.y, p.vx, p.vy, 'spike', false);
@@ -474,7 +544,7 @@ const PENDING = []; // activaciones en curso: { t, dur, s (copia de la roca), at
 const ACT = 0.3;
 
 function snap(d) {
-  return { x: d.x, y: d.y, r: d.r, vx: d.vx, vy: d.vy, rot: d.rot, cls: d.cls, special: d.special, by: d.hitBy, chain: d.mine ? d.chain || newChain(G) : 0, type: d.type, variant: d.variant, live: d };
+  return { x: d.x, y: d.y, r: d.r, vx: d.vx, vy: d.vy, rot: d.rot, cls: d.cls, special: d.special, mass: d.mass, by: d.hitBy, chain: d.mine ? d.chain || newChain(G) : 0, type: d.type, variant: d.variant, live: d };
 }
 
 // Volátil armado por un golpe: estalla donde esté cuando se acaba su cuenta
@@ -519,7 +589,7 @@ const SP_HOT = { volatile: '#ef4444', shrapnel: '#e2e8f0', splitter: '#fb923c', 
 function fire(s) {
   if (s.tox) return toxicRelease(s);
   // la roca se parte en trozos de su dibujo con el borde del color de su habilidad
-  chunkify(s, { hot: SP_HOT[s.special], speed: 0.22 });
+  chunkify(s, { hot: SP_HOT[s.special], speed: 0.27 });
   switch (s.special) {
     case 'volatile':
       volatileFx(s);
@@ -559,14 +629,20 @@ function volatileFx(s) {
 // METRALLA: estallido metálico seco y abanico de esquirlas incandescentes (peligrosas;
 // cantidad, velocidad y alcance según la plataforma: balance.js → shrapnel).
 // Expulsada, el abanico apunta hacia dentro; contra el planeta, hacia fuera.
-// Tamaño real del meteoro respecto a su tamaño de diseño (pequeño ×0,72 · mediano ×1 ·
-// grande ×1,42 o ×1,22 en celular): lo que suelta se escala igual, dibujo y área de daño
-const sizeK = (s) => Math.max(0.6, Math.min(1.5, s.r / (s.type.r * Math.min(G.ES, s.type.esMax ?? G.ES))));
+// LO QUE SUELTA VA CON SU TALLA. Tamaño real del meteoro respecto a su diseño (pequeño ×0,72 ·
+// mediano ×1 · grande ×1,32 o ×1,16 en celular): una roca pequeña suelta pocos trozos y menudos; una
+// grande, más, mayores y más pesados, y su onda llega más lejos
+//   sizeK: tamaño de cada trozo, dibujo y golpe · countK: cuántos de más o de menos
+//   reachK: alcance de su onda o su nube (crece menos que la roca)
+const sizeK = (s) => Math.max(0.6, Math.min(1.5, s.r / sizeIn(G.ES, s.type)));
+
+const countK = (s, n) => (n < 3 ? n : s.cls === 'large' ? n + (G.touch ? 1 : 2) : s.cls === 'small' ? Math.max(3, n - 2) : n);
+const reachK = (s) => sizeK(s) ** 0.7;
 
 function shrapnelFx(s) {
   const base = s.out ? Math.atan2(s.y, s.x) : Math.atan2(-s.y, -s.x);
   const S = SH();
-  const n = S.n.shrapnel;
+  const n = countK(s, S.n.shrapnel);
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1) / 2) * 0.32 * (S.fan ?? 1) + rand(-0.08, 0.08);
     const v = 0.32 * S.speed;
@@ -680,8 +756,8 @@ function split(d) {
     f.special = null;
     f.type = rockOf(TYPES.h_pebble, 'chunk'); // una de sus tres cuñas
     f.variant = i;
-    f.r = TYPES.h_pebble.r * G.ES * 0.7;
-    f.mass *= 0.4;
+    f.r = Math.max(0.012 * G.ES, d.r * 0.58); // tres trozos suman la roca de la que salen
+    f.mass = d.mass / 3;
     // contra el planeta: abanico de ±24° hacia fuera. Si no, cada trozo apunta a un punto
     // distinto del disco del planeta (centro y dos flancos): si nadie los desvía, llegan
     const pr = G.planetR ?? B.geo.planetR;
@@ -766,13 +842,14 @@ function meteorEffect(d) {
   // hacia dentro del anillo (o hacia fuera si lo lanzó una habilidad: conserva su impulso)
   const base = d.hitBy === 'ability' ? Math.atan2(y, x) : Math.atan2(-y, -x);
   const sk = sizeK(d); // trozos al tamaño real de este meteoro
+  const wk = reachK(d);
   const pel = (n, spread, v, r, k, extra = {}) => {
     // los que DAÑAN a la nave (perdigón, cristal, lava): alcance, velocidad y cantidad
     // controlados por plataforma (balance.js → shrapnel). Los lóbulos del binario no
     const S = SH();
     const harm = k in S.n;
     if (harm) {
-      n = S.n[k];
+      n = countK(d, S.n[k]);
       v *= S.speed;
     }
     const life = (extra.life ?? 1.6) * (harm ? S.life : 1);
@@ -781,55 +858,55 @@ function meteorEffect(d) {
       const a = base + (n > 1 ? (i - (n - 1) / 2) * spread * fan : 0) + rand(-0.05, 0.05);
       // celular: velocidades escalonadas (uno sí, uno no) para que se separen también en fondo
       const sp = v * (fan > 1 ? (i % 2 ? 1.1 : 0.88) * rand(0.95, 1.05) : rand(0.85, 1.15));
-      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * G.ES * (harm ? S.size : 1), t: 0, chain: 0, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
+      PELLETS.push({ k, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * sk * G.ES * (harm ? S.size : 1), m: LOOSE_M[k] * sk * sk, t: 0, chain: 0, rot: rand(0, TAU), vr: rand(-6, 6), pierce: 0, hit: new Set(), v: i % 3, ...extra, life });
     }
   };
   switch (id) {
     case 'h_pebble':
-      pel(6, 0.16, 0.42, 0.0045, 'pebble');
+      pel(6, 0.16, 0.42, 0.0052, 'pebble', { pierce: 1 }); // rebotan una vez
       break;
     case 'h_iron': {
-      const R = 0.14;
+      const R = 0.14 * wk;
       for (const o of G.debris) {
         if (o === d || o.dead || o.state !== 'orbit') continue;
         if (radialImpulse(o, x, y, R, 0.35) > 0) launch(o, chain, 'meteor');
       }
       ring(x, y, '#fde68a', 0.01, R / 0.28, 0.28, 0.006); // hasta dónde empuja
-      shoveShip(x, y, R, 0.8);
+      shoveShip(x, y, R, 0.8 * wk);
       break;
     }
     case 'h_pallasite':
-      pel(4, 0.28, 0.5, 0.004, 'crystal', { pierce: 3, life: 1.3 });
+      pel(4, 0.28, 0.5, 0.0048, 'crystal', { pierce: 3, life: 1.3 });
       break;
     case 'h_carbon':
-      SOOT.push({ x, y, vx: Math.cos(base) * 0.05, vy: Math.sin(base) * 0.05, r: 0.02, R: 0.1, t: 0, life: 3 });
+      SOOT.push({ x, y, vx: Math.cos(base) * 0.05, vy: Math.sin(base) * 0.05, r: 0.02, R: 0.1 * wk, t: 0, life: 3 });
       break;
     case 'h_comet': {
-      const R = 0.13;
+      const R = 0.13 * wk;
       for (const o of G.debris) {
         if (o === d || o.dead || (o.state !== 'orbit' && o.state !== 'incoming') || o.type.id === 'hulk') continue;
         if (Math.hypot(o.x - x, o.y - y) < R) o.iceT = 1.8; // a cámara lenta (orbital.js)
       }
       ring(x, y, '#e0f2fe', 0.01, R / 0.35, 0.35, 0.005);
-      shoveShip(x, y, R, 0.5);
+      shoveShip(x, y, R, 0.5 * wk);
       break;
     }
     case 'h_magma':
       // goterones pesados pero con impulso, como los trozos de los demás meteoros
-      pel(5, 0.3, 0.42, 0.0065, 'lava', { life: 1.9 });
+      pel(5, 0.3, 0.42, 0.0072, 'lava', { life: 1.9 });
       break;
     case 'h_binary':
-      pel(2, 0.55, 0.32, 0.011, 'lobe', { pierce: 2, life: 1.8 });
+      pel(2, 0.55, 0.32, 0.0165, 'lobe', { pierce: 2, life: 1.8 });
       break;
     case 'h_bolide': {
-      const R = 0.24;
+      const R = 0.24 * wk;
       for (const o of G.debris) {
         if (o === d || o.dead || o.state !== 'orbit') continue;
         if (radialImpulse(o, x, y, R, 0.5) > 0) launch(o, chain, 'meteor');
       }
       ring(x, y, '#fb923c', 0.01, R / 0.3, 0.3, 0.01);
       emit('hzShake', 0.2);
-      shoveShip(x, y, R, 1.3);
+      shoveShip(x, y, R, 1.3 * wk);
       break;
     }
   }
@@ -924,10 +1001,7 @@ function updateMeteorFx(dt) {
       }
     }
     for (const o of G.debris) {
-      if (o.dead || o.state !== 'orbit' || p.hit.has(o)) continue;
-      const dx = o.x - p.x;
-      const dy = o.y - p.y;
-      if (dx * dx + dy * dy > (o.r + p.r) ** 2) continue;
+      if (!solid(o) || p.hit.has(o) || !touching(o, p.x, p.y, p.r)) continue;
       p.hit.add(o);
       // contra un peligro: perfora el tóxico, altera el núcleo, agrieta el casco
       if (p.k !== 'lobe' && strikeHazard(o, p.x, p.y, !!p.player, p.chain, p.k === 'lava' && !p.cold ? 1.5 : 1)) {
@@ -941,17 +1015,15 @@ function updateMeteorFx(dt) {
         blast('melt', o.x, o.y, { r: o.r });
         if (p.player) o.chain = p.chain;
         breakPiece(G, o, !!p.player);
-      } else if (o.type.id === 'hulk') {
-        p.life = 0; // rebota en el casco
-        impactFx(p.x, p.y, p.vx, p.vy, p.k, false);
-        p.fx = true;
       } else {
-        const L = Math.hypot(p.vx, p.vy) || 1;
-        const k = (p.k === 'lobe' ? 0.28 : 0.12) / o.mass;
-        o.vx += (p.vx / L) * k;
-        o.vy += (p.vy / L) * k;
-        launch(o, p.chain, 'meteor');
-        impactFx(p.x, p.y, p.vx, p.vy, p.k, false);
+        // el cristal atraviesa (sigue su rumbo); el perdigón rebota; el lóbulo casi ni se entera
+        const { vx, vy } = p;
+        knock(o, p, p.m * (p.player ? 1.6 : 1), p.k === 'lobe' ? 0.7 : 0.5, p.chain, 'meteor');
+        if (p.k === 'crystal') {
+          p.vx = vx * 0.85;
+          p.vy = vy * 0.85;
+        }
+        impactFx(p.x, p.y, vx, vy, p.k, false);
         emit('clank', { x: p.x, y: p.y });
       }
       if (p.pierce-- <= 0) {
@@ -1153,7 +1225,7 @@ function toxicRelease(s) {
       for (let i = 0; i < 9; i++) {
         const a = base + (i - 4) * 0.2 * (TH().fan ?? 1) + rand(-0.06, 0.06);
         const v = (TH().fan > 1 ? (i % 2 ? 0.27 : 0.21) : rand(0.2, 0.3)) * TH().acid * (TH().reach ?? 1);
-        GLOBS.push({ k: 'acid', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0055, t: 0, life: 1.7, drag: 0.4, v: i % 3 });
+        GLOBS.push({ k: 'acid', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0064, t: 0, life: 1.7, drag: 0.4, v: i % 3 });
       }
       break;
     case 't_nano':
@@ -1171,7 +1243,7 @@ function toxicRelease(s) {
       for (let i = 0; i < 5; i++) {
         const a = base + (i - 2) * 0.32 * (TH().fan ?? 1) + rand(-0.1, 0.1);
         const v = (TH().fan > 1 ? (i % 2 ? 0.145 : 0.115) : rand(0.1, 0.15)) * (TH().reach ?? 1);
-        GLOBS.push({ k: 'sludge', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0095, t: 0, life: 3.2, drag: 0.55, ph: rand(0, TAU), v: i % 3 });
+        GLOBS.push({ k: 'sludge', x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.0112, t: 0, life: 3.2, drag: 0.55, ph: rand(0, TAU), v: i % 3 });
       }
       break;
     case 't_rtg': {
@@ -1305,10 +1377,7 @@ function updateToxic(dt) {
 function globHit(p) {
   const pr = p.r * G.ES;
   for (const o of G.debris) {
-    if (o.dead || o.state !== 'orbit') continue;
-    const dx = o.x - p.x;
-    const dy = o.y - p.y;
-    if (dx * dx + dy * dy > (o.r + pr) ** 2) continue;
+    if (!solid(o) || !touching(o, p.x, p.y, pr)) continue;
     if (p.k === 'acid') {
       // los contenedores tóxicos están hechos para el ácido: solo chisporrotea
       if (kindOf(o.type) === 'toxic') {
@@ -1318,15 +1387,14 @@ function globHit(p) {
         if (cat === 'normal' || cat === 'satellite') {
           blast('fizz', o.x, o.y, { r: o.r });
           breakPiece(G, o, !!p.player && G.phase === 'playing');
-        }
+        } else knock(o, p, LOOSE_M.acid, 0.1, 0, 'meteor');
         fizz(p.x);
       }
     } else {
       // lodo: se pega (y empuja un poco en su dirección)
       if (o.type.id !== 'hulk') {
         o.mudT = Math.max(o.mudT || 0, 1.4);
-        o.vx += p.vx * 0.15;
-        o.vy += p.vy * 0.15;
+        knock(o, p, LOOSE_M.sludge, 0, 0, 'meteor');
       }
     }
     impactFx(p.x, p.y, p.vx, p.vy, p.k, false);

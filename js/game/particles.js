@@ -21,7 +21,7 @@ const shards = [];
 const clouds = [];
 const shardPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, life: 0, max: 1, color: '', shape: null, glow: false, fl: 0, fs: 0 }), null, 120);
 // Trozos del dibujo real de una pieza al romperse (ver chunkify)
-const chunks = [];
+export const chunks = []; // son sólidos: chocan con las piezas (hazardfx.js · updateChunks)
 let CHUNK_MAX = 48; // trozos a la vez: sigue a la calidad (setParticleCap)
 const BAKE_FRAME = 10; // trozos nuevos horneados como máximo por fotograma
 let bakeAt = 0;
@@ -468,7 +468,10 @@ const GL = []; // destellos de las esquirlas de este fotograma (x, y, tamaño, b
 // o: { n, speed, hot (color del borde al rojo / brillante), inherit, life }
 export function chunkify(e, o = {}) {
   const type = e.d?.type ?? e.type;
-  if (!type || !G || chunks.length >= CHUNK_MAX) return;
+  // Los de un peligro golpean las piezas: son parte de la partida y salen siempre, haya o no hueco
+  const must = !!(type?.hazard || type?.heavy);
+  const max = must ? 72 : CHUNK_MAX;
+  if (!type || !G || chunks.length >= max) return;
   // presupuesto por fotograma: en una cadena de roturas, las que no caben se quedan con sus
   // esquirlas y su polvo (sin trozos) en vez de frenar el fotograma
   const now = performance.now();
@@ -476,12 +479,13 @@ export function chunkify(e, o = {}) {
     bakeAt = now;
     bakeN = 0;
   }
-  if (bakeN >= (crowd() < 0.7 ? 5 : BAKE_FRAME)) return;
+  if (!must && bakeN >= (crowd() < 0.7 ? 5 : BAKE_FRAME)) return;
   const img = debrisSprite(type, e.d?.variant ?? e.variant ?? 0, (e.r ?? 0.015) * DV * G.S * G.dpr); // el mismo tamaño que se ve: no se genera otra imagen al romperse
   if (!img) return;
   const r = e.r ?? 0.015;
   const pxU = img.width / (SPRITE_PAD * 2); // px del sprite por radio
-  const n = o.n ?? (G.quality === 'low' ? 3 : crowd() < 0.8 ? 3 : Math.max(3, Math.min(5, Math.round(2 + r / 0.007))));
+  const cls = e.d?.cls ?? e.cls; // un meteoro grande se parte en más trozos; uno pequeño, en tres
+  const n = o.n ?? (must ? (cls === 'large' ? 5 : cls === 'small' ? 3 : 4) : G.quality === 'low' ? 3 : crowd() < 0.8 ? 3 : Math.max(3, Math.min(5, Math.round(2 + r / 0.007))));
   const rot = e.rot ?? 0;
   const base = Math.random() * TAU;
   const cx0 = (Math.random() - 0.5) * 0.25;
@@ -500,10 +504,12 @@ export function chunkify(e, o = {}) {
     L.push(Math.cos(a) * 1.08, Math.sin(a) * 1.08);
     lines.push(L);
   }
+  // cada trozo pesa su parte de la pieza (type.mass; en un meteoro, la de su tamaño)
+  const m = ((e.d?.mass ?? e.mass ?? type.mass ?? 1) * 1.5) / n;
   const vx0 = (e.vx ?? 0) * (o.inherit ?? 0.35);
   const vy0 = (e.vy ?? 0) * (o.inherit ?? 0.35);
   const sp = o.speed ?? 0.16;
-  for (let i = 0; i < n && chunks.length < CHUNK_MAX; i++) {
+  for (let i = 0; i < n && chunks.length < max; i++) {
     const A = lines[i];
     const B = lines[(i + 1) % n];
     const a0 = angs[i];
@@ -520,7 +526,7 @@ export function chunkify(e, o = {}) {
     const v = sp * (0.6 + Math.random() * 0.7);
     const ux = Math.cos(am + rot);
     const uy = Math.sin(am + rot);
-    const life = (o.life ?? 1.1) * (0.8 + Math.random() * 0.4);
+    const life = (o.life ?? 1.5) * (0.8 + Math.random() * 0.4);
     // bordes de rotura visibles: solo los tramos interiores de las dos líneas (el contorno
     // exterior es el del propio dibujo)
     const cut = [A.slice(0, 6), B.slice(0, 6)];
@@ -533,6 +539,7 @@ export function chunkify(e, o = {}) {
       vx: vx0 + ux * v, vy: vy0 + uy * v,
       rot, vr: (Math.random() - 0.5) * 9,
       life, max: life, hot: o.hot ?? null,
+      m, rad: r * 0.45, hits: 0, last: e.d ?? null, // para sus choques
     });
   }
 }

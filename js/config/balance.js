@@ -9,7 +9,7 @@ export const BALANCE = Object.freeze({
   // blast = explosiones (blasts.js)
   // ship = la nave aparte (state.js · G.SS): es una sola y es donde se luce el detalle, así que se
   // DIBUJA mayor que las piezas; el choque con peligros sigue usando G.ES (un roce de ala no cuesta vida)
-  size: { phone: 0.85, touch: 0.9, desk: 0.9, ship: { phone: 0.95, touch: 0.97, desk: 1 }, popup: [0.9, 0.85], blast: [1.42, 1.15] }, // [PC, táctil]
+  size: { phone: 0.85, touch: 0.9, desk: 0.9, ship: { phone: 0.95, touch: 0.97, desk: 1 }, popup: [0.9, 0.85], blast: [2, 1.6] }, // [PC, táctil]
 
   geo: { planetR: 0.075, ringIn: 0.15, ringOut: 0.32, escape: 0.46 },
 
@@ -223,7 +223,7 @@ export const BALANCE = Object.freeze({
     big: 0.88, // los meteoros grandes van aún algo más lentos (pesan más: cuesta desviarlos)
     pulseSpeed: 1.4, // el impulso extra por moverse al pulsar se alcanza antes con el dedo
     esMin: 1.02,
-    bigMax: 1.22,
+    bigMax: 1.16,
     // wave: velocidad de las ondas del RTG · waveR: radio máximo (pantalla pequeña: menos)
     // ondas del RTG (bomba con púas): llegan hasta 0,1 (antes 0,15: casi todo el ancho del
     // anillo en una pantalla chica) y algo más lentas para verlas venir

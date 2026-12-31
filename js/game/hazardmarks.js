@@ -483,7 +483,7 @@ function impactTime(d) {
 
 // Radio de la señal: deja ver la pieza entera y nunca baja de un tamaño legible
 // (en táctil, algo más ceñida: el anillo es pequeño y no debe tapar lo de al lado)
-const sizeOf = (d, G) => Math.max(0.019 * G.ES, Math.min(d.r * (G.touch ? 1.16 : 1.32) + 0.006, (G.touch ? 0.031 : 0.038) * G.ES));
+const sizeOf = (d, G) => Math.max(0.019 * G.ES, Math.min(d.r * (G.touch ? 1.16 : 1.32) + 0.006, (G.touch ? 0.042 : 0.052) * G.ES));
 
 export function drawHazardMarks(g, view, rt, lw) {
   const { G } = view;

@@ -16,7 +16,7 @@ const HOT = {
 const hotOf = (e) => HOT[e.id] ?? HOT[e.kind] ?? (e.kind === 'toxic' ? toxicLook(e.id)?.drop : null);
 function breakApart(e) {
   if (e.kind === 'pu' || e.kind === 'hulk' || e.kind === 'unstable') return;
-  chunkify(e, { hot: hotOf(e), speed: e.kind === 'meteor' ? 0.2 : 0.15 });
+  chunkify(e, { hot: hotOf(e), speed: e.kind === 'meteor' ? 0.27 : 0.2 });
 }
 const at = (id, e, o) => blast(id, e.x, e.y, { r: e.r, vx: e.vx, vy: e.vy, ...o });
 function shatter(e) {
@@ -34,7 +34,11 @@ export function initFx() {
   on('hulkBreak', (e) => blast(e.mode === 'impact' ? 'hulk_frag' : 'hulkBreak', e.x, e.y, { r: (e.r / 0.029) * 0.015, vx: e.vx, vy: e.vy }));
   on('coreJolt', (e) => blast('coreJolt', e.x, e.y));
   // núcleo: el dibujo mide lo mismo que el alcance real del estallido
-  on('explode', (e) => blast('coreBlast', e.x, e.y, { R: e.r, a: e.ground ? 0.6 : 1 }));
+  // y su blindaje sale despedido al rojo: son trozos sólidos, golpean lo que encuentran
+  on('explode', (e) => {
+    blast('coreBlast', e.x, e.y, { R: e.r, a: e.ground ? 0.6 : 1 });
+    if (e.d) chunkify({ x: e.x, y: e.y, vx: e.d.vx, vy: e.d.vy, r: e.d.r, rot: e.d.rot, d: e.d }, { hot: '#fb7185', speed: 0.42 });
+  });
   // Un tóxico termina su aviso y revienta (contra el planeta solo saltan sus trozos: nube,
   // salpicadura y huella son de planethit.js)
   on('toxicBurst', (e) => (e.ground ? breakApart(e) : shatter(e)));

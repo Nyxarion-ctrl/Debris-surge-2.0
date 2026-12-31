@@ -212,7 +212,7 @@ function explode(G, d, ground = false) {
 //  · si interviene un peligro y el golpe es fuerte, chemistry.react decide la reacción
 //    (meteoros que se rompen, tóxicos que revientan, cascos golpeados, núcleos alterados)
 // Rejilla espacial: cada pieza solo se compara con las de su celda y las vecinas.
-const CELL = 0.06;
+const CELL = 0.1; // algo más que los radios sumados de las dos piezas más grandes
 const grid = new Map();
 function collide(G) {
   const arr = G.debris;

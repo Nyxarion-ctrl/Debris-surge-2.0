@@ -432,7 +432,7 @@ export const ABILITIES = {
     // Detonación: onda que expulsa hacia fuera lo que alcanza
     boom(W, st, ab, x, y, hit = null) {
       st.booms.push({ x, y, t: 0 });
-      explode(x, y, ab.blast * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.02 : 0.8, W.G?.skin?.colors?.flame);
+      explode(x, y, ab.blast * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.027 : 0.8, W.G?.skin?.colors?.flame);
       for (const d of W.debris) {
         if (!W.active(d)) continue;
         const dx = d.x - x;
@@ -453,7 +453,7 @@ export const ABILITIES = {
       drawTrails(ctx, st.ms, lw, c.flame); // estelas que se enfrían a humo
       for (const m of st.ms) {
         if (!m.on || m.dead) continue;
-        drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx), 0.009, c, rt, m.px * 9 + m.py, m.age > 0.16);
+        drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx), 0.0125 * (W.G?.ES ?? 1), c, rt, m.px * 9 + m.py, m.age > 0.16);
       }
       // fijación: cuatro mordazas que se cierran sobre cada blanco, todas en un relleno
       ctx.globalAlpha = 0.85;

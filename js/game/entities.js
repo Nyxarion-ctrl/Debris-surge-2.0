@@ -11,12 +11,11 @@ import { initHazard } from './hazardfx.js';
 import { entrySpeed, setSpeed, familyOf } from '../config/speeds.js';
 
 // Debris recolectable: 51 diseños en 7 categorías (js/config/debris.js).
-// vs: los diseños finos (cables, varillas, viales…) se agrandan para verse bien; su masa
-// (saturación del anillo) sigue saliendo del tamaño base r.
+// size: lo que mide a la vista y al chocar; la masa (saturación del anillo) sale de r.
 const COLLECTIBLES = {};
 for (const d of DESIGNS) {
   COLLECTIBLES[d.id] = {
-    id: d.id, cat: d.cat, r: d.r * (d.vs ?? 1), mass: massOf(d), pts: d.pts, w: d.w,
+    id: d.id, cat: d.cat, r: d.size, mass: massOf(d), pts: d.pts, w: d.w,
     absorb: true, color: CATEGORIES[d.cat].color, anim: d.anim, mat: d.mat,
   };
 }
@@ -29,12 +28,9 @@ const BY_GROUP = {};
 for (const d of HAZARD_DESIGNS) {
   const grp = HAZARD_GROUPS[d.group];
   const t = {
-    id: d.id, group: d.group, r: d.r * (d.vs ?? 1), mass: hazardMass(d), pts: d.pts, w: d.w,
+    id: d.id, group: d.group, r: d.size, big: d.r >= 0.024, mass: hazardMass(d), pts: d.pts, w: d.w,
     hazard: grp.hazard, ballistic: grp.ballistic, color: grp.color,
     speed: d.speed ?? 1, tail: d.tail, anim: d.anim,
-    // los meteoros grandes (magma, binario, bólido) no crecen tanto en pantallas pequeñas:
-    // con el aumento completo tapaban media órbita en un celular
-    esMax: d.group === 'meteor' && d.r >= 0.024 ? 1.25 : undefined,
   };
   HAZARDS[d.id] = t;
   (BY_GROUP[d.group] ??= []).push(t);
@@ -45,30 +41,29 @@ export const TYPES = {
   ...COLLECTIBLES,
   ...HAZARDS,
   // designs: cuántos diseños tiene la familia (la variante elige uno) · animV: animación de cada uno
-  // esMax: tope del aumento por pantalla pequeña (son piezas grandes: en celular no deben tapar la órbita)
-  // Tamaño: el casco se lee claramente más grande que el debris (≈1,5× en PC, ≈1,3× en celular,
-  // donde el debris ya crece para tocarse bien) sin tapar el anillo
+  // Tamaño: el casco es el resto de una nave entera, lo más grande del anillo (casi el doble que
+  // una pieza media en PC; en celular, 1,4 veces)
   // hits: golpes que resiste antes de partirse (embestidas, pulsos cargados, borde del anillo)
-  hulk: { id: 'hulk', r: 0.029, esMax: 1.15, mass: 2.2, pts: 90, weight: 13, heavy: true, hits: 3, color: '#a78bfa', minWave: 2, designs: 8, animV: HULKS.map((_, i) => ({ live: `hulk${i}` })) },
+  hulk: { id: 'hulk', r: 0.041, mass: 2.2, pts: 90, weight: 13, heavy: true, hits: 3, color: '#a78bfa', minWave: 2, designs: 8, animV: HULKS.map((_, i) => ({ live: `hulk${i}` })) },
   // Fragmento de casco (no aparece solo: sale al partir un casco a embestidas). Recolectable;
   // variante = diseño del casco × 3 + pieza (art/hulkfrag.js)
-  hulk_frag: { id: 'hulk_frag', r: 0.029 * FRAG_K, esMax: 1.15, mass: 0.7, pts: 20, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,
+  hulk_frag: { id: 'hulk_frag', r: 0.041 * FRAG_K, mass: 0.7, pts: 20, weight: 0, absorb: true, color: '#a78bfa', minWave: 999,
     designs: HULKS.length * FRAG_N, animV: HULKS.flatMap((_, v) => Array.from({ length: FRAG_N }, (__, k) => fragAnim(v, k))) },
-  unstable: { id: 'unstable', r: 0.0205, esMax: 1.15, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: Array.from({ length: 6 }, (_, i) => ({ live: `core${i}` })) },
+  unstable: { id: 'unstable', r: 0.0275, mass: 1.3, pts: 110, weight: 4, heavy: true, fuse: true, color: '#f43f5e', minWave: 5, designs: 6, animV: Array.from({ length: 6 }, (_, i) => ({ live: `core${i}` })) },
   // Mejoras (6), cada una con forma propia (js/game/art/powerups.js), animación y baliza de
   // recogida (pumarks.js). Peso total 4.8 (antes 4.2 con 4): ~1 mejora por oleada.
   // anim: pulso del núcleo + detalle propio, todo con drawImage 'lighter' (barato en móvil)
-  pu_field: { id: 'pu_field', r: 0.017, mass: 0.8, pts: 30, weight: 0.9, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2,
+  pu_field: { id: 'pu_field', r: 0.0195, mass: 0.8, pts: 30, weight: 0.9, absorb: true, pu: 'field', color: '#22d3ee', minWave: 2,
     anim: { pulse: ['#22d3ee', 0.9, 0.35, 0.75], lights: [[0.78, 0, '#a5f3fc', 1.2, 0, 0.14], [-0.78, 0, '#a5f3fc', 1.2, 0.5, 0.14], [0, 0.78, '#a5f3fc', 1.2, 0.25, 0.14], [0, -0.78, '#a5f3fc', 1.2, 0.75, 0.14]] } },
-  pu_shield: { id: 'pu_shield', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'shield', color: '#34d399', minWave: 2,
+  pu_shield: { id: 'pu_shield', r: 0.0195, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'shield', color: '#34d399', minWave: 2,
     anim: { pulse: ['#34d399', 0.7, 0.3, 0.7], sweep: ['#d1fae5', 0.45] } },
-  pu_over: { id: 'pu_over', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3,
+  pu_over: { id: 'pu_over', r: 0.0195, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'overcharge', color: '#fde047', minWave: 3,
     anim: { pulse: ['#fde047', 1.6, 0.4, 0.62], flick: [0, 0, '#fef9c3', 0.38] } },
-  pu_slow: { id: 'pu_slow', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'slow', color: '#c084fc', minWave: 3,
+  pu_slow: { id: 'pu_slow', r: 0.0195, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'slow', color: '#c084fc', minWave: 3,
     anim: { pulse: ['#c084fc', 0.45, 0.3, 0.72], lights: [[0, -0.8, '#f3e8ff', 0.5, 0, 0.13]] } },
-  pu_double: { id: 'pu_double', r: 0.017, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'double', color: '#f59e0b', minWave: 3,
+  pu_double: { id: 'pu_double', r: 0.0195, mass: 0.8, pts: 30, weight: 0.8, absorb: true, pu: 'double', color: '#f59e0b', minWave: 3,
     anim: { pulse: ['#f59e0b', 0.8, 0.3, 0.7], sweep: ['#fef3c7', 0.5] } },
-  pu_planet: { id: 'pu_planet', r: 0.017, mass: 0.8, pts: 30, weight: 0.7, absorb: true, pu: 'planet', color: '#60a5fa', minWave: 4,
+  pu_planet: { id: 'pu_planet', r: 0.0195, mass: 0.8, pts: 30, weight: 0.7, absorb: true, pu: 'planet', color: '#60a5fa', minWave: 4,
     anim: { pulse: ['#60a5fa', 0.6, 0.3, 0.74], lights: [[0.9, -0.2, '#dbeafe', 0.7, 0, 0.12]] } },
 };
 
@@ -149,6 +144,15 @@ function fitSpeed(G, d, type) {
   setSpeed(d, Math.min(v, dist / reach));
 }
 
+// Radio de una pieza en esta pantalla. En las pequeñas todo crece (G.ES), pero a partir de SOFT lo que
+// ya es grande crece la mitad: en un celular un ala o un casco no tapan el anillo y las diferencias
+// de tamaño entre piezas se siguen viendo
+const SOFT = 0.027;
+export function sizeIn(ES, type) {
+  const r = type.r * ES;
+  return ES <= 1 || r <= SOFT ? r : Math.max(type.r, SOFT + (r - SOFT) * 0.5);
+}
+
 // force: ignora el tope de piezas (fragmentos de un casco: nacen de una pieza que se va)
 export function spawn(G, type, inRing = false, force = false) {
   if (!force && G.debris.length >= G.limits.debris) return null;
@@ -156,7 +160,7 @@ export function spawn(G, type, inRing = false, force = false) {
   const tj = G.spawnTraj; // trayectoria pedida por el plan de la oleada (waves.js)
   G.spawnTraj = null;
   d.type = type;
-  d.r = type.r * Math.min(G.ES, type.esMax ?? G.ES);
+  d.r = sizeIn(G.ES, type);
   d.mass = type.mass;
   d.variant = (Math.random() * (type.designs ?? VARIANTS)) | 0;
   d.seed = Math.random();

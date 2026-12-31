@@ -13,11 +13,18 @@
 //                             lo libera en una explosión
 //   seraph  Plumas de luz     cada pieza es una pluma; el pulso lanza plumas teledirigidas
 // Más carga = nave más pesada. Si te golpean pierdes la mitad.
+//
+// LA BASURA COMO ARMA. Lo que se lanza es la MISMA pieza que se recogió: sale con su tamaño y pega
+// con su masa (un trozo de casco barre más y empuja más que una válvula). A bordo va plegada
+// (`held`) y se despliega al salir. Lo que no es chatarra entera (esquirlas, plumas, misiles) crece
+// con la pantalla como todo lo demás (G.ES).
 import { emit, on } from '../core/events.js';
 import { prep } from '../core/prep.js';
 import { debrisSprite } from './sprites.js';
+import { DV } from '../core/state.js';
 import { launch } from './orbital.js';
 import { newChain } from './scoring.js';
+import { hitHulk, jolt, CRIT } from './heavyhit.js';
 import { TAU, radialImpulse } from './physics.js';
 import { zigzag } from './ship.js';
 import { PHANTOM_MUZZLE } from './art/ships.js';
@@ -84,6 +91,24 @@ export const phantomGun = () => ({ charge: C.charge ? Math.min(1, C.charge.t / G
 
 const cfg = () => CARGO[G.skin.model] ?? CARGO.recon;
 
+// Tamaño de una pieza a bordo: reconocible y según lo que es, pero que quepan todas
+const held = (it, k = 1) => Math.min(0.0105 * G.ES, it.r * 0.5) * k;
+const orbitR = (i) => 0.04 * Math.max(1, G.SS) + (i % 3) * 0.008 * G.ES;
+// Radio con el que golpea cada proyectil (las piezas, con el suyo)
+const HIT_R = { scrap: 0, slug: 0, missile: 0.013, beam: 0.012, feather: 0.012, tracer: 0.009 };
+const hitR = (sh) => (sh.it && (sh.kind === 'scrap' || sh.kind === 'slug') ? sh.it.r : HIT_R[sh.kind] * G.ES);
+// Una pieza de masa 1 empuja como 0,56; las pesadas, bastante más
+const scrapForce = (it) => 0.26 + 0.3 * (it.type.mass ?? 1);
+// Solo lo grande (casco, panel, viga, ala…) barre una pieza y sigue; lo menudo se queda en la primera
+const through = (it) => ((it.type.mass ?? 1) >= 1.13 ? 1 : 0);
+// Distancia de un punto al tramo recorrido en este fotograma: un disparo rápido no se salta nada
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1e-9)));
+  return Math.hypot(px - ax - dx * k, py - ay - dy * k);
+}
+
 
 export function initCargo(game) {
   G = K.G = game;
@@ -137,7 +162,7 @@ export function cargoAdd(d) {
   const k = cfg();
   const it = { type: d.type, variant: d.variant, r: d.r, a: Math.random() * TAU };
   // su miniatura de la bodega (0,005–0,007), antes de que haga falta
-  const px = 0.006 * G.S * G.dpr;
+  const px = held(it) * G.S * G.dpr;
   prep(`k${it.type.id}:${it.variant}`, () => debrisSprite(it.type, it.variant, px), true);
   if (k.kind === 'hive') {
     C.made++;
@@ -182,7 +207,7 @@ export function cargoRelease() {
       const face = near ? Math.atan2(m.y - s.y, m.x - s.x) : 0;
       C.items.forEach((it, i) => {
         const a = near ? face + ((i + 0.5) / C.items.length - 0.5) * 1.1 : it.a + C.spin;
-        shoot({ x: s.x + Math.cos(a) * 0.04, y: s.y + Math.sin(a) * 0.04, a, sp: 1.25, force: 0.5, chain, kind: 'scrap', it });
+        shoot({ x: s.x + Math.cos(a) * 0.04, y: s.y + Math.sin(a) * 0.04, a, sp: 1.25, force: scrapForce(it), pierce: through(it), chain, kind: 'scrap', it });
       });
       if (C.items.length) emit('abilityFx', { kind: 'launch' });
       C.items.length = 0;
@@ -355,7 +380,7 @@ export function updateCargo(dt) {
     // cada pieza sale de su hora; con La Maraña a tiro, la manecilla apunta hacia ella
     const m = proxOf(G);
     const a = m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < 0.5 ? Math.atan2(m.y - s.y, m.x - s.x) : a0;
-    shoot({ x: s.x + Math.cos(a0) * 0.045, y: s.y + Math.sin(a0) * 0.045, a, sp: 1.35, force: 0.5, chain: q.chain, kind: 'scrap', it: q.it });
+    shoot({ x: s.x + Math.cos(a0) * 0.045, y: s.y + Math.sin(a0) * 0.045, a, sp: 1.35, force: scrapForce(q.it), pierce: through(q.it), chain: q.chain, kind: 'scrap', it: q.it });
     q.done = true;
   }
   if (C.queue.length) C.queue = C.queue.filter((q) => !q.done);
@@ -397,14 +422,17 @@ export function updateCargo(dt) {
       sh.vx = (sh.vx / v) * sp;
       sh.vy = (sh.vy / v) * sp;
     }
+    const px = sh.x;
+    const py = sh.y;
+    sh.age = (sh.age ?? 0) + dt;
     sh.x += sh.vx * dt;
     sh.y += sh.vy * dt;
     sh.trail.unshift(sh.x, sh.y);
     if (sh.trail.length > 18) sh.trail.length = 18;
-    const hr = sh.kind === 'missile' ? 0.012 : 0.009;
+    const hr = hitR(sh);
     for (const d of G.debris) {
       if (!alive(d) || sh.hit.has(d)) continue;
-      if (Math.hypot(d.x - sh.x, d.y - sh.y) > d.r + hr) continue;
+      if (segDist(d.x, d.y, px, py, sh.x, sh.y) > d.r + hr) continue;
       sh.hit.add(d);
       // Torretas del Titan: castigan pero no deciden solas. Un meteoro aguanta 3 impactos,
       // un casco pesado 4 y los tóxicos o núcleos 2; para eso están los misiles.
@@ -428,12 +456,22 @@ export function updateCargo(dt) {
       }
       push(d, sh.vx, sh.vy, sh.force, sh.chain);
       d.hitBy = sh.kind;
+      // chatarra lanzada contra lo pesado: la misma regla que cualquier pieza lanzada (orbital.pair)
+      if (sh.kind === 'scrap' || sh.kind === 'slug') {
+        if (d.type.fuse) jolt(d, CRIT.t, sh.x, sh.y);
+        else if (d.type.id === 'hulk') hitHulk(G, d, sh.x, sh.y, Math.atan2(-sh.vy, -sh.vx), sh.vx / sp, sh.vy / sp, sp);
+        emit('clank', { x: sh.x, y: sh.y });
+      }
       burst(d.x, d.y, sh.it?.type.color ?? G.skin.colors.a, 5, 0.25, 0.008, 0.35);
       if (sh.blast) {
         blast(sh.x, sh.y, sh.blast, sh.chain, d);
         sh.dead = true;
       } else if (sh.pierce > 0) {
         sh.pierce--;
+        if (sh.kind === 'scrap') { // lo barre y sigue, más lenta
+          sh.vx *= 0.7;
+          sh.vy *= 0.7;
+        }
       } else if (sh.bounce > 0) {
         sh.bounce--;
         const n = nearest(sh.x, sh.y, sh.hop ?? 0.35, sh.hit, true);
@@ -447,7 +485,7 @@ export function updateCargo(dt) {
       if (sh.dead) break;
     }
     const m = sh.dead ? null : proxOf(G);
-    if (m && !sh.in && Math.hypot(m.x - sh.x, m.y - sh.y) < m.r) {
+    if (m && !sh.in && segDist(m.x, m.y, px, py, sh.x, sh.y) < m.r) {
       sh.in = true; // un impacto por proyectil
       strike(G, sh.x, sh.y, sh.kind === 'tracer' ? 0.12 : 1, sh.chain);
       if (sh.kind === 'beam') C.bolts.push({ pts: [{ x: sh.x, y: sh.y }, ...proxPath(G, 3)], t: 0, col: G.skin.colors.b, seed: Math.random() * 99 }); // la luz rebota por dentro
@@ -579,7 +617,7 @@ export function drawCargo(ctx, rt, lw, k) {
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const a = C.items[i].a + C.spin;
-        const R = 0.038 + (i % 3) * 0.006;
+        const R = orbitR(i);
         ctx.moveTo(s.x, s.y);
         ctx.lineTo(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R * 0.9);
       }
@@ -588,15 +626,15 @@ export function drawCargo(ctx, rt, lw, k) {
     }
     C.items.forEach((it, i) => {
       const a = it.a + C.spin;
-      const R = 0.038 + (i % 3) * 0.006;
+      const R = orbitR(i);
       const x = s.x + Math.cos(a) * R;
       const y = s.y + Math.sin(a) * R * 0.9;
       if (kind === 'net') {
-        piece(ctx, it, x, y, 0.006, a * 2, k);
+        piece(ctx, it, x, y, held(it), a * 2, k);
       } else {
         // esquirla de cristal
         ctx.globalCompositeOperation = 'lighter';
-        glow(ctx, i % 2 ? c.b : c.a, x, y, 0.012, 0.6);
+        glow(ctx, i % 2 ? c.b : c.a, x, y, 0.016 * G.ES, 0.6);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 0.95;
         SHD.push(x, y, a + rt);
@@ -604,6 +642,8 @@ export function drawCargo(ctx, rt, lw, k) {
     });
     if (SHD.length) {
       // cuerpos de todas las esquirlas en un relleno y sus bordes en uno por color
+      const a1 = 0.0105 * G.ES;
+      const b1 = 0.006 * G.ES;
       ctx.fillStyle = '#f0fdfa';
       ctx.lineWidth = lw;
       for (let p = 0; p < 3; p++) {
@@ -611,10 +651,10 @@ export function drawCargo(ctx, rt, lw, k) {
         for (let j = p === 2 ? 3 : 0; j < SHD.length; j += p ? 6 : 3) {
           const u = Math.cos(SHD[j + 2]);
           const v = Math.sin(SHD[j + 2]);
-          ctx.moveTo(SHD[j] + v * 0.007, SHD[j + 1] - u * 0.007);
-          ctx.lineTo(SHD[j] + u * 0.004, SHD[j + 1] + v * 0.004);
-          ctx.lineTo(SHD[j] - v * 0.007, SHD[j + 1] + u * 0.007);
-          ctx.lineTo(SHD[j] - u * 0.004, SHD[j + 1] - v * 0.004);
+          ctx.moveTo(SHD[j] + v * a1, SHD[j + 1] - u * a1);
+          ctx.lineTo(SHD[j] + u * b1, SHD[j + 1] + v * b1);
+          ctx.lineTo(SHD[j] - v * a1, SHD[j + 1] + u * a1);
+          ctx.lineTo(SHD[j] - u * b1, SHD[j + 1] - v * b1);
           ctx.closePath();
         }
         if (!p) ctx.fill();
@@ -629,9 +669,9 @@ export function drawCargo(ctx, rt, lw, k) {
     // chatarra magnetizada que gira pegada a la nave con chispas
     C.items.forEach((it, i) => {
       const a = it.a + C.spin * 2.2;
-      const x = s.x + Math.cos(a) * 0.03;
-      const y = s.y + Math.sin(a) * 0.03;
-      piece(ctx, it, x, y, 0.005, a, k);
+      const x = s.x + Math.cos(a) * orbitR(i) * 0.85;
+      const y = s.y + Math.sin(a) * orbitR(i) * 0.85;
+      piece(ctx, it, x, y, held(it, 0.9), a, k);
       if (Math.sin(rt * 30 + i * 3) > 0.6) {
         ctx.globalAlpha = 0.8;
         zigzag(ctx, s.x, s.y, x, y, c.a, lw * 1.1, rt * 20 + i, 4, 0.2);
@@ -658,7 +698,7 @@ export function drawCargo(ctx, rt, lw, k) {
     ctx.globalAlpha = 1;
     for (let j = 0; j < CLK.length; j += 2) {
       const a = -Math.PI / 2 + (CLK[j + 1] / 12) * TAU;
-      piece(ctx, CLK[j], s.x + Math.cos(a) * 0.045, s.y + Math.sin(a) * 0.045, 0.005, rt + CLK[j + 1], k);
+      piece(ctx, CLK[j], s.x + Math.cos(a) * 0.045, s.y + Math.sin(a) * 0.045, held(CLK[j], 0.85), rt + CLK[j + 1], k);
     }
     CLK.length = 0;
   } else if (kind === 'mass' && n) {
@@ -697,7 +737,8 @@ export function drawCargo(ctx, rt, lw, k) {
   // Indicador de carga: arco de pips alrededor de la nave
   const info = cargoInfo();
   if (info.cap && kind !== 'clock') {
-    const R = 0.055;
+    const wide = kind === 'net' || kind === 'prism' || kind === 'arc'; // por fuera de lo que gira
+    const R = (wide ? 0.071 : 0.055) * Math.max(1, G.SS * (wide ? 1 : 0.85));
     const span = Math.PI * 0.9;
     const a0 = Math.PI / 2 + span / 2;
     for (let i = 0; i < info.cap; i++) {
@@ -730,7 +771,7 @@ export function drawCargo(ctx, rt, lw, k) {
     const tr = sh.trail;
     if (sh.kind === 'missile') {
       drawTrail(ctx, tr, lw, c.flame);
-      drawMissile(ctx, sh.x, sh.y, Math.atan2(sh.vy, sh.vx), 0.0085, c, rt, sh.seed ?? 0);
+      drawMissile(ctx, sh.x, sh.y, Math.atan2(sh.vy, sh.vx), 0.0125 * G.ES, c, rt, sh.seed ?? 0);
       continue;
     }
     // estela en 3 bandas (un trazo cada una) en vez de un trazo por tramo (hasta 8)
@@ -742,17 +783,18 @@ export function drawCargo(ctx, rt, lw, k) {
       ctx.lineWidth = lw * bw * f + lw * 0.3;
     });
     ctx.globalCompositeOperation = 'lighter';
-    glow(ctx, col, sh.x, sh.y, sh.kind === 'missile' ? 0.016 : 0.011, 0.9);
+    const real = sh.it && (sh.kind === 'scrap' || sh.kind === 'slug') ? sh.it.r * DV * Math.min(1, 0.5 + (sh.age ?? 0) * 5) : 0; // se despliega al salir
+    glow(ctx, col, sh.x, sh.y, real ? real * 1.5 : 0.015 * G.ES, real ? 0.55 : 0.9);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    if (sh.kind === 'scrap' && sh.it) piece(ctx, sh.it, sh.x, sh.y, 0.007, sh.rot, k);
+    if (sh.kind === 'scrap' && sh.it) piece(ctx, sh.it, sh.x, sh.y, real, sh.rot, k);
     else if (sh.kind === 'feather') {
       ctx.save();
       ctx.translate(sh.x, sh.y);
       ctx.rotate(Math.atan2(sh.vy, sh.vx));
       ctx.fillStyle = '#fffbeb';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 0.008, 0.0025, 0, 0, TAU);
+      ctx.ellipse(0, 0, 0.0145 * G.ES, 0.0044 * G.ES, 0, 0, TAU);
       ctx.fill();
       ctx.restore();
     } else if (sh.kind === 'slug') {
@@ -765,16 +807,17 @@ export function drawCargo(ctx, rt, lw, k) {
       ctx.lineWidth = lw * 3.2;
       ctx.globalAlpha = 0.6;
       ctx.beginPath();
-      ctx.moveTo(sh.x - ux * 0.05, sh.y - uy * 0.05);
+      ctx.moveTo(sh.x - ux * 0.09, sh.y - uy * 0.09);
       ctx.lineTo(sh.x, sh.y);
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = lw * 1.3;
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.moveTo(sh.x - ux * 0.035, sh.y - uy * 0.035);
-      ctx.lineTo(sh.x + ux * 0.004, sh.y + uy * 0.004);
+      ctx.moveTo(sh.x - ux * 0.065, sh.y - uy * 0.065);
+      ctx.lineTo(sh.x, sh.y);
       ctx.stroke();
+      if (sh.it) piece(ctx, sh.it, sh.x, sh.y, real, Math.atan2(uy, ux), k); // la pieza de la bodega, a toda velocidad
     } else if (sh.kind === 'missile') {
       ctx.save();
       ctx.translate(sh.x, sh.y);
@@ -784,10 +827,24 @@ export function drawCargo(ctx, rt, lw, k) {
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(0.005, -0.0025, 0.003, 0.005);
       ctx.restore();
+    } else if (sh.kind === 'beam') {
+      // la esquirla de cristal, de punta hacia donde va: cara clara y cara en sombra de color
+      const v = Math.hypot(sh.vx, sh.vy) || 1;
+      const ux = (sh.vx / v) * 0.0155 * G.ES;
+      const uy = (sh.vy / v) * 0.0155 * G.ES;
+      for (const q of [1, -1]) {
+        ctx.fillStyle = q > 0 ? '#f0fdfa' : col;
+        ctx.beginPath();
+        ctx.moveTo(sh.x + ux, sh.y + uy);
+        ctx.lineTo(sh.x - uy * 0.42 * q, sh.y + ux * 0.42 * q);
+        ctx.lineTo(sh.x - ux * 0.8, sh.y - uy * 0.8);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else {
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(sh.x, sh.y, 0.0025, 0, TAU);
+      ctx.arc(sh.x, sh.y, 0.0034 * G.ES, 0, TAU);
       ctx.fill();
     }
   }
@@ -906,7 +963,7 @@ export function drawCargo(ctx, rt, lw, k) {
     } else if (f.k === 'lost') {
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1 - t;
-      piece(ctx, f.it, f.x + Math.cos(f.a) * t * 0.12, f.y + Math.sin(f.a) * t * 0.12, 0.006, t * 9, k);
+      piece(ctx, f.it, f.x + Math.cos(f.a) * t * 0.12, f.y + Math.sin(f.a) * t * 0.12, held(f.it, 1.3), t * 9, k);
       ctx.globalCompositeOperation = 'lighter';
     }
   }

@@ -84,7 +84,7 @@ export function blast(x, y, R, chain, hit = null) {
     push(d, d.x - x, d.y - y, 0.55 * (1 - L / (R + d.r)) + 0.25, chain);
   }
   C.fx.push({ k: 'boom', x, y, R, t: 0 });
-  explode(x, y, R * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.02 : 0.8, K.G.skin.colors.flame);
+  explode(x, y, R * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.027 : 0.8, K.G.skin.colors.flame);
 }
 
 // Rayo en cadena desde la nave: salta hasta 3 piezas (hit: las que ya recibieron uno)

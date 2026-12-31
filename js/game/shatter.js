@@ -63,7 +63,7 @@ export function shatterHulk(G, d, mode = 'break', dirx = 0, diry = 0, speed = 0)
     f.rot = d.rot;
     f.vr = (Math.random() - 0.5) * 2.4;
     f.bornT = G.t;
-    const out = 0.07 + 0.04 * Math.random();
+    const out = 0.12 + 0.06 * Math.random();
     let vx = bvx + (ox / L) * out + dirx * speed * 0.1;
     let vy = bvy + (oy / L) * out + diry * speed * 0.1;
     const sp = Math.hypot(vx, vy);
@@ -74,7 +74,7 @@ export function shatterHulk(G, d, mode = 'break', dirx = 0, diry = 0, speed = 0)
     f.vx = vx;
     f.vy = vy;
     f.state = 'orbit';
-    f.pushT = mode === 'impact' ? 0.6 : 0.25; // un instante de vuelo libre al separarse
+    f.pushT = 0.6; // vuelo libre al separarse: lo que encuentran sale empujado
     if (d.tutId) f.tutId = d.tutId;
     n++;
   }

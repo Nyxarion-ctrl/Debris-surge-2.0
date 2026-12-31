@@ -919,7 +919,7 @@ export default {
   "ht.o.haz": "Perigo (trajetória)",
   "ht.crash": "Colisões e destruição",
   "ht.crash.s": "tudo colide · cada perigo se quebra do seu jeito",
-  "ht.crash.d": "Todas as peças colidem entre si e mudam de direção; o anel as recoloca no caminho. Uma peça lançada com o pulso empurra as que atinge (reação em cadeia). Só pontua o que você provoca: se duas peças colidem sozinhas, não vale nada. Cada peça se quebra em pedaços do seu próprio material, e os perigos ainda fazem algo ao serem destruídos:",
+  "ht.crash.d": "Todas as peças colidem entre si e mudam de direção; o anel as recoloca no caminho. Uma peça lançada com o pulso empurra as que atinge (reação em cadeia). Só pontua o que você provoca: se duas peças colidem sozinhas, não vale nada. Cada peça se quebra em pedaços do seu próprio material, que também batem e empurram o que encontram (quanto maior a peça, mais pesam), e os perigos ainda fazem algo ao serem destruídos:",
   "ht.crash.tox": "Tóxicos: ao serem destruídos, após um breve aviso, soltam seu perigo",
   "ht.crash.met": "Meteoros: ao se quebrarem empurram as peças; alguns também te ferem ou te empurram",
   "ht.crash.chem": "Química: quando dois perigos colidem ou o que soltam atinge outra coisa",

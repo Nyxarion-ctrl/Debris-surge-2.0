@@ -919,7 +919,7 @@ export default {
   "ht.o.haz": "Hazard (path)",
   "ht.crash": "Collisions and destruction",
   "ht.crash.s": "everything collides · each hazard breaks its own way",
-  "ht.crash.d": "All pieces collide with each other and change direction; the ring steers them back. A piece you launch with the pulse pushes whatever it hits (chain reaction). Only what you cause scores: pieces that collide on their own give nothing. Every piece breaks into chunks of its own material, and hazards also do something when destroyed:",
+  "ht.crash.d": "All pieces collide with each other and change direction; the ring steers them back. A piece you launch with the pulse pushes whatever it hits (chain reaction). Only what you cause scores: pieces that collide on their own give nothing. Every piece breaks into chunks of its own material, which also hit and push whatever they meet (the bigger the piece, the heavier they are), and hazards also do something when destroyed:",
   "ht.crash.tox": "Toxic waste: when destroyed, after a short warning, it releases its hazard",
   "ht.crash.met": "Meteors: when they break they push pieces; some also hurt or push you",
   "ht.crash.chem": "Chemistry: when two hazards collide or what they release hits something",

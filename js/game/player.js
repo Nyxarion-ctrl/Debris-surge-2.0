@@ -241,7 +241,8 @@ function interact(G, dt) {
     // toca): el choque cuenta un poco más cerca. El margen se aplica al CHOQUE entero, no
     // solo al daño: antes el rebote ocurría al tocar el borde y apartaba el meteoro o el
     // tóxico antes de llegar a la distancia de daño, así que en celular nunca hacían daño.
-    const reach = (S.r * G.ES * 1.1 + d.r) * (bad && G.touch ? TOUCH_HAZARD : 1);
+    // Un peligro hiere al meterse en él, no al rozar su contorno (son irregulares y grandes)
+    const reach = (S.r * G.ES * 1.1 + d.r * (bad ? (G.touch ? 0.88 : 0.95) : 1)) * (bad && G.touch ? TOUCH_HAZARD : 1);
     if (dist < reach) {
       if (bad) damage(G, s.x, s.y);
       bounce(G, d, dist);
