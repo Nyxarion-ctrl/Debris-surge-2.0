@@ -12,19 +12,16 @@
 // (waves.js · GENTLE). Lo nuevo que vaya saliendo (coach.js) también detiene el tiempo hasta que el
 // jugador toca. Al terminar esa partida, todo es ya el juego normal.
 import { BALANCE as B } from '../config/balance.js';
-import { baked } from '../core/baked.js';
 import { on, emit } from '../core/events.js';
 import { t } from '../core/i18n.js';
 import { TAU } from './physics.js';
 import { spawn, pickOf } from './entities.js';
 import { setSpecial } from './hazardfx.js';
 import { launch } from './orbital.js';
-import { glowDot } from './sprites.js';
-import { mod } from './modifiers.js';
 import { burst } from './particles.js';
 
 const GEO = B.geo;
-const F = { G: null, el: null, i: -1, st: '', t: 0, k: 1, uid: 0, key: '', news: null, note: '', round: 0, again: false, wait: 0, n: 0, done: null, near: false };
+const F = { G: null, el: null, i: -1, st: '', t: 0, k: 1, uid: 0, key: '', news: null, note: '', round: 0, again: false, wait: 0, n: 0, done: null, end: null, near: false };
 export const guide = F; // para las pruebas
 const GUARD = 0.7; // s antes de que un toque cierre una tarjeta (evita cerrarla sin querer)
 
@@ -48,7 +45,6 @@ function inside(d, gap) {
   const k = Math.max(F.G.planetR + 0.05, r - gap) / r;
   return { x: d.x * k, y: d.y * k };
 }
-const reach = () => B.pulse.r * mod(F.G, 'pulseRadius');
 const away = () => { // lo que quede de una lección sale del anillo
   for (const d of things()) {
     const r = Math.hypot(d.x, d.y) || 1;
@@ -218,6 +214,10 @@ export function initFirstRun(G, root) {
     e.stopPropagation();
     e.preventDefault();
     if (F.t < GUARD) return;
+    // el clic que sigue a este toque no debe pulsar lo que aparezca debajo
+    const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener('click', eat, true);
+    setTimeout(() => removeEventListener('click', eat, true), 400);
     if (F.news) {
       const { done } = F.news;
       F.news = null;
@@ -234,7 +234,9 @@ const teaching = () => F.i >= 0 && F.i < LESSONS.length;
 const waiting = () => !!F.news || F.st === 'go';
 export const lessonOn = () => F.i >= 0;
 
-export function startFirstRun() {
+// end: repaso desde «Cómo jugar» (en vez de seguir con la partida, al acabar se llama a end)
+export function startFirstRun(end = null) {
+  F.end = end;
   F.i = -1;
   F.k = 1;
   F.news = null;
@@ -273,12 +275,12 @@ function go() {
   away();
   F.st = 'go';
   F.t = 0;
-  F.G.tut.target = null;
+  F.G.tut.target = F.G.tut.spot = null;
   F.G.tut.hold = false;
   document.body.classList.add('fr-pulse', 'fr-lives', 'fr-ability');
 }
 function finish() {
-  const { G } = F;
+  const { G, end } = F;
   F.uid++;
   tidy(true);
   G.score = 0; // la cuenta empieza ahora
@@ -287,7 +289,8 @@ function finish() {
   G.sat.energy = 1;
   G.sat.invuln = 1.5;
   stopFirstRun();
-  F.done?.();
+  if (end) end();
+  else F.done?.();
 }
 export const onLessonsDone = (fn) => { F.done = fn; };
 
@@ -311,7 +314,7 @@ export function tickFirstRun(raw) {
     render(null, F.news.text);
   } else if (F.st === 'go') {
     to = 0;
-    render('fr.go');
+    render(F.end ? 'fr.bye' : 'fr.go');
   } else if (teaching()) to = lesson(raw);
   // se frena en 0,3 s y arranca casi al instante
   F.k = to < F.k ? Math.max(to, F.k - raw / 0.3) : Math.min(to, F.k + raw / 0.12);
@@ -324,8 +327,7 @@ function lesson(raw) {
   tidy(false);
   s.energy = 1; // la carga siempre está lista: aquí no hay que administrarla
   if (F.st === 'ok') {
-    G.tut.target = null;
-    F.spot = null;
+    G.tut.target = G.tut.spot = F.spot = null;
     render(L.ok ?? 'fr.ok');
     if (F.t > (L.okT ?? 0.9)) F.i + 1 < LESSONS.length ? begin(F.i + 1) : go();
     return 1;
@@ -334,6 +336,9 @@ function lesson(raw) {
   const spot = (F.spot = L.spot?.() ?? null);
   F.near = !!spot && Math.hypot(s.x - spot.x, s.y - spot.y) < (F.near ? 0.1 : 0.065);
   G.tut.target = L.target?.() ?? null;
+  G.tut.spot = spot;
+  G.tut.near = F.near;
+  G.tut.tap = L.ico === 'tap';
   const still = !!L.frozen?.();
   if (L.tick(raw)) {
     F.st = 'ok';
@@ -385,7 +390,7 @@ function render(key, text = '', still = false) {
   const d = text ? '' : say(`${key}.d`);
   q('p').textContent = d === `${key}.d` ? '' : d;
   q('p').hidden = !q('p').textContent;
-  q('.fr__hint').textContent = wait ? say(F.st === 'go' ? 'fr.start' : 'fr.next') : still ? t('fr.still') : '';
+  q('.fr__hint').textContent = wait ? say(F.st === 'go' && !F.end ? 'fr.start' : 'fr.next') : still ? t('fr.still') : '';
   q('.fr__skip').textContent = t('fr.skip');
   q('.fr__skip').hidden = !teaching() || F.st === 'go' || !!text;
   q('.fr__dots').hidden = !teaching() || !!text;
@@ -397,61 +402,4 @@ function render(key, text = '', still = false) {
   el.classList.remove('is-in');
   void el.offsetWidth;
   el.classList.add('is-in');
-}
-
-// ─── en el mundo ───
-// La luz: un aro que gira y unos puntos que llevan de la nave hasta él. Verde: ya estás en tu sitio
-const rings = baked(new Map());
-function ringImg(col) {
-  let c = rings.get(col);
-  if (c) return c;
-  c = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
-  const g = c.getContext('2d');
-  g.setTransform(78, 0, 0, 78, 80, 80);
-  g.globalAlpha = 0.55;
-  g.drawImage(glowDot(col), -1, -1, 2, 2);
-  g.globalAlpha = 1;
-  g.lineCap = 'round';
-  for (const [w, s] of [[0.1, 'rgba(3,7,18,.7)'], [0.05, col]]) {
-    g.lineWidth = w;
-    g.strokeStyle = s;
-    g.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU;
-      g.moveTo(Math.cos(a) * 0.72, Math.sin(a) * 0.72);
-      g.arc(0, 0, 0.72, a, a + 0.62);
-    }
-    g.stroke();
-  }
-  rings.set(col, c);
-  return c;
-}
-export function drawGuide(ctx, rt) {
-  const p = F.spot;
-  if (!teaching() || F.st !== 'do' || !p) return;
-  const s = F.G.sat;
-  const col = F.near ? '#4ade80' : '#fde047';
-  const L = Math.hypot(p.x - s.x, p.y - s.y);
-  const dot = glowDot(col);
-  const n = Math.min(9, Math.floor((L - 0.06) / 0.045));
-  for (let i = 0; i < n; i++) {
-    const u = (0.045 + ((i + ((rt * 1.4) % 1)) * 0.045)) / L;
-    const z = 0.011 * F.G.ES;
-    ctx.globalAlpha = 0.9 * Math.min(1, (i + 1) / 2, (n - i) / 2);
-    ctx.drawImage(dot, s.x + (p.x - s.x) * u - z, s.y + (p.y - s.y) * u - z, z * 2, z * 2);
-  }
-  const h = 0.055 * F.G.ES * (1 + 0.07 * Math.sin(rt * 5));
-  const M = ctx.getTransform();
-  ctx.globalAlpha = 1;
-  ctx.translate(p.x, p.y);
-  if (F.near && LESSONS[F.i].ico === 'tap') { // hasta dónde llega el pulso
-    const k = (rt * 1.1) % 1;
-    const r = reach() * k * 1.35;
-    ctx.globalAlpha = 0.6 * (1 - k);
-    ctx.drawImage(ringImg(col), -r, -r, r * 2, r * 2);
-    ctx.globalAlpha = 1;
-  }
-  ctx.rotate(rt * 0.9);
-  ctx.drawImage(ringImg(col), -h, -h, h * 2, h * 2);
-  ctx.setTransform(M);
 }

@@ -15,6 +15,7 @@ const DEFAULTS = {
   //           Nueva clave: con el motor aligerado cada equipo se vuelve a medir desde cero
   tutorial: false,
   tutorialDone: false, // completó el tutorial interactivo
+  academy: { done: [], best: 0 }, // lecciones aprendidas y mejor «gran cadena» (game/tutorial.js)
   best: { normal: 0, hunt: 0, kessler: 0, chain: 0, daily: 0, caos: 0, blitz: 0 }, // caos y blitz: modos retirados (se siguen viendo)
   marks: { hunt: 0, kessler: 0 }, // La Cacería: Marañas vencidas · Kessler: segundos (config/modes.js)
   daily: { key: '', best: 0, tries: 0, wave: 0, tier: -1 }, // Señal del día: mejor puntaje, su oleada, intentos y rango de la señal `key` (día UTC)

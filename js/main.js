@@ -10,7 +10,7 @@ import { warmBackdrop } from './game/backdrop.js';
 import { initReady, readyMenu } from './game/ready.js';
 import { runPrep } from './core/prep.js';
 import { createGovernor, PERF_LEVELS as PERF, startLevel } from './core/perf.js';
-import { initTutorial, setCourse, startTutorial, stopTutorial, updateTutorial } from './game/tutorial.js';
+import { courseOf, initTutorial, setCourse, startTutorial, stopTutorial, tutPace, updateTutorial } from './game/tutorial.js';
 import { initPlanetHits, tickPlanetHits, clearPlanetHits } from './game/planethit.js';
 import { detectTier } from './core/device.js';
 import { watchGPU } from './core/gpuwatch.js';
@@ -43,7 +43,7 @@ import { initAchievements, beginRun, tickAchievements, endRun as achEndRun, runU
 import { initMissions, beginRunMissions, tickMissions, endRunMissions, bonusXp } from './game/missions.js';
 import { snapGoals } from './ui/goals.js';
 import { runScrap, payRanks, applyShop, trailOf, pulseOf, trialCost, modLevel } from './game/economy.js';
-import { RUN_SCRAP } from './config/economy.js';
+import { ACADEMY, RUN_SCRAP } from './config/economy.js';
 import { RUN_XP } from './config/missions.js';
 import { MOD_RUNS } from './config/modules.js';
 import { initCoach, startCoach, tickCoach } from './game/coach.js';
@@ -344,7 +344,7 @@ function startRun(mode) {
   muffleMusic(false);
   playMusic(MUSIC[mode] ?? 'normal');
   if (save.engine) startEngine(G.skin);
-  if (mode === 'tutorial') startTutorial();
+  if (mode === 'tutorial') courseOf() === 'basic' ? startFirstRun(toAcademy) : startTutorial();
   if (G.firstRun) startFirstRun();
   if (sig) emit('dailyStart', sig);
   startMode(G);
@@ -412,6 +412,12 @@ function holdForUpgrade(v) {
     G.picking = false;
     go();
   }
+}
+
+// Al salir de la Academia, a su lista de lecciones
+function toAcademy() {
+  toMenu();
+  ui.show('howto');
 }
 
 function toMenu() {
@@ -662,16 +668,17 @@ function update(rawDt) {
   const inp = poll();
   if (G.phase === 'playing') {
     // primera partida: el mundo va a su ritmo (0 = quieto mientras se lee); la nave, siempre al suyo
-    const w = dt * tickFirstRun(rawDt);
+    // (en la Academia, igual: detenido mientras se lee o se apunta)
+    const w = dt * tickFirstRun(rawDt) * (G.modeCfg.tutorial ? tutPace(rawDt) : 1);
     updatePlayer(G, inp, dt);
+    if (G.modeCfg.tutorial) updateTutorial(G, dt);
     if (w > 1e-5) {
       G.t += w;
       tickMods(G, w);
       tickPower(G, w);
       updateCargo(w);
       updateHazardFx(w);
-      if (G.modeCfg.tutorial) updateTutorial(G, w);
-      else if (!lessonOn()) updateWaves(G, w);
+      if (!G.modeCfg.tutorial && !lessonOn()) updateWaves(G, w);
       tickRepair(G, w);
       tickEcho(w);
       updateOrbits(G, w);
@@ -818,11 +825,30 @@ async function start() {
   setPulseTint(pulseOf(save));
   initJuice(matchMedia('(prefers-reduced-motion: reduce)').matches);
   initTutorial(G, {
-    done: (ok) => { store.set('tutorial', true); if (ok) store.set('tutorialDone', true); },
     play: () => { stopTutorial(); startRun('normal'); },
-    menu: () => toMenu(),
-    // repetir: partida de tutorial nueva desde el paso 1 (no toca estadísticas ni la cuenta)
-    restart: () => startRun('tutorial'),
+    menu: () => toAcademy(),
+    // lección aprendida: chatarra la primera vez, y un extra al completarlas todas
+    learned: (id, all) => {
+      const { done } = save.academy;
+      if (done.includes(id)) return 0;
+      done.push(id);
+      const whole = all.every((x) => done.includes(x));
+      const n = ACADEMY.lesson + (whole ? ACADEMY.all : 0);
+      save.scrap += n;
+      save.tutorial = true;
+      if (whole) save.tutorialDone = true;
+      store.save();
+      return n;
+    },
+    // la gran cadena: piezas de este intento y mejor marca
+    record: (n) => {
+      const isNew = n > save.academy.best;
+      if (isNew) {
+        save.academy.best = n;
+        store.save();
+      }
+      return { n, best: save.academy.best, isNew };
+    },
   });
   applyOpts();
   initMilestones(document.getElementById('hud'));

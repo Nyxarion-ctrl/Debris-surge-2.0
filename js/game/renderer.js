@@ -8,7 +8,7 @@ import { drawEcho } from './echo.js';
 import { debrisSprite, sizeSpriteCache, SPRITE_PAD, glowDot } from './sprites.js';
 import { drawSatellite, modelOf } from './ship.js';
 import { drawParticles } from './particles.js';
-import { drawGuide } from './firstRun.js';
+import { drawGuide } from './guide.js';
 import { drawCombo } from './combo.js';
 import { forgetPrep } from '../core/prep.js';
 import { createGLBatch } from './gl/batch.js';
@@ -269,7 +269,7 @@ export function createRenderer(canvas, G, { gl = true, onGLLost = null } = {}) {
     drawParticles(ctx, G);
     drawPulseWave(ctx, 1 / G.S); // onda del pulso propia de cada nave (pulsewave.js)
     const aim = G.tut?.target ?? (G.phase === 'playing' ? G.bossMark : null); // tutorial · remate del jefe
-    drawGuide(ctx, rt); // primera partida: dónde ponerse
+    drawGuide(ctx, G, rt); // primera partida y Academia: dónde ponerse y hacia dónde sale la pieza
     if (aim) drawTutTarget(ctx, aim, rt);
   }
 

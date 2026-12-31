@@ -967,26 +967,29 @@
         <button class="hud-pause" data-action="pause" data-i18n-aria="hud.pause"><svg class="i"><use href="#i-pause"/></svg></button>
       </div>
     </div>
-    <!-- Tutorial interactivo (js/game/tutorial.js) -->
+    <!-- Academia (js/game/tutorial.js) -->
     <button class="tut-chip mono" data-tut-chip hidden data-i18n-aria="tut.reopen"><i>?</i><span></span></button>
     <div class="tut" data-tut hidden aria-live="polite">
       <div class="tut__head">
-        <span class="tut__step mono" data-tut-step>1/7</span>
+        <span class="tut__step mono" data-tut-step>1/10</span>
         <span class="tut__dots" data-tut-dots></span>
         <button class="tut__skip mono" data-tut-skip data-i18n="tut.skip"></button>
       </div>
       <div class="tut__body">
-        <b class="tut__title" data-tut-title></b>
-        <p class="tut__text" data-tut-text></p>
+        <i class="tut__ico" data-tut-ico></i>
+        <div>
+          <b class="tut__title" data-tut-title></b>
+          <p class="tut__text" data-tut-text></p>
+        </div>
       </div>
       <div class="tut__foot">
         <button class="tut__btn tut__btn--ghost tut__prev mono" data-tut-prev hidden aria-label="‹">‹</button>
         <span class="tut__goal mono" data-tut-goal></span>
         <button class="tut__btn tut__btn--ghost mono" data-tut-pass hidden data-i18n="tut.pass"></button>
+        <button class="tut__btn tut__btn--ghost mono" data-tut-redo hidden data-i18n="tut.again"></button>
         <button class="tut__btn mono" data-tut-next hidden></button>
         <span class="tut__end">
           <button class="tut__btn tut__btn--ghost mono" data-tut-menu data-i18n="tut.menu"></button>
-          <button class="tut__btn tut__btn--ghost mono" data-tut-again data-i18n="tut.again"></button>
           <button class="tut__btn mono" data-tut-play data-i18n="tut.play"></button>
         </span>
       </div>
@@ -1119,7 +1122,7 @@
           <button class="dock__btn" data-action="open" data-target="missions" style="--c:var(--ok)"><span class="tile-ico"><svg class="i"><use href="#i-target"/></svg></span><b data-i18n="mis.title"></b><i class="dock__badge mono" data-mis-badge hidden></i></button>
           <button class="dock__btn" data-action="open" data-target="archive" style="--c:#c084fc"><span class="tile-ico"><svg class="i"><use href="#i-book"/></svg></span><b data-i18n="menu.archive"></b><i class="dock__badge mono" data-lore-badge hidden></i></button>
           <button class="dock__btn" data-action="open" data-target="ranking" style="--c:#38bdf8"><span class="tile-ico"><svg class="i"><use href="#i-rank"/></svg></span><b data-i18n="rk.title"></b></button>
-          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b></button>
+          <button class="dock__btn" data-action="open" data-target="howto" style="--c:#f472b6"><span class="tile-ico"><svg class="i"><use href="#i-help"/></svg></span><b data-i18n="menu.howto"></b><i class="dock__badge dock__badge--dot" data-aca-badge hidden></i></button>
         </nav>
       </div>
     </div>
@@ -1396,12 +1399,14 @@
         <nav class="ach-tabs ht-nav" data-ht="nav" data-i18n-aria="ht.nav"></nav>
       </header>
 
+      <!-- Academia: lecciones, progreso y mejor cadena (js/ui/academy.js) -->
+      <section class="aca" data-aca></section>
+
       <div class="ht-hero">
         <div class="ht-hero__txt">
           <p class="pill mono"><i></i><span data-i18n="ht.brief"></span></p>
           <h3 class="ht-hero__title">DEBRIS <em>SURGE</em></h3>
           <p data-i18n="ht.intro"></p>
-          <button class="tut-launch tut-launch--big mono" data-action="tutorial"><svg class="i"><use href="#i-play"/></svg><span data-i18n="tut.launchBig"></span></button>
           <ul class="ht-stats mono">
             <li><b data-ht-n="cats"></b><span data-i18n="ht.s.cats"></span></li>
             <li><b data-ht-n="designs"></b><span data-i18n="ht.s.designs"></span></li>

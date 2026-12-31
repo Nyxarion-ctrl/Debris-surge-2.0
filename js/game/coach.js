@@ -5,7 +5,7 @@
 // empieza la primera partida (firstRun.js). En lo que queda de ESA partida, cada novedad detiene el
 // mundo hasta que el jugador toca; en las demás sale arriba unos segundos, sin parar el juego.
 //
-// El tutorial interactivo completo (7 pasos) sigue disponible en «Cómo jugar».
+// La Academia (game/tutorial.js) sigue disponible en «Cómo jugar».
 import { BALANCE as B } from '../config/balance.js';
 import { on } from '../core/events.js';
 import { t } from '../core/i18n.js';

@@ -8,6 +8,7 @@ import { buildFiles, buildCrew, unseenFiles } from './lore.js';
 import { createAchievementsScreen } from './achievements.js';
 import { medal } from './achIcons.js';
 import { createHowto } from './howto.js';
+import { nextLesson, renderAcademy } from './academy.js';
 import { createMissions, pilotCard, insignia } from './missions.js';
 import { createProfile, menuPilot, touchStreak } from './profile.js';
 import { createRegister } from './register.js';
@@ -221,7 +222,10 @@ export function createScreens(cb, G) {
     if (name === 'hangar') hangar.open();
     else hangar.close();
     if (name === 'achievements') ach.open();
-    if (name === 'howto') howto.open();
+    if (name === 'howto') {
+      howto.open();
+      renderAcademy(screens.howto.querySelector('[data-aca]'), cb.getSave(), cb.persist);
+    }
     if (name === 'pause') pauseUi.open();
     if (name === 'missions') missions.open();
     if (name === 'ranking') ranking.open(mode);
@@ -356,7 +360,8 @@ export function createScreens(cb, G) {
       }, 4000);
     },
     howtoDone: () => { cb.howtoDone(); actions.back(); },
-    tutorial: () => cb.startTutorial('base'),
+    tutorial: () => cb.startTutorial(nextLesson(cb.getSave())),
+    lesson: (b) => cb.startTutorial(b.dataset.lesson),
     practice: () => cb.startTutorial('tangle'),
     pick: (b) => hangar.select(b.dataset.id),
     hview: (b) => hangar.view(b.dataset.view),
@@ -505,6 +510,10 @@ export function createScreens(cb, G) {
       lb.hidden = !u;
       lb.textContent = u;
     }
+    // Academia: un punto hasta que se visita, desde la primera partida
+    const save = cb.getSave();
+    const ab = $('[data-aca-badge]');
+    if (ab) ab.hidden = !save.stats.games || save.seen.includes('aca') || save.academy.done.length > 0;
     const dot = $('[data-lore-dot]');
     if (dot) dot.hidden = !u;
   }
@@ -650,6 +659,7 @@ export function createScreens(cb, G) {
     repaint() {
       if (current === 'archive') arcTab('units');
       else ({ hangar, howto, workshop, profile })[current]?.open();
+      if (current === 'howto') renderAcademy(screens.howto.querySelector('[data-aca]'), cb.getSave(), cb.persist);
     },
     gfx: () => gfx(), // la calidad cambió (a mano o en Automática)
     back() { if (brief.isOpen) return brief.close(); if (current && !['menu', 'over'].includes(current)) actions.back(); },

@@ -10,6 +10,7 @@ export const MISSION_SCRAP = { day: [8, 12, 20], week: 40, dailyBonus: 15, weekl
 // RACHA: premio de cada día del ciclo de 7. Desde la segunda semana seguida empieza más arriba
 // (pasar de 60 a 15 se sentía como un castigo). La primera semana completa regala una estela
 // que no se compra. Faltar UN día se perdona una vez cada GRACE_DAYS días; más, vuelve al día 1
+export const ACADEMY = { lesson: 8, all: 40 }; // Academia: por lección (una vez) y al completarla
 export const GIFT = [15, 20, 25, 30, 35, 40, 60];
 export const GIFT_NEXT = [25, 28, 32, 36, 40, 45, 60];
 export const GRACE_DAYS = 7;

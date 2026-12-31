@@ -1340,6 +1340,33 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .tut-launch:hover { color: var(--ink); border-color: var(--accent); }
 .tut-launch--big { width: auto; margin: 2px 0 4px; padding: 11px 16px; border-style: solid; border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
+/* ---------- Academia (ui/academy.js) ---------- */
+.aca { display: grid; gap: 12px; padding: 18px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: radial-gradient(80% 90% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 65%), var(--surface-3); min-width: 0; }
+.aca__head { display: flex; gap: 14px; justify-content: space-between; align-items: center; }
+.aca__title { font: 800 22px/1.15 var(--font-ui); }
+.aca__intro { font-size: 14px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.aca__prog { flex: none; display: flex; align-items: center; gap: 10px; color: var(--ok); }
+.aca__prog b { font-size: 20px; color: var(--accent); }
+.aca__bar { height: 5px; border-radius: 9px; background: rgba(148, 163, 184, .18); overflow: hidden; }
+.aca__bar::after { content: ''; display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--accent), var(--ok)); transform-origin: 0 50%; transform: scaleX(var(--v)); }
+.aca .tut-launch { margin: 0; justify-self: start; width: auto; min-height: 44px; }
+.aca__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 9px; }
+.aca__card { display: flex; gap: 12px; align-items: center; padding: 9px 12px 9px 9px; text-align: left; border-radius: 13px; border: 1px solid var(--line); background: rgba(2, 6, 23, .45); color: var(--ink); cursor: pointer; min-width: 0; transition: border-color .2s, transform .15s; }
+.aca__card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.aca__card:active { transform: scale(.98); }
+.aca__card .ac-art { flex: none; width: 58px; height: 58px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, rgba(34, 211, 238, .13), rgba(2, 6, 23, .7)); }
+.aca__card > span { display: grid; gap: 2px; min-width: 0; }
+.aca__card small { font-size: 10px; color: var(--ink-3); }
+.aca__card b { font: 700 14.5px/1.25 var(--font-ui); }
+.aca__card p { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.aca__card.is-done small { color: var(--ok); }
+.aca__card.is-next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 24px -14px var(--accent); }
+/* los dibujos solo se mueven en la lección que toca o bajo el cursor */
+.aca__card:not(.is-next, :hover, :focus-visible) .ac-art * { animation: none; }
+.aca__best { justify-self: start; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; border: 1px solid currentColor; color: var(--ink-3); }
+.aca__best[data-medal='1'] { color: #f59e0b; } .aca__best[data-medal='2'] { color: #e2e8f0; } .aca__best[data-medal='3'] { color: #fde047; }
+@media (max-width: 520px) { .aca { padding: 14px 11px; } .aca .tut-launch { width: 100%; } }
+
 /* ---------- Archivo · pestañas, Expedientes (lore) y Tripulación ---------- */
 .arc-tabs { margin: -4px 0 16px; }
 .arc-tabs .ach-tab { position: relative; }
