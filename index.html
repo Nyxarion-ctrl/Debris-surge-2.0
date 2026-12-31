@@ -686,47 +686,61 @@
         }
       });
 
-      // ── satélite de limpieza: casco blindado, reactor, alas de celdas en flecha y pinzas de gravedad ──
-      const SAT = bake(56, (x) => {
-        const both = (f) => { f(); x.save(); x.scale(-1, 1); f(); x.restore(); };
+      // ── satélite Recon: el mismo de la partida (js/game/art/recon.js), con menos detalle: casco en
+      // horquilla de dos hojas blancas, cabina de cristal, núcleo y tres paneles de luz por lado ──
+      const SAT = bake(68, (x) => {
+        x.scale(10.6, 10.6);
+        const both = (f) => { f(-1); x.save(); x.scale(-1, 1); f(1); x.restore(); };
+        const neon = (w, ...p) => { x.beginPath(); p.forEach((v, i) => i % 2 || x[i ? 'lineTo' : 'moveTo'](v, p[i + 1])); x.strokeStyle = 'rgba(34,211,238,.35)'; x.lineWidth = w * 3; x.stroke(); x.strokeStyle = '#a5f3fc'; x.lineWidth = w; x.stroke(); };
+        const line = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.stroke(); };
         both(() => {
-          poly(x, [4, -2, 9, -4.4, 9, -2.2, 4, 2.4], lin(x, 4, -3, 9, 2, '#cbd5e1', '#475569')); // larguero
-          // ala: tres paños que se escalonan hacia atrás
-          [[8, -7.4, 6.1, 11.4, 0], [14.4, -4.8, 5.4, 9.8, 1.7], [20.1, -1.6, 4.6, 7.6, 1.7]].forEach(([a, b, w, h, d]) => {
-            const p = [a, b, a + w, b + 1.9, a + w, b + h + 1.6, a, b + h - d * 0.4];
-            poly(x, p, lin(x, a, b, a + w, b + h, '#2f7bff', '#1d3fae', '#3b2a9e'));
+          neon(0.04, 0.86, 0.06, 1.12, 0.06); // campo que sujeta la vela
+          [[1.07, -0.5, 1.83, -0.31, 1.75, 0.46, 1.1, 0.41], [1.97, -0.27, 2.45, -0.12, 2.36, 0.49, 1.89, 0.47], [2.6, -0.07, 3.06, 0.12, 2.97, 0.47, 2.51, 0.495]].forEach((p) => {
+            const [a, b, c, d, e, f, g, h] = p;
+            poly(x, p, lin(x, a, b, a, h, '#2f8dff', '#1c4fc4', '#3a2a9a'));
             x.save(); x.clip();
-            x.strokeStyle = 'rgba(147,197,253,.38)'; x.lineWidth = 0.26; x.beginPath(); // celdas hexagonales
-            for (let r = 0; r < 7; r++) for (let q = 0; q < 4; q++) {
-              const hx = a + q * 2.1 + (r % 2) * 1.05, hy = b + r * 1.82;
-              for (let k = 0; k <= 6; k++) { const t = (k * TAU) / 6 + TAU / 12; x[k ? 'lineTo' : 'moveTo'](hx + Math.cos(t) * 1.2, hy + Math.sin(t) * 1.2); }
-            }
+            x.strokeStyle = 'rgba(165,243,252,.4)'; x.lineWidth = 0.02; x.beginPath(); // celdas
+            for (let i = 1; i < 5; i++) { const q = a + ((c - a) * i) / 5; x.moveTo(q, b); x.lineTo(q - 0.03, 1); }
+            for (let i = 1; i < 4; i++) { x.moveTo(a - 0.1, b + ((h - b) * i) / 4); x.lineTo(c + 0.1, d + ((f - d) * i) / 4); }
             x.stroke();
-            poly(x, [a, b, a + w * 0.7, b, a, b + h * 0.55], 'rgba(255,255,255,.2)'); // reflejo
+            poly(x, [a, h, a + 0.28, b, a + 0.5, b, a + 0.2, h], 'rgba(224,242,254,.22)'); // reflejo
+            poly(x, [a - 0.1, b - 0.05, c + 0.1, d - 0.02, c + 0.08, d + 0.1, a - 0.1, b + 0.07], lin(x, a, b, a, b + 0.12, '#ffffff', '#a9b8cc')); // canto de ataque cerámico
             x.restore();
-            poly(x, p); x.strokeStyle = '#e2e8f0'; x.lineWidth = 0.55; x.stroke();
-            x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[2], p[3]); x.strokeStyle = '#67e8f9'; x.lineWidth = 0.9; x.stroke(); // canto de ataque
+            poly(x, p); line('rgba(2,6,23,.75)', 0.03);
+            neon(0.022, g + 0.04, h, e - 0.04, f);
           });
-          // pinza de gravedad
-          poly(x, [2.6, -9, 5.6, -11.4, 5.4, -17, 2.7, -20, 3.6, -16.2, 3.2, -12.4, 1.4, -10], lin(x, 2, -20, 6, -9, '#f8fafc', '#94a3b8', '#334155'));
-          poly(x, [2.7, -20, 3.6, -16.2, 4.3, -16.8], '#22d3ee');
-          // tobera iónica
-          poly(x, [1.6, 10.4, 5, 9.6, 5.4, 13.4, 1.9, 14], lin(x, 1.6, 0, 5.4, 0, '#94a3b8', '#1e293b')); poly(x, [2.1, 13.2, 5, 12.7, 5.3, 13.6, 2, 14.1], '#c4b5fd');
+          [[1.88, 0.09], [2.505, 0.2]].forEach(([a, b]) => poly(x, [a, b - 0.11, a + 0.045, b, a, b + 0.11, a - 0.045, b], '#ecfeff'));
+          poly(x, [0.71, 0.76, 0.99, 1.02, 0.93, 1.16, 0.55, 1], lin(x, 0.6, 0.76, 0.95, 1.16, '#f8fafc', '#7587a1')); line('rgba(2,6,23,.7)', 0.02); // timón
         });
-        const hull = [0, -13.4, 3.8, -9.6, 5.6, -2, 5.1, 7, 2.6, 12, -2.6, 12, -5.1, 7, -5.6, -2, -3.8, -9.6];
-        poly(x, hull, lin(x, -6, -8, 6, 8, '#ffffff', '#cbd5e1', '#64748b', '#1e293b')); x.strokeStyle = '#0b1226'; x.lineWidth = 0.8; x.stroke();
-        both(() => {
-          poly(x, [1.2, -11.2, 3.2, -9, 4.6, -3.2, 2.6, -4.2], 'rgba(255,255,255,.55)'); // placas
-          poly(x, [2.8, 5.2, 4.5, 4.2, 4.2, 7, 2.2, 10.8], '#d6a45a'); // lámina dorada
-          x.beginPath(); x.moveTo(5.2, 1); x.lineTo(3, 2.4); x.lineTo(3, 6); x.strokeStyle = 'rgba(11,18,38,.6)'; x.lineWidth = 0.45; x.stroke();
+        poly(x, [0, -0.72, 0.2, -0.8, 0.34, -0.62, 0.6, 0, 0.34, 0.6, 0.2, 0.96, 0, 0.9, -0.2, 0.96, -0.34, 0.6, -0.6, 0, -0.34, -0.62, -0.2, -0.8], lin(x, 0, -0.8, 0, 0.96, '#1b2a4d', '#0a1226', '#04070f'));
+        const shell = () => {
+          x.beginPath();
+          [[0.29, -1.02], [0.55, -1.02], [0.58, -0.72], [0.82, -0.36], [0.89, 0.03], [0.85, 0.32], [0.64, 0.68], [0.4, 1.03], [0.22, 1.1], [0.17, 0.92], [0.2, 0.44]].forEach(([a, b]) => x.lineTo(a, b));
+          x.arc(0, 0, 0.48, 1.14, -1.02, true); x.lineTo(0.25, -0.74); x.closePath();
+        };
+        both((s) => { // s: 1 = lado de la luz
+          shell(); x.fillStyle = s > 0 ? lin(x, 0.4, -1.4, 0.8, 0.9, '#c3cfde', '#7f91ab', '#3a4a66') : lin(x, 0.4, -1.4, 0.8, 0.9, '#9aabc2', '#5d6e8a', '#2a3852'); x.fill();
+          x.save(); shell(); x.clip();
+          poly(x, [0.42, -1.02, 0.42, -0.7, 0.63, -0.3, 0.66, 0.05, 0.63, 0.3, 0.46, 0.64, 0.3, 1, 0.22, 1.1, -0.2, 1.1, -0.2, -1.1], lin(x, 0.2, -1.5, 0.5, 1, '#ffffff', s > 0 ? '#e2e9f2' : '#c9d4e2', '#8798b0'));
+          poly(x, [0.69, -0.55, 0.79, -0.42, 0.655, -0.27, 0.58, -0.39], '#f59e0b'); // marca de unidad
+          poly(x, [0.6, 0.36, 0.78, 0.3, 0.63, 0.6, 0.5, 0.62], '#0a1226');
+          x.restore(); shell(); line('rgba(2,6,23,.75)', 0.025);
+          poly(x, [0.29, -1.1, 0.3, -1.5, 0.37, -1.6, 0.47, -1.52, 0.57, -1.3, 0.555, -1.1], lin(x, 0.28, -1.5, 0.6, -1.1, '#ffffff', '#c3cfde', '#5f718c')); line('rgba(2,6,23,.75)', 0.025); // punta suelta
+          poly(x, [0.42, -1.2, 0.55, -1.17, 0.55, -1.12, 0.42, -1.14], '#f59e0b');
+          neon(0.03, 0.3, -1.46, 0.28, -0.82); neon(0.022, 0.54, 0.5, 0.68, 0.43); neon(0.024, 0.93, -0.17, 0.96, 0.03, 0.94, 0.2);
         });
-        poly(x, [0, -11.6, 1.2, -8.6, 0, -6.4, -1.2, -8.6], '#0e7490'); // sensor de proa
-        x.beginPath(); x.arc(0, 0, 3.5, 0, TAU); x.fillStyle = '#0b1226'; x.fill(); arc(x, 3.5, 0, TAU, '#e2e8f0', 0.7);
-        x.fillStyle = rad(x, 0, 3.1, [0, '#ffffff'], [0.35, '#a5f3fc'], [0.75, '#06b6d4'], [1, '#0e3a5a']); x.beginPath(); x.arc(0, 0, 2.8, 0, TAU); x.fill(); // reactor
-        for (let i = 0; i < 6; i++) arc(x, 4.5, (i * TAU) / 6 + 0.15, (i * TAU) / 6 + 0.8, 'rgba(34,211,238,.8)', 0.5);
+        // cabina de cristal entre las hojas
+        poly(x, [0, -1, 0.13, -0.86, 0.17, -0.66, 0.1, -0.52, -0.1, -0.52, -0.17, -0.66, -0.13, -0.86], lin(x, -0.15, -1, 0.15, -0.5, '#a5f3fc', '#0e7490', '#082f49')); line('#dbe4ef', 0.03);
+        poly(x, [-0.02, -0.92, -0.1, -0.83, -0.12, -0.68, -0.05, -0.76], 'rgba(255,255,255,.8)');
+        neon(0.04, -0.14, 0.95, 0, 0.88, 0.14, 0.95); // emisor de campo
+        // núcleo: pozo de cristal, corona de doce celdas y lente
+        x.fillStyle = lin(x, -0.3, -0.35, 0.3, 0.4, '#64748b', '#cbd5e1', '#ffffff'); x.beginPath(); x.arc(0, 0, 0.47, 0, TAU); x.fill();
+        x.fillStyle = '#04101c'; x.beginPath(); x.arc(0, 0, 0.42, 0, TAU); x.fill();
+        for (let i = 0; i < 12; i++) arc(x, 0.34, (i * TAU) / 12 + 0.07, ((i + 1) * TAU) / 12 - 0.07, '#22d3ee', 0.09);
+        x.fillStyle = rad(x, 0, 0.25, [0, '#ffffff'], [0.4, '#a5f3fc'], [0.8, '#06b6d4'], [1, '#0e3a5a']); x.beginPath(); x.arc(0, 0, 0.23, 0, TAU); x.fill();
       });
       const GLOW = (col, a) => bake(30, (x) => { x.fillStyle = rad(x, 0, 15, [0, `rgba(255,255,255,${a})`], [0.22, `rgba(${col},${a * 0.8})`], [1, `rgba(${col},0)`]); x.fillRect(-15, -15, 30, 30); });
-      const FLAME = GLOW('139,92,246', 1), CORE = GLOW('34,211,238', 0.9);
+      const FLAME = GLOW('56,189,248', 0.9), CORE = GLOW('34,211,238', 0.9);
 
       // ── la Tierra ── luz y atmósfera: una imagen fija encima; escudo de celdas: otra
       const lz = [-0.62, -0.46, 0.64].map((v) => v / Math.hypot(0.62, 0.46, 0.64));
@@ -825,9 +839,9 @@
           const vx = -Math.sin(sa), vy = Math.cos(sa) * TILT[1], k = 0.98 + Math.sin(sa) * 0.17;
           g.save(); g.translate(px, py); g.rotate(Math.atan2(vx * s + vy * c, vx * c - vy * s) + Math.PI / 2);
           g.globalCompositeOperation = 'lighter';
-          const f = 0.8 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17); g.save(); g.scale(0.55, 1); put(FLAME, 0, 19 * k, k * f); g.restore();
+          const f = 0.8 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17); g.save(); g.scale(0.55, 1); put(FLAME, 0, 15.5 * k, 0.8 * k * f); g.restore();
           g.globalCompositeOperation = 'source-over'; put(SAT, 0, 0, k);
-          g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 + 0.45 * Math.sin(t * 3.2); put(CORE, 0, 0, 0.62 * k); // el reactor late
+          g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 + 0.45 * Math.sin(t * 3.2); put(CORE, 0, 0, 0.42 * k); // el reactor late
           g.restore();
         };
         half(PATH, TILT, sa, false); half(BELT, BT, -t * 0.11, false);

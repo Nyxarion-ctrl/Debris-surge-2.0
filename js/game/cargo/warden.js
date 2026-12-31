@@ -47,7 +47,7 @@ function ram(dr, d) {
   else {
     d.mine = true;
     if (d.type.id === 'hulk') hitHulk(G, d, d.x, d.y, dr.ang, 0, 0, 0.6);
-    if (alive(d)) push(d, dr.vx, dr.vy, 0.6, newChain(G));
+    if (alive(d)) push(d, dr.vx, dr.vy, 0.42, newChain(G));
   }
   emit('abilityFx', { kind: 'ram' });
   C.fx.push({ k: 'ram', x: d.x, y: d.y, t: 0 });

@@ -63,13 +63,26 @@ export function push(d, dx, dy, f, chain) {
     return strike(K.G, d.x - (dx / L) * d.r, d.y - (dy / L) * d.r, 1, chain);
   }
   const L = Math.hypot(dx, dy) || 1;
-  const k = f / (d.mass || 1);
+  const k = (f * (K.G.touch ? 1.3 : 1)) / (d.mass || 1);
+  const v0 = Math.hypot(d.vx, d.vy);
   d.vx += (dx / L) * k;
   d.vy += (dy / L) * k;
   const r = Math.hypot(d.x, d.y) || 1;
-  d.vx += (d.x / r) * k * 0.6;
-  d.vy += (d.y / r) * k * 0.6;
+  d.vx += (d.x / r) * k * 0.35;
+  d.vy += (d.y / r) * k * 0.35;
+  tame(d, v0);
   launch(d, chain, 'cargo');
+}
+// Un golpe tras otro no acumula velocidad sin fin: nada sale a más de TOP de lo que le lanza la carga
+// (si el pulso ya la llevaba más rápido, sigue igual), y cuanto más pesa, menos
+// celular: algo más de margen, porque se apunta con el dedo y hay menos sitio para esquivar
+const TOP = () => (K.G.touch ? 0.64 : 0.5);
+export function tame(d, v0) {
+  const v = Math.hypot(d.vx, d.vy);
+  const top = Math.max(TOP() * Math.min(1.12, Math.max(0.6, (d.mass || 1) ** -0.35)), v0);
+  if (v <= top) return;
+  d.vx *= top / v;
+  d.vy *= top / v;
 }
 
 export function shoot(o) {
@@ -81,7 +94,7 @@ export function blast(x, y, R, chain, hit = null) {
     if (!alive(d)) continue;
     const L = Math.hypot(d.x - x, d.y - y);
     if (L > R + d.r) continue;
-    push(d, d.x - x, d.y - y, 0.55 * (1 - L / (R + d.r)) + 0.25, chain);
+    push(d, d.x - x, d.y - y, 0.36 * (1 - L / (R + d.r)) + 0.16, chain);
   }
   C.fx.push({ k: 'boom', x, y, R, t: 0 });
   explode(x, y, R * 0.3, hit ? matOf(hit) : 'metal', hit ? hit.type.r / 0.027 : 0.8, K.G.skin.colors.flame);
@@ -100,7 +113,7 @@ export function zap(hit, chain, col) {
       break;
     }
     hit.add(d);
-    push(d, d.x - from.x, d.y - from.y, 0.55, chain);
+    push(d, d.x - from.x, d.y - from.y, 0.4, chain);
     pts.push({ x: d.x, y: d.y });
     from = d;
   }

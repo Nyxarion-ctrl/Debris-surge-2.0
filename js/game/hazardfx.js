@@ -222,7 +222,7 @@ function strikeHazard(o, x, y, player, chain, power = 1) {
 // sale empujada tanto como pese el que le da y lo rápido que venga, y él rebota o se frena.
 //   m: masa de lo suelto (una pieza común pesa ≈ 1) · e: rebote · chain: cadena del jugador (0: de nadie)
 // Devuelve la velocidad que gana la pieza
-const LOOSE_M = { pebble: 0.55, crystal: 0.5, lava: 0.8, lobe: 1.6, spike: 0.55, acid: 0.2, sludge: 0.45 };
+const LOOSE_M = { pebble: 0.55, crystal: 0.5, lava: 0.8, spike: 0.55, acid: 0.2, sludge: 0.45 };
 const solid = (o) => !o.dead && (o.state === 'orbit' || o.state === 'incoming') && !o.frozen;
 // se tocan cuando se tocan los DIBUJOS (la pieza se ve algo mayor que su radio)
 const touching = (o, x, y, r) => {
@@ -834,6 +834,10 @@ function shoveShip(x, y, R, k) {
   emit('hzShake', 0.1 + 0.1 * k);
 }
 
+// los dos cuerpos del binario en su dibujo (art/meteor.js · h_binary): centro y radio, y lo que se
+// recorta de él para cada uno
+const LOBES = [[-0.42, 0.06, 0.56], [0.58, -0.1, 0.4]];
+
 function meteorEffect(d) {
   const id = d.type.id;
   const chain = d.mine ? d.chain || newChain(G) : 0; // de la onda; los trozos sueltos no son de nadie hasta que los desvía el pulso
@@ -895,8 +899,15 @@ function meteorEffect(d) {
       // goterones pesados pero con impulso, como los trozos de los demás meteoros
       pel(5, 0.3, 0.42, 0.0072, 'lava', { life: 1.9 });
       break;
-    case 'h_binary':
-      pel(2, 0.55, 0.32, 0.0165, 'lobe', { pierce: 2, life: 1.8 });
+    case 'h_binary': // sus dos cuerpos se sueltan: cada uno, desde donde estaba y con su tamaño y su peso
+      LOBES.forEach(([lx, ly, lr], i) => {
+        const [c, s] = [Math.cos(d.rot), Math.sin(d.rot)];
+        const [ox, oy] = [(lx * c - ly * s) * d.r, (lx * s + ly * c) * d.r];
+        const L = Math.hypot(ox, oy) || 1;
+        const v = 0.2 * SH().speed / 0.6;
+        const out = i ? 0.17 : 0.1; // el pequeño sale más rápido: el empujón se reparte según el peso
+        PELLETS.push({ k: 'lobe', x: x + ox, y: y + oy, vx: Math.cos(base) * v + (ox / L) * out, vy: Math.sin(base) * v + (oy / L) * out, r: d.r * lr, v: i, of: d.variant, m: d.mass * (i ? 0.34 : 0.66), t: 0, chain: 0, rot: d.rot, vr: (i ? -1.8 : 1.1) * (Math.random() < 0.5 ? -1 : 1), pierce: 2, hit: new Set([d]), life: 2.2 * SH().life });
+      });
       break;
     case 'h_bolide': {
       const R = 0.24 * wk;
@@ -918,7 +929,7 @@ function meteorEffect(d) {
 // Tamaño visible de cada proyectil respecto a su radio de daño, por tipo y plataforma
 // (balance.js: vk / gv). Calibrado para que el trozo se vea claramente más pequeño que
 // la roca o el barril que lo suelta (≈ 0,4–0,6 de su radio), nunca menor que su área de daño.
-const pelVis = (p) => SH().vk?.[p.k] ?? SH().vis;
+const pelVis = (p) => (p.k === 'lobe' ? DV : SH().vk?.[p.k] ?? SH().vis);
 const globVis = (p) => G.ES * (TH().gv?.[p.k] ?? TH().size * hzVis());
 
 function spread(list, vis) {
@@ -1069,7 +1080,7 @@ function updateMeteorFx(dt) {
   }
 }
 
-const TRAIL_COL = { pebble: '#fdba74', crystal: '#d9f99d', lava: '#fb923c', lobe: '#a8a29e' };
+const TRAIL_COL = { pebble: '#fdba74', crystal: '#d9f99d', lava: '#fb923c', lobe: '#fdba74' };
 // estela y halo del proyectil, en una imagen: más larga cuanto más rápido va (cian: lo desvió el
 // pulso, ya no daña)
 const FEEL = { lava: 'fire', acid: 'drip', sludge: 'drip' }; // qué va dejando detrás
@@ -1096,7 +1107,16 @@ function drawMeteorFx2(ctx, rt) {
     streak(ctx, p, p.k, p.safe > 0 ? DEFL_COL : TRAIL_COL[p.k], pr, fade * (hot ? 0.95 : 0.75), hot ? 2.1 : 1.6);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fade;
-    placeImg(ctx, M, projBody(p.k, p.v ?? 0), p.x, p.y, p.rot, pr, pr, -BODY_R, -BODY_R, BODY_R * 2, BODY_R * 2);
+    if (p.k === 'lobe') { // su mitad del dibujo del meteoro
+      const [lx, ly, lr] = LOBES[p.v];
+      const R = p.r / lr; // radio del meteoro del que salió
+      const img = debrisSprite(TYPES.h_binary, p.of, R * DV * G.S * G.dpr);
+      const u = img.width / (SPRITE_PAD * 2);
+      const q = lr * 1.06;
+      const w = R * DV;
+      placeImg(ctx, M, img, p.x, p.y, p.rot, w, w, 0, 0, 0, 0);
+      ctx.drawImage(img, (SPRITE_PAD + lx - q) * u, (SPRITE_PAD + ly - q) * u, q * 2 * u, q * 2 * u, -q, -q, q * 2, q * 2);
+    } else placeImg(ctx, M, projBody(p.k, p.v ?? 0), p.x, p.y, p.rot, pr, pr, -BODY_R, -BODY_R, BODY_R * 2, BODY_R * 2);
     if (p.k === 'crystal') {
       // destello al girar una cara hacia la luz
       const f = Math.sin(p.rot * 1.7);

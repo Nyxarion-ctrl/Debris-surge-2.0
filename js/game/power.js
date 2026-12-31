@@ -73,7 +73,7 @@ const GIFT = {
       const target = nearest(s.x, s.y, REACH.aurora.shot, used, true, true) ?? nearest(s.x, s.y, REACH.aurora.shot, used, true);
       if (target) used.add(target);
       const a = nose(s) + ((i + 0.5) / g.n - 0.5) * 4;
-      shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.5, chain, kind: 'beam', target, turn: 14, bounce: 1, far: REACH.aurora.shot + 0.05, hop: REACH.aurora.hop });
+      shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.36, chain, kind: 'beam', target, turn: 14, bounce: 1, far: REACH.aurora.shot + 0.05, hop: REACH.aurora.hop });
     }
   },
   warden(G, s, g) { for (let i = 0; i < g.n; i++) spawnDrone(); },
@@ -99,7 +99,7 @@ const GIFT = {
     for (let i = 0; i < g.n; i++) {
       const target = nearest(s.x, s.y, REACH.seraph.shot, used, true, true) ?? nearest(s.x, s.y, REACH.seraph.shot, used, true);
       if (target) used.add(target);
-      shoot({ x: s.x, y: s.y, a: nose(s) + (i - 1) * 0.9, sp: 0.7, max: 1.5, acc: 5, force: 0.55, chain, kind: 'feather', target, turn: 9, life: 1.6, delay: i * 0.05, far: REACH.seraph.shot + 0.05, hop: REACH.seraph.hop });
+      shoot({ x: s.x, y: s.y, a: nose(s) + (i - 1) * 0.9, sp: 0.7, max: 1.5, acc: 5, force: 0.4, chain, kind: 'feather', target, turn: 9, life: 1.6, delay: i * 0.05, far: REACH.seraph.shot + 0.05, hop: REACH.seraph.hop });
     }
   },
 };

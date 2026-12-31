@@ -31,7 +31,7 @@ import { PHANTOM_MUZZLE } from './art/ships.js';
 import { burst, ring } from './particles.js';
 import { rgba } from './color.js';
 import { matOf } from './entities.js';
-import { K, C, alive, shipPoint, nearest, push, shoot, blast, piece, glow, zap, REACH } from './cargo/kit.js';
+import { K, C, alive, shipPoint, nearest, push, shoot, blast, tame, piece, glow, zap, REACH } from './cargo/kit.js';
 import { assistOn, pickTarget } from './aim.js';
 import { proxOf, proxPath, strike } from './tangle.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
@@ -97,8 +97,14 @@ const orbitR = (i) => 0.04 * Math.max(1, G.SS) + (i % 3) * 0.008 * G.ES;
 // Radio con el que golpea cada proyectil (las piezas, con el suyo)
 const HIT_R = { scrap: 0, slug: 0, missile: 0.013, beam: 0.012, feather: 0.012, tracer: 0.009 };
 const hitR = (sh) => (sh.it && (sh.kind === 'scrap' || sh.kind === 'slug') ? sh.it.r : HIT_R[sh.kind] * G.ES);
-// Una pieza de masa 1 empuja como 0,56; las pesadas, bastante más
-const scrapForce = (it) => 0.26 + 0.3 * (it.type.mass ?? 1);
+// Choque de dos cuerpos: lo que gana el golpeado sale de las dos masas y de la velocidad del disparo.
+// Contra algo ligero pega fuerte; un meteoro grande o un casco apenas se inmutan
+const HIT_K = 0.42; // parte del golpe que se vuelve empuje (el resto se va en abollar y partir)
+const scrapForce = (sh, d) => {
+  const m = sh.it.type.mass ?? 1;
+  const M = d.mass || 1;
+  return (HIT_K * 1.4 * m * M * Math.hypot(sh.vx, sh.vy)) / (m + M);
+};
 // Solo lo grande (casco, panel, viga, ala…) barre una pieza y sigue; lo menudo se queda en la primera
 const through = (it) => ((it.type.mass ?? 1) >= 1.13 ? 1 : 0);
 // Distancia de un punto al tramo recorrido en este fotograma: un disparo rápido no se salta nada
@@ -207,7 +213,7 @@ export function cargoRelease() {
       const face = near ? Math.atan2(m.y - s.y, m.x - s.x) : 0;
       C.items.forEach((it, i) => {
         const a = near ? face + ((i + 0.5) / C.items.length - 0.5) * 1.1 : it.a + C.spin;
-        shoot({ x: s.x + Math.cos(a) * 0.04, y: s.y + Math.sin(a) * 0.04, a, sp: 1.25, force: scrapForce(it), pierce: through(it), chain, kind: 'scrap', it });
+        shoot({ x: s.x + Math.cos(a) * 0.04, y: s.y + Math.sin(a) * 0.04, a, sp: 1.25, pierce: through(it), chain, kind: 'scrap', it });
       });
       if (C.items.length) emit('abilityFx', { kind: 'launch' });
       C.items.length = 0;
@@ -238,7 +244,8 @@ export function cargoRelease() {
       const R = 0.1 + 0.22 * h;
       for (const d of G.debris) {
         if (!alive(d)) continue;
-        if (radialImpulse(d, s.x, s.y, R, 0.35 + 0.55 * h) > 0) launch(d, chain, 'cargo');
+        const v0 = Math.hypot(d.vx, d.vy);
+        if (radialImpulse(d, s.x, s.y, R, 0.35 + 0.4 * h) > 0) { tame(d, v0); launch(d, chain, 'cargo'); }
       }
       waveHit(R, h, chain);
       C.fx.push({ k: 'flare', x: s.x, y: s.y, R, t: 0 });
@@ -254,7 +261,7 @@ export function cargoRelease() {
         const p = shipPoint(side * 1.1, -0.05);
         const a = (s.rot ?? 0) - Math.PI / 2 + side * 0.9;
         const target = nearest(s.x, s.y, REACH.titan.shot, null, true, true);
-        shoot({ x: p.x, y: p.y, a, sp: 0.5, max: 1.5, acc: 4, force: 0.6, chain, kind: 'missile', target, turn: 7, blast: 0.08, life: 1.8, delay: i * 0.1, far: REACH.titan.shot + 0.05, hop: REACH.titan.hop });
+        shoot({ x: p.x, y: p.y, a, sp: 0.5, max: 1.5, acc: 4, force: 0.42, chain, kind: 'missile', target, turn: 7, blast: 0.08, life: 1.8, delay: i * 0.1, far: REACH.titan.shot + 0.05, hop: REACH.titan.hop });
       }
       if (C.missiles) emit('abilityFx', { kind: 'launch' });
       C.missiles = 0;
@@ -266,7 +273,7 @@ export function cargoRelease() {
         const a = it.a + C.spin;
         const target = nearest(s.x, s.y, REACH.aurora.shot, used, true);
         if (target) used.add(target);
-        shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.5, chain, kind: 'beam', it, target, turn: 14, bounce: 2, far: REACH.aurora.shot + 0.05, hop: REACH.aurora.hop });
+        shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.36, chain, kind: 'beam', it, target, turn: 14, bounce: 2, far: REACH.aurora.shot + 0.05, hop: REACH.aurora.hop });
       });
       if (C.items.length) emit('abilityFx', { kind: 'trap' });
       C.items.length = 0;
@@ -292,7 +299,8 @@ export function cargoRelease() {
       const R = 0.1 + 0.014 * m;
       for (const d of G.debris) {
         if (!alive(d)) continue;
-        if (radialImpulse(d, s.x, s.y, R, 0.3 + 0.045 * m) > 0) launch(d, chain, 'cargo');
+        const v0 = Math.hypot(d.vx, d.vy);
+        if (radialImpulse(d, s.x, s.y, R, 0.3 + 0.032 * m) > 0) { tame(d, v0); launch(d, chain, 'cargo'); }
       }
       waveHit(R, m, chain);
       C.fx.push({ k: 'nova', x: s.x, y: s.y, R, t: 0 });
@@ -308,7 +316,7 @@ export function cargoRelease() {
         if (target) used.add(target);
         const side = i % 2 ? 1 : -1;
         const a = (s.rot ?? 0) - Math.PI / 2 + side * (0.6 + (i % 5) * 0.25);
-        shoot({ x: s.x, y: s.y, a, sp: 0.7, max: 1.5, acc: 5, force: 0.55, chain, kind: 'feather', it, target, turn: 9, life: 1.6, delay: i * 0.025, far: REACH.seraph.shot + 0.05, hop: REACH.seraph.hop });
+        shoot({ x: s.x, y: s.y, a, sp: 0.7, max: 1.5, acc: 5, force: 0.4, chain, kind: 'feather', it, target, turn: 9, life: 1.6, delay: i * 0.025, far: REACH.seraph.shot + 0.05, hop: REACH.seraph.hop });
       });
       if (C.items.length) emit('abilityFx', { kind: 'starCut' });
       C.items.length = 0;
@@ -346,7 +354,7 @@ export function updateCargo(dt) {
     const tg = C.charge.target;
     const a = tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : C.charge.a;
     s.aimHead = null;
-    shoot({ x: p.x, y: p.y, a, sp: 2.8, force: 0.95, chain: C.charge.chain, kind: 'slug', it: C.charge.it, pierce: 3, life: 0.9 });
+    shoot({ x: p.x, y: p.y, a, sp: 2.8, chain: C.charge.chain, kind: 'slug', it: C.charge.it, pierce: 3, life: 0.9 });
     C.fx.push({ k: 'muzzle2', x: p.x, y: p.y, a, t: 0 });
     C.recoil = 1;
     C.charge = null;
@@ -380,7 +388,7 @@ export function updateCargo(dt) {
     // cada pieza sale de su hora; con La Maraña a tiro, la manecilla apunta hacia ella
     const m = proxOf(G);
     const a = m && Math.hypot(m.x - s.x, m.y - s.y) - m.r < 0.5 ? Math.atan2(m.y - s.y, m.x - s.x) : a0;
-    shoot({ x: s.x + Math.cos(a0) * 0.045, y: s.y + Math.sin(a0) * 0.045, a, sp: 1.35, force: scrapForce(q.it), pierce: through(q.it), chain: q.chain, kind: 'scrap', it: q.it });
+    shoot({ x: s.x + Math.cos(a0) * 0.045, y: s.y + Math.sin(a0) * 0.045, a, sp: 1.35, pierce: through(q.it), chain: q.chain, kind: 'scrap', it: q.it });
     q.done = true;
   }
   if (C.queue.length) C.queue = C.queue.filter((q) => !q.done);
@@ -454,7 +462,7 @@ export function updateCargo(dt) {
         }
         d.chip = 0;
       }
-      push(d, sh.vx, sh.vy, sh.force, sh.chain);
+      push(d, sh.vx, sh.vy, sh.it && (sh.kind === 'scrap' || sh.kind === 'slug') ? scrapForce(sh, d) : sh.force, sh.chain);
       d.hitBy = sh.kind;
       // chatarra lanzada contra lo pesado: la misma regla que cualquier pieza lanzada (orbital.pair)
       if (sh.kind === 'scrap' || sh.kind === 'slug') {

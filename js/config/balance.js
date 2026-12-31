@@ -42,7 +42,7 @@ export const BALANCE = Object.freeze({
   // planificar: de vacío a lleno ≈ 4,8 s.
   pulse: {
     r: 0.21, force: 0.6, cost: 0.34, regen: 0.21, cooldown: 0.22,
-    scale: { cMin: 0.55, cMax: 1.5, speedK: 0.35, speedMax: 0.3, massExp: 0.65, maxDv: 1.15, hulkHit: 0.34 },
+    scale: { cMin: 0.55, cMax: 1.5, speedK: 0.35, speedMax: 0.3, massExp: 0.65, maxDv: 0.9, hulkHit: 0.34 },
   },
 
   // multiplicador: +0,5 cada 10 de combo, hasta ×4 (antes cada 5, hasta ×6: inflaba todo)
@@ -254,10 +254,10 @@ export const BALANCE = Object.freeze({
     // y mucho más grandes, para verlos en una pantalla chica. `life` sube lo justo para que
     // el alcance (velocidad × duración) quede igual: PC ≈ 0,72 · táctil ≈ 0,52.
     // vk: tamaño visible por tipo (× radio de daño): trozo ≈ 0,45 del radio de su meteoro
-    desk: { speed: 0.6, life: 1.2, size: 1.15, vis: 1.45, vk: { pebble: 1.13, crystal: 1.45, lava: 1.22, lobe: 1.45 }, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+    desk: { speed: 0.6, life: 1.2, size: 1.15, vis: 1.45, vk: { pebble: 1.13, crystal: 1.45, lava: 1.22 }, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
     // celular: más alcance (≈ +40 %, sin llegar a la velocidad de PC) y abanico más abierto
     // (fan) con velocidades escalonadas para que no salgan pegados en racimo
-    touch: { speed: 0.46, life: 1.8, size: 1.3, vis: 2.1, vk: { pebble: 1.11, crystal: 1.46, lava: 1.14, lobe: 1.42 }, fan: 1.7, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
+    touch: { speed: 0.46, life: 1.8, size: 1.3, vis: 2.1, vk: { pebble: 1.11, crystal: 1.46, lava: 1.14 }, fan: 1.7, n: { pebble: 6, crystal: 4, lava: 5, shrapnel: 5 }, blastHit: 0.45 },
   },
 
   limits: {

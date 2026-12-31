@@ -23,7 +23,7 @@ function shatter(e) {
   if (e.kind === 'pu') return at('gain', e, { color: e.color, k: 0.8 });
   // el casco se parte (hulkBreak) y el núcleo estalla (explode): su efecto llega aparte
   if (e.kind === 'hulk' || e.kind === 'unstable') return;
-  breakApart(e);
+  if (e.id !== 'h_binary') breakApart(e); // el binario no se trocea: se separa en sus dos cuerpos (hazardfx.js)
   at(blastOf(e.d?.type ?? e.type ?? { id: e.id }, e.kind), e);
 }
 

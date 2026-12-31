@@ -1,5 +1,5 @@
 // ─── PROYECTILES DE PELIGRO: DISEÑO HORNEADO ───────────────────────────────────────────
-// Perdigones de meteoro (roca, cristal, lava, lóbulo), púas de metralla y gotas tóxicas
+// Perdigones de meteoro (roca, cristal, lava), púas de metralla y gotas tóxicas
 // (ácido, lodo). Cada diseño se dibuja UNA vez con todo su detalle (facetas, cráteres,
 // grietas al rojo, brillos, burbujas) en 3 variantes, y en cada fotograma solo se coloca
 // con su matriz: estela (1 imagen) + halo (1) + cuerpo (1). En celular a menor resolución
@@ -397,7 +397,6 @@ function sludge(g, rand) {
 
 const PAINT = {
   pebble: (g, r) => rock(g, r, '#f5f5f4', '#a8a29e', '#44403c', '#fdba74'),
-  lobe: (g, r) => rock(g, r, '#d6d3d1', '#78716c', '#292524', null),
   crystal: crystal,
   lava: lava,
   spike: (g) => spike(g),
@@ -534,7 +533,7 @@ export function warmProj(dpr) {
   setProjRes(dpr);
   const jobs = [];
   for (const k of Object.keys(PAINT)) for (let v = 0; v < (k === 'spike' ? 1 : 3); v++) jobs.push(() => projBody(k, v));
-  for (const c of ['#fdba74', '#d9f99d', '#fb923c', '#a8a29e']) jobs.push(() => projStreak(c));
+  for (const c of ['#fdba74', '#d9f99d', '#fb923c']) jobs.push(() => projStreak(c));
   for (const c of ['#d9ff3a', '#a8c920']) jobs.push(() => projStreak(c, 'drip'));
   jobs.push(() => projStreak('#fb923c', 'fire'));
   const idle = self.requestIdleCallback ?? ((f) => setTimeout(f, 50));

@@ -63,7 +63,7 @@ export function updateTitanGuns(dt) {
     const L = 0.52 * k;
     const p = shipPoint(gx + bx * ca + L * sa, gy + bx * sa - L * ca);
     const a = (s.rot ?? 0) + TG.aim[i] - Math.PI / 2;
-    shoot({ x: p.x, y: p.y, a, sp: 1.8, force: 0.32, chain: newChain(K.G), kind: 'tracer', it, target: d, turn: 6, life: 0.7, far: REACH.titan.guns + 0.06 });
+    shoot({ x: p.x, y: p.y, a, sp: 1.8, force: 0.26, chain: newChain(K.G), kind: 'tracer', it, target: d, turn: 6, life: 0.7, far: REACH.titan.guns + 0.06 });
     C.fx.push({ k: 'muzzle', x: p.x, y: p.y, a, t: 0 });
     burst(p.x, p.y, K.G.skin.colors.flame, 4, 0.16, 0.004, 0.22);
     TG.rec[i] = 1;
