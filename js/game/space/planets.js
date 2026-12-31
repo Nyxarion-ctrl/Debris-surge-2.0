@@ -1241,6 +1241,7 @@ function renderWorker() {
     if (!oc.getContext('2d') || typeof oc.transferToImageBitmap !== 'function') return null;
     if (/[?&]pw=0\b/.test(location.search)) return null;
     RW = new Worker(new URL('./planetWorker.js', import.meta.url), { type: 'module' });
+    if (window.__gpuLv) RW.postMessage({ t: 'cpu' }); // modo prudente (index.html)
     RW.onmessage = onRemote;
     RW.onerror = () => fallback();
   } catch {

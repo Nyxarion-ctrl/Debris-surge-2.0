@@ -8,7 +8,12 @@ import { workerBuild, workerDraw } from './planets.js';
 onmessage = (e) => {
   const m = e.data;
   try {
-    if (m.t === 'build') {
+    if (m.t === 'cpu') { // esta tarjeta gráfica se cayó al cargar: aquí todo en memoria
+      const get = OffscreenCanvas.prototype.getContext;
+      OffscreenCanvas.prototype.getContext = function (type, o) {
+        return get.call(this, type, { ...o, willReadFrequently: true });
+      };
+    } else if (m.t === 'build') {
       workerBuild(m.id, m.S, m.quality, m.tex);
       postMessage({ t: 'built', id: m.id, S: m.S });
     } else if (m.t === 'rebake') {

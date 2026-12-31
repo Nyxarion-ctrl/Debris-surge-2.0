@@ -15,6 +15,23 @@
   <link rel="stylesheet" href="css/screens.css">
   <link rel="stylesheet" href="css/themes.css">
   <script>
+    // MODO PRUDENTE: hay equipos donde Chrome reinicia la tarjeta gráfica al cargar (pantalla en blanco
+    // un instante). Si pasó (js/core/gpuwatch.js lo anota), la siguiente carga le quita trabajo:
+    //   0 todo en la gráfica · 1 carga y planetas en memoria · 2 todos los lienzos en memoria
+    //   3 ni así: la causa no son los lienzos y se vuelve al 0. ?gpulv=N lo fija para probar
+    window.__gpuLv = (function () {
+      var n = 0;
+      try {
+        var q = /[?&]gpulv=(\d)/.exec(location.search);
+        n = q ? +q[1] : +localStorage.getItem('ds2:gpuLv') || 0;
+      } catch (e) { /* sin almacenamiento */ }
+      return n > 2 ? 0 : n;
+    })();
+    window.__cpuCanvas = function (P) {
+      var get = P.getContext;
+      P.getContext = function (t, o) { return get.call(this, t, t === '2d' && !(o && o.gpu) ? Object.assign({}, o, { willReadFrequently: true }) : o); };
+    };
+    if (window.__gpuLv === 2) window.__cpuCanvas(HTMLCanvasElement.prototype);
     // ARRANQUE SEGURO. Si la carga del juego falla (un módulo que no llegó, o una versión
     // mezclada justo después de subir archivos: un módulo nuevo junto a otro aún en caché) o se
     // queda colgada, la página se recarga sola (como hacía el jugador a mano), como mucho 2
@@ -844,7 +861,8 @@
       const size = { W: innerWidth, H: innerHeight };
       try {
         new OffscreenCanvas(1, 1).getContext('2d').fill();
-        worker = new Worker(URL.createObjectURL(new Blob([`const MK = () => new OffscreenCanvas(1, 1), RAF = self.requestAnimationFrame ? (f) => requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16); ${code} onmessage = (e) => take(e.data);`], { type: 'text/javascript' })));
+        const calm = window.__gpuLv ? `(${window.__cpuCanvas})(OffscreenCanvas.prototype);` : '';
+        worker = new Worker(URL.createObjectURL(new Blob([`${calm} const MK = () => new OffscreenCanvas(1, 1), RAF = self.requestAnimationFrame ? (f) => requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16); ${code} onmessage = (e) => take(e.data);`], { type: 'text/javascript' })));
         const off = cvs.map((c) => c.transferControlToOffscreen());
         send({ t: 'init', cvs: off, ...base, ...size }, off);
       } catch (e) {

@@ -181,7 +181,7 @@ export function voice(dest, t, p) {
       const [ratio, index, fall] = p.fm;
       const m = ctx.createOscillator();
       const mg = ctx.createGain();
-      m.frequency.value = f * ratio;
+      m.frequency.value = Math.min(f * ratio, ctx.sampleRate / 2); // (tope del navegador: suena igual, sin aviso)
       mg.gain.setValueAtTime(f * index, t);
       mg.gain.exponentialRampToValueAtTime(f * index * 0.02 + 0.01, t + (fall ?? d));
       m.connect(mg).connect(o.frequency);
