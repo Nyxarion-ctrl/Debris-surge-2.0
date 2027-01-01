@@ -501,6 +501,7 @@ body[data-mode='hunt'] .record b { color: #ff5c9a; }
 .over__grid div { padding: 10px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-3); }
 .over__grid dt { font: 500 9px/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 .over__grid dd { margin-top: 6px; font: 700 20px/1 var(--font-mono); color: var(--ink); }
+.over__grid .over__time { margin-top: 5px; font-size: 11px; font-weight: 500; letter-spacing: .04em; color: var(--ink-2); }
 .over__unlock { padding: 10px 14px; border-radius: 12px; font-size: 13px; color: var(--ok); border: 1px solid rgba(52, 211, 153, .4); }
 @media (max-width: 420px) {
   .over__grid { grid-template-columns: repeat(2, 1fr); }
@@ -1547,6 +1548,7 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
   .over__grid { margin: 0; gap: 6px; }
   .over__grid div { padding: 6px 4px; }
   .over__grid dd { margin-top: 4px; font-size: 16px; }
+  .over__grid .over__time { margin-top: 3px; font-size: 10px; }
   .over__side .btn--xl { --h: 52px; }
 }
 /* Menú en horizontal con poca altura: el panel de modos sube hasta arriba y chocaba con los

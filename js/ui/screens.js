@@ -27,7 +27,7 @@ import { createDayBrief } from './daybrief.js';
 import { RANKS } from '../config/missions.js';
 import { canShareLinks, gameUrl, challengeUrl, readChallenge, challengeResult, runText, inviteText, runCard, inviteCard, sosCard, signalCard, toBlob, nativeShare, download, copy, socialLinks } from './share.js';
 import { readLinks, askLink, thanksLink, claimThanks, dropSos } from '../game/sos.js';
-import { hasMark, markText, bestText } from '../config/modes.js';
+import { hasMark, clock, markText, bestText } from '../config/modes.js';
 
 export function createScreens(cb, G) {
   const screens = {};
@@ -548,6 +548,11 @@ export function createScreens(cb, G) {
     f('best', mk ? bestText(t, r.mode, cb.getSave()) : r.best.toLocaleString());
     f('waveLbl', t(mk ? 'over.score' : 'over.wave'));
     f('wave', mk ? r.score.toLocaleString() : r.wave);
+    // cuánto aguantaste (en Kessler ya es la marca grande)
+    const tm = o.querySelector('[data-over="time"]');
+    tm.hidden = r.mode === 'kessler';
+    tm.textContent = clock(r.time);
+    tm.setAttribute('aria-label', `${t('pz.time')} ${clock(r.time)}`);
     f('combo', r.combo);
     f('expelled', r.expelled);
     f('absorbed', r.absorbed);
