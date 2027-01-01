@@ -43,7 +43,7 @@ const restOf = (n, s, min) => Math.max(Math.min(s, min), s / (1 + TN.rest * tens
 const GENTLE = [null, { count: 0.6, haz: 0.45, heavy: false, pace: 1.6 }, { count: 0.7, haz: 0.6, heavy: false, pace: 1.45 }, { count: 0.8, haz: 0.75, heavy: false, pace: 1.3 }, { count: 0.9, haz: 0.9, heavy: false, pace: 1.15 }];
 // … y cada una de las 3 primeras empieza con un montón apretado, como el de la guía: que la gran
 // cadena se repita jugando. Son piezas de más, sin peligros, y no saturan el anillo
-const PILE = [0, 12, 12, 12];
+const PILE = [0, 18, 18, 18];
 const mp = (G) => (G.firstRun && GENTLE[G.wave.n]) || (G.modeCfg.plan ?? {});
 // Señal del día: semilla de cada decisión de la oleada (plan, cada aparición, cada goteo).
 // 0 en los demás modos → withSeed no cambia nada.

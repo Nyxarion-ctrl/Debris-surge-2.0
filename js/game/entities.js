@@ -99,7 +99,7 @@ function reset(d) {
   d.x = d.y = d.vx = d.vy = d.r = d.rot = d.vr = 0;
   d.mass = 1;
   d.state = '';
-  d.pushT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
+  d.pushT = d.goT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
   d.dmg = d.bornT = 0;
   d.ramAt = d.joltT = d.shoveAt = d.hitAt = -9;
   d.tutId = d.torn = 0;

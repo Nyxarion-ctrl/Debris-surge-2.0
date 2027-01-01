@@ -27,6 +27,7 @@ export const BALANCE = Object.freeze({
     decay: 0.012,       // caída radial hacia el planeta (u/s, dividida por √masa)
     gravity: 0.09,      // tirón hacia dentro fuera del anillo o tras un empuje
     pushFree: 1.1,      // s de vuelo libre tras un empuje
+    goFree: 0.3,        // primera partida: s en que el campo no atrapa lo que el jugador acaba de lanzar (mientras se aleja)
     capacity: 14,       // masa en el anillo que equivale a 100 % de saturación
     overloadGrace: 2.5, // s al 100 % antes de perder una vida
   },

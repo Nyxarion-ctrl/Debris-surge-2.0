@@ -209,6 +209,9 @@ function interact(G, dt) {
     const dist = Math.hypot(s.x - d.x, s.y - d.y);
     if (d.type.absorb && d.spit !== 1) {
       if (G.tut?.hold) continue; // paso del tutorial en el que el campo no recoge
+      // primera partida: lo recién lanzado que se aleja, el campo lo deja ir (se comía media cadena).
+      // Si vuelve o la nave lo persigue, se recoge. En las demás no: recogerían menos y serían más duras
+      if (G.firstRun && d.goT > 0 && (d.x - s.x) * (d.vx - s.vx) + (d.y - s.y) * (d.vy - s.vy) > 0) continue;
       // fragmentos recién partidos: se ven separarse antes de que el campo los recoja
       if (d.bornT && G.t - d.bornT < 0.45) continue;
       // Alcance en ESTA dirección. El área total es la misma que la del círculo de antes

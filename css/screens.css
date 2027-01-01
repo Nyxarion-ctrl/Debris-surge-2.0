@@ -1341,7 +1341,7 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .tut-launch--big { width: auto; margin: 2px 0 4px; padding: 11px 16px; border-style: solid; border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
 /* ---------- Academia (ui/academy.js) ---------- */
-.aca { display: grid; gap: 12px; padding: 18px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: radial-gradient(80% 90% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 65%), var(--surface-3); min-width: 0; }
+.aca { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: radial-gradient(80% 90% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 65%), var(--surface-3); min-width: 0; }
 .aca__head { display: flex; gap: 14px; justify-content: space-between; align-items: center; }
 .aca__title { font: 800 22px/1.15 var(--font-ui); }
 .aca__intro { font-size: 14px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
@@ -1366,6 +1366,9 @@ body:not(.is-touch) .set-row--touch { opacity: .55; }
 .aca__best { justify-self: start; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; border: 1px solid currentColor; color: var(--ink-3); }
 .aca__best[data-medal='1'] { color: #f59e0b; } .aca__best[data-medal='2'] { color: #e2e8f0; } .aca__best[data-medal='3'] { color: #fde047; }
 @media (max-width: 520px) { .aca { padding: 14px 11px; } .aca .tut-launch { width: 100%; } }
+/* pantallas muy estrechas (320 px): nada empuja el panel hacia fuera */
+@media (max-width: 380px) { .aca__head { flex-wrap: wrap; gap: 4px 12px; } .aca__prog { gap: 8px; } .aca__prog b { font-size: 17px; }
+  .ht-hero__txt { grid-template-columns: minmax(0, 1fr); } .ht-hero__title { font-size: 26px; letter-spacing: .04em; } .ht-stats { width: 100%; gap: 6px; } .ht-stats > * { min-width: 0; padding-left: 8px; padding-right: 6px; } .ht-stats span { font-size: 8.5px; letter-spacing: 0; } }
 
 /* ---------- Archivo · pestañas, Expedientes (lore) y Tripulación ---------- */
 .arc-tabs { margin: -4px 0 16px; }

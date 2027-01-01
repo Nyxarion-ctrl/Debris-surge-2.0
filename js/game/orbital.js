@@ -128,6 +128,7 @@ function step(d, dt) {
     const ux = d.x / r;
     const uy = d.y / r;
     if (d.pushT > 0) d.pushT -= dt;
+    if (d.goT > 0) d.goT -= dt;
     const free = d.pushT > 0;
 
     if (free || r > GEO.ringOut) {
@@ -168,6 +169,7 @@ export function launch(d, chain, by = 'carom') {
   own(d, chain > 0 || by === 'pulse');
   d.hitNew = true;
   d.pushT = O.pushFree;
+  d.goT = chain > 0 ? O.goFree : 0; // recién lanzada por el jugador (player.js)
   d.chain = chain;
   d.ballistic = d.past = false;
   if (d.spit) d.spit = 2; // desviado: ya no amenaza al planeta
