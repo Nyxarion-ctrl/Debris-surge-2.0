@@ -15,7 +15,7 @@ const rings = [];
 const pops = [];
 const partPool = createPool(() => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 0, color: '' }), null, 200);
 const ringPool = createPool(() => ({ x: 0, y: 0, r: 0, vr: 0, life: 0, max: 1, color: '', w: 0 }), null, 16);
-const popPool = createPool(() => ({ x: 0, y: 0, life: 0, max: 1, tex: null, tag: '' }), (p) => { if (p.tex) popFree.push(p.tex); p.tex = null; }, 24);
+const popPool = createPool(() => ({ x: 0, y: 0, life: 0, max: 1, tex: null, tag: '' }), (p) => { if (p.tex) p.tex.home.push(p.tex); p.tex = null; }, 24);
 // Esquirlas (trozos sólidos que giran) y nubes (gas, polvo) para las destrucciones
 const shards = [];
 const clouds = [];
@@ -270,21 +270,39 @@ export function ring(x, y, color, r0, vr, life, w = 0.006) {
 // nacer en su propio lienzo (se reutilizan); después es una imagen que entra con rebote y sube
 let POPH = 0;
 const POPN = 20;
-const popFree = [];
+const popFree = [[], []]; // cortos («+120») · largos: la gráfica recibe solo el lienzo que hace falta
+const popLate = []; // celular: como mucho 2 rótulos nuevos pintados por fotograma; los demás, en el siguiente
+let popN = 0;
 // tag: rótulo que se va actualizando (la cadena): el nuevo sustituye al anterior
 export function popup(x, y, text, color, size = 14, tag = '') {
   if (tag) for (const p of pops) if (p.tag === tag) p.life = Math.min(p.life, 0.08);
-  if (pops.length >= POPN || !G) return;
+  if (pops.length + popLate.length >= POPN || !G) return;
+  if (G.touch && popN >= 2) return void popLate.push([x, y, text, color, size, tag]);
   size = Math.round(size * B.size.popup[+G.touch]);
   const h = Math.ceil(30 * G.dpr);
   if (h !== POPH) {
     if (pops.length) return; // cambió la resolución con rótulos en pantalla: espera al siguiente
     POPH = h;
-    popFree.length = 0;
-    for (let i = 0; i < POPN; i++) popFree.push({ cv: Object.assign(document.createElement('canvas'), { width: Math.ceil(300 * G.dpr), height: h }), w: 0 });
+    for (const [k, w] of [[0, 104], [1, 300]]) {
+      popFree[k].length = 0;
+      for (let i = 0; i < POPN; i++) popFree[k].push({ cv: Object.assign(document.createElement('canvas'), { width: Math.ceil(w * G.dpr), height: h }), w: 0, key: '', home: popFree[k] });
+    }
   }
-  const s = popFree.shift(); // el que lleva más rato libre
+  const free = popFree[text.length > 6 ? 1 : 0];
+  const key = `${text}|${color}|${size}`;
+  const same = free.findIndex((f) => f.key === key); // ya pintado hace poco: se usa tal cual
+  const s = free.splice(Math.max(0, same), 1)[0]; // si no, el que lleva más rato libre
   if (!s) return;
+  if (same < 0) {
+    popN++;
+    s.key = key;
+    paintPop(s, text, color, size, h);
+  }
+  const p = popPool.acquire();
+  p.x = x; p.y = y; p.life = p.max = 0.9; p.tex = s; p.tag = tag;
+  pops.push(p);
+}
+function paintPop(s, text, color, size, h) {
   const W = s.cv.width;
   const g = s.cv.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -305,9 +323,6 @@ export function popup(x, y, text, color, size = 14, tag = '') {
   q.addColorStop(0.55, color);
   g.fillStyle = q;
   g.fillText(text, cx, cy, max);
-  const p = popPool.acquire();
-  p.x = x; p.y = y; p.life = p.max = 0.9; p.tex = s; p.tag = tag;
-  pops.push(p);
 }
 
 function tick(list, pool, dt, fn) {
@@ -329,6 +344,8 @@ export function updateParticles(dt) {
   tick(bursts, burstPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; });
   tick(rings, ringPool, dt, (r) => { r.r += r.vr * dt; });
   tick(pops, popPool, dt, (p) => { p.y -= 0.06 * dt; });
+  popN = 0;
+  for (let i = Math.min(2, popLate.length); i > 0; i--) popup(...popLate.shift());
   for (let i = shoves.length - 1; i >= 0; i--) if ((shoves[i].life -= dt) <= 0) swapRemove(shoves, i);
   const fs = Math.exp(-1.3 * dt);
   tick(shards, shardPool, dt, (p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fs; p.vy *= fs; p.rot += p.vr * dt; p.fl += p.fs * dt; });
@@ -667,6 +684,7 @@ export function clearParticles() {
   shoves.length = 0;
   for (const c of chunks) freeChunk(c.tex);
   chunks.length = 0;
+  popLate.length = 0;
   for (const [list, pool] of [[parts, partPool], [bursts, burstPool], [rings, ringPool], [pops, popPool], [shards, shardPool], [clouds, cloudPool]]) {
     for (const o of list) pool.release(o);
     list.length = 0;
@@ -816,7 +834,7 @@ export function initParticles() {
 // la gráfica se reinició: lo horneado se rehace al volver a pedirlo
 onRebake(() => {
   POPH = 0;
-  pops.length = 0;
+  pops.length = popLate.length = 0;
   page = null;
   slot = 0;
   freeSheets.length = 0;

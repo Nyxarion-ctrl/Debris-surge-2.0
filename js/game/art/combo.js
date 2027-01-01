@@ -28,8 +28,13 @@ function image(key, w, h, d, paint) {
   c.w = c.width / d; // medida exacta: en reposo se copia píxel a píxel, sin reescalar
   c.h = c.height / d;
   IMG.set(key, c);
+  settle(c);
   return c;
 }
+// El navegador apunta lo pintado y lo hace de verdad al copiarlo por primera vez: las letras con
+// resplandor salían a mitad de la cadena. Copiarlo ya a un lienzo mínimo lo obliga a hacerlo aquí
+let sink = null;
+const settle = (c) => (sink ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })).drawImage(c, 0, 0, 1, 1);
 const poly = (g, P) => {
   g.beginPath();
   for (let i = 0; i < P.length; i += 2) g.lineTo(P[i], P[i + 1]);

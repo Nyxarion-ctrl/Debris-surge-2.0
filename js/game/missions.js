@@ -87,6 +87,7 @@ function weeklyIds() {
 
 // Lista de misiones activas con su estado
 export function missionList() {
+  flush();
   roll();
   const D = dailyIds().map((id, i) => ({ key: `d${i}`, slot: i, kind: 'day', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].goals[i], xp: XP.day[i], scrap: extra(save, MISSION_SCRAP.day[i]), tier: i }));
   const W = weeklyIds().map((id, i) => ({ key: `w${i}`, slot: i, kind: 'week', t: MISSION_BY_ID[id], goal: MISSION_BY_ID[id].week, xp: XP.week[i], scrap: extra(save, MISSION_SCRAP.week), tier: 3 }));
@@ -122,12 +123,26 @@ function roll() {
   }
 }
 
-function bump(stat, fn) {
-  roll();
+// Lo que suma cada jugada se apunta y se reparte junto, 4 veces por segundo: en una cadena grande
+// caen decenas de piezas a la vez y cada una rehacía la lista de misiones entera varias veces
+let sums = new Map(); // medida → cuánto se suma
+let tops = new Map(); // medida → mejor marca
+let wait = 0;
+const add = (stat, n = 1) => sums.set(stat, (sums.get(stat) ?? 0) + n);
+const best = (stat, v) => tops.set(stat, Math.max(tops.get(stat) ?? 0, v));
+function flush() {
+  wait = 0.25;
+  if (!sums.size && !tops.size) return;
+  const a = sums;
+  const b = tops;
+  sums = new Map();
+  tops = new Map();
   const { daily, weekly } = missionList();
   for (const m of [...daily, ...weekly]) {
-    if (m.t.stat !== stat || m.claimed) continue;
-    const v = fn(S[m.key] ?? 0, m.t.type);
+    const q = m.t.type === 'max' ? b.get(m.t.stat) : a.get(m.t.stat);
+    if (q === undefined || m.claimed) continue;
+    const was = S[m.key] ?? 0;
+    const v = m.t.type === 'max' ? Math.max(was, q) : m.t.type === 'sum' ? was + q : was;
     if (v === S[m.key]) continue;
     S[m.key] = v;
     dirty = dirty || 1.5;
@@ -138,8 +153,6 @@ function bump(stat, fn) {
     }
   }
 }
-const add = (stat, n = 1) => bump(stat, (v, type) => (type === 'sum' ? v + n : v));
-const best = (stat, val) => bump(stat, (v, type) => (type === 'max' ? Math.max(v, val) : v));
 
 export function initMissions(game, saveData, saveFn) {
   G = game;
@@ -256,6 +269,7 @@ export function tickMissions(dt) {
       add('minutes');
     }
   }
+  if ((wait -= dt) <= 0) flush();
   if (dirty > 0 && (dirty -= dt) <= 0) persist();
 }
 
@@ -276,6 +290,7 @@ export function endRunMissions(result) {
     add('daily');
     best('dailyScore', result.score);
   }
+  flush();
   runXp = G.acted ? Math.min(RUN_XP.max, RUN_XP.base + Math.floor(result.score / RUN_XP.per)) : 0;
   save.mis.xp += runXp;
   recordRun(G.mode, result.score, result.wave, result.combo, G.skin.id, result.mark);

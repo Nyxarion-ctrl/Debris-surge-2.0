@@ -62,8 +62,10 @@ export function initCombo(root) {
     M.tier = tier;
   });
   on('carom', ({ n }) => {
-    if (n < 3 || !place(H, anchor.chain)) return;
+    if (n < 3) return;
     const t = now();
+    // su sitio se mide al empezar la cadena: medirlo en cada golpe obligaba a recolocar la página
+    if (t - H.t > 1.1 && !place(H, anchor.chain)) return;
     if (t - H.t > 1.1) H.first = t;
     H.t = t;
     H.n = n;
@@ -80,7 +82,8 @@ export function resetCombo(G) {
   if (!G?.dpr) return;
   GG = G;
   S.ready = 0;
-  for (const k of [0, 1, 2]) prepTier(k, G.dpr);
+  // celular: todos los niveles desde el principio (una cadena grande salta varios de golpe)
+  for (let k = 0; k < (G.touch ? 5 : 3); k++) prepTier(k, G.dpr);
 }
 
 const out3 = (k) => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;

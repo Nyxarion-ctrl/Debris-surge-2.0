@@ -47,6 +47,11 @@ export function createHud(root, G) {
     ammo: $('ammo'), ammoN: $('ammoN'), ammoBtn: $('ammoBtn'), abTag: $('abTag'),
   };
   let prev = {};
+  // Cambia el texto sin quitar y poner su nodo: así el navegador no vuelve a repasar el HUD entero
+  const say = (n, v) => {
+    if (n.firstChild?.nodeType === 3 && !n.firstChild.nextSibling) n.firstChild.nodeValue = v;
+    else n.textContent = v;
+  };
 
   const put = (key, val, fn) => {
     if (prev[key] === val) return;
@@ -81,10 +86,20 @@ export function createHud(root, G) {
     livesShown = n;
   }
 
+  // en celular vertical la barra de energía no se ve (se lee en el botón): no se toca
+  const noBar = matchMedia('(max-width: 640px) and (orientation: portrait)');
   let tier = -1; // rango de la señal ya anunciado en esta partida
+  // En celular, 20 veces por segundo: el ojo no lo nota y en una cadena el puntaje cambia en todos los
+  // fotogramas (cada cambio obliga al navegador a recolocar y repintar el marcador)
+  let last = 0;
   function update() {
+    if (G.touch) {
+      const n = performance.now();
+      if (n - last < 48) return;
+      last = n;
+    }
     put('score', G.score, (v) => {
-      el.score.textContent = v.toLocaleString();
+      say(el.score, v.toLocaleString());
       // Señal del día: rango alcanzado en plena partida
       if (G.goals && v >= (G.goals[tier + 1] ?? Infinity)) {
         tier = tierOf(v, G.goals);
@@ -92,7 +107,7 @@ export function createHud(root, G) {
       }
     });
     const kess = G.mode === 'kessler';
-    put('wave', G.wave.n, (v) => { el.wave.textContent = `${t(hasMark(G.mode) ? `hud.wave.${G.mode}` : 'hud.wave')} ${v}`; });
+    put('wave', G.wave.n, (v) => { say(el.wave, `${t(hasMark(G.mode) ? `hud.wave.${G.mode}` : 'hud.wave')} ${v}`); });
     // fase + lo que queda por limpiar en la oleada (por aparecer + en el anillo)
     const left = waveLeft(G);
     // (en la oleada de jefe la fase se lee «Jefe»; tras él, «Recuperación»)
@@ -102,17 +117,17 @@ export function createHud(root, G) {
     // jefe, tras lanzarlo todo: segundos que quedan antes de que escape
     const esc = (ph === 'boss' || ph === 'rain') && G.wave.phase === 'clear' ? Math.max(0, Math.ceil(G.wave.t)) : -1;
     put('phase', `${ph}:${left}:${esc}:${fat}`, () => {
-      el.phase.textContent = kess || fat >= 0 ? t(`phase.${ph}`, { n: fat }) : left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}${esc >= 0 ? ` · ${esc} s` : ''}` : t(`phase.${ph}`);
+      say(el.phase, kess || fat >= 0 ? t(`phase.${ph}`, { n: fat }) : left ? `${t(`phase.${ph}`)} · ${t('hud.left', { n: left })}${esc >= 0 ? ` · ${esc} s` : ''}` : t(`phase.${ph}`));
       el.pill.dataset.phase = ph === 'rain' || ph === 'fat' ? 'boss' : kess ? 'surge' : ph === 'lean' ? 'rest' : ph;
     });
     // cuenta atrás de la recuperación, en tiempo real
-    if (G.wave.phase === 'rest') put('rest', Math.max(0, Math.ceil(G.wave.t)), (v) => { el.wbCount.textContent = t(G.mode === 'hunt' ? 'wb.hunt.next' : 'wb.rest.next', { n: v }); });
+    if (G.wave.phase === 'rest') put('rest', Math.max(0, Math.ceil(G.wave.t)), (v) => { say(el.wbCount, t(G.mode === 'hunt' ? 'wb.hunt.next' : 'wb.rest.next', { n: v })); });
     put('sat', Math.round(G.saturation * 100), (v) => {
-      el.sat.textContent = `${v}%`;
+      say(el.sat, `${v}%`);
       el.satFill.style.transform = `scaleX(${Math.min(1, v / 100)})`;
       el.meter.dataset.level = v >= 100 ? 'crit' : v >= 70 ? 'warn' : 'ok';
     });
-    if (kess) put('time', Math.floor(G.t), (v) => { el.time.textContent = clock(v); }); // tiempo aguantado
+    if (kess) put('time', Math.floor(G.t), (v) => { say(el.time, clock(v)); }); // tiempo aguantado
     else {
       put('lives', `${G.lives}:${G.skin.model}`, () => renderLives(Math.max(0, G.lives), G.modeCfg.lives, G.skin.model));
     }
@@ -126,8 +141,9 @@ export function createHud(root, G) {
         el.ammoBtn.classList.toggle('is-low', low);
       });
     }
+    const bar = !(G.touch && noBar.matches);
     put('energy', Math.round(G.sat.energy * 50), (v) => {
-      el.energy.style.transform = `scaleX(${v / 50})`;
+      if (bar) el.energy.style.transform = `scaleX(${v / 50})`;
       el.energy.closest('.energy')?.classList.toggle('is-low', v < 17);
       // celular: la energía se lee en el borde del botón de pulso, por doceavos (así solo se
       // repinta el botón una docena de veces por recarga, no en cada fotograma)
@@ -256,8 +272,22 @@ export function createHud(root, G) {
     achQueue.push({ html, cls, name });
     achNext();
   }
+  // Celular, en plena cadena: los adornos en bucle del HUD se quedan quietos un momento (cada uno
+  // obliga al navegador a revisar estilos en todos los fotogramas) y los avisos de logro esperan a
+  // que acabe. La potencia es para las explosiones
+  let busy = 0;
+  on('carom', (e) => {
+    if (!G.touch || e.n < 3) return;
+    clearTimeout(busy);
+    root.classList.add('is-busy');
+    busy = setTimeout(() => {
+      busy = 0;
+      root.classList.remove('is-busy');
+      achNext();
+    }, 900);
+  });
   function achNext() {
-    while (achOn < ACH_MAX && achQueue.length) {
+    while (!busy && achOn < ACH_MAX && achQueue.length) {
       // si quedarían 2 o más esperando con el hueco que se abre, se resumen todos en uno
       const item = achOn === ACH_MAX - 1 && achQueue.length >= 2 ? achSummary(achQueue.splice(0)) : achQueue.shift();
       achShow(item);
