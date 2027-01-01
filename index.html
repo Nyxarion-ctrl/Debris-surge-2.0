@@ -306,6 +306,167 @@
     })();
   </script>
   <script id="src-stars">
+    // ESTRELLAS: un solo código para la carga (en su hilo), el menú, las secciones y la partida
+    // (starfield.js). Misma semilla: el cielo no cambia de una pantalla a otra.
+    //  · Casi todas se HORNEAN en el fondo (bake): no cuestan nada por fotograma.
+    //  · Vivas, una imagen cada una: las que titilan SOLO mientras destellan (su brillo de reposo va
+    //    en el fondo), las brillantes y, en PC, las cercanas más vivas con su paralaje.
+    //  · Brillantes de cuatro clases: azul intensa de seis puntas, destello en cruz, gigante naranja
+    //    sin puntas y par de estrellas juntas.
+    //  · Al destellar se alargan un poco y cambian un instante de tono, como al mirarlas de verdad.
+    // mk(): lienzo nuevo · k, d: px reales por px CSS · mask: discos [x, y, r] (px CSS) que las tapan
+    window.StarField = function (mk) {
+      const TAU = Math.PI * 2, sin = Math.sin;
+      // [color percibido, peso] por tipo espectral: O/B · B/A · A · F · G · K · M
+      const TEMPS = [['#9bb0ff', 0.07], ['#aabfff', 0.11], ['#cad7ff', 0.16], ['#f8f7ff', 0.24], ['#fff4ea', 0.18], ['#ffd2a1', 0.16], ['#ffbe7a', 0.08]];
+      // tono del halo: el mismo color, más lleno (sobre negro, el claro se ve gris)
+      const HALO = ['#4f74ff', '#6288ff', '#82a6ff', '#a9b8ff', '#ffcf9a', '#ff9d4d', '#ff7a2e'];
+      const DENSITY = { low: [95, 24, 0.8], high: [160, 36, 1.1], ultra: [230, 50, 1.5] }; // lejanas · cercanas · brillantes por 100 000 px²
+      const HEROES = [{ low: 10, high: 20, ultra: 28 }, { low: 6, high: 12, ultra: 18 }]; // tope: PC · táctil
+      const TWINKLE = [{ low: [2, 30], high: [4, 70], ultra: [6, 110] }, { low: [2, 8], high: [4, 18], ultra: [5, 24] }]; // por 100 000 px² y tope
+      const NEAR = { m: 0.93, max: 18 }; // PC: desde qué brillo va viva una cercana, y cuántas
+      const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), wrap = (v, m) => ((v % m) + m) % m;
+      const rgba = (c, a) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+      // azar con semilla (js/core/rng.js)
+      const hash = (...v) => { let h = 0x811c9dc5; for (const x of v) { h = Math.imul(h ^ (x | 0), 0x01000193); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; } return (h >>> 0) || 1; };
+      const rng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
+      const pick = (r) => { for (let i = 0; i < 7; i++) if ((r -= TEMPS[i][1]) <= 0) return i; return 3; };
+
+      // ─── imágenes: brillantes (64 px), dobles, halo (32) y punto (16), por temperatura ───
+      const ROW = [[0, 64], [64, 64], [128, 32], [160, 16]];
+      let A = null;
+      // luz que cae con la distancia, sin borde: p, lo rápido que se pierde
+      const glow = (g, x, y, r, c, a, p) => {
+        const q = g.createRadialGradient(x, y, 0, x, y, r);
+        for (let i = 0; i <= 10; i++) q.addColorStop(i / 10, rgba(c, a * (1 - i / 10) ** p));
+        g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
+      };
+      const spike = (g, x, y, l, w, rot, c, a) => {
+        g.save(); g.translate(x, y); g.rotate(rot);
+        const q = g.createLinearGradient(-l, 0, l, 0);
+        for (const [o, k] of [[0, 0], [0.3, 0.16], [0.5, 1], [0.7, 0.16], [1, 0]]) q.addColorStop(o, rgba(c, a * k));
+        g.fillStyle = q; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(-l * 0.15, -w * 0.4, 0, -w); g.quadraticCurveTo(l * 0.15, -w * 0.4, l, 0); g.quadraticCurveTo(l * 0.15, w * 0.4, 0, w); g.quadraticCurveTo(-l * 0.15, w * 0.4, -l, 0); g.fill(); g.restore();
+      };
+      const core = (g, x, y, r, c) => { glow(g, x, y, r * 2.6, c, 0.9, 2.2); glow(g, x, y, r * 1.3, '#ffffff', 1, 0.9); };
+      function atlas() {
+        if (A) return A;
+        A = mk(); A.width = 448; A.height = 176;
+        const g = A.getContext('2d');
+        g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 7; i++) {
+          const [col] = TEMPS[i], h = HALO[i], x = i * 64 + 32;
+          const cell = (y, s, f) => { g.save(); g.beginPath(); g.rect(x - 32, y, 64, s); g.clip(); f(y + s / 2); g.restore(); };
+          cell(0, 64, (y) => {
+            glow(g, x, y, 31, h, i > 4 ? 0.5 : 0.36, 2.6);
+            if (i < 2) for (let k = 0; k < 3; k++) spike(g, x, y, k ? 21 : 31, 1.25, (k * TAU) / 6 + TAU / 4, col, 0.95); // azul: seis puntas
+            else if (i < 5) { spike(g, x, y, 31, 1.15, 0, col, 1); spike(g, x, y, 31, 1.15, TAU / 4, col, 1); spike(g, x, y, 11, 0.9, TAU / 8, h, 0.5); spike(g, x, y, 11, 0.9, -TAU / 8, h, 0.5); } // cruz
+            else glow(g, x, y, 15, h, 0.55, 1.5); // gigante: resplandor ancho y cálido
+            core(g, x, y, i > 4 ? 4.6 : 3.4, i > 4 ? h : col);
+          });
+          cell(64, 64, (y) => { // par: la compañera, más pequeña y de otro color
+            glow(g, x, y, 30, h, 0.3, 2.6);
+            spike(g, x - 4, y + 2, 20, 1, 0, col, 0.8); spike(g, x - 4, y + 2, 20, 1, TAU / 4, col, 0.8);
+            core(g, x - 4, y + 2, 3.1, col); glow(g, x + 7, y - 5, 9, HALO[(i + 4) % 7], 0.55, 2); core(g, x + 7, y - 5, 2, TEMPS[(i + 4) % 7][0]);
+          });
+          const gx = i * 32 + 16, dx = i * 16 + 8;
+          glow(g, gx, 144, 16, h, 0.55, 2.2); glow(g, gx, 144, 7, col, 0.8, 1.6); glow(g, gx, 144, 3.4, '#ffffff', 1, 1);
+          const q = g.createRadialGradient(dx, 168, 0, dx, 168, 8);
+          for (const [o, c] of [[0, '#fff'], [0.16, 'rgba(255,255,255,.95)'], [0.3, col], [0.55, rgba(col, 0.33)], [1, rgba(col, 0)]]) q.addColorStop(o, c);
+          g.fillStyle = q; g.fillRect(dx - 8, 160, 16, 16);
+        }
+        return A;
+      }
+      const blit = (g, row, ci, x, y, w, h = w) => g.drawImage(A, ci * ROW[row][1], ROW[row][0], ROW[row][1], ROW[row][1], x - w / 2, y - h / 2, w, h);
+
+      // ─── reparto ───
+      let fixed = [], twk = [], near = [], heroes = [], strip = null, W = 0, H = 0;
+      const hid = (mask, x, y) => { for (const m of mask) if ((x - m[0]) ** 2 + (y - m[1]) ** 2 < m[2] * m[2]) return true; return false; };
+      const api = {
+        TEMPS, pick, ver: 0,
+        // touch: 0 PC · 1 celular y tableta. Cubre un 5 % más por lado: los fondos se desplazan
+        build(w, h, lv, touch) {
+          W = w; H = h; strip = null; fixed = []; twk = []; near = []; heroes = [];
+          const D = DENSITY[lv], R = rng(hash(Math.round(W), Math.round(H), 0x57a7)), T = rng(hash(Math.round(W), Math.round(H), 0x7a11));
+          const area = (W * H * 1.21) / 1e5, k = touch ? 1 : 1.3, nFar = Math.round(area * D[0] * k), n = nFar + Math.round(area * D[1] * k);
+          const [per, top] = TWINKLE[touch][lv], nTw = Math.min(top, Math.round(((W * H) / 1e5) * per), n - nFar);
+          for (let i = 0; i < n; i++) {
+            const c = i >= nFar, m = R() ** (c ? 2.4 : 3.2); // muchas tenues, pocas brillantes
+            const s = { x: R() * W * 1.1 - W * 0.05, y: R() * H * 1.1 - H * 0.05, s: c ? 1.8 + m * 2.9 : 0.95 + m * 1.7, m, ci: pick(R()), near: c };
+            if (c && twk.length < nTw && m < 0.8 && T() < (nTw - twk.length) / (n - i)) { s.ph = T() * TAU; s.f = 0.35 + T() * 0.9; twk.push(s); fixed.push(s); }
+            else (!touch && c && m > NEAR.m && near.length < NEAR.max ? near : fixed).push(s);
+          }
+          const nh = Math.max(3, Math.min(HEROES[touch][lv], Math.round(((W * H) / 1e5) * D[2] * (touch ? 1 : 1.4))));
+          for (let i = 0; i < nh; i++) {
+            const m = 0.55 + R() * 0.45, s = { x: R(), y: R(), ci: pick(R()), m, s: 7.5 + m * 6.5, ph: R() * TAU, v: i % 3 === 0 ? 18 + R() * 22 : 0 }; // v: variable, ciclo lento
+            s.row = i % 5 === 2 ? 1 : 0; // una de cada cinco, doble
+            heroes.push(s);
+          }
+          api.ver++;
+        },
+        // una estrella quieta en (x, y); s: su tamaño en px reales
+        one(g, x, y, s, m, ci, c) {
+          atlas();
+          if (!c) { g.globalAlpha = 0.16 + m * 0.62; return blit(g, 3, ci, x, y, s); }
+          if (m > 0.3) { g.globalAlpha = 0.3 + m * 0.45; blit(g, 2, ci, x, y, s * (3.4 + m * 2.2)); }
+          g.globalAlpha = 0.55 + m * 0.45; blit(g, 3, ci, x, y, s);
+          if (m > 0.8) { g.globalAlpha = 0.5; blit(g, 0, ci, x, y, s * 6.5); }
+        },
+        bake(g, ox, oy, k, mask = []) {
+          g.save(); g.globalCompositeOperation = 'lighter';
+          for (const s of fixed) if (!hid(mask, s.x, s.y)) api.one(g, ox + s.x * k, oy + s.y * k, s.s * k, s.f ? s.m * 0.6 : s.m, s.ci, s.near);
+          g.restore();
+        },
+        // ─── vivas ─── titilan: (x0, y0) = dónde cae el px CSS (0, 0) del fondo horneado
+        twinkle(g, t, x0, y0, k, alpha = 1, mask = []) {
+          if (alpha < 0.01) return;
+          atlas(); g.globalCompositeOperation = 'lighter';
+          for (const s of twk) {
+            const f = 0.72 * sin(t * s.f * TAU + s.ph) + 0.28 * sin(t * 6.3 + s.ph * 4) - 0.1; // destello: algo menos de la mitad del tiempo
+            if (f < 0.1 || hid(mask, s.x, s.y)) continue;
+            const w = s.s * k * (3.6 + s.m * 3) * (0.8 + f * 0.45), q = sin(t * 9 + s.ph * 7);
+            g.globalAlpha = alpha * clamp((0.55 + s.m * 0.6) * f);
+            blit(g, 2, Math.max(0, Math.min(6, s.ci + (q > 0.55 ? 1 : q < -0.55 ? -1 : 0))), x0 + s.x * k, y0 + s.y * k, w * (1 + f * 0.22), w * (1 - f * 0.1));
+          }
+          g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        },
+        // PC: cercanas con paralaje. Cada una ya sumada (punto, halo y picos) en una tira
+        near(g, d, sx, sy, alpha = 1, mask = []) {
+          if (!near.length || alpha < 0.01) return;
+          const z = Math.ceil(34 * d), M = 17;
+          if (!strip || strip.d !== d) {
+            strip = mk(); strip.width = z * near.length; strip.height = z; strip.d = d;
+            const q = strip.getContext('2d'); q.globalCompositeOperation = 'lighter';
+            near.forEach((s, i) => api.one(q, (i + 0.5) * z, z / 2, s.s * d, s.m, s.ci, true));
+          }
+          g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha;
+          near.forEach((s, i) => { // dan la vuelta fuera de la pantalla
+            const x = wrap(s.x + sx + M, W + M * 2) - M, y = wrap(s.y + sy + M, H + M * 2) - M;
+            if (!hid(mask, x, y)) g.drawImage(strip, i * z, 0, z, z, x * d - z / 2, y * d - z / 2, z, z);
+          });
+          g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        },
+        // brillantes: cada una a su ritmo, con un destello más fuerte de vez en cuando
+        heroes(g, t, d, sx, sy, alpha = 1, mask = []) {
+          atlas(); g.globalCompositeOperation = 'lighter';
+          for (const s of heroes) {
+            const x = wrap(s.x * W + sx, W), y = wrap(s.y * H + sy, H);
+            if (hid(mask, x, y)) continue;
+            const fast = sin(t * 7.1 + s.ph * 3), f = clamp((sin(t * 0.23 + s.ph * 5.1) - 0.93) * 14); // f: destello
+            let b = 0.8 + 0.13 * sin(t * (0.5 + ((s.ph * 7.3) % 0.9)) * TAU + s.ph) + 0.06 * fast + f * 0.25;
+            if (s.v) b *= 0.78 + 0.22 * sin((t / s.v) * TAU + s.ph);
+            // tono: salta un instante al vecino de su misma clase
+            const q = s.ci + (sin(t * 11 + s.ph * 9) > 0.8 - f * 0.9 ? 1 : 0), ci = s.row || (s.ci < 2 ? q < 2 : s.ci < 5 ? q < 5 : q < 7) ? Math.min(6, s.row ? s.ci : q) : s.ci - 1;
+            const w = s.s * 2 * d * (0.9 + 0.12 * b) * (1 + f * 0.35), e = (0.04 + f * 0.14) * fast;
+            g.globalAlpha = alpha * clamp((0.72 + 0.28 * s.m) * b);
+            blit(g, s.row, ci, x * d, y * d, w * (1 + e), w * (1 - e));
+          }
+          g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        },
+        reset() { A = strip = null; },
+      };
+      return api;
+    };
+
     // ESTRELLAS FUGACES: un solo código para la carga (en su hilo), el menú y la partida (starfield.js).
     // Como las de verdad: nace tenue, crece desde su punto de partida, brilla más y más, da un destello y
     // se apaga, y deja un rastro que se queda flotando y se deshace. El color lo pone lo que arde: hielo,
@@ -493,14 +654,8 @@
     // Funciona solo, antes de cargar el juego (por eso repite aquí ese código).
       var g = cv.getContext('2d');
       var TAU = Math.PI * 2;
-      // [color, peso] por tipo espectral: O/B · B/A · A · F · G · K · M (igual que starfield.js)
-      var TEMPS = [['#9bb0ff', 0.07], ['#aabfff', 0.11], ['#cad7ff', 0.16], ['#f8f7ff', 0.24], ['#fff4ea', 0.18], ['#ffd2a1', 0.16], ['#ffbe7a', 0.08]];
-      var DENSITY = { low: [95, 24, 0.8], high: [160, 36, 1.1], ultra: [230, 50, 1.5] };
-      var HERO_MAX = ENV.touch ? { low: 6, high: 12, ultra: 18 } : { low: 10, high: 20, ultra: 28 };
-      // las que titilan (las mismas que el menú: starfield.js · TWINKLE)
-      var TWK = ENV.touch ? { low: [2, 8], high: [4, 18], ultra: [5, 24] } : { low: [2, 30], high: [4, 70], ultra: [6, 110] };
-      var twk = [];
-      var W, H, D, neb, heroes = [], last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
+      var field = FIELD(ENV.mk), TEMPS = field.TEMPS, pick = function (v) { return field.pick(v); };
+      var W, H, D, neb, last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
       ENV.onPointer = function (x, y) { mx = x; my = y; };
       // misma calidad que usará el juego (main.js applyQuality: Auto sigue el nivel recordado)
       var lv = 'high';
@@ -510,75 +665,10 @@
         if (qq === 'low' || qq === 'ultra') lv = qq;
         else if (qq === 'auto') lv = sv.perfLv3 === 0 ? 'ultra' : sv.perfLv3 === 6 ? 'low' : 'high';
       } catch (e) { lv = 'high'; }
-      // azar con semilla (js/core/rng.js): las mismas estrellas en el mismo sitio que el menú
-      function hash() {
-        var h = 0x811c9dc5;
-        for (var i = 0; i < arguments.length; i++) {
-          h = Math.imul(h ^ (arguments[i] | 0), 0x01000193); h ^= h >>> 15;
-          h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
-        }
-        return (h >>> 0) || 1;
-      }
-      function mulberry32(seed) {
-        var s = seed >>> 0;
-        return function () {
-          s = (s + 0x6d2b79f5) | 0;
-          var q = Math.imul(s ^ (s >>> 15), 1 | s);
-          q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q;
-          return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-      // Atlas: destello 64 px · halo 32 px · punto 16 px por temperatura, en UNA imagen
-      var ATLAS = null;
-      function atlas() {
-        if (ATLAS) return ATLAS;
-        var n = TEMPS.length;
-        ATLAS = ENV.mk(); ATLAS.width = 64 * n; ATLAS.height = 112;
-        var x = ATLAS.getContext('2d');
-        for (var i = 0; i < n; i++) {
-          var col = TEMPS[i][0], ox = i * 64, h = 32;
-          var core = x.createRadialGradient(ox + h, h, 0, ox + h, h, h * 0.45);
-          core.addColorStop(0, 'rgba(255,255,255,1)'); core.addColorStop(0.18, col); core.addColorStop(1, 'rgba(0,0,0,0)');
-          x.fillStyle = core; x.fillRect(ox, 0, 64, 64);
-          x.globalCompositeOperation = 'lighter';
-          [[h, 0.9, 0, 0.62], [h, 0.9, Math.PI / 2, 0.62], [h * 0.4, 0.6, Math.PI / 4, 0.16], [h * 0.4, 0.6, -Math.PI / 4, 0.16]].forEach(function (p) {
-            x.save(); x.translate(ox + h, h); x.rotate(p[2]);
-            var lg = x.createLinearGradient(-p[0], 0, p[0], 0);
-            lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,' + p[3] + ')'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-            x.fillStyle = lg; x.beginPath(); x.moveTo(-p[0], 0); x.lineTo(0, -p[1]); x.lineTo(p[0], 0); x.lineTo(0, p[1]); x.closePath(); x.fill(); x.restore();
-          });
-          x.globalCompositeOperation = 'source-over';
-          var gx = i * 32, gr = x.createRadialGradient(gx + 16, 80, 0, gx + 16, 80, 16);
-          gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-          x.fillStyle = gr; x.fillRect(gx, 64, 32, 32);
-          var dx = i * 16, dg = x.createRadialGradient(dx + 8, 104, 0, dx + 8, 104, 8);
-          dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.16, 'rgba(255,255,255,.95)'); dg.addColorStop(0.3, col);
-          dg.addColorStop(0.55, col + '55'); dg.addColorStop(1, col + '00');
-          x.fillStyle = dg; x.fillRect(dx, 96, 16, 16);
-        }
-        return ATLAS;
-      }
-      function blit(ctx, kind, ci, x, y, w) {
-        var S = kind === 0 ? 64 : kind === 1 ? 32 : 16, sy = kind === 0 ? 0 : kind === 1 ? 64 : 96;
-        ctx.drawImage(ATLAS, ci * S, sy, S, S, x, y, w, w);
-      }
-      // una estrella horneada (lejana: punto; cercana: núcleo, halo y, en poquísimas, picos)
-      function bk(n, sx, sy, s, mm, ci, near) {
-        if (!near) { n.globalAlpha = 0.16 + mm * 0.62; blit(n, 2, ci, sx - s / 2, sy - s / 2, s); return; }
-        if (mm > 0.35) { var gs = s * (1.6 + mm); n.globalAlpha = 0.12 + mm * 0.22; blit(n, 1, ci, sx - gs, sy - gs, gs * 2); }
-        n.globalAlpha = 0.55 + mm * 0.45; blit(n, 2, ci, sx - s / 2, sy - s / 2, s);
-        if (mm > 0.8) { var fs0 = s * 2.6; n.globalAlpha = 0.22; blit(n, 0, ci, sx - fs0, sy - fs0, fs0 * 2); }
-      }
-      var lay = null; // PC: capas de mosaico [lejanas, cercanas]
-      function tileL(c, ox, oy) {
-        var w = c.width, h = c.height, x = ((ox % w) + w) % w, y = ((oy % h) + h) % h; // con decimales: deriva continua
-        g.drawImage(c, x - w, y - h); g.drawImage(c, x, y - h); g.drawImage(c, x - w, y); g.drawImage(c, x, y);
-      }
       function size() {
         D = ENV.D;
         W = ENV.W; H = ENV.H;
         cv.width = Math.round(W * D); cv.height = Math.round(H * D);
-        atlas();
         // Nebulosa horneada (cubre -3 %..103 % para el paralaje del puntero, como el menú)
         neb = ENV.mk();
         neb.width = Math.ceil(W * 1.06 * D); neb.height = Math.ceil(H * 1.06 * D);
@@ -606,7 +696,6 @@
           n.globalAlpha = Math.random() * 0.35; n.fillStyle = '#e0e7ff'; n.fillRect(px, py, D * 0.7, D * 0.7);
         }
         // campo profundo: puntitos muy tenues del color de su temperatura (como el menú)
-        var pick = function (r) { for (var k = 0; k < TEMPS.length; k++) { r -= TEMPS[k][1]; if (r <= 0) return k; } return 3; };
         var dotPx = Math.max(1, 1.4 * D);
         for (var z = 0, nz = Math.round((W * H * 1.1236) / (lv === 'low' ? 4450 : lv === 'ultra' ? 1150 : 1720)); z < nz; z++) {
           n.globalAlpha = 0.08 + Math.pow(Math.random(), 3) * 0.32;
@@ -614,49 +703,9 @@
           n.fillRect(Math.random() * w, Math.random() * h, dotPx, dotPx);
         }
         n.globalAlpha = 1;
-        // estrellas lejanas y cercanas: misma semilla y densidad que el menú, horneadas
-        var DS = DENSITY[lv], R = mulberry32(hash(Math.round(W), Math.round(H), 0x57a7));
-        var cw = W * 1.1, ch = H * 1.1, area = (cw * ch) / 1e5;
-        var PCK = ENV.touch ? 1 : 1.3; // PC: más estrellas horneadas (como starfield.js)
-        var nFar = Math.round(area * DS[0] * PCK), nNear = Math.round(area * DS[1] * PCK);
-        var ox = W * 0.03 * D, oy = H * 0.03 * D;
-        if (!ENV.touch) {
-          lay = [null, ENV.mk()];
-          for (var li = 1; li < 2; li++) { lay[li].width = Math.ceil(W * D); lay[li].height = Math.ceil(H * D); lay[li].getContext('2d').globalCompositeOperation = 'lighter'; lay[li] = lay[li].getContext('2d'); }
-        }
-        var tk = TWK[lv], nTw = Math.min(tk[1], Math.round(((W * H) / 1e5) * tk[0]), nNear), T = mulberry32(hash(Math.round(W), Math.round(H), 0x7a11));
-        twk = [];
-        n.globalCompositeOperation = 'lighter';
-        for (var j = 0; j < nFar + nNear; j++) {
-          var near = j >= nFar, mm = Math.pow(R(), near ? 2.4 : 3.2);
-          var cx0 = R() * cw - W * 0.05, cy0 = R() * ch - H * 0.05;
-          var sx = ox + cx0 * D, sy = oy + cy0 * D;
-          var s = (near ? 1.8 + mm * 2.9 : 0.95 + mm * 1.7) * D, ci = pick(R());
-          if (near && twk.length < nTw && mm < 0.8 && T() < (nTw - twk.length) / (nFar + nNear - j)) {
-            twk.push({ x: cx0, y: cy0, s: s / D, m: mm, ci: ci, ph: T() * TAU, f: 0.35 + T() * 0.9 });
-            continue;
-          }
-          if (!ENV.touch && near) {
-            // PC: las cercanas en su capa de mosaico (deriva con paralaje, como el menú: starfield.js · DEEP)
-            var lg = lay[1], lw = lay[1].canvas.width, lh = lay[1].canvas.height, M = 18 * D;
-            var qx = (((cx0 % W) + W) % W) * D, qy = (((cy0 % H) + H) % H) * D;
-            var wx = qx < M ? lw : qx > lw - M ? -lw : 0, wy = qy < M ? lh : qy > lh - M ? -lh : 0;
-            bk(lg, qx, qy, s, mm, ci, near);
-            if (wx) bk(lg, qx + wx, qy, s, mm, ci, near);
-            if (wy) bk(lg, qx, qy + wy, s, mm, ci, near);
-            if (wx && wy) bk(lg, qx + wx, qy + wy, s, mm, ci, near);
-            continue;
-          }
-          bk(n, sx, sy, s, mm, ci, near);
-        }
-        n.globalCompositeOperation = 'source-over'; n.globalAlpha = 1;
-        // vivas: pocas estrellas brillantes con picos (las mismas que el menú)
-        heroes = [];
-        var nh = Math.max(3, Math.min(HERO_MAX[lv], Math.round(((W * H) / 1e5) * DS[2] * (ENV.touch ? 1 : 1.4))));
-        for (var e = 0; e < nh; e++) {
-          var hm = 0.55 + R() * 0.45;
-          heroes.push({ x: R(), y: R(), ci: pick(R()), m: hm, size: 7.5 + hm * 6.5, ph: R() * TAU, varP: e % 3 === 0 ? 18 + R() * 22 : 0 });
-        }
+        // estrellas: las mismas, y en el mismo sitio, que el menú (src-stars)
+        field.build(W, H, lv, ENV.touch ? 1 : 0);
+        field.bake(n, W * 0.03 * D, H * 0.03 * D, D);
       }
       var stars = STARS(ENV.mk), flying = false;
       var skip = false;
@@ -670,40 +719,11 @@
         // nebulosa + estrellas horneadas: una sola orden, paralaje mínimo del puntero (como el menú)
         px0 += (mx - px0) * Math.min(1, dt * 2.5); py0 += (my - py0) * Math.min(1, dt * 2.5);
         g.drawImage(neb, Math.round((-px0 * 8 - W * 0.03) * D), Math.round((-py0 * 5 - H * 0.03) * D));
-        // estrellas que titilan, en su sitio del cielo horneado (PC: con la capa cercana, que deriva)
-        g.globalCompositeOperation = 'lighter';
-        var tx0 = Math.round((-px0 * 8 - W * 0.03) * D) + W * 0.03 * D, ty0 = Math.round((-py0 * 5 - H * 0.03) * D) + H * 0.03 * D;
-        var lx1 = 0, ly1 = 0;
-        if (lay) {
-          // capa cercana como el menú: deriva 2,4 px/s y paralaje del puntero ×0,47
-          g.globalAlpha = 1;
-          lx1 = -t * 2.4 - px0 * 26 * 0.467; ly1 = t * 2.4 * 0.35 - py0 * 16 * 0.467;
-          tileL(lay[1].canvas, lx1 * D, ly1 * D);
-        }
-        for (var w2 = 0; w2 < twk.length; w2++) {
-          var q2 = twk[w2];
-          var bb = 0.62 + 0.28 * Math.sin(t * q2.f * TAU + q2.ph) + 0.1 * Math.sin(t * 6.3 + q2.ph * 4);
-          var ts = q2.s * D * (1.7 + q2.m) * (0.85 + 0.25 * bb);
-          g.globalAlpha = Math.max(0, Math.min(1, (0.45 + q2.m * 0.55) * bb));
-          var qx2 = lay ? ((((q2.x + lx1) % W) + W) % W) * D : tx0 + q2.x * D, qy2 = lay ? ((((q2.y + ly1) % H) + H) % H) * D : ty0 + q2.y * D;
-          blit(g, 1, q2.ci, qx2 - ts / 2, qy2 - ts / 2, ts);
-        }
-        // brillantes vivas: titilan y, 1 de cada 3, brillo variable lento
-        g.globalCompositeOperation = 'lighter';
-        var drift = t * 4.2, hx0 = -drift - px0 * 26, hy0 = drift * 0.35 - py0 * 16;
-        for (var i = 0; i < heroes.length; i++) {
-          var s = heroes[i];
-          var x = ((((s.x * W + hx0) % W) + W) % W) * D, y = ((((s.y * H + hy0) % H) + H) % H) * D;
-          // titileo: el mismo que el menú y la partida (starfield.js · drawHeroes)
-          var f = 0.5 + ((s.ph * 7.3) % 0.9);
-          var b = 0.8 + 0.14 * Math.sin(t * f * TAU + s.ph) + 0.06 * Math.sin(t * 7.1 + s.ph * 3);
-          var gg = Math.sin(t * 0.23 + s.ph * 5.1);
-          if (gg > 0.96) b += (gg - 0.96) * 6;
-          if (s.varP) b *= 0.78 + 0.22 * Math.sin((t / s.varP) * TAU + s.ph);
-          var fs = s.size * D * (0.92 + 0.08 * b);
-          g.globalAlpha = Math.min(1, (0.7 + 0.3 * s.m) * b);
-          blit(g, 0, s.ci, x - fs, y - fs, fs * 2);
-        }
+        // vivas: titilan, cercanas (PC) y brillantes, con la deriva y el paralaje del menú
+        var x0 = Math.round((-px0 * 8 - W * 0.03) * D) + W * 0.03 * D, y0 = Math.round((-py0 * 5 - H * 0.03) * D) + H * 0.03 * D;
+        field.twinkle(g, t, x0, y0, D);
+        field.near(g, D, -t * 2.4 - px0 * 12, t * 0.84 - py0 * 7.5);
+        field.heroes(g, t, D, -t * 4.2 - px0 * 26, t * 1.47 - py0 * 16);
         // estrellas fugaces (src-stars)
         flying = stars.tick(dt, W, H, [1.6, 2.6]);
         stars.draw(g, D);
@@ -987,7 +1007,7 @@
         else if (m.t === 'ptr') ENV.onPointer(m.x, m.y);
         else ENV.on = false;
       };`;
-      const code = `const STARS = ${window.ShootingStars}; const SKY = ${src('src-sky')}; const EMBLEM = ${src('src-emblem')}; ${HOST}`;
+      const code = `const FIELD = ${window.StarField}; const STARS = ${window.ShootingStars}; const SKY = ${src('src-sky')}; const EMBLEM = ${src('src-emblem')}; ${HOST}`;
       const size = { W: innerWidth, H: innerHeight };
       try {
         new OffscreenCanvas(1, 1).getContext('2d').fill();

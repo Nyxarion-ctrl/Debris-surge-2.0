@@ -45,6 +45,9 @@ const LAYOUT = {
 const MOON = { r: 0.25, gap: 0.014 }; // r en radios de la Tierra · gap en unidades de mundo
 const ALPHA = 0.8;
 let orient = 'land';
+// Discos [x, y, r] (px CSS) de los planetas: son algo translúcidos, y las estrellas y los destellos
+// que caen detrás se veían a través. Ahí no se pintan.
+let discs = [];
 // Fondo de la partida horneado en UNA textura: nebulosa + velo oscuro + cinturón +
 // rayos de la estrella. Antes eran 4 capas a pantalla completa por fotograma (lo que más
 // cuesta en la GPU de un móvil); ahora es una sola. Se rehace solo al cambiar de tamaño.
@@ -301,7 +304,7 @@ function drawRocks(ctx, G, rt, dt, alpha, gc = ctx) {
     gc.drawImage(sprites[o.spr], -r, -r, r * 2, r * 2);
     // destello: la cara metálica capta la luz una vez por vuelta
     const f = o.glint >= 0 ? Math.cos(o.rot - o.glint) : 0;
-    if (f > 0.93) {
+    if (f > 0.93 && !discs.some((p) => (x - p[0]) ** 2 + (y - p[1]) ** 2 < p[2] * p[2])) {
       gc.setTransform(1, 0, 0, 1, x * d, y * d);
       gc.globalCompositeOperation = 'lighter';
       gc.globalAlpha = alpha * edge * ((f - 0.93) / 0.07);
@@ -321,6 +324,7 @@ export function buildPlayScene(G) {
   const lay = LAYOUT[orient];
   const m = Math.min(G.W, G.H);
   for (const id of ['aurelia', 'kora', 'nyx']) wantPlanet(id, lay[id].r * m * 2 * G.dpr);
+  discs = ['aurelia', 'kora', 'nyx'].map((id) => [lay[id].x * G.W, lay[id].y * G.H, lay[id].r * m * 1.02]);
   wantPlanet('selene', MOON.r * G.planetR * G.U * 2 * G.dpr);
   // El planeta hogar se ve en el centro del mundo
   wantPlanet('home', G.planetR * G.U * 2 * G.dpr * 1.2);
@@ -350,7 +354,7 @@ function buildBase(G) {
   g.fillStyle = `rgba(3,5,14,${G.gfx.dim})`; // en partida el cielo se atenúa: la acción manda
   g.fillRect(0, 0, w, h);
   // las dos capas de estrellas, horneadas aquí: en partida no cuestan ninguna orden
-  bakeStars(g, G, G.W * 0.04 * sx, G.H * 0.04 * sx, sx);
+  bakeStars(g, G.W * 0.04 * sx, G.H * 0.04 * sx, sx, discs);
   baseStars = starVersion();
   g.globalAlpha = 0.9;
   g.drawImage(belt, 0, 0, w, h);
