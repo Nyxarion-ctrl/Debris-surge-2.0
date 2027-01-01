@@ -33,7 +33,9 @@ onmessage = async ({ data: m }) => {
       return get.call(this, type, { ...o, willReadFrequently: true });
     };
     self.matchMedia = () => ({ matches: true });
-    ready = Promise.all([import('./art/live.js'), import('./art/blasts.js'), import('./planethit.js')]);
+    // sprites.js SIEMPRE primero: él y sus dibujos (art/) se importan entre sí, y si llegaba antes otro
+    // de ellos (dependía de la red) este hilo moría y todo volvía a pintarse en el juego: tirones
+    ready = import('./sprites.js').then(() => Promise.all([import('./art/live.js'), import('./art/blasts.js'), import('./planethit.js')]));
     try {
       const [L, B, H] = await ready;
       paint = {
