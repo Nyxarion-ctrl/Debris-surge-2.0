@@ -31,7 +31,7 @@ import { PHANTOM_MUZZLE } from './art/ships.js';
 import { burst, ring } from './particles.js';
 import { rgba } from './color.js';
 import { matOf } from './entities.js';
-import { K, C, alive, shipPoint, nearest, push, shoot, blast, tame, piece, glow, zap, REACH } from './cargo/kit.js';
+import { K, C, alive, around, blocked, groundHit, shipPoint, nearest, push, shoot, blast, tame, piece, glow, zap, REACH } from './cargo/kit.js';
 import { assistOn, pickTarget } from './aim.js';
 import { proxOf, proxPath, strike } from './tangle.js';
 import { titanGuns, resetTitanGuns, updateTitanGuns } from './cargo/titan.js';
@@ -71,18 +71,19 @@ function phantomLock() {
   const nose = (s.rot ?? 0) - Math.PI / 2;
   // La Maraña a tiro: es el blanco (en PC, si apuntas más o menos hacia ella)
   const boss = proxOf(G);
-  if (boss && Math.hypot(boss.x - p.x, boss.y - p.y) < LOCK.range) {
+  const hidden = (d) => blocked(p.x, p.y, d.x, d.y); // el tiro no atraviesa la Tierra
+  if (boss && Math.hypot(boss.x - p.x, boss.y - p.y) < LOCK.range && !hidden(boss)) {
     const b = Math.atan2(boss.y - p.y, boss.x - p.x);
     const aim = G.touch ? b : G.aimX != null ? Math.atan2(G.aimY - p.y, G.aimX - p.x) : nose;
     if (Math.cos(b - aim) > 0.5) return { p, a: b, target: boss };
   }
   if (G.touch) {
-    const target = assistOn(G) ? pickTarget(G, p.x, p.y, nose, { range: LOCK.range, cone: Math.PI, prefer: lockPref }) : null;
+    const target = assistOn(G) ? pickTarget(G, p.x, p.y, nose, { range: LOCK.range, cone: Math.PI, prefer: lockPref, hidden }) : null;
     return { p, a: nose, target };
   }
   const far = G.aimX != null && Math.hypot(G.aimX - p.x, G.aimY - p.y) > LOCK.near;
   const a = far ? Math.atan2(G.aimY - p.y, G.aimX - p.x) : nose;
-  return { p, a, target: pickTarget(G, p.x, p.y, a, { range: LOCK.range, cone: LOCK.cone, prefer: lockPref }) };
+  return { p, a, target: pickTarget(G, p.x, p.y, a, { range: LOCK.range, cone: LOCK.cone, prefer: lockPref, hidden }) };
 }
 // Estado del cañón para dibujarlo (bobinas, boca y retroceso)
 export { titanGuns };
@@ -199,6 +200,9 @@ function waveHit(R, power, chain) {
   if (L - m.r < R) strike(G, m.x + ((s.x - m.x) / (L || 1)) * m.r, m.y + ((s.y - m.y) / (L || 1)) * m.r, power, chain);
 }
 
+// Blanco de lo guiado: primero lo que está a la vista; si no hay, lo de detrás de la Tierra (la rodea)
+const seek = (x, y, range, skip, hazardOnly) => nearest(x, y, range, skip, true, hazardOnly, true) ?? nearest(x, y, range, skip, true, hazardOnly);
+
 // ─── El pulso usa la carga ───────────────────────────────────────────────────────────
 export function cargoRelease() {
   if (!G) return;
@@ -260,7 +264,7 @@ export function cargoRelease() {
         const side = i % 2 ? 1 : -1;
         const p = shipPoint(side * 1.1, -0.05);
         const a = (s.rot ?? 0) - Math.PI / 2 + side * 0.9;
-        const target = nearest(s.x, s.y, REACH.titan.shot, null, true, true);
+        const target = seek(s.x, s.y, REACH.titan.shot, null, true);
         shoot({ x: p.x, y: p.y, a, sp: 0.5, max: 1.5, acc: 4, force: 0.42, chain, kind: 'missile', target, turn: 7, blast: 0.08, life: 1.8, delay: i * 0.1, far: REACH.titan.shot + 0.05, hop: REACH.titan.hop });
       }
       if (C.missiles) emit('abilityFx', { kind: 'launch' });
@@ -271,7 +275,7 @@ export function cargoRelease() {
       const used = new Set();
       C.items.forEach((it) => {
         const a = it.a + C.spin;
-        const target = nearest(s.x, s.y, REACH.aurora.shot, used, true);
+        const target = nearest(s.x, s.y, REACH.aurora.shot, used, true, false, true);
         if (target) used.add(target);
         shoot({ x: s.x + Math.cos(a) * 0.035, y: s.y + Math.sin(a) * 0.035, a, sp: 1.6, force: 0.36, chain, kind: 'beam', it, target, turn: 14, bounce: 2, far: REACH.aurora.shot + 0.05, hop: REACH.aurora.hop });
       });
@@ -312,7 +316,7 @@ export function cargoRelease() {
     case 'feather': { // plumas teledirigidas, una por objetivo (peligros primero)
       const used = new Set();
       C.items.forEach((it, i) => {
-        const target = nearest(s.x, s.y, REACH.seraph.shot, used, true, true) ?? nearest(s.x, s.y, REACH.seraph.shot, used, true);
+        const target = seek(s.x, s.y, REACH.seraph.shot, used, true) ?? seek(s.x, s.y, REACH.seraph.shot, used);
         if (target) used.add(target);
         const side = i % 2 ? 1 : -1;
         const a = (s.rot ?? 0) - Math.PI / 2 + side * (0.6 + (i % 5) * 0.25);
@@ -325,7 +329,15 @@ export function cargoRelease() {
   }
 }
 
-// Pieza más cercana (opcional: solo peligros primero)
+// Un proyectil llega al suelo. No daña a la Tierra: la chatarra se quema en la atmósfera (el mismo
+// destello que la que cae sola), el tiro del Phantom pega más fuerte, el misil explota y lo de luz se deshace
+function crash(sh) {
+  sh.dead = true;
+  if (sh.blast) return blast(sh.x, sh.y, sh.blast, sh.chain);
+  if (sh.kind === 'scrap' || sh.kind === 'slug') return emit('burn', { x: sh.x, y: sh.y, r: hitR(sh), k: sh.kind === 'slug' ? 0.8 : 0.55 });
+  burst(sh.x, sh.y, sh.kind === 'tracer' ? G.skin.colors.flame : G.skin.colors.a, G.touch ? 3 : 5, 0.14, 0.006, 0.3, sh.x * 0.8, sh.y * 0.8);
+}
+
 // ─── Simulación ─────────────────────────────────────────────────────────────────────
 export function updateCargo(dt) {
   if (!G) return;
@@ -339,7 +351,7 @@ export function updateCargo(dt) {
   if (C.charge) {
     // apuntando: la proa gira hacia el objetivo fijado (o se queda donde estaba)
     const tg = C.charge.target;
-    if (tg && alive(tg)) C.charge.a = Math.atan2(tg.y - s.y, tg.x - s.x);
+    if (tg && alive(tg) && !blocked(s.x, s.y, tg.x, tg.y)) C.charge.a = Math.atan2(tg.y - s.y, tg.x - s.x);
     else {
       // el objetivo desapareció mientras cargaba (o no había): se vuelve a fijar. En PC el
       // tiro sigue al cursor hasta el disparo (antes quedaba fijado al pulsar)
@@ -405,21 +417,25 @@ export function updateCargo(dt) {
     sh.life -= dt;
     sh.rot += dt * 8;
     if (sh.target && !alive(sh.target)) sh.target = null;
-    if (!sh.target && (sh.kind === 'missile' || sh.kind === 'feather')) sh.target = nearest(sh.x, sh.y, sh.hop, sh.hit, true);
+    if (!sh.target && (sh.kind === 'missile' || sh.kind === 'feather')) sh.target = seek(sh.x, sh.y, sh.hop, sh.hit);
     let sp = Math.hypot(sh.vx, sh.vy) || 1e-6;
     if (sh.acc) sp = Math.min(sh.max ?? sp, sp + sh.acc * dt);
+    // con la Tierra delante, lo guiado vira más fuerte
+    const veer = sh.turn && blocked(sh.x, sh.y, sh.x + (sh.vx / sp) * 0.16, sh.y + (sh.vy / sp) * 0.16) ? 2.4 : 1;
     if (sh.kind === 'missile') {
       // guiado suave: giro angular limitado, más ágil cuanto más cerca del blanco
       const tg = sh.target;
       const near = tg ? Math.max(0, 1 - Math.hypot(tg.x - sh.x, tg.y - sh.y) / 0.4) : 0;
-      steer(sh, tg ? tg.x + tg.vx * 0.05 : null, tg ? tg.y + tg.vy * 0.05 : null, dt, 4.5 + near * 5, sp);
+      const to = tg && around(sh.x, sh.y, tg.x + tg.vx * 0.05, tg.y + tg.vy * 0.05);
+      steer(sh, to ? to.x : null, to ? to.y : null, dt, (4.5 + near * 5) * veer, sp);
       smoke(sh, dt);
       nMis++;
     } else if (sh.target && sh.turn) {
-      const dx = sh.target.x - sh.x;
-      const dy = sh.target.y - sh.y;
+      const to = around(sh.x, sh.y, sh.target.x, sh.target.y);
+      const dx = to.x - sh.x;
+      const dy = to.y - sh.y;
       const L = Math.hypot(dx, dy) || 1;
-      const t = Math.min(1, dt * sh.turn);
+      const t = Math.min(1, dt * sh.turn * veer);
       const nx = sh.vx / sp + (dx / L - sh.vx / sp) * t;
       const ny = sh.vy / sp + (dy / L - sh.vy / sp) * t;
       const nl = Math.hypot(nx, ny) || 1;
@@ -435,6 +451,9 @@ export function updateCargo(dt) {
     sh.age = (sh.age ?? 0) + dt;
     sh.x += sh.vx * dt;
     sh.y += sh.vy * dt;
+    // la Tierra lo para: lo que haya antes en su camino sí lo golpea
+    let ground = groundHit(px, py, sh.x, sh.y);
+    if (ground) Object.assign(sh, ground);
     sh.trail.unshift(sh.x, sh.y);
     if (sh.trail.length > 18) sh.trail.length = 18;
     const hr = hitR(sh);
@@ -482,8 +501,9 @@ export function updateCargo(dt) {
         }
       } else if (sh.bounce > 0) {
         sh.bounce--;
-        const n = nearest(sh.x, sh.y, sh.hop ?? 0.35, sh.hit, true);
+        const n = nearest(sh.x, sh.y, sh.hop ?? 0.35, sh.hit, true, false, true);
         if (n) {
+          ground = null; // rebotó antes de llegar al suelo
           sh.target = n;
           const a = Math.atan2(n.y - sh.y, n.x - sh.x);
           sh.vx = Math.cos(a) * sp;
@@ -501,6 +521,7 @@ export function updateCargo(dt) {
       if (sh.kind !== 'slug') sh.dead = true; // el tiro del Phantom la atraviesa
       else burst(m.x + (m.x - sh.x) * 0.9, m.y + (m.y - sh.y) * 0.9, '#ecfeff', 8, 0.35, 0.009, 0.4);
     }
+    if (!sh.dead && ground) crash(sh);
     // se acabó su alcance: se deshace ahí (el misil detona)
     const out = sh.far && Math.hypot(sh.x - sh.ox, sh.y - sh.oy) > sh.far;
     if (!sh.dead && (out || sh.life <= 0 || Math.hypot(sh.x, sh.y) > 1.3)) {
@@ -525,10 +546,11 @@ function aimLine(ctx, s, c, lw) {
   const p = shipPoint(PHANTOM_MUZZLE[0], PHANTOM_MUZZLE[1]);
   const tg = C.charge.target;
   const a = tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : C.charge.a;
-  const L = tg ? Math.hypot(tg.x - p.x, tg.y - p.y) : 0.9;
-  const k = Math.min(1, C.charge.t / GUN_T);
   const ca = Math.cos(a);
   const sa = Math.sin(a);
+  const end = tg ? null : groundHit(p.x, p.y, p.x + ca * 0.9, p.y + sa * 0.9); // la mira acaba en el suelo
+  const L = tg ? Math.hypot(tg.x - p.x, tg.y - p.y) : end ? Math.hypot(end.x - p.x, end.y - p.y) : 0.9;
+  const k = Math.min(1, C.charge.t / GUN_T);
   ctx.lineCap = 'round';
   // trazos cortos (sin setLineDash): se "llenan" a medida que carga
   const n = 14;

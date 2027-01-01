@@ -845,7 +845,7 @@ export function clearPlanetHits() {
 
 // Tres tamaños (así las tiras se comparten): pequeño · mediano · grande
 function sizeOf(e, kind) {
-  if (kind === 'burn') return 0.55;
+  if (kind === 'burn') return e.k ?? 0.55;
   if (kind === 'tangle') return 1.45;
   const k = ((e.r ?? 0.02) / 0.027 / Math.max(1, (G.ES ?? 1) * 0.85)) * (e.cls === 'large' ? 1.15 : 1);
   return k < 0.8 ? 0.8 : k < 1.35 ? 1 : 1.3;

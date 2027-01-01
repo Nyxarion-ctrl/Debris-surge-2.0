@@ -14,7 +14,7 @@ import { TAU, radialImpulse } from '../physics.js';
 import { hiveDrone } from '../ship.js';
 import { WARDEN_BAYS, WARDEN_NODES } from '../art/ships.js';
 import { springTo, dashTo, turnTo, separate, slot } from '../drone.js';
-import { K, C, REACH, alive, shipU, shipPoint, push, glow } from './kit.js';
+import { K, C, REACH, alive, blocked, shipU, shipPoint, push, glow } from './kit.js';
 
 // Peligro que más urge: el más cercano a la NAVE, antes si viene hacia ella (closing). Lo pesado
 // espera a que no quede ningún meteoro ni tóxico cerca. La Maraña, siempre que esté a tiro
@@ -29,7 +29,7 @@ function threat() {
     const dx = s.x - d.x;
     const dy = s.y - d.y;
     const L = Math.hypot(dx, dy) || 1e-6;
-    if (L > REACH.warden.guard) continue;
+    if (L > REACH.warden.guard || blocked(s.x, s.y, d.x, d.y)) continue;
     const k = L - Math.max(0, (d.vx * dx + d.vy * dy) / L) * 0.4 + (main ? 0 : 1);
     if (k < bk) {
       bk = k;
@@ -125,6 +125,14 @@ export function updateHive(dt) {
     } else if (dr.trail.length) dr.trail.length = Math.max(0, dr.trail.length - 2);
   }
   separate(C.drones, 0.018, dt);
+  // la Tierra es sólida: el dron resbala por fuera
+  const R0 = K.G.planetR + 0.012;
+  for (const dr of C.drones) {
+    const r = Math.hypot(dr.x, dr.y) || 1e-6;
+    if (r >= R0) continue;
+    dr.x *= R0 / r;
+    dr.y *= R0 / r;
+  }
   if (C.drones.some((d) => d.gone)) C.drones = C.drones.filter((d) => !d.gone);
   // Onda del hexágono: cada 1,1 s empuja hacia fuera lo que roza el anillo
   if (C.hexK > 0.8 && n >= 2 && (C.wave -= dt) <= 0) {

@@ -33,7 +33,42 @@ export function shipPoint(px, py) {
   return { x: K.G.sat.x + (px * c - py * s) * u, y: K.G.sat.y + (px * s + py * c) * u };
 }
 
-export function nearest(x, y, range, skip, any, hazardOnly = false) {
+// ─── LA TIERRA ES SÓLIDA ─── lo que lanza la nave no la atraviesa
+const PR = (k = 1) => (K.G.planetR ?? B.geo.planetR) * k;
+// ¿tapa la Tierra la línea recta entre dos puntos?
+export function blocked(x, y, tx, ty) {
+  const dx = tx - x;
+  const dy = ty - y;
+  const k = Math.max(0, Math.min(1, -(x * dx + y * dy) / (dx * dx + dy * dy || 1e-9)));
+  return Math.hypot(x + dx * k, y + dy * k) < PR();
+}
+// Punto donde el tramo (ax, ay) → (bx, by) toca la superficie, o null
+export function groundHit(ax, ay, bx, by) {
+  const R = PR();
+  const r0 = Math.hypot(ax, ay) || 1e-6;
+  if (r0 <= R) return { x: (ax / r0) * R, y: (ay / r0) * R }; // salió ya pegado al suelo
+  const dx = bx - ax;
+  const dy = by - ay;
+  const a = dx * dx + dy * dy || 1e-9;
+  const b = ax * dx + ay * dy;
+  const q = b * b - a * (r0 * r0 - R * R);
+  if (b >= 0 || q < 0) return null;
+  const k = (-b - Math.sqrt(q)) / a;
+  return k > 1 ? null : { x: ax + dx * k, y: ay + dy * k };
+}
+// Hacia dónde ir para llegar a (tx, ty) rodeando la Tierra: el propio blanco si está a la vista; si no,
+// la tangente por el lado más corto
+export function around(x, y, tx, ty) {
+  if (!blocked(x, y, tx, ty)) return { x: tx, y: ty };
+  const r = Math.hypot(x, y) || 1e-6;
+  const side = x * ty - y * tx > 0 ? 1 : -1;
+  // cuanto más cerca del suelo, más se abre
+  const a = Math.atan2(-y, -x) - side * Math.min(1.75, Math.asin(Math.min(1, PR(1.3) / r)) + Math.max(0, PR(1.3) - r) * 6);
+  return { x: x + Math.cos(a) * 0.3, y: y + Math.sin(a) * 0.3 };
+}
+
+// see: solo lo que está a la vista (la Tierra tapa lo de detrás)
+export function nearest(x, y, range, skip, any, hazardOnly = false, see = false) {
   let best = null;
   let bd = range;
   for (const d of K.G.debris) {
@@ -41,7 +76,7 @@ export function nearest(x, y, range, skip, any, hazardOnly = false) {
     if (hazardOnly && !d.type.hazard && !d.type.heavy && !d.type.fuse) continue;
     if (!any && d.type.absorb) continue;
     const k = Math.hypot(d.x - x, d.y - y);
-    if (k < bd) {
+    if (k < bd && !(see && blocked(x, y, d.x, d.y))) {
       bd = k;
       best = d;
     }
@@ -51,7 +86,7 @@ export function nearest(x, y, range, skip, any, hazardOnly = false) {
   const m = proxOf(K.G);
   if (m) {
     const k = Math.hypot(m.x - x, m.y - y) - m.r;
-    if (k < range && (hazardOnly || !best || k < bd)) return m;
+    if (k < range && (hazardOnly || !best || k < bd) && !(see && blocked(x, y, m.x, m.y))) return m;
   }
   return best;
 }
@@ -105,7 +140,7 @@ export function zap(hit, chain, col) {
   let from = { x: K.G.sat.x, y: K.G.sat.y };
   const pts = [from];
   for (let j = 0; j < 3; j++) {
-    const d = nearest(from.x, from.y, j ? 0.24 : 0.45, hit, true);
+    const d = nearest(from.x, from.y, j ? 0.24 : 0.45, hit, true, false, true);
     if (!d) break;
     if (d.prox) { // contra la masa, el rayo salta por dentro, de trozo en trozo
       pts.push(...proxPath(K.G, 3));

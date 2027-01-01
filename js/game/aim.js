@@ -9,9 +9,10 @@ export const assistOn = (G) => !!G.touch && G.opt?.aim !== false;
 
 const wrap = (a) => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
 
+// hidden(d): tapado (p. ej. por la Tierra), no se elige.
 // Mejor objetivo dentro del cono: pesa sobre todo lo centrado que está (y algo la
 // distancia). prefer(d) → bonus para priorizar (p. ej. peligros o puntos débiles).
-export function pickTarget(G, x, y, ang, { range = 0.9, cone = 0.38, prefer = null, list = G.debris } = {}) {
+export function pickTarget(G, x, y, ang, { range = 0.9, cone = 0.38, prefer = null, list = G.debris, hidden = null } = {}) {
   let best = null;
   let bs = Infinity;
   for (const d of list) {
@@ -23,6 +24,7 @@ export function pickTarget(G, x, y, ang, { range = 0.9, cone = 0.38, prefer = nu
     // el cono se ensancha un poco para piezas grandes o muy cercanas (más fáciles de "ver")
     const off = Math.abs(wrap(Math.atan2(dy, dx) - ang)) - Math.atan2(d.r, dist);
     if (off > cone) continue;
+    if (hidden?.(d)) continue;
     const sc = Math.max(0, off) / cone + (dist / range) * 0.35 - (prefer ? prefer(d) : 0);
     if (sc < bs) {
       bs = sc;
