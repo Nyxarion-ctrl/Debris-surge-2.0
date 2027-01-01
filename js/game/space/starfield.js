@@ -84,47 +84,6 @@ function flareSprite(color) {
   return c;
 }
 
-// Cola de estrella fugaz: cono con el degradado de siempre (cabeza → color → nada) en una
-// imagen de TAIL_L × TAIL_W (cola a la izquierda). La punta redonda la cubre el núcleo de
-// la cabeza (más ancho que la cola)
-const TAIL_L = 128;
-const TAIL_W = 16;
-function tailSprite(color, head) {
-  const key = `t${color}${head}`;
-  let c = flares.get(key);
-  if (c) return c;
-  c = canvas(TAIL_L, TAIL_W);
-  const g = c.getContext('2d');
-  const h = TAIL_W / 2;
-  const gr = g.createLinearGradient(TAIL_L, 0, 0, 0);
-  gr.addColorStop(0, head);
-  gr.addColorStop(0.15, color);
-  gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr;
-  g.beginPath();
-  g.moveTo(TAIL_L, 0);
-  g.lineTo(0, h);
-  g.lineTo(TAIL_L, TAIL_W);
-  g.closePath();
-  g.fill();
-  flares.set(key, c);
-  return c;
-}
-// Cabeza: halo del color con el núcleo blanco encima, misma proporción que antes
-function headSprite(color, head, fire) {
-  const key = `h${color}${head}${fire ? 1 : 0}`;
-  let c = flares.get(key);
-  if (c) return c;
-  c = canvas(64, 64);
-  const g = c.getContext('2d');
-  g.globalCompositeOperation = 'lighter';
-  g.drawImage(glowSprite(color), 0, 0, 64, 64);
-  const cs = 32 * (fire ? 5 / 16 : 3 / 9);
-  g.drawImage(glowSprite(head), 32 - cs, 32 - cs, cs * 2, cs * 2);
-  flares.set(key, c);
-  return c;
-}
-
 function glowSprite(color) {
   const key = `g${color}`;
   let c = flares.get(key);
@@ -553,8 +512,8 @@ export function dropMenuSky() {
 
 // Partida: solo las estrellas brillantes vivas, el polvo (Ultra) y las fugaces; el fondo
 // horneado ya lleva la nebulosa y las dos capas de estrellas (bakeStars).
-// gctx: lienzo WebGL por lotes (estrellas, polvo y chispas son imágenes del atlas). La cola
-// de los meteoros fugaces lleva degradado y se queda en 2D, encima, como siempre.
+// gctx: lienzo WebGL por lotes (estrellas y polvo son imágenes del atlas). Lo
+// de las estrellas fugaces se queda en 2D, encima.
 // Estrellas que titilan, en su sitio exacto del fondo horneado: (x0, y0) = dónde cae el
 // px CSS (0, 0) de la capa de estrellas en la pantalla; k = px por px CSS. Titileo como el
 // de la atmósfera: cada una a su ritmo, con un temblor rápido encima; su núcleo y su halo
@@ -589,7 +548,7 @@ export function drawLiveStars(ctx, G, rt, dt, gctx = null) {
   else playTwinkles(gctx || ctx, G, rt, 1);
   drawHeroes(gctx || ctx, G, rt, 0); // el resto de estrellas ya va horneado en el fondo
   drawDust(gctx || ctx, G, rt, 0);
-  drawMeteors(ctx, G, dt, 0, gctx);
+  drawMeteors(ctx, G, dt, 0);
 }
 
 // La nebulosa solo depende del tamaño en px CSS y de la calidad: si solo cambia la
@@ -652,118 +611,13 @@ function drawHeroes(ctx, G, rt, menuMix) {
   ctx.globalAlpha = 1;
 }
 
-// ---------------------------------------------------------------------------------
-//  Estrellas fugaces: cola cónica con degradado, cabeza incandescente, chispas que
-//  se desprenden y entran/salen con suavidad. A veces un bólido (más lento, cálido y largo)
-//  o una pareja paralela.
-// ---------------------------------------------------------------------------------
-const SPARKS = 14;
-const meteors = Array.from({ length: 4 }, () => ({
-  life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, len: 0, w: 0, color: '', head: '', fire: false, emit: 0,
-  sx: new Float32Array(SPARKS), sy: new Float32Array(SPARKS), sl: new Float32Array(SPARKS), si: 0,
-}));
-const SP_PTS = [[], [], []];
-let nextMeteor = 1.5;
-
-function launch(G, from) {
-  const m = meteors.find((s) => s.life <= 0);
-  if (!m) return null;
-  const fire = !from && Math.random() < 0.16;
-  const leftToRight = from ? from.vx > 0 : Math.random() < 0.5;
-  const ang = (leftToRight ? 0.42 : Math.PI - 0.42) + (Math.random() - 0.5) * 0.35;
-  const speed = fire ? 380 + Math.random() * 140 : 640 + Math.random() * 420;
-  m.fire = fire;
-  m.x = from ? from.x - 40 + Math.random() * 30 : Math.random() * G.W;
-  m.y = from ? from.y + 26 + Math.random() * 20 : Math.random() * G.H * 0.42;
-  m.vx = Math.cos(ang) * speed;
-  m.vy = Math.sin(ang) * speed;
-  m.len = fire ? 320 : 150 + Math.random() * 130;
-  m.w = fire ? 3.4 : 1.7 + Math.random() * 0.8;
-  m.life = m.max = fire ? 1.9 : 0.75 + Math.random() * 0.5;
-  m.color = fire ? '#fdba74' : ['#a5f3fc', '#e9d5ff', '#bae6fd', '#c7d2fe'][(Math.random() * 4) | 0];
-  m.head = fire ? '#fff7ed' : '#ffffff';
-  m.sl.fill(0);
-  m.si = 0;
-  m.emit = 0;
-  return m;
-}
-
-function drawMeteors(ctx, G, dt, menuMix, gctx = null) {
-  if ((nextMeteor -= dt) <= 0) {
-    const m = launch(G);
-    if (m && !m.fire && Math.random() < 0.22) launch(G, m); // pareja
-    nextMeteor = menuMix > 0.5 ? 2.5 + Math.random() * 4 : 7 + Math.random() * 7;
-  }
-  const d = G.dpr;
-  const gc = gctx || ctx; // chispas: al lote si lo hay
-  ctx.globalCompositeOperation = 'lighter';
-  if (gctx) gctx.globalCompositeOperation = 'lighter';
-  for (const s of meteors) {
-    // Chispas (siguen visibles aunque el meteoro ya se haya ido)
-    for (let i = 0; i < SPARKS; i++) {
-      if (s.sl[i] <= 0) continue;
-      s.sl[i] -= dt;
-      const a = Math.max(0, s.sl[i] / 0.55);
-      const ss = (s.fire ? 3.2 : 2) * d * a;
-      if (TOUCH && !gctx) {
-        SP_PTS[Math.min(2, (a * 3) | 0)].push(s.sx[i] * d, s.sy[i] * d, ss * 0.55);
-        continue;
-      }
-      gc.globalAlpha = a * 0.8;
-      gc.drawImage(glowSprite(s.color), s.sx[i] * d - ss, s.sy[i] * d - ss, ss * 2, ss * 2);
-    }
-    // celular: chispas de 1–3 px agrupadas por brillo (hasta 14 órdenes → 3)
-    for (let b = 0; b < 3; b++) {
-      const l = SP_PTS[b];
-      if (!l.length) continue;
-      ctx.globalAlpha = 0.13 + b * 0.27;
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      for (let i = 0; i < l.length; i += 3) {
-        ctx.moveTo(l[i] + l[i + 2], l[i + 1]);
-        ctx.arc(l[i], l[i + 1], l[i + 2], 0, TAU);
-      }
-      ctx.fill();
-      l.length = 0;
-    }
-    if (s.life <= 0) continue;
-    s.life -= dt;
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
-    if ((s.emit -= dt) <= 0) {
-      s.emit = s.fire ? 0.02 : 0.035;
-      const i = s.si++ % SPARKS;
-      s.sx[i] = s.x + (Math.random() - 0.5) * 6;
-      s.sy[i] = s.y + (Math.random() - 0.5) * 6;
-      s.sl[i] = 0.55;
-    }
-    const k = s.life / s.max;
-    const env = Math.min(1, (1 - k) / 0.12) * Math.min(1, k / 0.3); // entra y sale suave
-    const sp = Math.hypot(s.vx, s.vy);
-    const ux = s.vx / sp;
-    const uy = s.vy / sp;
-    const nx = -uy;
-    const ny = ux;
-    const hx = s.x * d;
-    const hy = s.y * d;
-    const L = s.len * d * (0.5 + env * 0.5);
-    const tx = hx - ux * L;
-    const ty = hy - uy * L;
-    const w = s.w * d;
-    // Cola cónica: ancha en la cabeza, se afina hasta desaparecer. Horneada UNA vez por
-    // color y estirada/girada a su sitio: 1 orden en vez de degradado + trazo (11)
-    ctx.globalAlpha = env;
-    ctx.setTransform((hx - tx) / TAIL_L, (hy - ty) / TAIL_L, (nx * w * 2) / TAIL_W, (ny * w * 2) / TAIL_W, tx - nx * w, ty - ny * w);
-    ctx.drawImage(tailSprite(s.color, s.head), 0, 0);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // Cabeza incandescente (el bólido parpadea): halo y núcleo en una sola imagen
-    const flick = s.fire ? 0.8 + 0.2 * Math.sin(s.life * 60) : 1;
-    const hs = (s.fire ? 16 : 9) * d * flick;
-    ctx.drawImage(headSprite(s.color, s.head, s.fire), hx - hs, hy - hs, hs * 2, hs * 2);
-  }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  if (gctx) { gctx.globalAlpha = 1; gctx.globalCompositeOperation = 'source-over'; }
+// Estrellas fugaces: el mismo código que la pantalla de carga (index.html · src-stars).
+// En partida salen menos, más pequeñas y más tenues, para no confundirse con los meteoros.
+let shooting = null;
+const PAUSE = [[7, 7], [2.5, 4]]; // s entre una y otra: partida · menú
+function drawMeteors(ctx, G, dt, menuMix) {
+  shooting ??= globalThis.ShootingStars?.(() => canvas(1, 1));
+  if (shooting?.tick(dt, G.W, G.H, PAUSE[menuMix > 0.5 ? 1 : 0], menuMix > 0.5 ? 1 : 0.68)) shooting.draw(ctx, G.dpr, 0.78 + 0.22 * menuMix);
 }
 
 // ---------------------------------------------------------------------------------
@@ -846,4 +700,5 @@ onRebake(() => {
   nebula = ATLAS = menuSky = deep = null;
   AT.flare.length = AT.glow.length = AT.dot.length = 0;
   nebKey = starKey = '';
+  shooting?.reset();
 });

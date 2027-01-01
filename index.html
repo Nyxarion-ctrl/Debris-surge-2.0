@@ -305,6 +305,186 @@
       };
     })();
   </script>
+  <script id="src-stars">
+    // ESTRELLAS FUGACES: un solo código para la carga (en su hilo), el menú y la partida (starfield.js).
+    // Como las de verdad: nace tenue, crece desde su punto de partida, brilla más y más, da un destello y
+    // se apaga, y deja un rastro que se queda flotando y se deshace. El color lo pone lo que arde: hielo,
+    // magnesio (verde), calcio (violeta) o hierro al rojo (el bólido, grande y lento, que se parte).
+    // La cabeza de plasma, los filamentos y las chispas que se sueltan son una animación en bucle PINTADA
+    // UNA VEZ por color: en pantalla, cada estrella son 1 o 2 colocaciones (antes, hasta 16 órdenes).
+    // mk(): lienzo nuevo · tick(dt, W, H, pausa, tamaño) → ¿hay algo que dibujar? · draw(g, d): en px reales
+    window.ShootingStars = function (mk) {
+      const TAU = Math.PI * 2, N = 8, rnd = Math.random;
+      // c: junto a la cabeza, en medio y al final de la cola · w, h: tamaño de un cuadro
+      const KINDS = [
+        { p: 0.38, c: ['#cffafe', '#60a5fa', '#6366f1'], w: 256, h: 30 },
+        { p: 0.28, c: ['#bbf7d0', '#34d399', '#a855f7'], w: 256, h: 30 },
+        { p: 0.18, c: ['#f3e8ff', '#a78bfa', '#ec4899'], w: 256, h: 30 },
+        { p: 0.16, c: ['#ffedd5', '#fb923c', '#dc2626'], w: 320, h: 46, fire: true },
+      ];
+      const rgba = (c, a) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+      const ramp = (g, x0, x1, st) => { const q = g.createLinearGradient(x0, 0, x1, 0); for (const [o, c] of st) q.addColorStop(o, c); return q; };
+      const blob = (g, x, y, r, c, a) => {
+        const q = g.createRadialGradient(x, y, 0, x, y, r);
+        q.addColorStop(0, rgba(c, a)); q.addColorStop(0.35, rgba(c, a * 0.42)); q.addColorStop(1, rgba(c, 0));
+        g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
+      };
+      // gota afilada: punta en x0, cabeza redonda en x1, medio ancho b
+      const drop = (g, x0, x1, b, fill) => {
+        g.beginPath(); g.moveTo(x0, 0); g.bezierCurveTo(x0 + (x1 - x0) * 0.55, -b * 0.3, x1 - b * 1.6, -b, x1, -b);
+        g.arc(x1, 0, b, -TAU / 4, TAU / 4); g.bezierCurveTo(x1 - b * 1.6, b, x0 + (x1 - x0) * 0.55, b * 0.3, x0, 0); g.fillStyle = fill; g.fill();
+      };
+      // fijos de cada filamento y chispa: la animación da la vuelta exacta en N cuadros
+      const sd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+      function body(g, K, f) { // un cuadro: eje de la estrella en y = 0, cabeza en hx
+        const [near, mid, far] = K.c, { w, h } = K, hx = w - h / 2, b = K.fire ? 9 : 4, ph = (f / N) * TAU;
+        // halo de la cola: muchas capas muy tenues, para que el borde se pierda sin notarse
+        for (let i = 0; i < 9; i++) { const a = 0.045 + i * 0.011; drop(g, w * 0.02, hx, b * (2.5 - i * 0.22), ramp(g, 0, hx, [[0, rgba(far, 0)], [0.3, rgba(far, a * 0.6)], [0.72, rgba(mid, a)], [1, rgba(mid, a * 0.8)]])); }
+        // filamentos de plasma que ondean hacia atrás
+        const nf = K.fire ? 6 : 4;
+        for (let i = 0; i < nf; i++) {
+          const s0 = sd(i, 1), side = (i / (nf - 1) - 0.5) * 2;
+          g.beginPath();
+          for (let u = 0; u <= 1; u += 0.05) {
+            const x = hx - u * hx * (0.62 + s0 * 0.3), y = side * b * (0.55 + u * 1.5) * (1 - u * 0.35) + Math.sin(u * (7 + s0 * 5) - ph * (1 + (i & 1)) + s0 * TAU) * b * (0.12 + u * 0.75);
+            u ? g.lineTo(x, y) : g.moveTo(x, y);
+          }
+          g.strokeStyle = ramp(g, hx * 0.12, hx, [[0, rgba(far, 0)], [0.5, rgba(far, 0.3)], [0.8, rgba(mid, 0.5)], [1, rgba(near, 0.7)]]);
+          g.lineWidth = K.fire ? 1.5 : 1; g.stroke();
+        }
+        // el bólido arde: llamas que se van quedando atrás
+        if (K.fire) for (let i = 0; i < 9; i++) {
+          const u = (sd(i, 7) + f / N) % 1, r = h * (0.21 - u * 0.11);
+          blob(g, hx - 4 - u * hx * 0.55, (sd(i, 8) - 0.5) * b * (1 + u * 2.4), r, u < 0.35 ? near : mid, 0.5 * (1 - u));
+        }
+        // chispas que se sueltan y se apagan
+        for (let i = 0; i < (K.fire ? 20 : 12); i++) {
+          const u = (sd(i, 2) + (f / N) * (1 + (i % 2))) % 1, a = Math.min(1, u * 8) * (1 - u) ** 1.3, r = (K.fire ? 2.3 : 1.7) * (0.55 + sd(i, 4) * 0.7) * (1 - u * 0.5);
+          const x = hx - b - u * hx * 0.86, y = (sd(i, 3) - 0.5) * h * (0.14 + u * 0.72);
+          blob(g, x, y, r * 2.6, mid, a * 0.5);
+          g.fillStyle = rgba(near, a); g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.5, 0, 0, TAU); g.fill();
+        }
+        // núcleo al blanco: una gota fina que acaba en la cabeza, con su resplandor alrededor
+        drop(g, hx * 0.3, hx, b * 0.72, ramp(g, hx * 0.3, hx, [[0, rgba(mid, 0)], [0.6, rgba(near, 0.35)], [1, rgba(near, 0.8)]]));
+        drop(g, hx * 0.5, hx, b * 0.42, ramp(g, hx * 0.5, hx, [[0, 'rgba(255,255,255,0)'], [0.7, 'rgba(255,255,255,.6)'], [1, '#fff']]));
+        blob(g, hx - b * 0.1, 0, h * 0.5, mid, 0.5 + 0.14 * Math.sin(ph * 2)); blob(g, hx - b * 0.2, 0, h * 0.27, near, 0.9); blob(g, hx, 0, h * 0.14, '#ffffff', 1);
+      }
+      function train(g, K) { // rastro que queda: cinta rota y ondulada, tenue en las puntas
+        const { w, h } = K, [near, mid, far] = K.c;
+        for (const [lw, a, k] of [[h * 0.18, 0.15, 0], [h * 0.09, 0.3, 0], [1.3, 0.75, 0.5], [0.9, 0.5, 1.7]]) {
+          g.beginPath();
+          for (let u = 0; u <= 1.001; u += 0.025) g.lineTo(u * w, Math.sin(u * 9 + k) * h * 0.09 + Math.sin(u * 21 + k * 3) * h * 0.045);
+          g.strokeStyle = ramp(g, 0, w, [[0, rgba(far, 0)], [0.28, rgba(far, a * 0.7)], [0.72, rgba(mid, a)], [0.9, rgba(near, a * 0.8)], [1, rgba(near, 0)]]);
+          g.lineWidth = lw; g.stroke();
+        }
+        for (let i = 0; i < 7; i++) { const u = 0.2 + sd(i, 5) * 0.68; blob(g, u * w, Math.sin(u * 9) * h * 0.09, h * (0.08 + sd(i, 6) * 0.08), mid, 0.35); }
+      }
+      function flash(g, K) { // destello final: estrella de cuatro puntas
+        const r = K.h / 2;
+        blob(g, r, 0, r, K.c[1], 0.75); blob(g, r, 0, r * 0.4, '#ffffff', 1);
+        for (const [l, b] of [[r, 0.9], [0.9, r * 0.72]]) { g.beginPath(); g.moveTo(r - l, 0); g.lineTo(r, -b); g.lineTo(r + l, 0); g.lineTo(r, b); g.closePath(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill(); }
+      }
+      // un cuadro por llamada: se pinta entre estrella y estrella, sin tirones
+      function bake() {
+        for (const K of KINDS) {
+          if (K.n === N + 2) continue;
+          if (!K.cv) { K.cv = mk(); K.cv.width = K.w; K.cv.height = K.h * (N + 2); K.g = K.cv.getContext('2d'); K.n = 0; K.g.globalCompositeOperation = 'lighter'; K.g.lineCap = 'round'; }
+          const g = K.g, f = K.n++;
+          g.save(); g.beginPath(); g.rect(0, f * K.h, K.w, K.h); g.clip(); g.translate(0, (f + 0.5) * K.h);
+          f < N ? body(g, K, f) : f === N ? train(g, K) : flash(g, K);
+          g.restore();
+          return;
+        }
+      }
+
+      // life: 0 → 1 · k: tamaño (lejanía) · len: cola · (x0, y0) → recorrido total `way` en la dirección (ux, uy)
+      const ALL = Array.from({ length: 6 }, () => ({ on: false, K: KINDS[0], t: 0, T: 1, after: 0, x0: 0, y0: 0, ux: 1, uy: 0, way: 0, len: 0, k: 1, f0: 0, bit: false, split: false }));
+      let wait = 0.9, live = false;
+      const free = () => ALL.find((s) => !s.on);
+      function launch(W, H, mate, size = 1) {
+        const s = free();
+        let K = mate ? mate.K : KINDS[0], r = rnd();
+        if (!mate) for (const q of KINDS) { if (r < q.p) { K = q; break; } r -= q.p; }
+        if (!s || K.n !== N + 2) return null;
+        const z = Math.max(0.62, Math.min(1.15, Math.sqrt(W * H) / 1000)); // celular: lo mismo, a su escala
+        const a = mate ? Math.atan2(mate.uy, mate.ux) + (rnd() - 0.5) * 0.05 : (rnd() < 0.5 ? 0.42 : Math.PI - 0.42) + (rnd() - 0.5) * 0.4;
+        s.K = K; s.on = true; s.t = mate ? -0.12 - rnd() * 0.15 : 0; s.bit = s.split = false; s.f0 = rnd() * N;
+        s.k = (K.fire ? 0.95 + rnd() * 0.3 : 0.68 + rnd() ** 2 * 0.5) * (mate ? 0.75 : 1);
+        s.T = K.fire ? 2 + rnd() * 0.5 : 0.95 + rnd() * 0.55;
+        s.after = K.fire ? 1.8 : 1.1;
+        s.way = (K.fire ? 620 : 560 + rnd() * 300) * z * (0.7 + s.k * 0.35);
+        s.len = (K.fire ? 280 : 180 + rnd() * 110) * z * s.k;
+        s.k *= (0.62 + z * 0.3) * size; s.len *= size; s.way *= 0.5 + size / 2; // en partida, más lejanas
+        s.ux = Math.cos(a); s.uy = Math.sin(a);
+        // el centro del recorrido cae a la vista; la pareja va al lado
+        s.x0 = mate ? mate.x0 - s.uy * 30 : W * (0.1 + rnd() * 0.8) - s.ux * s.way * 0.5;
+        s.y0 = mate ? mate.y0 + Math.abs(s.ux) * 30 : H * (0.1 + rnd() * 0.42) - s.uy * s.way * 0.5;
+        return s;
+      }
+      // avance (frena al arder) y brillo: sube, destello al 80 % y se apaga
+      const run = (u) => 1 - (1 - u) ** 1.35;
+      const glow = (u) => Math.min(1, u / 0.22) * (0.5 + 0.5 * Math.min(1, u / 0.7)) * Math.min(1, (1 - u) / 0.16);
+      function tick(dt, W, H, pause, size) {
+        bake();
+        if ((wait -= dt) <= 0) {
+          const s = launch(W, H, null, size);
+          if (s && !s.K.fire && rnd() < 0.22) launch(W, H, s, size);
+          wait = s ? pause[0] + rnd() * pause[1] : 0.25;
+        }
+        live = false;
+        for (const s of ALL) {
+          if (!s.on) continue;
+          live = true;
+          s.t += dt / s.T;
+          // el bólido se parte: dos trozos que se abren
+          if (s.K.fire && !s.bit && !s.split && s.t > 0.62) {
+            s.split = true;
+            for (const q of [-1, 1]) {
+              const b = free();
+              if (!b) break;
+              const a = Math.atan2(s.uy, s.ux) + q * (0.07 + rnd() * 0.08), e = s.way * run(s.t);
+              Object.assign(b, { on: true, K: s.K, t: 0, T: 0.75 + rnd() * 0.4, after: 0, x0: s.x0 + s.ux * e, y0: s.y0 + s.uy * e, ux: Math.cos(a), uy: Math.sin(a), way: s.way * (0.3 + rnd() * 0.14), len: s.len * 0.42, k: s.k * 0.42, f0: rnd() * N, bit: true, split: false });
+            }
+          }
+          if (s.t >= 1 && (s.t - 1) * s.T >= s.after) s.on = false;
+        }
+        return live;
+      }
+      function draw(g, d, alpha = 1) {
+        if (!live) return;
+        g.globalCompositeOperation = 'lighter';
+        for (const s of ALL) {
+          if (!s.on || s.t <= 0) continue;
+          const { K, ux, uy } = s, u = Math.min(1, s.t), e = s.way * run(u), v = (s.t - 1) * s.T;
+          const hx = (s.x0 + ux * e) * d, hy = (s.y0 + uy * e) * d;
+          if (!s.bit && u > 0.3) { // rastro: se ensancha, sube un poco y se deshace
+            const q = Math.max(0, v) / s.after, a = Math.min(1, (u - 0.3) / 0.4) * (1 - q) ** 1.6 * 0.6;
+            const L = e * 0.86 / K.w * d, y = s.k * (0.35 + q * 0.75) * d, up = q * 9 * d;
+            g.globalAlpha = alpha * a;
+            g.setTransform(ux * L, uy * L, -uy * y, ux * y, s.x0 * d + ux * e * 0.1 * d, s.y0 * d + uy * e * 0.1 * d - up);
+            g.drawImage(K.cv, 0, (N + 0.24) * K.h, K.w, K.h * 0.52, 0, -K.h * 0.26, K.w, K.h * 0.52); // (solo su franja)
+          }
+          if (v < 0) {
+            const a = glow(u), L = Math.max(s.k * 0.35, Math.min(e * 1.05, s.len) / (K.w - K.h / 2)) * d, y = s.k * (0.1 + a * 0.95) * d; // al apagarse se afina: no se vuelve gris
+            g.globalAlpha = alpha * Math.min(1, a * 4);
+            g.setTransform(ux * L, uy * L, -uy * y, ux * y, hx, hy);
+            g.drawImage(K.cv, 0, ((s.t * s.T * 22 + s.f0) % N | 0) * K.h, K.w, K.h, K.h / 2 - K.w, -K.h / 2, K.w, K.h);
+          }
+          const z = 1 - Math.abs(u - 0.82) / 0.13; // destello
+          if (z > 0 && v < 0 && !s.bit) {
+            const r = s.k * (0.65 + z * 1) * d;
+            g.globalAlpha = alpha * z * 0.9;
+            g.setTransform(r, 0, 0, r, hx, hy);
+            g.drawImage(K.cv, 0, (N + 1) * K.h, K.h, K.h, -K.h / 2, -K.h / 2, K.h, K.h);
+          }
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      }
+      // la gráfica se reinició: se vuelven a pintar
+      const reset = () => { for (const K of KINDS) { K.cv = K.g = null; K.n = 0; } for (const s of ALL) s.on = false; live = false; };
+      return { tick, draw, reset, all: ALL, kinds: KINDS, launch, bake };
+    };
+  </script>
   <script type="text/plain" id="src-sky">function (cv, ENV) {
     // Cielo de la pantalla de carga: el MISMO cielo que el menú (js/game/space/starfield.js),
     // con la paleta real por tipo espectral, las estrellas horneadas en la nebulosa (cero
@@ -320,7 +500,7 @@
       // las que titilan (las mismas que el menú: starfield.js · TWINKLE)
       var TWK = ENV.touch ? { low: [2, 8], high: [4, 18], ultra: [5, 24] } : { low: [2, 30], high: [4, 70], ultra: [6, 110] };
       var twk = [];
-      var W, H, D, neb, heroes = [], meteors = [], nextM = 0.8, last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
+      var W, H, D, neb, heroes = [], last = performance.now(), t = 0, mx = 0, my = 0, px0 = 0, py0 = 0;
       ENV.onPointer = function (x, y) { mx = x; my = y; };
       // misma calidad que usará el juego (main.js applyQuality: Auto sigue el nivel recordado)
       var lv = 'high';
@@ -382,17 +562,6 @@
         var S = kind === 0 ? 64 : kind === 1 ? 32 : 16, sy = kind === 0 ? 0 : kind === 1 ? 64 : 96;
         ctx.drawImage(ATLAS, ci * S, sy, S, S, x, y, w, w);
       }
-      // halo redondo de la cabeza de las fugaces
-      var sprites = {};
-      function sprite(col) {
-        if (sprites[col]) return sprites[col];
-        var c = ENV.mk(); c.width = c.height = 32;
-        var x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-        gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-        return (sprites[col] = c);
-      }
-      // cola de fugaz (128 × 16, cola a la izquierda) y cabeza (halo + núcleo), una por color
       // una estrella horneada (lejana: punto; cercana: núcleo, halo y, en poquísimas, picos)
       function bk(n, sx, sy, s, mm, ci, near) {
         if (!near) { n.globalAlpha = 0.16 + mm * 0.62; blit(n, 2, ci, sx - s / 2, sy - s / 2, s); return; }
@@ -404,22 +573,6 @@
       function tileL(c, ox, oy) {
         var w = c.width, h = c.height, x = ((ox % w) + w) % w, y = ((oy % h) + h) % h; // con decimales: deriva continua
         g.drawImage(c, x - w, y - h); g.drawImage(c, x, y - h); g.drawImage(c, x - w, y); g.drawImage(c, x, y);
-      }
-      function tail(col, head) {
-        var k = 't' + col + head; if (sprites[k]) return sprites[k];
-        var c = ENV.mk(); c.width = 128; c.height = 16;
-        var x = c.getContext('2d'), gr = x.createLinearGradient(128, 0, 0, 0);
-        gr.addColorStop(0, head); gr.addColorStop(0.15, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        x.fillStyle = gr; x.beginPath(); x.moveTo(128, 0); x.lineTo(0, 8); x.lineTo(128, 16); x.closePath(); x.fill();
-        return (sprites[k] = c);
-      }
-      function headS(col, head, fire) {
-        var k = 'h' + col + head + (fire ? 1 : 0); if (sprites[k]) return sprites[k];
-        var c = ENV.mk(); c.width = c.height = 64;
-        var x = c.getContext('2d'), cs = 32 * (fire ? 5 / 16 : 3 / 9);
-        x.globalCompositeOperation = 'lighter';
-        x.drawImage(sprite(col), 0, 0, 64, 64); x.drawImage(sprite(head), 32 - cs, 32 - cs, cs * 2, cs * 2);
-        return (sprites[k] = c);
       }
       function size() {
         D = ENV.D;
@@ -505,23 +658,12 @@
           heroes.push({ x: R(), y: R(), ci: pick(R()), m: hm, size: 7.5 + hm * 6.5, ph: R() * TAU, varP: e % 3 === 0 ? 18 + R() * 22 : 0 });
         }
       }
-      function launch(from) {
-        var fire = !from && Math.random() < 0.16;
-        var ltr = from ? from.vx > 0 : Math.random() < 0.5;
-        var ang = (ltr ? 0.42 : Math.PI - 0.42) + (Math.random() - 0.5) * 0.35;
-        var sp = fire ? 380 + Math.random() * 140 : 640 + Math.random() * 420;
-        var life = fire ? 1.9 : 0.75 + Math.random() * 0.5;
-        var m = { fire: fire, x: from ? from.x - 40 + Math.random() * 30 : Math.random() * W, y: from ? from.y + 26 + Math.random() * 20 : Math.random() * H * 0.45,
-          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, len: fire ? 320 : 150 + Math.random() * 130, w: fire ? 3.4 : 1.7 + Math.random() * 0.8,
-          life: life, max: life, col: fire ? '#fdba74' : ['#a5f3fc', '#e9d5ff', '#bae6fd', '#c7d2fe'][(Math.random() * 4) | 0], head: fire ? '#fff7ed' : '#ffffff', sparks: [], emit: 0 };
-        meteors.push(m);
-        return m;
-      }
+      var stars = STARS(ENV.mk), flying = false;
       var skip = false;
       function frame(now) {
         if (!ENV.alive()) return;
         // sin fugaz a la vista todo se mueve a 2–4 px/s: basta pintar uno de cada dos fotogramas
-        if (!meteors.length && (skip = !skip)) return ENV.raf(frame);
+        if (!flying && (skip = !skip)) return ENV.raf(frame);
         var dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -562,35 +704,9 @@
           g.globalAlpha = Math.min(1, (0.7 + 0.3 * s.m) * b);
           blit(g, 0, s.ci, x - fs, y - fs, fs * 2);
         }
-        // estrellas fugaces
-        if ((nextM -= dt) <= 0) {
-          var m0 = launch();
-          if (!m0.fire && Math.random() < 0.22) launch(m0);
-          nextM = 1.6 + Math.random() * 2.6;
-        }
-        g.globalCompositeOperation = 'lighter';
-        for (var k = meteors.length - 1; k >= 0; k--) {
-          var m = meteors[k];
-          for (var q = m.sparks.length - 1; q >= 0; q--) {
-            var sk = m.sparks[q]; sk.l -= dt;
-            if (sk.l <= 0) { m.sparks.splice(q, 1); continue; }
-            var a = sk.l / 0.55, ss = (m.fire ? 3.2 : 2) * D * a;
-            g.globalAlpha = a * 0.8; g.drawImage(sprite(m.col), sk.x * D - ss, sk.y * D - ss, ss * 2, ss * 2);
-          }
-          if (m.life <= 0) { if (!m.sparks.length) meteors.splice(k, 1); continue; }
-          m.life -= dt; m.x += m.vx * dt; m.y += m.vy * dt;
-          if ((m.emit -= dt) <= 0) { m.emit = m.fire ? 0.02 : 0.035; m.sparks.push({ x: m.x + (Math.random() - 0.5) * 6, y: m.y + (Math.random() - 0.5) * 6, l: 0.55 }); }
-          var kk = m.life / m.max, env = Math.min(1, (1 - kk) / 0.12) * Math.min(1, kk / 0.3);
-          var spd = Math.hypot(m.vx, m.vy), ux = m.vx / spd, uy = m.vy / spd, nx = -uy, ny = ux;
-          var hx = m.x * D, hy = m.y * D, L = m.len * D * (0.5 + env * 0.5), tx = hx - ux * L, ty = hy - uy * L, w = m.w * D;
-          // cola y cabeza horneadas (como el menú): 2 órdenes en vez de 13
-          g.globalAlpha = env;
-          g.setTransform((hx - tx) / 128, (hy - ty) / 128, nx * w / 8, ny * w / 8, tx - nx * w, ty - ny * w);
-          g.drawImage(tail(m.col, m.head), 0, 0);
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          var flick = m.fire ? 0.8 + 0.2 * Math.sin(m.life * 60) : 1, hs = (m.fire ? 16 : 9) * D * flick;
-          g.drawImage(headS(m.col, m.head, m.fire), hx - hs, hy - hs, hs * 2, hs * 2);
-        }
+        // estrellas fugaces (src-stars)
+        flying = stars.tick(dt, W, H, [1.6, 2.6]);
+        stars.draw(g, D);
         ENV.raf(frame);
       }
       size();
@@ -871,7 +987,7 @@
         else if (m.t === 'ptr') ENV.onPointer(m.x, m.y);
         else ENV.on = false;
       };`;
-      const code = `const SKY = ${src('src-sky')}; const EMBLEM = ${src('src-emblem')}; ${HOST}`;
+      const code = `const STARS = ${window.ShootingStars}; const SKY = ${src('src-sky')}; const EMBLEM = ${src('src-emblem')}; ${HOST}`;
       const size = { W: innerWidth, H: innerHeight };
       try {
         new OffscreenCanvas(1, 1).getContext('2d').fill();
