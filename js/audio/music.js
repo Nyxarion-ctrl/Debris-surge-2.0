@@ -4,7 +4,7 @@
 // Cada pista (js/audio/tracks.js) tiene capas que entran según la INTENSIDAD:
 //   0 calma · 1 oleada SURGE · 2 combo alto · 3 Kessler a punto de colapsar
 // Los cambios de intensidad se aplican al empezar el compás siguiente (suena musical).
-import { A, onReady, channel, setDelayTime } from './engine.js';
+import { A, onReady, channel, musicFx, setDelayTime } from './engine.js';
 import { cachedVoice, forgetNotes, voice as liveVoice } from './synth.js';
 import { TRACKS } from './tracks.js';
 
@@ -18,6 +18,72 @@ const LOOKAHEAD = 1;
 let voice = liveVoice;
 const TICK = 25; // ms entre revisiones del planificador
 
+// ═══ CELULAR Y TABLETA: LA MÚSICA YA GRABADA ═══════════════════════════════════════════
+// Tocarla en vivo son decenas de osciladores, filtros y ecos que el hilo de audio calcula sin parar: con
+// las explosiones encima no daba abasto y se cortaba. Aquí cada pista viene grabada en audio/, una
+// capa por intensidad (PISTA-0, -1, -2…): las mismas notas, con la síntesis completa de PC. Suenan todas
+// a la vez en bucle y la intensidad solo les abre o cierra el volumen al empezar el compás.
+// (Si cambia tracks.js hay que volver a grabarlas. Si un archivo no llega, se toca en vivo.)
+const BARS = 8; // compases de cada bucle
+const EDGE = 0.25; // s repetidos antes y después del bucle: el silencio que añade el MP3 cae fuera
+const CUT = 0.6; // volumen al que están grabadas (sin recortar los picos)
+const files = new Map(); // pista → promesa de sus archivos (comprimidos: ocupan poco)
+const levelsOf = (tr) => [...new Set(tr.layers.map((L) => L.min ?? 0))].sort();
+function fetchTrack(id) {
+  if (!files.has(id)) {
+    files.set(id, Promise.all(levelsOf(TRACKS[id]).map(async (k) => {
+      const res = await fetch(new URL(`../../audio/${id}-${k}.mp3`, import.meta.url));
+      if (!res.ok) throw new Error(`${id}-${k} ${res.status}`);
+      return res.arrayBuffer();
+    })).catch((e) => {
+      files.delete(id); // la próxima vez se vuelve a pedir
+      throw e;
+    }));
+  }
+  return files.get(id);
+}
+function playStems(tr, bufs) {
+  const ctx = A.mctx;
+  const len = Math.round((60 / tr.bpm / 4) * 16 * BARS * 44100) / 44100;
+  const t0 = ctx.currentTime + 0.06;
+  S.level = S.target;
+  S.stems = bufs.map((buf, i) => {
+    const k = levelsOf(tr)[i];
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = EDGE;
+    src.loopEnd = EDGE + len;
+    g.gain.value = S.level >= k ? 1 / CUT : 0;
+    src.connect(g).connect(S.gain);
+    src.start(t0, EDGE);
+    return { k, src, g: g.gain };
+  });
+  S.t0 = t0;
+  S.bar = len / BARS;
+  S.nextT = 0;
+}
+// La intensidad cambia en el compás siguiente, como tocada en vivo
+function tickStems() {
+  const now = A.mctx.currentTime;
+  if (S.level === S.target || now < S.nextT) return;
+  const T = S.t0 + Math.ceil((now + 0.06 - S.t0) / S.bar) * S.bar;
+  for (const { k, g } of S.stems) {
+    const on = S.target >= k;
+    if (on === S.level >= k) continue;
+    if (on) {
+      g.setValueAtTime(0, T - 0.012);
+      g.linearRampToValueAtTime(1 / CUT, T);
+    } else {
+      g.setTargetAtTime(0, T, 0.1);
+      g.setValueAtTime(0, T + 1);
+    }
+  }
+  S.level = S.target;
+  S.nextT = T + 1.1;
+}
+
 const S = {
   want: null, // pista pedida (aunque el audio aún no esté desbloqueado)
   track: null,
@@ -29,6 +95,7 @@ const S = {
   timer: 0,
   gain: null,
   duck: null,
+  stems: null, // capas grabadas que están sonando
   notes: '', // pista cuyas notas están grabadas
 };
 
@@ -53,13 +120,14 @@ function parseMel(str) {
 }
 
 function build(track) {
-  const g = A.ctx.createGain();
+  musicFx();
+  const g = A.mctx.createGain();
   g.gain.value = 0.0001;
   g.connect(A.music);
   S.gain = g;
   // Bus de "bombeo": las capas marcadas con duck pasan por aquí y bajan un instante en
   // cada golpe de bombo. Es el latido del género: hace que la música respire con el ritmo.
-  const dk = A.ctx.createGain();
+  const dk = A.mctx.createGain();
   dk.gain.value = 1;
   dk.connect(g);
   S.duck = dk;
@@ -151,29 +219,60 @@ function playStep(t) {
 }
 
 function tickSched() {
-  if (!S.track || A.ctx.state !== 'running') return;
+  if (!S.track || A.mctx.state !== 'running') return;
+  if (S.stems) return tickStems();
+  if (!S.nextT) return; // sus archivos vienen en camino
   const stepDur = 60 / S.track.bpm / 4;
-  const horizon = A.ctx.currentTime + LOOKAHEAD;
+  const horizon = A.mctx.currentTime + LOOKAHEAD;
   // Si nos quedamos atrás, las notas perdidas se saltan pero el compás sigue en su sitio
   while (S.nextT < horizon) {
     // con la música apagada no se sintetiza nada (antes seguía creando ~170 nodos de audio por
     // segundo en silencio); el compás sigue corriendo para volver a tiempo al encenderla
-    if (A.musicOn && S.nextT >= A.ctx.currentTime + 0.004) playStep(S.nextT);
+    if (A.musicOn && S.nextT >= A.mctx.currentTime + 0.004) playStep(S.nextT);
     S.nextT += stepDur;
     S.step++;
   }
 }
 
+// Fundido de salida de lo que suena (las notas ya programadas terminan solas)
+function leave(tau, wait) {
+  const { gain, stems } = S;
+  if (!gain) return;
+  gain.gain.setTargetAtTime(0.0001, A.mctx.currentTime, tau);
+  setTimeout(() => {
+    for (const q of stems ?? []) q.src.stop();
+    gain.disconnect();
+  }, wait);
+  S.track = S.gain = S.stems = null;
+}
+
 function start(id) {
+  leave(0.25, 2500);
   const tr = TRACKS[id];
-  const now = A.ctx.currentTime;
-  // Fundido de salida de la anterior (sus notas ya programadas terminan solas)
-  if (S.gain) {
-    const old = S.gain;
-    old.gain.setTargetAtTime(0.0001, now, 0.25);
-    setTimeout(() => old.disconnect(), 2500);
-  }
   S.track = tr;
+  S.nextT = 0;
+  if (!S.timer) S.timer = setInterval(tickSched, TICK);
+  if (!A.low) return startLive(id, tr);
+  const g = (S.gain = A.mctx.createGain());
+  g.gain.value = 0.0001;
+  g.connect(A.music);
+  const mine = () => S.gain === g; // (aún es la pista que toca)
+  fetchTrack(id)
+    .then((raw) => mine() && Promise.all(raw.map((b) => A.mctx.decodeAudioData(b.slice(0)))))
+    .then((bufs) => {
+      if (!mine()) return;
+      playStems(tr, bufs);
+      fadeIn(tr);
+      if (id === 'menu') fetchTrack('normal').catch(() => {}); // lista para cuando pulse Jugar
+    })
+    .catch((e) => {
+      console.warn('[música] en vivo:', e);
+      if (mine()) startLive(id, tr);
+    });
+}
+const fadeIn = (tr) => S.gain.gain.setTargetAtTime(tr.gain ?? 1, A.mctx.currentTime + 0.05, tr.fadeIn ?? 0.4);
+
+function startLive(id, tr) {
   voice = id === 'menu' ? liveVoice : cachedVoice;
   if (voice === cachedVoice && S.notes !== id) {
     S.notes = id;
@@ -182,10 +281,9 @@ function start(id) {
   S.step = 0;
   S.level = S.target;
   build(tr);
-  S.gain.gain.setTargetAtTime(tr.gain ?? 1, now + 0.05, tr.fadeIn ?? 0.4);
+  fadeIn(tr);
   setDelayTime((60 / tr.bpm) * (tr.delay ?? 0.75));
-  S.nextT = now + 0.08;
-  if (!S.timer) S.timer = setInterval(tickSched, TICK);
+  S.nextT = A.mctx.currentTime + 0.08;
 }
 
 export function playMusic(id) {
@@ -196,12 +294,7 @@ export function playMusic(id) {
 
 export function stopMusic(fade = 1) {
   S.want = null;
-  if (!S.track) return;
-  const g = S.gain;
-  g.gain.setTargetAtTime(0.0001, A.ctx.currentTime, fade / 3);
-  setTimeout(() => g.disconnect(), fade * 1000 + 600);
-  S.track = null;
-  S.gain = null;
+  if (S.track) leave(fade / 3, fade * 1000 + 600);
 }
 
 export function setIntensity(n) {

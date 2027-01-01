@@ -268,7 +268,7 @@ export function forgetNotes() {
   noteGen++;
 }
 export function cachedVoice(dest, t, p) {
-  const ctx = A.ctx;
+  const ctx = A.mctx;
   if (!ctx || typeof OfflineAudioContext === 'undefined' || noteLen(p) > NOTE_MAX_S) return voice(dest, t, p);
   // la percusión de ruido guarda 3 tomas y las alterna: que no suene a copia
   const key = keyOf(p) + (p.wave === 'noise' && noteLen(p) < 0.5 ? (Math.random() * 3) | 0 : '');
