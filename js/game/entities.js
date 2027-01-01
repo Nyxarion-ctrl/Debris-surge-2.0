@@ -99,7 +99,7 @@ function reset(d) {
   d.x = d.y = d.vx = d.vy = d.r = d.rot = d.vr = 0;
   d.mass = 1;
   d.state = '';
-  d.pushT = d.goT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
+  d.pushT = d.goT = d.pileT = d.chain = d.dist = d.at = d.sx = d.sy = d.fuse = d.variant = d.seed = 0;
   d.dmg = d.bornT = 0;
   d.ramAt = d.joltT = d.shoveAt = d.hitAt = -9;
   d.tutId = d.torn = 0;
@@ -296,6 +296,7 @@ export function spawnCluster(G, n) {
 
 // MONTÓN apretado de n piezas (primera partida, waves.js): entra junto por el lado contrario a la nave,
 // derecho al anillo, y ahí se queda girando. No satura el anillo (gift)
+const PILE_WAIT = 6; // s, ya en el anillo, en que el campo no lo recoge: se come con un pulso (player.js)
 export function spawnPile(G, n) {
   const a = (G.sat.x > 0 ? Math.PI : 0) + rand(-0.45, 0.45);
   const ca = Math.cos(a);
@@ -307,7 +308,7 @@ export function spawnPile(G, n) {
     if (!d) return;
     const k = g * 0.62 * Math.sqrt(i * 1.35);
     const q = i * 2.4;
-    Object.assign(d, { x: ca * R + Math.cos(q) * k, y: sa * R + Math.sin(q) * k, vx: -ca * 0.31, vy: -sa * 0.31, state: 'incoming', gift: true });
+    Object.assign(d, { x: ca * R + Math.cos(q) * k, y: sa * R + Math.sin(q) * k, vx: -ca * 0.31, vy: -sa * 0.31, state: 'incoming', gift: true, pileT: PILE_WAIT });
   }
 }
 

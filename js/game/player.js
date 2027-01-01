@@ -212,6 +212,15 @@ function interact(G, dt) {
       // primera partida: lo recién lanzado que se aleja, el campo lo deja ir (se comía media cadena).
       // Si vuelve o la nave lo persigue, se recoge. En las demás no: recogerían menos y serían más duras
       if (G.firstRun && d.goT > 0 && (d.x - s.x) * (d.vx - s.vx) + (d.y - s.y) * (d.vy - s.vy) > 0) continue;
+      // el montón de la primera partida espera al pulso: al acercarse, el campo se comía la mitad de la
+      // cadena antes de disparar. Golpeado, o pasado su tiempo en el anillo, se recoge como todo
+      if (d.pileT > 0) {
+        if (d.chain > 0) d.pileT = 0;
+        else {
+          if (d.state === 'orbit') d.pileT -= dt;
+          continue;
+        }
+      }
       // fragmentos recién partidos: se ven separarse antes de que el campo los recoja
       if (d.bornT && G.t - d.bornT < 0.45) continue;
       // Alcance en ESTA dirección. El área total es la misma que la del círculo de antes
